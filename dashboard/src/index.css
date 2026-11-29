@@ -10958,11 +10958,6 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   font-size: 13px;
   color: var(--text, #e5e7eb);
 }
-.cand-proofs-drop-sub {
-  font-size: 11px;
-  color: var(--text-dim, #94a3b8);
-  font-weight: 400;
-}
 .cand-input--small {
   font-size: 12px;
   padding: 6px 10px;
@@ -18326,11 +18321,6 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
     white-space: nowrap;
     text-align: center;
   }
-  .cand-panel .cand-proofs-drop-sub {
-    font-size: 9px;
-    white-space: nowrap;
-    text-align: center;
-  }
   /* Thumbnail card — fixed 120px, never overflows */
   .cand-panel .cand-proofs-grid {
     display: flex;
@@ -20208,12 +20198,6 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 }
 .cand-resume-upload:hover:not(:disabled) { background: rgba(99, 102, 241, 0.26); }
 .cand-resume-upload:disabled { cursor: progress; opacity: 0.75; }
-.cand-resume-bar-hint {
-  flex: 1 1 150px;
-  min-width: 0;
-  font-size: 11px;
-  color: var(--text-dim, #94a3b8);
-}
 .cand-resume-file {
   display: flex;
   align-items: center;
@@ -20428,7 +20412,6 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   gap: 2px 8px;
 }
 .cand-modal--compact .cand-panel .cand-proofs .cand-proofs-drop-text strong { font-size: 12px; }
-.cand-modal--compact .cand-panel .cand-proofs .cand-proofs-drop-sub { font-size: 10px; white-space: normal; }
 .cand-modal--compact .cand-panel .cand-proofs .cand-proofs-grid,
 .cand-modal--compact .cand-panel .cand-proofs:has(.cand-proofs-grid) .cand-proofs-grid {
   display: flex;

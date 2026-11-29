@@ -947,9 +947,6 @@ export function PaymentProofUploader({
               <strong>
                 {n ? "Upload in progress" : "Upload payment screenshot"}
               </strong>
-              <span className="cand-proofs-drop-sub">
-                PNG · JPG · WebP · up to 8 MB each
-              </span>
             </div>
           </div>
           <input
@@ -1915,11 +1912,6 @@ export function ResumeAutoFill({
               the button no longer guesses how long that will be. */}
           {busy ? "Reading resume…" : "Upload Resume (PDF)"}
         </button>
-        <span className="cand-resume-bar-hint">
-          {candidateId
-            ? "A PDF auto-fills name, phone, email and technology; DOC and DOCX are saved only"
-            : "Upload to auto-fill name, phone, email and technology"}
-        </span>
         {viewUrl ? (
           <div className="cand-resume-file" data-resume-id={saved.id}>
             <span className="cand-resume-file-icon" aria-hidden="true">
@@ -2785,7 +2777,7 @@ export function CandidateEditModal({
     const field = document.createElement("label");
     field.className = `cand-field cand-field--span2 cand-consultancy-field cand-bgv-option${l.bgv_certificates ? " cand-consultancy-field--on" : ""}`;
     field.innerHTML =
-      '<span class="cand-field-label">Additional services</span><div class="cand-consultancy-toggle"><input type="checkbox" id="cand-bgv-cb"><label for="cand-bgv-cb" class="cand-consultancy-label"><span class="cand-consultancy-pip"></span><span class="cand-consultancy-text"><strong>BGV certificates</strong><em>Separate ₹30,000 charge · added to the expected total</em></span></label></div>';
+      '<span class="cand-field-label">Additional services</span><div class="cand-consultancy-toggle"><input type="checkbox" id="cand-bgv-cb"><label for="cand-bgv-cb" class="cand-consultancy-label"><span class="cand-consultancy-pip"></span><span class="cand-consultancy-text"><strong>BGV certificates</strong><em>₹30,000</em></span></label></div>';
     const input = field.querySelector("#cand-bgv-cb");
     input.checked = !!l.bgv_certificates;
     input.onchange = () => B(input.checked);
@@ -3319,7 +3311,7 @@ export function CandidateEditModal({
                     <span className="cand-consultancy-pip" />
                     <span className="cand-consultancy-text">
                       <strong>BGV certificates</strong>
-                      <em>₹30,000 added to expected</em>
+                      <em>₹30,000</em>
                     </span>
                   </span>
                 </div>
