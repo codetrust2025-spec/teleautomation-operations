@@ -759,10 +759,9 @@ export function InterviewRoster({
       ? 'Every interview on record has an outcome against it.'
       : 'Pick another date in the calendar, or switch the period above.'
 
-  // Shown unless exactly one attendee is chosen (every row would repeat it)
-  // or this is a handler's own roster. With two or more chosen, the column
-  // still tells their rows apart.
-  const showAttendeeColumn = !handlerView && effectiveAttendee.length !== 1
+  // No Attendee column (owner, 29 Nov 2026): on the phone card and the
+  // desktop table alike. The attendee filter still narrows the roster.
+  const showAttendeeColumn = false
 
   const scopeHint = handlerView
     ? `${reference} — your interview roster`
