@@ -148,7 +148,8 @@ describe('several levels at once', () => {
 })
 
 describe('attendees and candidates', () => {
-  it('keeps the Attendee column for two attendees and drops it for one', async () => {
+  // No Attendee column at all since 29 Nov 2026 (owner); the filter still works.
+  it('filters by one or two attendees and never shows an Attendee column', async () => {
     await renderPanel()
     const heads = () => [...document.querySelectorAll('.ops-interview-table thead th')].map(th => th.textContent)
 
@@ -157,7 +158,7 @@ describe('attendees and candidates', () => {
     toggleFilterValue('Attendee filter', 'Nikhila')
     applyFilters()
     await waitFor(() => expect(rosterCalls().at(-1).searchParams.getAll('attendee')).toEqual(['Bhavana', 'Nikhila']))
-    expect(heads()).toContain('Attendee')
+    expect(heads()).not.toContain('Attendee')
 
     openFilters()
     toggleFilterValue('Attendee filter', 'Nikhila')

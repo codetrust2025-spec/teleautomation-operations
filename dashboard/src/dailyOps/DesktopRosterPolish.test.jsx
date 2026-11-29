@@ -154,7 +154,8 @@ describe('columns', () => {
     await renderPanel()
     const cols = [...document.querySelectorAll('.ops-interview-table colgroup col')].map(c => c.className.replace('ops-col ops-col--', ''))
     const heads = [...document.querySelectorAll('.ops-interview-table thead th')].map(th => th.textContent)
-    expect(cols).toEqual(['date', 'time', 'candidate', 'company', 'tech', 'round', 'attendee', 'attendance', 'screenshot', 'status'])
+    // No Attendee column (owner, 29 Nov 2026).
+    expect(cols).toEqual(['date', 'time', 'candidate', 'company', 'tech', 'round', 'attendance', 'screenshot', 'status'])
     expect(cols).toHaveLength(heads.length)
   })
 
