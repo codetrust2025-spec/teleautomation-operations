@@ -3459,7 +3459,7 @@ tr.row-edit :is(button,a){cursor:pointer}
       "date time time"
       "cand cand cand"
       "comp tech shot"
-      "attd round shot"
+      "comp round shot"
       "attn feed feed";
     column-gap: 0; row-gap: 6px; padding: 12px 12px 12px 14px; border-radius: 14px;
   }
@@ -3552,4 +3552,9 @@ tr.row-edit :is(button,a){cursor:pointer}
      ("technologies", "Bhavana" stay whole). */
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Technology"], [data-label="Round"]),
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-company__name { overflow-wrap: break-word; word-break: normal; }
+  /* 7. No attendee on the phone card (owner, 29 Nov 2026): the company takes
+     both detail rows. A one-word technology ("GoogleCloudPlatform") breaks
+     inside its column instead of running under the screenshot. */
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendee"] { grid-area: attd; display: none; }
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Technology"] { grid-area: tech; overflow-wrap: anywhere; min-width: 0; }
 }

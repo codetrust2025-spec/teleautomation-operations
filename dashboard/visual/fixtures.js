@@ -136,7 +136,7 @@ const BA_ROWS = (() => {
   rows.push(
     { id: 'u1', name: 'Pujitha', phone: '9652603125', technology: 'React JS', interview_round: 'L1', interview_company: 'Bluerose technologies', interview_attendee: 'Bhavana', interview_booking_source: 'candidate_booked', date: day(1), time: '16:00', time_end: '16:30', slot_screenshot_proof: shot },
     { id: 'u2', name: 'Pujitha', phone: '9652603125', technology: 'React JS', interview_round: 'L1', interview_company: '3SC', interview_attendee: 'Bhavana', interview_booking_source: 'candidate_booked', date: day(1), time: '17:00', time_end: '18:00', slot_screenshot_proof: shot },
-    { id: 'u3', name: 'Sakthivel Thangaraj', phone: '8220602935', technology: 'Selenium WebDriver', interview_round: '', interview_company: '', interview_attendee: 'Bhavana', interview_booking_source: 'ai_auto_booked', date: day(2), time: '20:00', time_end: '20:30', slot_screenshot_proof: shot },
+    { id: 'u3', name: 'Sakthivel Thangaraj', phone: '8220602935', technology: 'GoogleCloudPlatform', interview_round: '', interview_company: '', interview_attendee: 'Bhavana', interview_booking_source: 'ai_auto_booked', date: day(2), time: '20:00', time_end: '20:30', slot_screenshot_proof: shot },
   )
   return rows
 })()

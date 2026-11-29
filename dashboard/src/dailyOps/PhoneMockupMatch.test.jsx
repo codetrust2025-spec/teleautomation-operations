@@ -36,7 +36,7 @@ describe('Daily Ops phone layout matches the 24 Nov mockup', () => {
     expect(BLOCK).toContain('.ops-interview-row > td::before { display: none; }')
     expect(BLOCK).toContain('"date time time"')
     expect(BLOCK).toContain('"comp tech shot"')
-    expect(BLOCK).toContain('"attd round shot"')
+    expect(BLOCK).toContain('"comp round shot"')
   })
 
   it('shows the count before the label and four status cards across the width', () => {
