@@ -567,9 +567,6 @@ export function DataRoomVaultSection({ creds, active = true, onReload }) {
       <div className="dr-vault-header-row">
         <div className="dr-section-head">
           <h2 id="dr-vault-title" className="dr-section-title">Operations vault</h2>
-          <p className="dr-section-desc">
-            Gmail accounts, AI prompts, offer-letter catalog, and key links.
-          </p>
         </div>
         <div className="dr-vault-stats">
           <div className="dr-vault-stat"><span className="dr-vault-stat-icon">👤</span><div><div className="dr-vault-stat-label">Accounts</div><div className="dr-vault-stat-value">{accounts.length}</div></div></div>

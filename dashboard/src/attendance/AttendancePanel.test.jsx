@@ -33,7 +33,8 @@ describe('attendance and earnings panel', () => {
     expect(screen.getByText('100% ✅')).toBeInTheDocument()
     expect(screen.getByText('1 / 1 Working Days')).toBeInTheDocument()
     expect(screen.getByText(/₹40,000/)).toBeInTheDocument()
-    expect(screen.getByText('Salary changes require payroll-admin approval')).toBeInTheDocument()
+    // No explanatory copy on the page (29 Nov).
+    expect(screen.queryByText('Salary changes require payroll-admin approval')).toBeNull()
   })
 
   it('does not expose holiday or salary approval controls to handlers', () => {

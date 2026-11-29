@@ -130,7 +130,6 @@ export function AttendanceProvider({ children }) {
           <Button variant="primary" disabled={marking} onClick={mark}>{marking ? 'Marking…' : 'Mark Attendance'}</Button>
           <Button variant="ghost" disabled={marking} onClick={dismiss}>Not now</Button>
         </>}
-        note="Attendance can only be verified from the approved office network."
       >
         <p>Please mark your attendance for today.</p>
         {error && <Alert>{error}</Alert>}

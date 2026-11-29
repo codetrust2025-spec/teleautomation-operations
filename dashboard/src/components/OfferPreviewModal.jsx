@@ -511,7 +511,6 @@ export function OfferPreviewModal({ offer, previewUrl, downloadUrl, onClose }) {
               </label>
               <div className="offer-preview__password-actions">
                 <button type="submit" className="cand-btn cand-btn--primary" disabled={!password}>Open PDF</button>
-                <span>Download gives the file as uploaded, still protected.</span>
               </div>
             </form>
           )}

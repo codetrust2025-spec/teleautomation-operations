@@ -217,7 +217,6 @@ export function ProfileRoundFilter({
               </>
             )}
 
-            <p className="ops-levels-menu__hint">Select at least one filter (Profile-wise or Round-wise).</p>
           </div>
         </>
       )}

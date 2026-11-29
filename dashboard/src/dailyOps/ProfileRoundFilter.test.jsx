@@ -116,7 +116,7 @@ describe('the Profile + Round control', () => {
     expect(screen.queryByRole('radio')).toBeNull()
     expect(screen.queryByRole('button', { name: /^Apply/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /clear|all rounds|all statuses/i })).toBeNull()
-    expect(screen.getByText('Select at least one filter (Profile-wise or Round-wise).')).toBeInTheDocument()
+    expect(screen.queryByText(/Select at least one filter/)).toBeNull()
     // Both booking types start ticked: nothing is narrowed.
     expect(ticked('Booking type')).toEqual(['Profile-wise', 'Round-wise'])
     expect(screen.getByRole('button', { name: 'Profile and round' })).toBeInTheDocument()

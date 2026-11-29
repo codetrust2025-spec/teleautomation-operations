@@ -131,10 +131,10 @@ describe("2. the green tick says what it means", () => {
     expect(rowOf("Partial Person").querySelectorAll(".cand-row-complete")).toHaveLength(1);
   });
 
-  it("is explained in the column header too", async () => {
+  it("carries no explanatory icon in the column header (29 Nov)", async () => {
     await renderTable();
-    const hint = document.querySelector("thead .cand-th-hint");
-    expect(hint.getAttribute("data-tip")).toMatch(/green ✓ after a name/);
+    expect(document.querySelector("thead .cand-th-hint")).toBeNull();
+    expect(document.querySelector("thead .cand-th--name").textContent.trim()).toBe("Name");
   });
 });
 

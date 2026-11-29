@@ -235,7 +235,6 @@ function OperationsShell({ view, onNavigate }) {
             <span className="desktop-sidebar__status-check" aria-hidden>✓</span>
             Operations service online
           </div>
-          <div className="desktop-sidebar__version">Independent operations workspace</div>
           <div className="desktop-sidebar__user-wrap" ref={sidebarUserMenuRef}>
             <button
               type="button"

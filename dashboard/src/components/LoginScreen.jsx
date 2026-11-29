@@ -40,7 +40,6 @@ export function LoginScreen() {
         <div className="auth-card">
           <div className="auth-brand">
             <h1>Reset password</h1>
-            <p>Handler self-service — no WhatsApp needed</p>
           </div>
           <ForgotPasswordPanel onBack={() => setForgot(false)} />
         </div>
@@ -114,9 +113,6 @@ export function LoginScreen() {
             Forgot password?
           </button>
         </form>
-        <p className="auth-footnote">
-          Operator access only. Contact your admin if you need credentials.
-        </p>
       </div>
     </div>
   )

@@ -148,7 +148,6 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
       <div className="dr-tab-header">
         <div>
           <h2 className="dr-section-title">Key Links</h2>
-          <p className="dr-section-desc">Important URLs, Drive folders, tools, and reference links.</p>
         </div>
         <button type="button" className="cand-btn cand-btn--primary" onClick={openAdd}>+ Add link</button>
       </div>
@@ -159,21 +158,18 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
             <span className="dr-tab-stat-title">Total links</span>
           </div>
           <div className="dr-tab-stat-value">{resources.length}</div>
-          <div className="dr-tab-stat-sub">Important URLs, Drive folders, and tools</div>
         </div>
         <div className="dr-tab-stat">
           <div className="dr-tab-stat-header">
             <span className="dr-tab-stat-title">Drive links</span>
           </div>
           <div className="dr-tab-stat-value dr-tab-stat-value--green">{resources.filter(r => (r.url || '').includes('drive.google')).length}</div>
-          <div className="dr-tab-stat-sub">Google Drive resources</div>
         </div>
         <div className="dr-tab-stat">
           <div className="dr-tab-stat-header">
             <span className="dr-tab-stat-title">GitHub links</span>
           </div>
           <div className="dr-tab-stat-value dr-tab-stat-value--purple">{resources.filter(r => (r.url || '').includes('github')).length}</div>
-          <div className="dr-tab-stat-sub">Repositories and code links</div>
         </div>
       </div>
 

@@ -94,7 +94,6 @@ export function ChangePasswordModal({ open, onClose, onSuccess }) {
       >
         <header className="cand-modal-header">
           <h3 className="cand-modal-title" id="change-pw-title">Change password</h3>
-          <p className="cand-modal-sub">Update your dashboard login password.</p>
         </header>
         {done ? (
           <div className="cand-modal-body">

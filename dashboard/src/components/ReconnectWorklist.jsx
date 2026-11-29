@@ -117,7 +117,7 @@ function AutomationBanner({ automation }) {
   );
 }
 
-function Group({ title, hint, rows, busy, onAction, tone, notices }) {
+function Group({ title, rows, busy, onAction, tone, notices }) {
   if (!rows.length) return null;
   return (
     <section className={`sot-reconnect-group is-${tone}`}>
@@ -125,7 +125,6 @@ function Group({ title, hint, rows, busy, onAction, tone, notices }) {
         <h3>
           {title} <span className="sot-reconnect-count">{rows.length}</span>
         </h3>
-        <p>{hint}</p>
       </header>
       <div className="sot-table-wrap">
         <table className="sot-mailbox-table sot-reconnect-table">
@@ -197,10 +196,6 @@ export function ReconnectWorklist({ rows, busy, onAction, withinDays = 2, automa
     return (
       <div className="sot-empty sot-reconnect-empty">
         <p>No Gmail account needs reconnecting.</p>
-        <p className="sot-reconnect-empty__hint">
-          Grants last {"≈"}7 days while the OAuth app is in Testing mode, so
-          accounts will appear here as they approach expiry.
-        </p>
       </div>
     );
   }
@@ -210,7 +205,6 @@ export function ReconnectWorklist({ rows, busy, onAction, withinDays = 2, automa
       <AutomationBanner automation={automation} />
       <Group
         title="Reconnect required"
-        hint="Monitoring has stopped on these accounts. Google will not issue a new token until someone reconnects them."
         rows={worklist.expired}
         busy={busy}
         onAction={onAction}
@@ -219,7 +213,6 @@ export function ReconnectWorklist({ rows, busy, onAction, withinDays = 2, automa
       />
       <Group
         title="Expiring soon"
-        hint="Still monitoring, but their grant is nearly up. Reconnecting now avoids a gap."
         rows={worklist.expiring}
         busy={busy}
         onAction={onAction}

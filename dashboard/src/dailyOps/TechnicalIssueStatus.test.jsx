@@ -115,7 +115,7 @@ describe('Edit interview slot', () => {
     const notes = within(editDialog()).getByRole('textbox', { name: 'Notes' })
     expect(notes).not.toBeDisabled()
     expect(notes.getAttribute('placeholder')).toMatch(/UltraViewer/)
-    expect(within(editDialog()).getByText(/Describe the issue/)).toBeInTheDocument()
+    expect(within(editDialog()).queryByText(/Describe the issue/)).toBeNull()
     expect(saveButton()).toBeDisabled()
 
     setNote('UltraViewer not working, mic issue')

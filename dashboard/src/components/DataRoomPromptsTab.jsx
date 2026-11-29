@@ -105,7 +105,6 @@ export function DataRoomPromptsTab({ prompts = [], onReload }) {
       <div className="dr-tab-header">
         <div>
           <h2 className="dr-section-title">Prompts</h2>
-          <p className="dr-section-desc">AI prompts, interview scripts, and reusable text blocks.</p>
         </div>
         <button type="button" className="cand-btn cand-btn--primary" onClick={openAdd}>+ Add prompt</button>
       </div>
@@ -116,21 +115,18 @@ export function DataRoomPromptsTab({ prompts = [], onReload }) {
             <span className="dr-tab-stat-title">Total prompts</span>
           </div>
           <div className="dr-tab-stat-value">{prompts.length}</div>
-          <div className="dr-tab-stat-sub">AI prompts, scripts, and templates</div>
         </div>
         <div className="dr-tab-stat">
           <div className="dr-tab-stat-header">
             <span className="dr-tab-stat-title">Total characters</span>
           </div>
           <div className="dr-tab-stat-value dr-tab-stat-value--green">{prompts.reduce((s, p) => s + (p.body || '').length, 0).toLocaleString()}</div>
-          <div className="dr-tab-stat-sub">Combined prompt body length</div>
         </div>
         <div className="dr-tab-stat">
           <div className="dr-tab-stat-header">
             <span className="dr-tab-stat-title">Avg length</span>
           </div>
           <div className="dr-tab-stat-value">{prompts.length ? Math.round(prompts.reduce((s, p) => s + (p.body || '').length, 0) / prompts.length).toLocaleString() : 0}</div>
-          <div className="dr-tab-stat-sub">Average chars per prompt</div>
         </div>
       </div>
 

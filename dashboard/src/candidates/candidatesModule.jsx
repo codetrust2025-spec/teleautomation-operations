@@ -4864,12 +4864,6 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
           )}
         </div>
         <footer className="cand-earn-footer">
-          <p className="cand-earn-foot-help">
-            Owed amounts are auto-computed from candidate payments ({h}% with a
-            shortfall penalty when the client paid below the prescribed tariff)
-            plus any fixed monthly salary. Use the ledger below to log actual
-            payouts.
-          </p>
           <div className="cand-earn-foot-actions">
             <button
               type="button"
@@ -5431,9 +5425,7 @@ function _Component32({
           <h3 className="cand-modal-title" id="admin-pw-title">
             {t || "Admin password required"}
           </h3>
-          <p className="cand-modal-sub">
-            {r || "Enter the main dashboard admin password to continue."}
-          </p>
+          {r && <p className="cand-modal-sub">{r}</p>}
         </header>
         <form className="cand-modal-body" onSubmit={h}>
           <label className="cand-field">
@@ -7087,16 +7079,7 @@ function CandidatesPanelImpl() {
             <thead>
               <tr>
                 <th className="cand-th--name">
-                  Name{" "}
-                  <span
-                    className="cand-th-hint cand-tip cand-tip--below"
-                    role="img"
-                    tabIndex={0}
-                    aria-label="What the green tick means"
-                    data-tip="A green ✓ after a name means all required details are entered: name, technology, date, phone, reference, resume, and a payment proof once money is recorded."
-                  >
-                    ⓘ
-                  </span>
+                  Name
                 </th>
                 <th className="cand-th--service">Service type</th>
                 <th className="cand-th--tech">Technology</th>
