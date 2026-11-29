@@ -3563,4 +3563,22 @@ tr.row-edit :is(button,a){cursor:pointer}
      inside its column instead of running under the screenshot. */
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendee"] { grid-area: attd; display: none; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Technology"] { grid-area: tech; overflow-wrap: anywhere; min-width: 0; }
+  /* 8. Card alignment (owner screenshot, 30 Nov):
+     - the time follows the date's divider instead of sitting at the far end
+       of the line, so the date line reads as one; the source chip keeps the
+       end of the line;
+     - a card with no booking screenshot gives its column to the technology
+       and round, instead of a stray dash at the edge of an empty column. */
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] {
+    grid-area: time; justify-content: flex-start; padding-left: 12px;
+  }
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-slot-shot-empty) {
+    grid-template-areas:
+      "date time time"
+      "cand cand cand"
+      "comp tech tech"
+      "comp round round"
+      "attn feed feed";
+  }
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"]:has(.ops-slot-shot-empty) { display: none; }
 }
