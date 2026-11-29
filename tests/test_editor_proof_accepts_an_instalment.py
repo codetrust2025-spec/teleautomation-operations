@@ -87,3 +87,90 @@ def test_an_instalment_short_of_the_fee_verifies_and_counts_as_received(client):
     summary = body["payment_summary"]
     assert summary["verified_proof_total"] == 8000
     assert summary["outstanding_amount"] == 12000
+
+
+# --- proofs stored before the fix -------------------------------------------
+
+
+def _upload_as_before_the_fix(client, monkeypatch, image=b"instalment-receipt"):
+    """The route as it was: each screenshot checked against the whole fee."""
+    from features import payment_verification_engine as eng
+
+    real = eng.verify_payment_screenshot
+    monkeypatch.setattr(
+        eng, "verify_payment_screenshot",
+        lambda *a, **kw: real(*a, **{**kw, "expected_amount": 20000}),
+    )
+    body = client.post(
+        f"/candidates/{CANDIDATE['id']}/proofs",
+        data={"attachment_type": "payment_proof"},
+        files={"file": ("phonepe.jpg", image, "image/jpeg")},
+    ).json()
+    monkeypatch.setattr(eng, "verify_payment_screenshot", real)
+    assert body["status"] == "ok", body
+    [proof] = cs.list_proofs(CANDIDATE["id"])
+    assert proof["verification_state"] == "PENDING_MANUAL_REVIEW"
+    assert proof["reason_codes"] == ["AMOUNT_INSUFFICIENT"]
+    return proof
+
+
+def _edit_stored_proof(**changes):
+    cs._patch_row_fields(CANDIDATE["id"], lambda row: {
+        "payment_proofs": [{**p, **changes} for p in row.get("payment_proofs") or []],
+    })
+
+
+def _posted_credits():
+    from features import payment_verification_engine as eng
+
+    return [e for e in eng.ledger_entries() if e.get("status") == "posted"]
+
+
+def test_a_part_payment_held_before_the_fix_is_verified_once(client, monkeypatch):
+    held = _upload_as_before_the_fix(client, monkeypatch)
+    assert _posted_credits() == []
+
+    released = cs.verify_proofs_held_only_for_amount()
+    assert released == [{
+        "candidate_id": CANDIDATE["id"], "proof_id": held["id"], "amount": 8000,
+        "verification_state": "VERIFIED_COMPANY_PAYMENT",
+    }]
+    [proof] = cs.list_proofs(CANDIDATE["id"])
+    assert proof["verification_state"] == "VERIFIED_COMPANY_PAYMENT"
+    assert proof["reason_codes"] == [] and proof["deterministic_reasons"] == []
+    assert proof["part_payment_releases"][0]["previous_reason_codes"] == ["AMOUNT_INSUFFICIENT"]
+    [credit] = _posted_credits()
+    assert credit["gross_amount_minor"] == 800000
+    assert proof["ledger_entry_id"] == credit["ledger_entry_id"]
+
+    # What the editor shows, read through the route it calls: ₹8,000
+    # received, ₹12,000 outstanding.
+    summary = client.patch(
+        f"/candidates/{CANDIDATE['id']}/proofs/{held['id']}", json={"note": ""},
+    ).json()["payment_summary"]
+    assert (summary["verified_proof_total"], summary["outstanding_amount"]) == (8000, 12000)
+    assert cs.get_candidate(CANDIDATE["id"])["payment"] == 8000
+
+    # A second run (every restart) changes nothing and credits nothing again.
+    assert cs.verify_proofs_held_only_for_amount() == []
+    assert len(_posted_credits()) == 1
+
+
+def test_a_proof_with_any_other_objection_stays_held(client, monkeypatch):
+    held = _upload_as_before_the_fix(client, monkeypatch)
+    _edit_stored_proof(reason_codes=["AMOUNT_INSUFFICIENT", "LOW_EXTRACTION_CONFIDENCE"])
+
+    assert cs.verify_proofs_held_only_for_amount() == []
+    [proof] = cs.list_proofs(CANDIDATE["id"])
+    assert proof["id"] == held["id"]
+    assert proof["verification_state"] == "PENDING_MANUAL_REVIEW"
+    assert _posted_credits() == []
+
+
+def test_a_held_part_payment_to_an_unknown_receiver_stays_held(client, monkeypatch):
+    held = _upload_as_before_the_fix(client, monkeypatch)
+    _edit_stored_proof(receiver_type="unknown")
+
+    assert cs.verify_proofs_held_only_for_amount() == []
+    assert cs.list_proofs(CANDIDATE["id"])[0]["verification_state"] == "PENDING_MANUAL_REVIEW"
+    assert held["id"]
