@@ -2,10 +2,13 @@
 // with their total alerts, company count and latest status; every company and
 // its emails sit inside it. Names are invented.
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ConfirmProvider } from "../context/ConfirmContext.jsx";
 import { MailCategoryPage, groupsByCandidate } from "./MailCategoryPage.jsx";
+
+// These cases cover the By Candidate view; All Mails is the default since 29 Nov.
+beforeEach(() => window.localStorage.setItem("mailAlerts.selection.view", "candidates"));
 
 const g = (over) => ({
   candidate_id: "c-asha", candidate_name: "Asha Fakename", candidate_email: "asha@example.com",

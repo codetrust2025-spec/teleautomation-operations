@@ -7,6 +7,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { ConfirmProvider } from "../context/ConfirmContext.jsx";
 import { MailCategoryPage, isNeedsReading, needsReadingLabel, selectionVisibleStatus } from "./MailCategoryPage.jsx";
 
+// These cases cover the By Candidate view; All Mails is the default since 29 Nov.
+beforeEach(() => window.localStorage.setItem("mailAlerts.selection.view", "candidates"));
+
 const group = (over) => ({
   candidate_id: "c1", company_key: "", company_name: null, candidate_name: "Sakthi", candidate_email: null,
   total: 5, unread: 0, read: 5, category_total: 5, category_unread: 0, category_read: 5,
