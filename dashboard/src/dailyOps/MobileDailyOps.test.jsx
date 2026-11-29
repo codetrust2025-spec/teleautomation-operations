@@ -253,22 +253,22 @@ describe('what it all looks like laid out', () => {
     captureLayout('daily-ops-unresolved-phone')
   })
 
-  it('captures the cards as the 29 Nov screenshot shows them', async () => {
+  it('captures the three shapes a phone card takes', async () => {
     // Two screenshots and a company long enough to wrap, a short company, and
     // an AI-booked card with no screenshot: the three shapes a card takes.
     const shot = { url: '/media/slot-shots/example.png', original_name: 'invite.png' }
     mockFetch([
-      row({ id: 'p1', name: 'Pujitha Fakename', date: TODAY, time: '16:00', time_end: '16:30', technology: 'React JS',
-            interview_round: 'L1', interview_company: 'Bluerose technologies', interview_booking_source: 'candidate_booked',
+      row({ id: 'p1', name: 'Meera Fakename', date: TODAY, time: '16:00', time_end: '16:30', technology: 'React JS',
+            interview_round: 'L1', interview_company: 'Example technologies', interview_booking_source: 'candidate_booked',
             slot_screenshot_proof: shot }),
-      row({ id: 'p2', name: 'Pujitha Fakename', date: TODAY, time: '17:00', time_end: '18:00', technology: 'React JS',
-            interview_round: 'L1', interview_company: '3SC', interview_booking_source: 'candidate_booked',
+      row({ id: 'p2', name: 'Meera Fakename', date: TODAY, time: '17:00', time_end: '18:00', technology: 'React JS',
+            interview_round: 'L1', interview_company: 'XYZ', interview_booking_source: 'candidate_booked',
             slot_screenshot_proof: shot }),
-      row({ id: 's1', name: 'Sakthivel Thangaraj', date: TODAY, time: '20:00', time_end: '20:30', technology: 'Java',
+      row({ id: 's1', name: 'Arjun Longsurname', date: TODAY, time: '20:00', time_end: '20:30', technology: 'Java',
             interview_round: 'L2', interview_company: 'Example Systems' }),
     ])
     await renderPanel()
-    await waitFor(() => expect(screen.getByText('Sakthivel Thangaraj')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Arjun Longsurname')).toBeInTheDocument())
     expect(document.querySelectorAll('.ops-interview-row')).toHaveLength(3)
     captureLayout('daily-ops-cards-phone')
   })

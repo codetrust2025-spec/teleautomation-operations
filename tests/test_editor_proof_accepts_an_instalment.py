@@ -26,8 +26,8 @@ PAYEE_UPI = "examplepayee@ybl"
 
 RECEIPT = {
     "amount": 8000, "receiver_name": PAYEE, "receiver_upi_id": PAYEE_UPI,
-    "receiver_phone": "", "receiver_account": "", "utr_number": "045841965490",
-    "transaction_id": "T2611181636114440516119", "reference_number": "",
+    "receiver_phone": "", "receiver_account": "", "utr_number": "612300008888",
+    "transaction_id": "T26100112000077778888", "reference_number": "",
     "payment_date": "2026-11-18", "payment_time": "4:36 PM", "status": "success",
     "confidence_score": 98, "is_payment_screenshot": True, "primary_model": "test-model",
 }
