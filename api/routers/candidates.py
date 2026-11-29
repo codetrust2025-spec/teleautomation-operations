@@ -754,14 +754,17 @@ async def _upload_proof(request: Request, cid: str, file: UploadFile, note: str,
         raw = await file.read()
         try:
             from features.payment_verification_engine import verify_payment_screenshot
-            expected = candidate_store.effective_expected_payment(existing)
-            paid = int(existing.get("payment") or 0)
             ai_extraction = await asyncio.to_thread(
                 verify_payment_screenshot,
                 raw,
                 file.content_type or "image/jpeg",
                 source_module="candidate_payment_proof",
-                expected_amount=max(0, expected - paid),
+                # Deliberately 0, as on the public booking form: one instalment
+                # is a complete, genuine payment. Checking each screenshot
+                # against the whole outstanding fee held every part payment
+                # for review and left Received at ₹0 (29 Nov: ₹8,000 of
+                # ₹20,000). Outstanding is computed from the verified total.
+                expected_amount=0,
                 entity_id=cid,
                 entity_name=existing.get("name") or "",
                 candidate_id=cid,
