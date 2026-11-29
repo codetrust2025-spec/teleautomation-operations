@@ -870,3 +870,14 @@
   .mcp--selection .mcp-mail__row .mcp-state { justify-self: start; }
   .mcp--selection .mcp-mail__when { justify-self: end; }
 }
+
+/* By Candidate / All Mails (Selection Related, 29 Nov 2026): two equal halves
+   of one control, the active one filled in the page's blue. */
+.mcp--selection .mcp-view { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-top: 2px;
+  border: 1px solid var(--mcp-border, rgba(148, 163, 184, .2)); border-radius: 12px; background: rgba(15, 23, 42, .55); }
+.mcp--selection .mcp-view__option { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 12px;
+  border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--mcp-text-2, #94a3b8);
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.mcp--selection .mcp-view__option:hover { color: var(--mcp-text, #e8ecf2); }
+.mcp--selection .mcp-view__option:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
+.mcp--selection .mcp-view__option--active { border-color: #3b82f6; background: rgba(59, 130, 246, .18); color: #dbeafe; }

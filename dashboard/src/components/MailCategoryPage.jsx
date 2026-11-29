@@ -48,6 +48,23 @@ function storedInterviewPageSize() {
 function storeInterviewPageSize(value) {
   try { window.localStorage.setItem(INTERVIEW_PAGE_SIZE_KEY, String(value)); } catch { /* private mode: the choice lasts this visit */ }
 }
+// Selection Related can also list every alert mail on its own, newest first,
+// whatever candidate or company it belongs to (owner, 29 Nov 2026). The choice
+// is kept on this device; By Candidate stays the default.
+export const SELECTION_VIEWS = [
+  { id: "candidates", label: "By Candidate" },
+  { id: "mails", label: "All Mails" },
+];
+const SELECTION_VIEW_KEY = "mailAlerts.selection.view";
+function storedSelectionView() {
+  try {
+    const value = window.localStorage.getItem(SELECTION_VIEW_KEY);
+    return SELECTION_VIEWS.some((view) => view.id === value) ? value : SELECTION_VIEWS[0].id;
+  } catch { return SELECTION_VIEWS[0].id; }
+}
+function storeSelectionView(value) {
+  try { window.localStorage.setItem(SELECTION_VIEW_KEY, value); } catch { /* private mode: the choice lasts this visit */ }
+}
 // The mockup's counters, in its order. Each is a tab with its own filter.
 export const CATEGORY_TILES = [
   { id: "unread", label: "Unread", icon: "mail", params: { is_read: "false" } },
@@ -455,8 +472,10 @@ export function MailCategoryPage({ category }) {
   const [companyKey, setCompanyKey] = useState("");
   const [status, setStatus] = useState("");
   const [offset, setOffset] = useState(0);
-  // Interview Related lists every email on its own; Selection keeps its groups.
-  const perEmail = category === "interview";
+  // Interview Related lists every email on its own; Selection keeps its groups
+  // unless the reader picks All Mails.
+  const [selectionView, setSelectionView] = useState(storedSelectionView);
+  const perEmail = category === "interview" || (category === "selection" && selectionView === "mails");
   const [interviewPageSize, setInterviewPageSize] = useState(storedInterviewPageSize);
   const limit = perEmail ? interviewPageSize : PAGE_SIZE;
   const [data, setData] = useState({ groups: [], emails: [], total: 0, companies: [] });
@@ -670,6 +689,14 @@ export function MailCategoryPage({ category }) {
       <DownloadMenu count={emailCount} downloading={downloading} onDownload={download} />
       <SoundControls category={category} />
     </div>
+
+    {category === "selection" && <div className="mcp-view" role="tablist" aria-label="Show alerts">
+      {SELECTION_VIEWS.map((view) => <button key={view.id} type="button" role="tab" aria-selected={selectionView === view.id}
+        className={`mcp-view__option${selectionView === view.id ? " mcp-view__option--active" : ""}`}
+        onClick={() => { if (view.id === selectionView) return; setData((value) => ({ ...value, groups: [], emails: [], total: 0 })); setOffset(0); setSelectionView(view.id); storeSelectionView(view.id); }}>
+        <Glyph name={view.id === "mails" ? "mail" : "layers"} size={17} />{view.label}
+      </button>)}
+    </div>}
 
     <div className="mcp-results">
       <h2><Glyph name="mail" size={24} />{CATEGORY_NAME[category]} Alerts</h2>
