@@ -386,7 +386,7 @@ describe('on an iPhone (390-430px)', () => {
     const grid = grids.at(-1)
     // Details in two columns and the screenshot in a fixed third.
     expect(grid.body).toMatch(/grid-template-columns\s*:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1\.2fr\)\s+80px/)
-    expect(grid.body.replace(/\s+/g, ' ')).toContain('grid-template-areas: "date time time" "cand cand cand" "comp tech shot" "attd round shot" "attn feed feed"')
+    expect(grid.body.replace(/\s+/g, ' ')).toContain('grid-template-areas: "date time time" "cand cand cand" "comp tech shot" "comp round shot" "attn feed feed"')
   })
 
   it('puts every cell in its mockup place', () => {
