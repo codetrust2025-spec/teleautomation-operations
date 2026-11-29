@@ -151,6 +151,12 @@ _TRANSITION_ASSERTIONS: dict[str, tuple[str, ...]] = {
         r"\b(?:please|you (?:must|need to)) (?:upload|submit|provide|share).{0,100}\bdocuments?\b.{0,80}\b(?:for )?verification\b",
         r"\bdocuments? (?:are )?required for (?:candidate |employment |pre-employment )?verification\b",
         r"\byour documents? (?:are being|have been submitted for) verification\b",
+        # Pre-joining document collection (Capgemini, 27 Nov 2026): "Please fill
+        # the attached documents and send them along with other documents
+        # mentioned in the list below." / "Details of Documents and Information
+        # Needed". An employer asking this candidate for their documents.
+        r"\b(?:please|kindly)\b[^.!?\n]{0,60}\b(?:fill|send|share|submit|provide|upload)\b[^.!?\n]{0,100}\bdocuments?\b[^.!?\n]{0,60}\b(?:mentioned|listed|given|specified)\b[^.!?\n]{0,30}\b(?:below|above|list)\b",
+        r"\bdetails of (?:the )?documents? (?:and information )?(?:needed|required)\b",
     ),
     "HR_CONFIRMATION": (
         r"\b(?:selected|shortlisted).{0,100}\b(?:final )?hr (?:process|discussion|round)\b",
@@ -514,6 +520,39 @@ _JOB_AD_PATTERNS = (
 _PAYSLIP_PATTERNS = (
     r"\bpayslip\b", r"\bsalary slip\b", r"pay slip for the month",
 )
+#: A checklist of documents to send is a request, not one of those documents
+#: (27 Nov 2026: a Capgemini "Documents Required ... Salary slips ... Degree
+#: Certificate ... Experience Letter" form read as a historical payslip, and
+#: the mail was discarded). Either a checklist heading, or several different
+#: kinds of document named in one text.
+_CHECKLIST_PATTERNS = (
+    r"\bdocuments? (?:required|needed)\b",
+    r"\bdetails of (?:the )?documents?\b",
+    r"\bdocuments? (?:mentioned|listed) (?:in the list )?(?:below|above)\b",
+    r"\bif you have not attached\b",
+    r"\bchecklist\b",
+)
+_CHECKLIST_KINDS = (
+    r"\b(?:payslips?|salary slips?|pay slips?)\b", r"\bexperience letters?\b", r"\brelieving letters?\b",
+    r"\bdegree certificates?\b|\bmark ?sheets?\b", r"\bpassport\b|\bphotograph\b",
+    r"\bbank statements?\b", r"\boffer letters?\b|\bhike letter\b|\brevision letter\b",
+    r"\bbackground verification\b|\bbgv\b", r"\baadhaa?r\b|\bpan card\b",
+)
+#: Documents a checklist names; when the text is a checklist, none of them is
+#: the file itself.
+_NAMED_IN_A_CHECKLIST = frozenset({
+    "PAYSLIP", "EXPERIENCE_LETTER", "RELIEVING_LETTER", "BANK_STATEMENT", "RESUME",
+    "ID_DOCUMENT", "EDUCATION_DOCUMENT", "OFFER_LETTER", "APPOINTMENT_LETTER",
+    "JOINING_LETTER", "EMPLOYMENT_VERIFICATION",
+})
+
+
+def is_document_checklist(text: str) -> bool:
+    """A list of documents someone is asked to send, not one of those documents."""
+    lowered = str(text or "").casefold()
+    if any(re.search(pattern, lowered) for pattern in _CHECKLIST_PATTERNS):
+        return True
+    return sum(1 for pattern in _CHECKLIST_KINDS if re.search(pattern, lowered)) >= 3
 # Bulk job-portal marketing that mentions "recruiter(s)" or similar in
 # passing but carries no candidate-specific outcome. Combined with a portal
 # sender so a genuine recruiter's own email is never caught by this alone.
@@ -568,6 +607,7 @@ def redact_sensitive_text(value: str, *, limit: int = 500) -> str:
 def classify_document(filename: str, text: str = "", declared_type: str = "") -> str:
     blob = f"{filename} {text[:12000]}".casefold()
     declared = str(declared_type or "").upper()
+    checklist = is_document_checklist(blob)
     if declared == "BACKGROUND_VERIFICATION_FORM":
         declared = "BACKGROUND_VERIFICATION_DOCUMENT"
     if declared == "OTHER_RECRUITMENT_DOCUMENT":
@@ -589,8 +629,12 @@ def classify_document(filename: str, text: str = "", declared_type: str = "") ->
         ("INTERVIEW_INVITATION_DOCUMENT", (r"interview invitation", r"interview schedule")),
     )
     for label, patterns in rules:
+        if checklist and label in _NAMED_IN_A_CHECKLIST:
+            continue
         if any(re.search(pattern, blob) for pattern in patterns):
             return label
+    if checklist and declared in _NAMED_IN_A_CHECKLIST:
+        return "OTHER"
     return declared if declared in DOCUMENT_TYPES else "OTHER"
 
 
@@ -863,7 +907,7 @@ def classify_context(
     # A checklist that asks for prior payslips is not itself a payslip. Only
     # an extracted/declared attachment may establish historical document type.
     attachment_text = " ".join(str(item.get("text") or "") for item in attachment_rows)
-    payslip = document_type == "PAYSLIP" or bool(attachment_rows) and any(
+    payslip = document_type == "PAYSLIP" or bool(attachment_rows) and not is_document_checklist(attachment_text) and any(
         re.search(pattern, attachment_text, re.I) for pattern in _PAYSLIP_PATTERNS
     )
     historical = payslip or document_type in {"EXPERIENCE_LETTER", "RELIEVING_LETTER", "EMPLOYMENT_VERIFICATION"}
