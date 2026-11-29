@@ -177,6 +177,29 @@ _CLASSIFICATION_FOR = {
     "INTERVIEW_RESCHEDULED": "interview_rescheduled",
     "INTERVIEW_CANCELLED": "interview_cancelled",
 }
+#: Selection steps a mail can be when the details reader wrongly called it an
+#: interview and Prompt 12 rightly said it is not one (27 Nov 2026: Capgemini
+#: asked for pre-joining documents; the reader said "shortlisted", Prompt 12
+#: said OTHER, and the mail was discarded). The rule-based reading of the same
+#: mail names the step; the mail is filed under it as an alert that changes no
+#: stage, instead of being dropped. Order is precedence.
+_SELECTION_STEPS = (
+    ("BACKGROUND_VERIFICATION", "background_verification", "Background Verification"),
+    ("DOCUMENT_VERIFICATION", "document_verification", "Document Verification"),
+    ("POST_SELECTION_ONBOARDING", "onboarding_started", "Onboarding Started"),
+    ("HR_CONFIRMATION", "hr_confirmation", "HR Confirmation"),
+)
+
+
+def _asserted_selection_step(result: dict[str, Any]) -> tuple[str, str, str] | None:
+    context = result.get("deterministic_context") or {}
+    semantic = context.get("semantic_context") if isinstance(context, dict) else None
+    if not isinstance(semantic, dict):
+        semantic = result.get("semantic_context") if isinstance(result.get("semantic_context"), dict) else {}
+    asserted = {str(item).upper() for item in (semantic.get("asserted_transitions") or [])}
+    return next((step for step in _SELECTION_STEPS if step[0] in asserted), None)
+
+
 #: Shared with recruitment_mail_agent: a reading kept as an alert that may not
 #: book, release or move anything.
 NOT_BOOKABLE = "EVIDENCE_NOT_ENTAILED"
@@ -277,7 +300,12 @@ def apply_verdict(result: dict[str, Any], verdict_record: dict[str, Any], *,
     reply's inherited subject -- is never bookable, and never keeps the
     reschedule exception; that evidence is kept, labelled historical.
 
-    Returns "dropped", "unchanged", "agreed", "unconfirmed" or "reschedule_kept".
+    An OTHER whose interview reading the rule-based reader contradicts with a
+    selection step (documents, BGV, onboarding, HR) is filed as that step,
+    alert only, instead of dropped.
+
+    Returns "dropped", "unchanged", "agreed", "unconfirmed", "reschedule_kept"
+    or "refiled_selection".
     """
     record = dict(verdict_record)
     verdict = record.get("verdict")
@@ -300,6 +328,20 @@ def apply_verdict(result: dict[str, Any], verdict_record: dict[str, Any], *,
             result["classification"] = _CLASSIFICATION_FOR[status]
             return "reschedule_kept"
         if status in INTERVIEW_STATUSES or classification in INTERVIEW_CLASSIFICATIONS:
+            step = _asserted_selection_step(result)
+            if step is not None:
+                code, filed, label = step
+                record["refiled_as_selection_step"] = code
+                result["prompt12"] = record
+                result.update(
+                    status=code, primary_status=code, classification=filed, candidate_status=label,
+                    interview_event="NONE", lifecycle_event="NONE", business_domain="SELECTION_TRACKING",
+                    is_selection_or_offer_related=True, should_create_review_record=True,
+                    backend_transition_validated=False, ignore_reason=None,
+                    reason=(f"Not an interview (Prompt 12: OTHER). The mail is a {label} step, "
+                            "so it is shown as an alert; it changes no stage on its own."),
+                )
+                return "refiled_selection"
             result.update(
                 is_selection_or_offer_related=False, should_create_review_record=False,
                 interview_event="NONE", ignore_reason="PROMPT12_OTHER",

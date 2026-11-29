@@ -177,3 +177,52 @@ def test_a_proven_reschedule_keeps_moving_the_booking_when_prompt12_says_other()
 def test_anything_short_of_a_proven_move_is_still_dropped(change):
     result = {**_reschedule("INTERVIEW_CONFIRMED", original_date="2026-08-28"), **change}
     assert p12.apply_verdict(result, _verdict("OTHER")) == "dropped"
+
+
+# Capgemini, 27 Nov 2026: a pre-joining document request the details reader
+# called "shortlisted". Prompt 12 rightly said OTHER, and the mail was dropped:
+# no alert at all. The rule-based reading names the step, so it is filed there.
+CAPGEMINI_BODY = (
+    "Greetings from Capgemini !! Dear candidate, Please fill the attached documents and send them along "
+    "with other documents mentioned in the list below. If you are holding any other offer, please share the "
+    "screenshot of the salary breakup as well (MANDATORY). S. No. Details of Documents and Information Needed "
+    "1 3 months latest Salary slips or Salary Certificates 4 Highest Degree Certificate (Full Time) "
+    "7 Experience Letter/ service letter of all Previous companies 8 Background Verification Form"
+)
+CHECKLIST_ATTACHMENT = {
+    "filename": "CandidateDocumentation_V2020.2.1.docx", "document_type": "PAYSLIP",
+    "text": "S. No. Documents Required Provided Yes/No Please state the reason if you have not attached any "
+            "document 1 Latest 3 months salary slips 2 Experience letter 3 Degree certificate",
+}
+
+
+def test_a_document_request_the_reader_called_an_interview_is_filed_not_dropped():
+    from services.recruitment_semantics import classify_context
+    context = classify_context("Your documents are all we need - Capgemini", CAPGEMINI_BODY,
+                               sender_email="b-lohitha.a.krishna@capgemini.com", attachments=[CHECKLIST_ATTACHMENT])
+    assert "DOCUMENT_VERIFICATION" in context["asserted_transitions"]
+    result = {"status": "INTERVIEW_SHORTLISTED", "primary_status": "INTERVIEW_SHORTLISTED",
+              "classification": "interview_shortlisted", "is_selection_or_offer_related": True,
+              "should_create_review_record": True, "deterministic_context": {"semantic_context": context}}
+    assert p12.apply_verdict(result, _verdict("OTHER")) == "refiled_selection"
+    assert result["classification"] == "document_verification"
+    assert result["should_create_review_record"] is True and result["is_selection_or_offer_related"] is True
+    assert result["interview_event"] == "NONE" and result["ignore_reason"] is None
+    # An alert only: no stage moves on this reading.
+    assert result["backend_transition_validated"] is False
+
+
+def test_an_interview_reading_with_no_selection_step_is_still_dropped():
+    result = {"status": "INTERVIEW_SHORTLISTED", "primary_status": "INTERVIEW_SHORTLISTED",
+              "is_selection_or_offer_related": True, "should_create_review_record": True,
+              "deterministic_context": {"semantic_context": {"asserted_transitions": ["INTERVIEW_SHORTLISTED"]}}}
+    assert p12.apply_verdict(result, _verdict("OTHER")) == "dropped"
+
+
+def test_a_checklist_that_names_payslips_is_not_a_payslip():
+    from services.recruitment_semantics import classify_context, classify_document
+    assert classify_document(CHECKLIST_ATTACHMENT["filename"], CHECKLIST_ATTACHMENT["text"], "PAYSLIP") != "PAYSLIP"
+    assert classify_document("payslip_oct.pdf", "Pay slip for the month of October 2026 Net pay") == "PAYSLIP"
+    context = classify_context("Documents", CAPGEMINI_BODY, attachments=[CHECKLIST_ATTACHMENT])
+    assert context["email_intent"] != "EMPLOYMENT_DOCUMENT"
+    assert context["is_historical_information"] is False
