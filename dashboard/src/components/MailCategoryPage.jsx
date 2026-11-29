@@ -50,10 +50,10 @@ function storeInterviewPageSize(value) {
 }
 // Selection Related can also list every alert mail on its own, newest first,
 // whatever candidate or company it belongs to (owner, 29 Nov 2026). The choice
-// is kept on this device; By Candidate stays the default.
+// is kept on this device; All Mails is the default (owner, same day).
 export const SELECTION_VIEWS = [
-  { id: "candidates", label: "By Candidate" },
   { id: "mails", label: "All Mails" },
+  { id: "candidates", label: "By Candidate" },
 ];
 const SELECTION_VIEW_KEY = "mailAlerts.selection.view";
 function storedSelectionView() {
@@ -653,7 +653,12 @@ export function MailCategoryPage({ category }) {
   // also says what it searches. Wider screens keep the full wording.
   const phoneWidth = useMediaQuery("(max-width: 640px)");
   const phone = phoneWidth && category === "selection";
-  return <section className={`mcp mcp--${category}`}>
+  // On a phone the company and status filters, Download and the sound
+  // controls fold behind one Filters button beside the search, so the mails
+  // start in the first half of the screen (owner, 29 Nov 2026).
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const activeFilters = (companyKey ? 1 : 0) + (status ? 1 : 0);
+  return <section className={`mcp mcp--${category}${phone && !toolsOpen ? " mcp--tools-closed" : ""}`}>
     <div className="mcp-tiles" role="tablist" aria-label={`${page.title} tabs`}>
       {CATEGORY_TILES.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tile === t.id}
         title={t.id === "retry" ? `${CATEGORY_NAME[category]} alerts waiting for AI retry` : `${t.label} ${CATEGORY_NAME[category]} alerts`}
@@ -669,6 +674,11 @@ export function MailCategoryPage({ category }) {
         <Glyph name="search" size={20} />
         <input aria-label="Search notifications" placeholder={phone ? "Search mail alerts..." : "Search"} value={search} onChange={reset(setSearch)} />
       </label>
+      {phone && <button type="button" className={`mcp-more${toolsOpen ? " mcp-more--open" : ""}${activeFilters ? " mcp-more--active" : ""}`}
+        aria-expanded={toolsOpen} aria-label={`Filters, download and sound${activeFilters ? `, ${activeFilters} filter${activeFilters === 1 ? "" : "s"} on` : ""}`}
+        onClick={() => setToolsOpen((value) => !value)}>
+        <Glyph name="tag" size={18} />Filters{activeFilters ? <b className="mcp-more__count">{activeFilters}</b> : null}<Glyph name="chevron" size={16} />
+      </button>}
       <label className="mcp-select"><Glyph name="building" size={20} />
         <select aria-label="Company filter" value={companyKey} onChange={reset(setCompanyKey)}>
           <option value="">All Companies</option>
@@ -690,16 +700,15 @@ export function MailCategoryPage({ category }) {
       <SoundControls category={category} />
     </div>
 
-    {category === "selection" && <div className="mcp-view" role="tablist" aria-label="Show alerts">
+    <div className="mcp-results">
+      <h2><Glyph name="mail" size={24} />{CATEGORY_NAME[category]} Alerts</h2>
+      {category === "selection" && <div className="mcp-view" role="tablist" aria-label="Show alerts">
       {SELECTION_VIEWS.map((view) => <button key={view.id} type="button" role="tab" aria-selected={selectionView === view.id}
         className={`mcp-view__option${selectionView === view.id ? " mcp-view__option--active" : ""}`}
         onClick={() => { if (view.id === selectionView) return; setData((value) => ({ ...value, groups: [], emails: [], total: 0 })); setOffset(0); setSelectionView(view.id); storeSelectionView(view.id); }}>
         <Glyph name={view.id === "mails" ? "mail" : "layers"} size={17} />{view.label}
       </button>)}
     </div>}
-
-    <div className="mcp-results">
-      <h2><Glyph name="mail" size={24} />{CATEGORY_NAME[category]} Alerts</h2>
       <span>{plural(data.total, perEmail ? "Email" : "Candidate")}</span>
     </div>
 

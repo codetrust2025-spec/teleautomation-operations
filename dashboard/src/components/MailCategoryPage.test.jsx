@@ -12,6 +12,9 @@ import { ConfirmProvider } from "../context/ConfirmContext.jsx";
 import { captureLayout } from "../test/captureLayout.js";
 import { MailCategoryPage, mailWhen } from "./MailCategoryPage.jsx";
 
+// These cases cover the By Candidate view; All Mails is the default since 29 Nov.
+beforeEach(() => window.localStorage.setItem("mailAlerts.selection.view", "candidates"));
+
 class FakeWebSocket {
   static OPEN = 1;
   readyState = 1;
@@ -474,27 +477,26 @@ describe("Interview Related: page size", () => {
 });
 
 // Selection Related, 29 Nov: All Mails lists every alert mail on its own,
-// newest first, whatever candidate or company it is for.
-describe("Selection Related: By Candidate or All Mails", () => {
+// newest first, whatever candidate or company it is for. It is the default;
+// By Candidate is one tap away and the choice is kept on the device.
+describe("Selection Related: All Mails or By Candidate", () => {
   const emailRequests = () => calls.filter((c) => c.path.includes("/mail-monitoring/emails?")).map((c) => new URL(c.path, "http://test.invalid").searchParams);
   beforeEach(() => window.localStorage.removeItem("mailAlerts.selection.view"));
 
-  it("opens By Candidate, and All Mails lists each Selection mail as its own card", async () => {
+  it("opens on All Mails, each Selection mail its own card; By Candidate groups them", async () => {
     renderPage();
     const views = await screen.findByRole("tablist", { name: "Show alerts" });
-    expect(within(views).getByRole("tab", { name: /By Candidate/ })).toHaveAttribute("aria-selected", "true");
-    await screen.findByRole("article", { name: /Ashok Rao/ });
-    expect(emailRequests()).toHaveLength(0);
-
-    fireEvent.click(within(views).getByRole("tab", { name: /All Mails/ }));
+    expect(within(views).getByRole("tab", { name: /All Mails/ })).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(emailRequests().at(-1)?.get("classification_group")).toBe("selection"));
     expect(await screen.findByText("Interview confirmed for 14 Nov")).toBeInTheDocument();
     expect(screen.getByText("3 Emails")).toBeInTheDocument();
-    expect(window.localStorage.getItem("mailAlerts.selection.view")).toBe("mails");
+
+    fireEvent.click(within(views).getByRole("tab", { name: /By Candidate/ }));
+    await screen.findByRole("article", { name: /Ashok Rao/ });
+    expect(window.localStorage.getItem("mailAlerts.selection.view")).toBe("candidates");
   });
 
   it("keeps the tile filter in All Mails, and Interview Related has no switch", async () => {
-    window.localStorage.setItem("mailAlerts.selection.view", "mails");
     renderPage();
     fireEvent.click(await screen.findByRole("tab", { name: /Unread/ }));
     await waitFor(() => expect(emailRequests().at(-1)?.get("is_read")).toBe("false"));
