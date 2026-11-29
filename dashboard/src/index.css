@@ -20557,3 +20557,24 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 }
 
 
+
+/* Edit candidate fixes (owner screenshot, 29 Nov 2026).
+   - Technology "Other": the select and the typed technology share the row.
+   - Date: iOS draws a date input wider than its column and centres it.
+   - Scope: two equal cards, like Service type.
+   - Payment summary: an odd last figure takes the whole row.
+   - Footer: Delete row, Cancel and Save on one line. */
+.cand-modal--compact .cand-panel--left > .cand-field.cand-tech-field--other:not(.cand-service-field):not(.cand-service-scope):not(.cand-channel-field):not(.cand-bgv-field), .cand-modal--compact .cand-tech-field--other { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; align-items: end; }
+.cand-modal--compact .cand-tech-field--other > .cand-field-label { grid-column: 1 / -1; }
+.cand-modal--compact .cand-tech-field--other > :not(.cand-field-label):not(.cand-tech-other):not(select) { grid-column: 1 / -1; }
+.cand-modal--compact .cand-tech-other { margin: 0; }
+.cand-modal--compact input[type="date"].cand-input { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; text-align: left; }
+.cand-modal--compact input[type="date"].cand-input::-webkit-date-and-time-value { text-align: left; }
+.cand-modal--compact .cand-service-scope-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cand-modal--compact .cand-service-scope-pill { display: flex; align-items: center; gap: 10px; min-width: 0; width: auto; padding: 10px 12px; border-radius: 12px; white-space: normal; font-size: inherit; }
+.cand-modal--compact .cand-service-scope-pill .cand-service-card-body { min-width: 0; }
+.cand-modal--compact .cand-field--pay-amount .cand-field-label { flex-wrap: nowrap; white-space: nowrap; }
+.cand-modal--compact .cand-receipt-breakdown > .cand-receipt-line:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.cand-modal--compact .cand-modal-footer:has(.row-modal__delete) { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.35fr); gap: 8px; }
+.cand-modal--compact .cand-modal-footer:has(.row-modal__delete) .cand-btn { width: 100%; min-width: 0; margin: 0; white-space: nowrap; }
+.cand-modal--compact .cand-modal-footer:has(.row-modal__delete) .row-modal__delete { width: auto; padding-left: 12px; padding-right: 12px; }

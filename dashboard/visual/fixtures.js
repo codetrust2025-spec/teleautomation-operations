@@ -178,7 +178,18 @@ function baSummary({ url }) {
     available_months: [],
   }
 }
+// One candidate for the Edit candidate dialog (29 Nov): round-wise, external,
+// a custom technology and one verified payment proof.
+const EDIT_CANDIDATE = {
+  id: 'cand-edit-1', name: 'Tummala Sankara Sai', stage: 'in_progress', technology: 'Associate Engineer - Mainframe',
+  phone: '7036580775', email: '', reference: 'Ravinder', date: '2026-11-24', service_type: 'round_wise',
+  interview_scope: 'external', consultancy: false, expected: 5000, payment_received: 6000, payment_is_proof_derived: true,
+  expected_minimum: 5000, verified_received: 6000, above_minimum: 1000, balance_due: 0, verified_proof_count: 1,
+  payment_proofs: [{ id: 'pp1', amount: 6000, status: 'verified', utr: '452615964148', uploaded_at: '2026-11-22T13:41:00Z', note: 'Verified payment proof · submit-slot' }],
+}
 const BA_ROUTES = [
+  [/^\/candidates$/, { status: 'ok', candidates: [EDIT_CANDIDATE], total: 1 }],
+  [/^\/candidates\/stats$/, { status: 'ok', total: 1 }],
   [/^\/candidates\/interviews\/global$/, baSummary],
   [/^\/candidates\/interviews\/monitor$/, ({ url }) => { const { rows } = baSelect(url); return { status: 'ok', interviews: rows, count: rows.length } }],
 ]
