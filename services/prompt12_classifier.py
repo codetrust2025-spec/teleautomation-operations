@@ -192,8 +192,14 @@ _SELECTION_STEPS = (
 
 
 def _asserted_selection_step(result: dict[str, Any]) -> tuple[str, str, str] | None:
-    context = result.get("deterministic_context") or {}
-    semantic = context.get("semantic_context") if isinstance(context, dict) else None
+    # The analysis keeps the rule-based reading in its decision trace
+    # (recruitment_mail_agent); a bare result may carry it at the top level.
+    semantic: Any = None
+    for holder in ((result.get("_decision_trace") or {}).get("deterministic_context"),
+                   result.get("deterministic_context")):
+        if isinstance(holder, dict) and isinstance(holder.get("semantic_context"), dict):
+            semantic = holder["semantic_context"]
+            break
     if not isinstance(semantic, dict):
         semantic = result.get("semantic_context") if isinstance(result.get("semantic_context"), dict) else {}
     asserted = {str(item).upper() for item in (semantic.get("asserted_transitions") or [])}

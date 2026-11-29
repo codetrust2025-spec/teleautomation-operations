@@ -203,7 +203,9 @@ def test_a_document_request_the_reader_called_an_interview_is_filed_not_dropped(
     assert "DOCUMENT_VERIFICATION" in context["asserted_transitions"]
     result = {"status": "INTERVIEW_SHORTLISTED", "primary_status": "INTERVIEW_SHORTLISTED",
               "classification": "interview_shortlisted", "is_selection_or_offer_related": True,
-              "should_create_review_record": True, "deterministic_context": {"semantic_context": context}}
+              "should_create_review_record": True,
+              # Where the live pipeline keeps it (recruitment_mail_agent._analyze_on_one_node).
+              "_decision_trace": {"deterministic_context": {"semantic_context": context}}}
     assert p12.apply_verdict(result, _verdict("OTHER")) == "refiled_selection"
     assert result["classification"] == "document_verification"
     assert result["should_create_review_record"] is True and result["is_selection_or_offer_related"] is True
