@@ -75,6 +75,7 @@ function CardIcon({ name }) {
 }
 
 export const ROUND_MISSING_MESSAGE = 'Interview round is missing. Update the round before changing the status.'
+export const RESUME_MISSING_MESSAGE = 'Resume is missing. Upload the resume before changing the status.'
 export const INTERVIEW_ROUNDS = ['L1', 'L2', 'HR', 'Final', 'Screening', 'Assessment']
 /** Rounds no longer offered (owner, 24 Nov): L3. An interview that already
  *  says L3 still shows it, and keeps it when saved; nothing new is set to it. */
@@ -246,7 +247,12 @@ function SlotScreenshotModal({ row, onClose }) {
 }
 
 // Row activation (which clicks open Edit) is shared: utils/rowEdit.js.
-function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound = false }) {
+function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound = false, onResumeUploaded }) {
+  // No resume, no status change (owner, 29 Nov): a Profile service candidate
+  // with no resume stored is uploaded one here, into the candidate's own
+  // data (the same route Pending Works uses), before the status can change.
+  const [resumeMissing, setResumeMissing] = useState(!!row.resume_missing)
+  const [resumeUpload, setResumeUpload] = useState({ state: '', message: '' })
   const [attendee, setAttendee] = useState(row.interview_attendee_resolved || row.interview_attendee || 'Bhavana')
   const [feedback, setFeedback] = useState(row.interview_feedback || '')
   const [date, setDate] = useState(row.date || '')
@@ -303,13 +309,32 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
   const feedbackValid = !changeNeedsFeedback || !!feedback
   const noteValid = !changeNeedsNote || !!remarkNote.trim()
   const attendeeValid = !changeNeedsAttendee || !!attendee
-  const canSubmit = attendeeValid && feedbackValid && noteValid && !statusBlocked
+  const resumeBlocked = resumeMissing && statusChanged
+  const canSubmit = attendeeValid && feedbackValid && noteValid && !statusBlocked && !resumeBlocked
+  async function uploadResume(file) {
+    if (!file || resumeUpload.state === 'uploading') return
+    setResumeUpload({ state: 'uploading', message: '' })
+    try {
+      const body = new FormData()
+      body.append('file', file)
+      const res = await fetch(`${API}/candidates/${encodeURIComponent(row.id)}/resumes`, { method: 'POST', body, credentials: 'include' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || data.status !== 'ok') throw new Error(data.message || 'The resume was not uploaded.')
+      setResumeMissing(false)
+      setResumeUpload({ state: 'done', message: file.name })
+      publishPendingWorkChanged()
+      onResumeUploaded?.()
+    } catch (err) {
+      setResumeUpload({ state: 'error', message: err.message || 'The resume was not uploaded.' })
+    }
+  }
   async function submit(event) {
     event.preventDefault()
     setError('')
     try {
       if (slotFieldsRequired && !technology) { setError('Please select the interview technology.'); return }
       if (statusBlocked) { setError(ROUND_MISSING_MESSAGE); return }
+      if (resumeBlocked) { setError(RESUME_MISSING_MESSAGE); return }
       if (changeNeedsAttendee && !attendee) { setError('Select who attended the interview.'); return }
       if (changeNeedsFeedback && !feedback) { setError('Select how the interview went (Interview feedback).'); return }
       if (changeNeedsNote && !remarkNote.trim()) { setError('Please add a note about the interview.'); return }
@@ -333,6 +358,7 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
         <header className="cand-modal-header"><div><h3 className="cand-modal-title">Edit interview slot</h3><p className="cand-modal-sub">{row.name}</p></div><button type="button" className="cand-modal-close" onClick={onClose} aria-label="Close">×</button></header>
         <div className="cand-modal-body">
           <><label className="cand-field"><span className="cand-field-label">Date</span><input className="cand-input" type="date" value={date} onChange={event => setDate(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">Start time</span><input className="cand-input" type="time" value={time} onChange={event => setTime(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">End time</span><input className="cand-input" type="time" value={timeEnd} onChange={event => setTimeEnd(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field ops-slot-round-field"><span className="cand-field-label">Interview round</span><select className={`cand-input${roundMissing ? ' ops-slot-round-select--missing' : ''}`} value={round} onChange={event => setRound(event.target.value)} aria-label="Interview round" disabled={roundLocked}><option value="">{storedRound ? 'Select round' : (isNonInterviewBooking(row) ? 'No round (not an interview)' : ROUND_NEEDS_REVIEW)}</option>{RETIRED_INTERVIEW_ROUNDS.includes(storedRound) && <option value={storedRound}>{storedRound}</option>}{INTERVIEW_ROUNDS.map(name => <option key={name} value={name}>{name}</option>)}</select></label><label className="cand-field cand-field--span2"><span className="cand-field-label">Technology *</span><select className="cand-input" value={technology} onChange={event => setTechnology(event.target.value)} required={slotFieldsRequired}><option value="">Select technology</option>{technology && !TECHNOLOGIES.includes(technology) && <option value={technology}>{technology}</option>}{TECHNOLOGIES.map(name => <option key={name} value={name}>{name}</option>)}</select></label><label className="cand-field cand-field--span2"><span className="cand-field-label">Attendance</span><select className="cand-input ops-slot-status-select" value={slotStatus} onChange={event => setSlotStatus(event.target.value)} aria-label="Attendance" disabled={roundMissing} aria-describedby={roundMissing ? 'ops-slot-round-missing' : undefined}>{STATUS_OPTIONS.map(opt => <option key={opt.value || 'pending'} value={opt.value}>{opt.label}</option>)}</select>{roundMissing && <small id="ops-slot-round-missing" className="cand-field-hint ops-slot-round-hint" role="alert">{ROUND_MISSING_MESSAGE}</small>}{statusChanged && !roundMissing && <small className="cand-field-hint">{slotStatus ? `Saving marks this interview "${statusLabel(slotStatus)}".` : 'Saving returns this interview to Pending.'}</small>}</label>{changeNeedsAttendee && <div className="cand-field cand-field--span2"><span className="cand-field-label">Attendee</span><DarkSelect ariaLabel="Attendee (who attended the interview?)" value={attendee} options={ATTENDEES.map(name => ({ value: name, label: name }))} onChange={setAttendee} placeholder="Select attendee" required /></div>}{changeNeedsFeedback ? <div className="cand-field cand-field--span2"><span className="cand-field-label">Interview feedback <span className="cand-field-required-tag">Required</span></span><DarkSelect ariaLabel="Interview feedback" value={feedback} options={feedbackOptionsFor(feedback)} onChange={setFeedback} placeholder="Select feedback" required /></div> : (slotNoteFeedback && !statusChanged && <div className="cand-field cand-field--span2"><span className="cand-field-label">Interview feedback</span><span className={`ops-feedback-pill ops-feedback-pill--${slotNoteFeedback.tone}`} data-feedback={slotNoteFeedback.value} title={`Interview feedback: ${slotNoteFeedback.label}`}>{slotNoteFeedback.label}</span></div>)}<label className="cand-field cand-field--span2"><span className="cand-field-label">Notes{changeNeedsNote && <> <span className="cand-field-required-tag">Required</span></>}</span><input className="cand-input ops-slot-notes-input" value={remarkNote} onChange={event => setRemarkNote(event.target.value)} disabled={!canEditNote} aria-label="Notes" placeholder={canEditNote ? notePlaceholder : 'Available once attendance is recorded'} onFocus={event => { const el = event.target; const end = el.value.length; try { el.setSelectionRange(end, end) } catch { /* non-text inputs */ } }} /></label></>
+          {(resumeMissing || resumeUpload.state === 'done') && <div className="cand-field cand-field--span2 ops-slot-resume"><span className="cand-field-label">Resume</span>{resumeUpload.state === 'done' ? <span className="ops-slot-resume__done" role="status">✓ {resumeUpload.message}</span> : <label className="cand-btn cand-btn--sm ops-slot-resume__pick">{resumeUpload.state === 'uploading' ? 'Uploading…' : 'Upload resume'}<input type="file" hidden accept=".pdf,.doc,.docx,application/pdf" aria-label="Upload resume" disabled={resumeUpload.state === 'uploading'} onChange={event => { uploadResume(event.target.files?.[0]); event.target.value = '' }} /></label>}{resumeBlocked && <small className="cand-field-hint ops-slot-round-hint" role="alert">{RESUME_MISSING_MESSAGE}</small>}{resumeUpload.state === 'error' && <small className="cand-field-hint ops-slot-round-hint" role="alert">{resumeUpload.message}</small>}</div>}
           {roundHistory.length > 0 && <div className="cand-field cand-field--span2 ops-slot-round-history"><span className="cand-field-label">Round history</span><ul aria-label="Round history">{roundHistory.slice().reverse().map((entry, index) => <li key={`${entry.at || ''}-${index}`}><strong>{entry.from || 'Not specified'} → {entry.to}</strong> <span>{[entry.by, formatRoundChangeAt(entry.at)].filter(Boolean).join(' · ')}</span></li>)}</ul></div>}
           {error && <p className="admin-error cand-field--span2">{error}</p>}
         </div>
@@ -989,7 +1015,7 @@ export function InterviewRoster({
           </div>
         </div>
       )}
-      {editing && <SlotEditModal row={editing.row} busy={busyId === editing.row.id} onClose={() => setEditing(null)} onRemove={async row => { await removeSlot(row); setEditing(null) }} onSave={values => saveSlotAndNote(editing.row, values)} canCorrectRound={canEditAttendee} />}
+      {editing && <SlotEditModal row={editing.row} busy={busyId === editing.row.id} onClose={() => setEditing(null)} onRemove={async row => { await removeSlot(row); setEditing(null) }} onSave={values => saveSlotAndNote(editing.row, values)} canCorrectRound={canEditAttendee} onResumeUploaded={() => load({ silent: true })} />}
       {screenshotRow && <SlotScreenshotModal row={screenshotRow} onClose={() => setScreenshotRow(null)} />}
     </section>
   )

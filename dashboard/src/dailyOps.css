@@ -2946,6 +2946,12 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-slot-round-history ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:120px;overflow-y:auto}
 .ops-slot-round-history li{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 .ops-slot-round-history li span{color:var(--text-dim,#94a3b8)}
+/* Resume upload in the slot editor: shown while a Profile candidate has none. */
+.ops-slot-resume{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ops-slot-resume .cand-field-label{flex-basis:100%}
+.ops-slot-resume__pick{cursor:pointer}
+.ops-slot-resume__done{color:#34d399;font-size:13px;overflow-wrap:anywhere}
+.ops-slot-resume .ops-slot-round-hint{flex-basis:100%}
 
 
 /* ── Phone: Daily Ops, read and worked one-handed ────────────────────────

@@ -434,6 +434,7 @@ async def candidates_interviews_slots_update(cid: str, request: Request, body: d
 
 
 ROUND_MISSING_MESSAGE = "Interview round is missing. Update the round before changing the status."
+RESUME_MISSING_MESSAGE = "Resume is missing. Upload the resume before changing the status."
 
 
 def _is_admin_request(request: Request) -> bool:
@@ -551,6 +552,16 @@ async def candidates_interview_attendance(cid: str, request: Request, body: dict
             "status": "error",
             "code": "round_missing",
             "message": ROUND_MISSING_MESSAGE,
+        }
+    # No resume, no status change (owner, 29 Nov): a Profile service candidate
+    # with no resume stored keeps the current status until one is uploaded. A
+    # note-only save re-sends the current status, so it is not held back.
+    current_status = candidate_store.row_interview_attendance_status(existing)
+    if requested_status != current_status and cid in candidate_store.resume_missing_row_ids([cid]):
+        return {
+            "status": "error",
+            "code": "resume_missing",
+            "message": RESUME_MISSING_MESSAGE,
         }
     try:
         row = candidate_store.set_interview_attendance(

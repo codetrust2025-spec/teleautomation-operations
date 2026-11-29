@@ -3447,7 +3447,7 @@ def daily_interview_roster(
         filter_candidate=filter_candidate,
     )
     counts = _interview_attendance_counts(rows)
-    rows = annotate_duplicate_bookings(_enrich_interview_rows_with_slot_screenshots(rows))
+    rows = _annotate_resume_missing(annotate_duplicate_bookings(_enrich_interview_rows_with_slot_screenshots(rows)))
     return {
         "date": day,
         "interviews": rows,
@@ -4723,7 +4723,7 @@ def interview_monitor(
         # (IST time-aware, so it happens on the hour, not at date rollover).
         rows, _past_their_time = _split_pending_interviews_by_slot_phase(rows)
     counts = _interview_attendance_counts(rows)
-    rows = annotate_duplicate_bookings(_enrich_interview_rows_with_slot_screenshots(rows))
+    rows = _annotate_resume_missing(annotate_duplicate_bookings(_enrich_interview_rows_with_slot_screenshots(rows)))
     by_date: dict[str, list[dict]] = {}
     by_attendee: dict[str, int] = {}
     for row in rows:
@@ -4794,7 +4794,7 @@ def interview_upcoming(
     else:
         out_rows = scheduled + awaiting
         out_rows.sort(key=_slot_chronological_sort_key)
-    out_rows = _enrich_interview_rows_with_slot_screenshots(out_rows)
+    out_rows = _annotate_resume_missing(_enrich_interview_rows_with_slot_screenshots(out_rows))
     counts = _interview_attendance_counts(out_rows)
     return {
         "from": range_start,
@@ -10191,6 +10191,54 @@ def active_resume(rows: list[dict]) -> dict | None:
             if best is None or str(item.get("uploaded_at") or "") > str(best.get("uploaded_at") or ""):
                 best = dict(item)
     return best
+
+
+def resume_missing_row_ids(ids) -> set[str]:
+    """The slot rows whose person must have a resume and has none stored.
+
+    The same rule as Pending Works' Missing Resume: Profile service only, one
+    resume per person, counted across every slot row of that person. Round-wise
+    bookings need no resume; an import stub is not a candidate. Daily Ops uses
+    this to hold a status change until the resume is uploaded (owner, 29 Nov).
+    """
+    wanted = {str(i) for i in ids or () if str(i or "")}
+    if not wanted:
+        return set()
+    profile_rows = [
+        r for r in (_load().get("candidates") or [])
+        if isinstance(r, dict)
+        and _normalise_service_type(r.get("service_type"), r) != "round_wise"
+    ]
+    phones_by_name = _phones_by_name_key(profile_rows)
+    key_by_id: dict[str, str] = {}
+    groups: dict[str, list[dict]] = {}
+    for row in profile_rows:
+        rid = str(row.get("id") or "")
+        key = _profile_group_key(row, phones_by_name) or f"__row__:{rid}"
+        key_by_id[rid] = key
+        groups.setdefault(key, []).append(row)
+    has_resume: dict[str, bool] = {}
+    missing: set[str] = set()
+    for rid in wanted:
+        key = key_by_id.get(rid)
+        if key is None:
+            continue
+        row = next(r for r in groups[key] if str(r.get("id") or "") == rid)
+        if _is_roster_placeholder(row):
+            continue
+        if key not in has_resume:
+            has_resume[key] = active_resume(groups[key]) is not None
+        if not has_resume[key]:
+            missing.add(rid)
+    return missing
+
+
+def _annotate_resume_missing(rows: list[dict]) -> list[dict]:
+    """Mark each roster row whose status change must wait for a resume."""
+    missing = resume_missing_row_ids(r.get("id") for r in rows)
+    for row in rows:
+        row["resume_missing"] = str(row.get("id") or "") in missing
+    return rows
 
 
 def _set_active_resume(target: dict, rows: list[dict], history_count: int) -> None:

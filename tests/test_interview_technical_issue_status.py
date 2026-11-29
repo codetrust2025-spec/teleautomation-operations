@@ -31,6 +31,13 @@ from core import dashboard_access
 from features import candidate_store as cs
 from services import candidate_timeline
 
+
+@pytest.fixture(autouse=True)
+def _resume_on_file(monkeypatch):
+    """Every candidate here has a resume: the status changes these tests make
+    are about something else. The resume rule is in test_status_needs_resume.py."""
+    monkeypatch.setattr(cs, "resume_missing_row_ids", lambda ids: set())
+
 ALL_TIME = ("2000-01-01", "2100-12-31")
 PHONES = {"Ravi Fakename": "9000000701", "Asha Fakename": "9000000702", "Kiran Fakename": "9000000703"}
 
