@@ -2508,6 +2508,8 @@ export function CandidateEditModal({
     }
     return C;
   });
+  // "Other…" is a choice of its own: the typed technology may still be empty.
+  const [techOther, setTechOther] = w.useState(() => !H8.includes(l.technology) && String(l.technology || "") !== "");
   const [o, setProofs] = w.useState(() =>
     normalizePaymentProofs(e),
   );
@@ -3068,15 +3070,17 @@ export function CandidateEditModal({
                 ))}
               </select>
             </label>
-            <label className="cand-field">
+            <label className={`cand-field cand-tech-field${techOther ? " cand-tech-field--other" : ""}`}>
               <span className="cand-field-label">Technology</span>
               <select
                 className={`cand-input${warnClass("technology")}`}
-                value={H8.includes(l.technology) ? l.technology : "_other_"}
+                value={techOther ? "_other_" : H8.includes(l.technology) ? l.technology : ""}
                 onChange={(C) => {
                   if (C.target.value === "_other_") {
+                    setTechOther(true);
                     g("technology", "");
                   } else {
+                    setTechOther(false);
                     g("technology", C.target.value);
                   }
                 }}
@@ -3089,13 +3093,13 @@ export function CandidateEditModal({
                 ))}
                 <option value="_other_">Other…</option>
               </select>
-              {!H8.includes(l.technology) && l.technology !== "" && (
+              {techOther && (
                 <input
-                  className="cand-input"
+                  className="cand-input cand-tech-other"
+                  aria-label="Technology (type it)"
                   value={l.technology}
                   onChange={(C) => g("technology", C.target.value)}
                   placeholder="Type technology"
-                  style={{ marginTop: "4px" }}
                 />
               )}
               {warningNote("technology")}
@@ -3230,7 +3234,10 @@ export function CandidateEditModal({
                       checked={!Eu(l.interview_scope)}
                       onChange={() => _("external")}
                     />
-                    External (regular round) · ₹{wi.toLocaleString("en-IN")}
+                    <span className="cand-service-card-body">
+                      <strong>External</strong>
+                      <em>Regular round · ₹{wi.toLocaleString("en-IN")}</em>
+                    </span>
                   </label>
                   <label
                     className={`cand-service-scope-pill${Eu(l.interview_scope) ? " cand-service-scope-pill--on" : ""}`}
@@ -3241,7 +3248,10 @@ export function CandidateEditModal({
                       checked={Eu(l.interview_scope)}
                       onChange={() => _("internal")}
                     />
-                    Internal (joined org) · ₹{ki.toLocaleString("en-IN")}
+                    <span className="cand-service-card-body">
+                      <strong>Internal</strong>
+                      <em>Joined org · ₹{ki.toLocaleString("en-IN")}</em>
+                    </span>
                   </label>
                 </div>
               </div>
@@ -3350,8 +3360,8 @@ export function CandidateEditModal({
                   </span>
                 )}
                 {l.payment_is_proof_derived && !verifying && (
-                  <span className="cand-field-required-tag">
-                    from verified proofs
+                  <span className="cand-field-required-tag" title="From verified payment proofs">
+                    verified
                   </span>
                 )}
                 {verifying && (
