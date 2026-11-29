@@ -129,6 +129,15 @@ const BA_ROWS = (() => {
       })
     }
   }
+  // Upcoming phone-card cases (29 Nov): a long company, an AI booking with no
+  // company and no round, so the card layout is checked against real shapes.
+  const day = offset => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toISOString().slice(0, 10) }
+  const shot = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#333"/></svg>')
+  rows.push(
+    { id: 'u1', name: 'Pujitha', phone: '9652603125', technology: 'React JS', interview_round: 'L1', interview_company: 'Bluerose technologies', interview_attendee: 'Bhavana', interview_booking_source: 'candidate_booked', date: day(1), time: '16:00', time_end: '16:30', slot_screenshot_proof: shot },
+    { id: 'u2', name: 'Pujitha', phone: '9652603125', technology: 'React JS', interview_round: 'L1', interview_company: '3SC', interview_attendee: 'Bhavana', interview_booking_source: 'candidate_booked', date: day(1), time: '17:00', time_end: '18:00', slot_screenshot_proof: shot },
+    { id: 'u3', name: 'Sakthivel Thangaraj', phone: '8220602935', technology: 'Selenium WebDriver', interview_round: '', interview_company: '', interview_attendee: 'Bhavana', interview_booking_source: 'ai_auto_booked', date: day(2), time: '20:00', time_end: '20:30', slot_screenshot_proof: shot },
+  )
   return rows
 })()
 function baSelect(url) {
