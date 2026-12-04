@@ -1,4 +1,7 @@
 fastapi==0.143.0
+# FastAPI 0.143 calls the opentelemetry-api <1.46 logs API; 1.46.0 changed
+# get_logger() and every request then fails with a TypeError.
+opentelemetry-api>=1.44.0,<1.46
 starlette==1.7.0
 uvicorn[standard]==0.30.6
 watchfiles>=0.21.0
