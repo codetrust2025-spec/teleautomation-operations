@@ -359,9 +359,6 @@ export function DataRoomPanel() {
         <div className="dr-tab-header">
           <div>
             <h2 id="dr-partners-title" className="dr-section-title">Operations opportunities</h2>
-            <p className="dr-section-desc">
-              Partner leads with phone, WhatsApp, or email — not Telegram IDs. Karthik auto-captures vendor and support-provider threads.
-            </p>
           </div>
           <button type="button" className="cand-btn cand-btn--primary" onClick={openNew}>+ Add opportunity</button>
         </div>

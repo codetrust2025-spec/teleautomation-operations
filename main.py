@@ -217,6 +217,13 @@ async def startup() -> None:
         logging.getLogger(__name__).info("Data Room credential names: %s", standardize_credential_names())
     except Exception:  # noqa: BLE001 - never block startup on a name
         logging.getLogger(__name__).exception("Could not standardise the Data Room credential names")
+    try:
+        from features.candidate_store import verify_proofs_held_only_for_amount
+
+        # Part payments stored before 29 Nov were held for not covering the whole fee. Idempotent.
+        logging.getLogger(__name__).info("Part payment proofs verified: %s", verify_proofs_held_only_for_amount())
+    except Exception:  # noqa: BLE001 - never block startup on this repair
+        logging.getLogger(__name__).exception("Could not verify held part payment proofs")
     # Started here rather than on first WebSocket connect: the tailer delivers
     # events written by any process, and it needs the loop registered before a
     # publisher runs, not after a browser happens to arrive.

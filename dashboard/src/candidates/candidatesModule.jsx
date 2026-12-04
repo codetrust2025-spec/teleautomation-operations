@@ -947,9 +947,6 @@ export function PaymentProofUploader({
               <strong>
                 {n ? "Upload in progress" : "Upload payment screenshot"}
               </strong>
-              <span className="cand-proofs-drop-sub">
-                PNG · JPG · WebP · up to 8 MB each
-              </span>
             </div>
           </div>
           <input
@@ -1915,11 +1912,6 @@ export function ResumeAutoFill({
               the button no longer guesses how long that will be. */}
           {busy ? "Reading resume…" : "Upload Resume (PDF)"}
         </button>
-        <span className="cand-resume-bar-hint">
-          {candidateId
-            ? "A PDF auto-fills name, phone, email and technology; DOC and DOCX are saved only"
-            : "Upload to auto-fill name, phone, email and technology"}
-        </span>
         {viewUrl ? (
           <div className="cand-resume-file" data-resume-id={saved.id}>
             <span className="cand-resume-file-icon" aria-hidden="true">
@@ -2508,6 +2500,8 @@ export function CandidateEditModal({
     }
     return C;
   });
+  // "Other…" is a choice of its own: the typed technology may still be empty.
+  const [techOther, setTechOther] = w.useState(() => !H8.includes(l.technology) && String(l.technology || "") !== "");
   const [o, setProofs] = w.useState(() =>
     normalizePaymentProofs(e),
   );
@@ -2783,7 +2777,7 @@ export function CandidateEditModal({
     const field = document.createElement("label");
     field.className = `cand-field cand-field--span2 cand-consultancy-field cand-bgv-option${l.bgv_certificates ? " cand-consultancy-field--on" : ""}`;
     field.innerHTML =
-      '<span class="cand-field-label">Additional services</span><div class="cand-consultancy-toggle"><input type="checkbox" id="cand-bgv-cb"><label for="cand-bgv-cb" class="cand-consultancy-label"><span class="cand-consultancy-pip"></span><span class="cand-consultancy-text"><strong>BGV certificates</strong><em>Separate ₹30,000 charge · added to the expected total</em></span></label></div>';
+      '<span class="cand-field-label">Additional services</span><div class="cand-consultancy-toggle"><input type="checkbox" id="cand-bgv-cb"><label for="cand-bgv-cb" class="cand-consultancy-label"><span class="cand-consultancy-pip"></span><span class="cand-consultancy-text"><strong>BGV certificates</strong><em>₹30,000</em></span></label></div>';
     const input = field.querySelector("#cand-bgv-cb");
     input.checked = !!l.bgv_certificates;
     input.onchange = () => B(input.checked);
@@ -3068,15 +3062,17 @@ export function CandidateEditModal({
                 ))}
               </select>
             </label>
-            <label className="cand-field">
+            <label className={`cand-field cand-tech-field${techOther ? " cand-tech-field--other" : ""}`}>
               <span className="cand-field-label">Technology</span>
               <select
                 className={`cand-input${warnClass("technology")}`}
-                value={H8.includes(l.technology) ? l.technology : "_other_"}
+                value={techOther ? "_other_" : H8.includes(l.technology) ? l.technology : ""}
                 onChange={(C) => {
                   if (C.target.value === "_other_") {
+                    setTechOther(true);
                     g("technology", "");
                   } else {
+                    setTechOther(false);
                     g("technology", C.target.value);
                   }
                 }}
@@ -3089,13 +3085,13 @@ export function CandidateEditModal({
                 ))}
                 <option value="_other_">Other…</option>
               </select>
-              {!H8.includes(l.technology) && l.technology !== "" && (
+              {techOther && (
                 <input
-                  className="cand-input"
+                  className="cand-input cand-tech-other"
+                  aria-label="Technology (type it)"
                   value={l.technology}
                   onChange={(C) => g("technology", C.target.value)}
                   placeholder="Type technology"
-                  style={{ marginTop: "4px" }}
                 />
               )}
               {warningNote("technology")}
@@ -3230,7 +3226,10 @@ export function CandidateEditModal({
                       checked={!Eu(l.interview_scope)}
                       onChange={() => _("external")}
                     />
-                    External (regular round) · ₹{wi.toLocaleString("en-IN")}
+                    <span className="cand-service-card-body">
+                      <strong>External</strong>
+                      <em>Regular round · ₹{wi.toLocaleString("en-IN")}</em>
+                    </span>
                   </label>
                   <label
                     className={`cand-service-scope-pill${Eu(l.interview_scope) ? " cand-service-scope-pill--on" : ""}`}
@@ -3241,7 +3240,10 @@ export function CandidateEditModal({
                       checked={Eu(l.interview_scope)}
                       onChange={() => _("internal")}
                     />
-                    Internal (joined org) · ₹{ki.toLocaleString("en-IN")}
+                    <span className="cand-service-card-body">
+                      <strong>Internal</strong>
+                      <em>Joined org · ₹{ki.toLocaleString("en-IN")}</em>
+                    </span>
                   </label>
                 </div>
               </div>
@@ -3309,7 +3311,7 @@ export function CandidateEditModal({
                     <span className="cand-consultancy-pip" />
                     <span className="cand-consultancy-text">
                       <strong>BGV certificates</strong>
-                      <em>₹30,000 added to expected</em>
+                      <em>₹30,000</em>
                     </span>
                   </span>
                 </div>
@@ -3350,8 +3352,8 @@ export function CandidateEditModal({
                   </span>
                 )}
                 {l.payment_is_proof_derived && !verifying && (
-                  <span className="cand-field-required-tag">
-                    from verified proofs
+                  <span className="cand-field-required-tag" title="From verified payment proofs">
+                    verified
                   </span>
                 )}
                 {verifying && (
@@ -4862,12 +4864,6 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
           )}
         </div>
         <footer className="cand-earn-footer">
-          <p className="cand-earn-foot-help">
-            Owed amounts are auto-computed from candidate payments ({h}% with a
-            shortfall penalty when the client paid below the prescribed tariff)
-            plus any fixed monthly salary. Use the ledger below to log actual
-            payouts.
-          </p>
           <div className="cand-earn-foot-actions">
             <button
               type="button"
@@ -5429,9 +5425,7 @@ function _Component32({
           <h3 className="cand-modal-title" id="admin-pw-title">
             {t || "Admin password required"}
           </h3>
-          <p className="cand-modal-sub">
-            {r || "Enter the main dashboard admin password to continue."}
-          </p>
+          {r && <p className="cand-modal-sub">{r}</p>}
         </header>
         <form className="cand-modal-body" onSubmit={h}>
           <label className="cand-field">
@@ -7085,16 +7079,7 @@ function CandidatesPanelImpl() {
             <thead>
               <tr>
                 <th className="cand-th--name">
-                  Name{" "}
-                  <span
-                    className="cand-th-hint cand-tip cand-tip--below"
-                    role="img"
-                    tabIndex={0}
-                    aria-label="What the green tick means"
-                    data-tip="A green ✓ after a name means all required details are entered: name, technology, date, phone, reference, resume, and a payment proof once money is recorded."
-                  >
-                    ⓘ
-                  </span>
+                  Name
                 </th>
                 <th className="cand-th--service">Service type</th>
                 <th className="cand-th--tech">Technology</th>

@@ -138,7 +138,9 @@ describe("Upload and View are separate", () => {
     renderModal({ resumes: [] });
     expect(screen.queryByRole("link", { name: /View resume/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Download resume/ })).toBeNull();
-    expect(screen.getByText(/A PDF auto-fills name, phone, email and technology; DOC and DOCX are saved only/)).toBeInTheDocument();
+    // The editor carries no explanatory copy beside the upload button (29 Nov).
+    expect(screen.queryByText(/auto-fill/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "Upload Resume (PDF)" })).toBeInTheDocument();
   });
 
   it("a newly uploaded resume becomes the one View opens", async () => {

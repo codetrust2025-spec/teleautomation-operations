@@ -24,6 +24,13 @@ from features import candidate_store as cs
 from api.routers import candidates as route
 
 
+@pytest.fixture(autouse=True)
+def _resume_on_file(monkeypatch):
+    """Every candidate here has a resume: the status changes these tests make
+    are about something else. The resume rule is in test_status_needs_resume.py."""
+    monkeypatch.setattr(cs, "resume_missing_row_ids", lambda ids: set())
+
+
 @pytest.fixture()
 def store(tmp_path, monkeypatch):
     monkeypatch.setattr(cs, "_FILE", str(tmp_path / "candidates.json"))

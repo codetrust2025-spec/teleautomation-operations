@@ -212,6 +212,22 @@ describe('the counters scroll instead of colliding', () => {
   })
 })
 
+describe('the card lines up (owner screenshot, 30 Nov)', () => {
+  it('puts the time right after the date, not at the far end of the line', () => {
+    const rules = declaring('td[data-label="Time"]', 'justify-content').filter(r => phoneOnly(r.media))
+    expect(rules.at(-1).body).toMatch(/justify-content:\s*flex-start/)
+  })
+
+  it('gives a card with no screenshot that column, with no stray dash', () => {
+    const [grid] = ALL.filter(r => r.selector.includes(':has(.ops-slot-shot-empty)') && /grid-template-areas/.test(r.body))
+    expect(phoneOnly(grid.media)).toBe(true)
+    expect(grid.body).toMatch(/"comp tech tech"\s*"comp round round"/)
+    const [hidden] = ALL.filter(r => r.selector.includes('td[data-label="Screenshot"]:has(.ops-slot-shot-empty)'))
+    expect(phoneOnly(hidden.media)).toBe(true)
+    expect(hidden.body).toMatch(/display:\s*none/)
+  })
+})
+
 describe('what it all looks like laid out', () => {
   it('captures the unresolved view for the layout harness', async () => {
     // A no-op unless LAYOUT_CAPTURE_DIR is set. With it:
@@ -235,6 +251,26 @@ describe('what it all looks like laid out', () => {
 
     expect(document.querySelectorAll('.ops-interview-row')).toHaveLength(3)
     captureLayout('daily-ops-unresolved-phone')
+  })
+
+  it('captures the three shapes a phone card takes', async () => {
+    // Two screenshots and a company long enough to wrap, a short company, and
+    // an AI-booked card with no screenshot: the three shapes a card takes.
+    const shot = { url: '/media/slot-shots/example.png', original_name: 'invite.png' }
+    mockFetch([
+      row({ id: 'p1', name: 'Meera Fakename', date: TODAY, time: '16:00', time_end: '16:30', technology: 'React JS',
+            interview_round: 'L1', interview_company: 'Example technologies', interview_booking_source: 'candidate_booked',
+            slot_screenshot_proof: shot }),
+      row({ id: 'p2', name: 'Meera Fakename', date: TODAY, time: '17:00', time_end: '18:00', technology: 'React JS',
+            interview_round: 'L1', interview_company: 'XYZ', interview_booking_source: 'candidate_booked',
+            slot_screenshot_proof: shot }),
+      row({ id: 's1', name: 'Arjun Longsurname', date: TODAY, time: '20:00', time_end: '20:30', technology: 'Java',
+            interview_round: 'L2', interview_company: 'Example Systems' }),
+    ])
+    await renderPanel()
+    await waitFor(() => expect(screen.getByText('Arjun Longsurname')).toBeInTheDocument())
+    expect(document.querySelectorAll('.ops-interview-row')).toHaveLength(3)
+    captureLayout('daily-ops-cards-phone')
   })
 })
 
@@ -386,7 +422,7 @@ describe('on an iPhone (390-430px)', () => {
     const grid = grids.at(-1)
     // Details in two columns and the screenshot in a fixed third.
     expect(grid.body).toMatch(/grid-template-columns\s*:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1\.2fr\)\s+80px/)
-    expect(grid.body.replace(/\s+/g, ' ')).toContain('grid-template-areas: "date time time" "cand cand cand" "comp tech shot" "attd round shot" "attn feed feed"')
+    expect(grid.body.replace(/\s+/g, ' ')).toContain('grid-template-areas: "date time time" "cand cand cand" "comp tech shot" "comp round shot" "attn feed feed"')
   })
 
   it('puts every cell in its mockup place', () => {

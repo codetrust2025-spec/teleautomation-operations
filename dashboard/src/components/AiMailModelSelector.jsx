@@ -94,7 +94,6 @@ export default function AiMailModelSelector({ request, refreshToken, onSaved, ca
     <details className="sot-mail-model-details"><summary>Availability and validation</summary>
       <p>{(data?.nodes || []).map((node) => `${node.label}: ${node.available ? "online" : "offline"}`).join(" · ")}</p>
       <p>Selected model: {selectedInstalled ? "installed on a reachable node" : "unavailable"}.</p>
-      <small>Activation requires relevance and classification JSON validation on two nodes. Mail safety validation, one-node decision affinity and the independent validator remain enabled.</small>
     </details>
   </section>;
 }

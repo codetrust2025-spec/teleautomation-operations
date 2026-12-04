@@ -216,7 +216,7 @@ describe.each([['desktop', 1440], ['mobile', 440]])('No round, no status update 
     await renderPanel('Kiran Testname')
     openRowEdit('Kiran Testname')
     expect(roundSelect()).toBeDisabled()
-    expect(within(editDialog()).getByText('Only an admin can set or change the interview round.')).toBeInTheDocument()
+    expect(within(editDialog()).queryByText(/Only an admin can set/)).toBeNull()
   })
 })
 

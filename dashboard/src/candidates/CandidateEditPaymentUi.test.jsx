@@ -137,7 +137,7 @@ describe("1. Received ₹ is clearly read-only when the system owns it", () => {
         expect(input).toHaveAttribute("readonly");
         expect(input).toHaveAttribute("aria-readonly", "true");
         expect(input.className).toContain("cand-input--readonly");
-        expect(screen.getByText("from verified proofs")).toBeInTheDocument();
+        expect(screen.getByTitle("From verified payment proofs")).toHaveTextContent("verified");
         expect(screen.queryByText("manual")).toBeNull();
         expect(input.closest("label").getAttribute("title")).toMatch(/Calculated from verified payment proofs/);
       } else {

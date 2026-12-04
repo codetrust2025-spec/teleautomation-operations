@@ -189,7 +189,6 @@ export default function CompanyExpenditure({ onClose, apiBase = "" }) {
         <header className="compexp-header">
           <div className="compexp-header-left">
             <h3 className="compexp-title">Total Expenditure</h3>
-            <p className="compexp-sub">Click any card to see its breakdown</p>
           </div>
           <select className="cand-input cand-input--compact" value={filterMonth} onChange={ev => setFilterMonth(ev.target.value)}>
             {monthOptions.map(m => <option value={m.value} key={m.value}>{m.label}</option>)}

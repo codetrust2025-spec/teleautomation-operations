@@ -243,7 +243,6 @@ export function DataRoomOffersTab({ offers = [], onReload }) {
       <div className="dr-tab-header">
         <div>
           <h2 className="dr-section-title">Offer Letters</h2>
-          <p className="dr-section-desc">Catalogued offer letters for proof in Data Room vault.</p>
         </div>
         <button type="button" className="cand-btn cand-btn--primary" onClick={openAdd}>+ Add offer</button>
       </div>
@@ -254,21 +253,18 @@ export function DataRoomOffersTab({ offers = [], onReload }) {
             <span className="dr-tab-stat-title">Total offers</span>
           </div>
           <div className="dr-tab-stat-value">{offers.length}</div>
-          <div className="dr-tab-stat-sub">Catalogued offer letters for proof</div>
         </div>
         <div className="dr-tab-stat">
           <div className="dr-tab-stat-header">
             <span className="dr-tab-stat-title">Unique candidates</span>
           </div>
           <div className="dr-tab-stat-value dr-tab-stat-value--green">{new Set(offers.map(o => o.candidate).filter(Boolean)).size}</div>
-          <div className="dr-tab-stat-sub">Distinct candidate names</div>
         </div>
         <div className="dr-tab-stat">
           <div className="dr-tab-stat-header">
             <span className="dr-tab-stat-title">Companies</span>
           </div>
           <div className="dr-tab-stat-value dr-tab-stat-value--purple">{new Set(offers.map(o => o.company_name).filter(Boolean)).size}</div>
-          <div className="dr-tab-stat-sub">Unique company names</div>
         </div>
       </div>
 
@@ -371,11 +367,6 @@ export function DataRoomOffersTab({ offers = [], onReload }) {
             <div className={`dr-offer-upload-panel${analyzing ? ' dr-offer-upload-panel--busy' : ''}`}>
               <div className="dr-offer-upload-copy">
                 <strong>{analyzing ? 'Saving and reading the offer letter…' : 'Upload the offer letter'}</strong>
-                <span>
-                  A PDF, or a photo or scan of the letter (PNG, JPG or WebP). The
-                  file is stored as it is, then the candidate and company are
-                  filled in from it for you to check.
-                </span>
               </div>
               <label className={`cand-btn cand-btn--primary${analyzing ? ' cand-btn--disabled' : ''}`}>
                 {analyzing ? 'Analyzing…' : 'Choose file'}

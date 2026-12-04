@@ -727,7 +727,6 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
         <div>
           {/* Named on screen by its tab, Accounts & Logins. */}
           <h2 className="dr-section-title sr-only">Credentials</h2>
-          <p className="dr-section-desc">Dashboard and tool logins, and Naukri, Gmail and Telegram accounts.</p>
           {logins && (
             <p className="dr-acct-meta">
               <span className="dr-creds-site" title={site || undefined}>
@@ -819,21 +818,18 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
             <span className="dr-tab-stat-title">Active</span>
           </div>
           <div className="dr-tab-stat-value dr-tab-stat-value--green">{activeAccounts}</div>
-          <div className="dr-tab-stat-sub">Service accounts in use</div>
         </div>
         <div className="dr-tab-stat">
           <div className="dr-tab-stat-header">
             <span className="dr-tab-stat-title">Locked / Old</span>
           </div>
           <div className="dr-tab-stat-value dr-tab-stat-value--yellow">{oldAccounts}</div>
-          <div className="dr-tab-stat-sub">Deprecated or locked accounts</div>
         </div>
         <div className="dr-tab-stat">
           <div className="dr-tab-stat-header">
             <span className="dr-tab-stat-title">Primary accounts</span>
           </div>
           <div className="dr-tab-stat-value dr-tab-stat-value--purple">{primaryAccounts}</div>
-          <div className="dr-tab-stat-sub">Marked as current primary</div>
         </div>
       </div>
 
@@ -994,11 +990,6 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
 
       {rowError && <p className="dr-error" role="alert">{rowError}</p>}
 
-      {/* Tip bar */}
-      <div className="dr-tip-bar">
-        <span className="dr-tip-icon">ℹ</span>
-        <span>Tip: Use quick actions (Copy, Copy all) to speed up access. Accounts named with &ldquo;current&rdquo; or &ldquo;primary&rdquo; are marked as the primary account.</span>
-      </div>
 
       {modal && (
         <VaultModal
@@ -1041,7 +1032,6 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
               )}
               <div className="dr-acct-image-actions">
                 <strong>Screenshot</strong>
-                <span className="dr-acct-image-hint">PNG, JPG, JPEG or WebP, up to 5 MB.</span>
                 <div className="dr-acct-image-buttons">
                   <label className="cand-btn cand-btn--sm">
                     {previewUrl || (modal.row?.has_image && !removeImage) ? 'Replace' : 'Choose image'}

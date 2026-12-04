@@ -434,6 +434,7 @@ async def candidates_interviews_slots_update(cid: str, request: Request, body: d
 
 
 ROUND_MISSING_MESSAGE = "Interview round is missing. Update the round before changing the status."
+RESUME_MISSING_MESSAGE = "Resume is missing. Upload the resume before changing the status."
 
 
 def _is_admin_request(request: Request) -> bool:
@@ -551,6 +552,16 @@ async def candidates_interview_attendance(cid: str, request: Request, body: dict
             "status": "error",
             "code": "round_missing",
             "message": ROUND_MISSING_MESSAGE,
+        }
+    # No resume, no status change (owner, 29 Nov): a Profile service candidate
+    # with no resume stored keeps the current status until one is uploaded. A
+    # note-only save re-sends the current status, so it is not held back.
+    current_status = candidate_store.row_interview_attendance_status(existing)
+    if requested_status != current_status and cid in candidate_store.resume_missing_row_ids([cid]):
+        return {
+            "status": "error",
+            "code": "resume_missing",
+            "message": RESUME_MISSING_MESSAGE,
         }
     # Profile-wise L2 / HR / Final: Attended needs at least one Gmail of this
     # candidate with Monitoring Active in AI Mail Review (owner, 26 Nov).
@@ -776,14 +787,17 @@ async def _upload_proof(request: Request, cid: str, file: UploadFile, note: str,
         raw = await file.read()
         try:
             from features.payment_verification_engine import verify_payment_screenshot
-            expected = candidate_store.effective_expected_payment(existing)
-            paid = int(existing.get("payment") or 0)
             ai_extraction = await asyncio.to_thread(
                 verify_payment_screenshot,
                 raw,
                 file.content_type or "image/jpeg",
                 source_module="candidate_payment_proof",
-                expected_amount=max(0, expected - paid),
+                # Deliberately 0, as on the public booking form: one instalment
+                # is a complete, genuine payment. Checking each screenshot
+                # against the whole outstanding fee held every part payment
+                # for review and left Received at ₹0 (29 Nov: ₹8,000 of
+                # ₹20,000). Outstanding is computed from the verified total.
+                expected_amount=0,
                 entity_id=cid,
                 entity_name=existing.get("name") or "",
                 candidate_id=cid,

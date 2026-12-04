@@ -206,7 +206,7 @@ export function AttendancePanel() {
       {!isAdmin && <CardGrid columns={3}>
         <StatTile label="Today" value={todayStatus} hint={attendance.data?.profile?.display_name || auth.displayName} />
         <StatTile label="Attendance Success" value={ratioLabel} hint={eligibility ? `${eligibility.attended_working_days} / ${eligibility.required_working_days} Working Days` : '—'} />
-        <StatTile label="Attendance eligibility tier" value={eligibility ? money.format(eligibility.eligibility_amount) : '—'} hint="Salary changes require payroll-admin approval" />
+        <StatTile label="Attendance eligibility tier" value={eligibility ? money.format(eligibility.eligibility_amount) : '—'} />
       </CardGrid>}
 
       {!isAdmin && <DailyCheckout />}
@@ -221,7 +221,6 @@ export function AttendancePanel() {
       {isAdmin && <>
         <Card
           title="Attendance processing control"
-          description="Shutdown pauses new attendance and eligibility processing without changing historical records. Global shutdown overrides individual reactivation."
           footer={shutdowns.audit_events?.length > 0 ? `Audit trail: ${shutdowns.audit_events.length} recorded shutdown transitions. Latest: ${shutdowns.audit_events[0].action} ${shutdowns.audit_events[0].scope.toLowerCase()}.` : null}
         >
           <List>
@@ -273,7 +272,7 @@ export function AttendancePanel() {
           <DataTable columns={recordColumns} rows={selectedHistory.records} rowKey={row => row.attendance_date} loading={historyLoading} loadingText="Loading attendance history…" empty="No verified attendance records." />
         </Card>}
 
-        <Card title="Public holidays" description="Configured dates are excluded from attendance and eligibility calculations.">
+        <Card title="Public holidays">
           <form onSubmit={addHoliday}>
             <FormRow columns="minmax(150px, 180px) minmax(200px, 1fr) auto">
               <Field label="Holiday date" hideLabel><Input type="date" value={holidayDate} onChange={event => setHolidayDate(event.target.value)} required /></Field>
@@ -289,7 +288,6 @@ export function AttendancePanel() {
 
         <Card
           title="Salary recommendations"
-          description="Eligibility never changes salary until an authorized admin approves it."
           actions={<Badge tone={recommendations.length ? 'warning' : 'neutral'}>{recommendations.length} pending</Badge>}
         >
           <List>
@@ -305,7 +303,6 @@ export function AttendancePanel() {
 
         <Card
           title="Operations users"
-          description="Credential-safe account inventory and attendance identity mapping."
           footer={findings ? `Duplicates: ${findings.duplicate_identity_groups.length} · Inactive: ${findings.inactive_usernames.length} · Orphaned: ${findings.orphaned_usernames.length} · Multiple auth sources: ${findings.multiple_auth_source_usernames.length}` : null}
         >
           <DataTable

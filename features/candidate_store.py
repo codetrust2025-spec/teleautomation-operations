@@ -3447,7 +3447,7 @@ def daily_interview_roster(
         filter_candidate=filter_candidate,
     )
     counts = _interview_attendance_counts(rows)
-    rows = annotate_duplicate_bookings(_enrich_interview_rows_with_slot_screenshots(rows))
+    rows = _annotate_resume_missing(annotate_duplicate_bookings(_enrich_interview_rows_with_slot_screenshots(rows)))
     return {
         "date": day,
         "interviews": rows,
@@ -4723,7 +4723,7 @@ def interview_monitor(
         # (IST time-aware, so it happens on the hour, not at date rollover).
         rows, _past_their_time = _split_pending_interviews_by_slot_phase(rows)
     counts = _interview_attendance_counts(rows)
-    rows = annotate_duplicate_bookings(_enrich_interview_rows_with_slot_screenshots(rows))
+    rows = _annotate_resume_missing(annotate_duplicate_bookings(_enrich_interview_rows_with_slot_screenshots(rows)))
     by_date: dict[str, list[dict]] = {}
     by_attendee: dict[str, int] = {}
     for row in rows:
@@ -4794,7 +4794,7 @@ def interview_upcoming(
     else:
         out_rows = scheduled + awaiting
         out_rows.sort(key=_slot_chronological_sort_key)
-    out_rows = _enrich_interview_rows_with_slot_screenshots(out_rows)
+    out_rows = _annotate_resume_missing(_enrich_interview_rows_with_slot_screenshots(out_rows))
     counts = _interview_attendance_counts(out_rows)
     return {
         "from": range_start,
@@ -9610,6 +9610,146 @@ def confirm_proof_receiver(
     return dict(proof)
 
 
+def _held_only_for_amount(proof: dict) -> bool:
+    """True when a proof's single objection was that it did not cover the fee.
+
+    Every other check the engine makes leaves its own reason code when it
+    fails, so a proof whose only code is AMOUNT_INSUFFICIENT, paid to a
+    registered company or referrer receiver, passed all of them.
+    """
+    if str(proof.get("verification_state") or "").strip().upper() != "PENDING_MANUAL_REVIEW":
+        return False
+    codes = [str(code or "").strip().upper() for code in proof.get("reason_codes") or []]
+    if codes != ["AMOUNT_INSUFFICIENT"]:
+        return False
+    if str(proof.get("receiver_type") or "").strip().lower() not in CONFIRMABLE_RECEIVER_TYPES:
+        return False
+    if int(proof.get("verified_amount") or 0) <= 0:
+        return False
+    if str(proof.get("fraud_decision") or "").strip().lower() == "rejected":
+        return False
+    return payment_receipts.file_availability(proof) not in (
+        payment_receipts.FILE_STATES_BLOCKING_VERIFICATION
+    )
+
+
+def verify_proofs_held_only_for_amount(reviewer: str = "system") -> list[dict]:
+    """Verify the proofs held for review only because they were part payments.
+
+    Until 29 Nov the Edit Candidate upload checked each screenshot against the
+    whole outstanding fee, so a genuine instalment -- ₹8,000 of ₹20,000, paid
+    to the company's own UPI -- was held as "does not cover the required
+    ₹20,000" and counted for nothing. New uploads no longer do that; this
+    applies the same rule to the proofs stored before the fix. Nothing is read
+    again: the proof's own reading already passed every other check.
+
+    The credit is posted first, through the one ledger writer, so a ledger that
+    refuses or reports the transaction as credited elsewhere leaves the proof
+    exactly as it was. Idempotent: a verified proof no longer qualifies.
+    Returns one summary per proof verified.
+    """
+    from features.payment_verification_engine import credit_confirmed_payment
+
+    held = [
+        (_clean_str(row.get("id")), field, _clean_str(proof.get("id")))
+        for row in (_load(force=True).get("candidates") or [])
+        if isinstance(row, dict)
+        for field in ("payment_proofs", "proofs")
+        for proof in (row.get(field) or [])
+        if isinstance(proof, dict) and proof.get("id") and _held_only_for_amount(proof)
+    ]
+    verified: list[dict] = []
+    for cid, field, pid in held:
+        row = next(
+            (r for r in (_load(force=True).get("candidates") or [])
+             if isinstance(r, dict) and _clean_str(r.get("id")) == cid),
+            None,
+        )
+        original = next(
+            (p for p in ((row or {}).get(field) or [])
+             if isinstance(p, dict) and _clean_str(p.get("id")) == pid),
+            None,
+        )
+        if row is None or original is None or not _held_only_for_amount(original):
+            continue
+        receiver_type = str(original.get("receiver_type")).strip().lower()
+        state = CONFIRMABLE_RECEIVER_TYPES[receiver_type]
+        proof = {
+            **original,
+            "verification_state": state,
+            "reason_codes": [],
+            "deterministic_reasons": [],
+            "company_payment_verified": receiver_type == "company",
+        }
+        try:
+            # Posted before the row changes, through the idempotent ledger
+            # writer: an interrupted run re-posts onto the same entry.
+            links = credit_confirmed_payment(
+                proof,
+                source_module="part_payment_release",
+                candidate_id=cid,
+                entity_name=_clean_str(row.get("name")),
+                referrer_id=_clean_str(row.get("reference")),
+                payment_scope=_clean_str(original.get("payment_scope"))
+                or ("ROUND" if row.get("service_type") == "round_wise" else "PROFILE"),
+            )
+        except Exception:  # noqa: BLE001 - one proof must not stop the rest
+            _log.exception("Could not credit part payment proof %s", pid)
+            continue
+        if not links or links.get("duplicate_payment_id") or not links.get("ledger_entry_id"):
+            continue
+        proof["part_payment_releases"] = [
+            *(original.get("part_payment_releases") or []),
+            {
+                "released_at": _now_iso(),
+                "previous_verification_state": "PENDING_MANUAL_REVIEW",
+                "previous_reason_codes": ["AMOUNT_INSUFFICIENT"],
+                "previous_reasons": list(original.get("deterministic_reasons") or []),
+                "new_verification_state": state,
+                "reviewer": reviewer,
+                "reason": "A part payment is a complete payment; the fee is checked on the total.",
+            },
+        ]
+        proof.update({key: value for key, value in links.items() if value})
+
+        def _verify(current: dict, *, field=field, pid=pid, proof=proof) -> dict:
+            proofs = list(current.get(field) or [])
+            for position, existing in enumerate(proofs):
+                if (
+                    isinstance(existing, dict)
+                    and _clean_str(existing.get("id")) == pid
+                    and _held_only_for_amount(existing)
+                ):
+                    proofs[position] = proof
+                    return {field: proofs}
+            return {}
+
+        if _patch_row_fields(cid, _verify) is None:
+            continue
+        stored = next(
+            (p for p in (get_candidate(cid) or {}).get(field) or []
+             if isinstance(p, dict) and _clean_str(p.get("id")) == pid),
+            None,
+        )
+        if not stored or stored.get("verification_state") != state:
+            continue
+        verified.append({
+            "candidate_id": cid,
+            "proof_id": pid,
+            "amount": int(proof.get("verified_amount") or 0),
+            "verification_state": state,
+        })
+        recalculate_received_total(
+            cid,
+            trigger="part_payment_release",
+            proof_change="verified",
+            proof_id=pid,
+            reviewer=reviewer,
+            reason="A part payment held only for not covering the whole fee was verified.",
+        )
+    return verified
+
+
 #: The only fields `link_proof_to_ledger` may write on a proof.
 PROOF_LEDGER_LINK_FIELDS = (
     "ledger_entry_id", "payment_id", "evidence_id", "entitlement_id",
@@ -10051,6 +10191,54 @@ def active_resume(rows: list[dict]) -> dict | None:
             if best is None or str(item.get("uploaded_at") or "") > str(best.get("uploaded_at") or ""):
                 best = dict(item)
     return best
+
+
+def resume_missing_row_ids(ids) -> set[str]:
+    """The slot rows whose person must have a resume and has none stored.
+
+    The same rule as Pending Works' Missing Resume: Profile service only, one
+    resume per person, counted across every slot row of that person. Round-wise
+    bookings need no resume; an import stub is not a candidate. Daily Ops uses
+    this to hold a status change until the resume is uploaded (owner, 29 Nov).
+    """
+    wanted = {str(i) for i in ids or () if str(i or "")}
+    if not wanted:
+        return set()
+    profile_rows = [
+        r for r in (_load().get("candidates") or [])
+        if isinstance(r, dict)
+        and _normalise_service_type(r.get("service_type"), r) != "round_wise"
+    ]
+    phones_by_name = _phones_by_name_key(profile_rows)
+    key_by_id: dict[str, str] = {}
+    groups: dict[str, list[dict]] = {}
+    for row in profile_rows:
+        rid = str(row.get("id") or "")
+        key = _profile_group_key(row, phones_by_name) or f"__row__:{rid}"
+        key_by_id[rid] = key
+        groups.setdefault(key, []).append(row)
+    has_resume: dict[str, bool] = {}
+    missing: set[str] = set()
+    for rid in wanted:
+        key = key_by_id.get(rid)
+        if key is None:
+            continue
+        row = next(r for r in groups[key] if str(r.get("id") or "") == rid)
+        if _is_roster_placeholder(row):
+            continue
+        if key not in has_resume:
+            has_resume[key] = active_resume(groups[key]) is not None
+        if not has_resume[key]:
+            missing.add(rid)
+    return missing
+
+
+def _annotate_resume_missing(rows: list[dict]) -> list[dict]:
+    """Mark each roster row whose status change must wait for a resume."""
+    missing = resume_missing_row_ids(r.get("id") for r in rows)
+    for row in rows:
+        row["resume_missing"] = str(row.get("id") or "") in missing
+    return rows
 
 
 def _set_active_resume(target: dict, rows: list[dict], history_count: int) -> None:

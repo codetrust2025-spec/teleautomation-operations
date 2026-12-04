@@ -27,7 +27,7 @@ describe('Daily Ops phone layout matches the 24 Nov mockup', () => {
   })
 
   it('names each card value with an icon instead of a caption', () => {
-    for (const [label, icon] of [['Date', 'calendar'], ['Company', 'building'], ['Technology', 'layers'], ['Round', 'layers'], ['Attendee', 'user']]) {
+    for (const [label, icon] of [['Date', 'calendar'], ['Company', 'building'], ['Technology', 'layers'], ['Round', 'list'], ['Attendee', 'user']]) {
       expect(ICON_NAMES).toContain(icon)
       const cell = ROSTER.indexOf(`data-label="${label}"`)
       expect(cell).toBeGreaterThan(0)
@@ -36,7 +36,7 @@ describe('Daily Ops phone layout matches the 24 Nov mockup', () => {
     expect(BLOCK).toContain('.ops-interview-row > td::before { display: none; }')
     expect(BLOCK).toContain('"date time time"')
     expect(BLOCK).toContain('"comp tech shot"')
-    expect(BLOCK).toContain('"attd round shot"')
+    expect(BLOCK).toContain('"comp round shot"')
   })
 
   it('shows the count before the label and four status cards across the width', () => {

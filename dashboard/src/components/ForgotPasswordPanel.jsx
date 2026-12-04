@@ -66,9 +66,6 @@ export function ForgotPasswordPanel({ onBack }) {
 
   return (
     <form className="auth-forgot" onSubmit={onSubmit}>
-      <p className="auth-forgot-lead">
-        Enter your login username and referrer name (exactly as on your candidate records) to set a new password.
-      </p>
       <label className="auth-field">
         <span className="auth-label">Login username</span>
         <input

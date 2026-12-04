@@ -317,9 +317,6 @@ export function DailyOpsFilterMenu({
                 </span>
                 <div>
                   <h3 className="ops-filter-panel__title">Filters</h3>
-                  <p className="ops-filter-panel__subtitle">
-                    Tick several values in a field to match any of them. Different fields must all match.
-                  </p>
                 </div>
               </div>
             </div>

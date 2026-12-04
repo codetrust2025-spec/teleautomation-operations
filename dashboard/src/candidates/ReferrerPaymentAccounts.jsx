@@ -220,7 +220,6 @@ export default function ReferrerPaymentAccounts({
         <header className="ref-pay-accounts__head">
           <div>
             <strong>Referrers</strong>
-            <span>Mark a referrer inactive from a chosen month, or reactivate one. History is always preserved.</span>
           </div>
           {loading && <small>Loading…</small>}
         </header>
@@ -297,7 +296,6 @@ export default function ReferrerPaymentAccounts({
       <header className="ref-pay-accounts__head">
         <div>
           <strong>Payment Accounts</strong>
-          <span>Verified accounts can receive candidate payments for {referrerName}.</span>
         </div>
         {loading && <small>Loading…</small>}
       </header>

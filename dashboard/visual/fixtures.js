@@ -129,6 +129,15 @@ const BA_ROWS = (() => {
       })
     }
   }
+  // Upcoming phone-card cases (29 Nov): a long company, an AI booking with no
+  // company and no round, so the card layout is checked against real shapes.
+  const day = offset => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toISOString().slice(0, 10) }
+  const shot = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#333"/></svg>')
+  rows.push(
+    { id: 'u1', name: 'Pujitha', phone: '9652603125', technology: 'React JS', interview_round: 'L1', interview_company: 'Bluerose technologies', interview_attendee: 'Bhavana', interview_booking_source: 'candidate_booked', date: day(1), time: '16:00', time_end: '16:30', slot_screenshot_proof: shot },
+    { id: 'u2', name: 'Pujitha', phone: '9652603125', technology: 'React JS', interview_round: 'L1', interview_company: '3SC', interview_attendee: 'Bhavana', interview_booking_source: 'candidate_booked', date: day(1), time: '17:00', time_end: '18:00', slot_screenshot_proof: shot },
+    { id: 'u3', name: 'Sakthivel Thangaraj', phone: '8220602935', technology: 'GoogleCloudPlatform', interview_round: '', interview_company: '', interview_attendee: 'Bhavana', interview_booking_source: 'ai_auto_booked', date: day(2), time: '20:00', time_end: '20:30', slot_screenshot_proof: shot },
+  )
   return rows
 })()
 function baSelect(url) {
@@ -169,7 +178,18 @@ function baSummary({ url }) {
     available_months: [],
   }
 }
+// One candidate for the Edit candidate dialog (29 Nov): round-wise, external,
+// a custom technology and one verified payment proof.
+const EDIT_CANDIDATE = {
+  id: 'cand-edit-1', name: 'Tummala Sankara Sai', stage: 'in_progress', technology: 'Associate Engineer - Mainframe',
+  phone: '7036580775', email: '', reference: 'Ravinder', date: '2026-11-24', service_type: 'round_wise',
+  interview_scope: 'external', consultancy: false, expected: 5000, payment_received: 6000, payment_is_proof_derived: true,
+  expected_minimum: 5000, verified_received: 6000, above_minimum: 1000, balance_due: 0, verified_proof_count: 1,
+  payment_proofs: [{ id: 'pp1', amount: 6000, status: 'verified', utr: '452615964148', uploaded_at: '2026-11-22T13:41:00Z', note: 'Verified payment proof · submit-slot' }],
+}
 const BA_ROUTES = [
+  [/^\/candidates$/, { status: 'ok', candidates: [EDIT_CANDIDATE], total: 1 }],
+  [/^\/candidates\/stats$/, { status: 'ok', total: 1 }],
   [/^\/candidates\/interviews\/global$/, baSummary],
   [/^\/candidates\/interviews\/monitor$/, ({ url }) => { const { rows } = baSelect(url); return { status: 'ok', interviews: rows, count: rows.length } }],
 ]

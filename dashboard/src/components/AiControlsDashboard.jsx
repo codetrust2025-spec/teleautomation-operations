@@ -189,22 +189,20 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
 
   const management = <div className="ai-controls-columns">
     <div className="ai-controls-column">
-      <Card title="AI Model and Installed Models" subtitle="The model for AI Mail classification: test it, then save">
+      <Card title="AI Model and Installed Models">
         <AiMailModelSelector request={request} catalogData={data.catalog ?? null} onSaved={saved => setData(current => ({ ...current, catalog: { ...current.catalog, selection: saved } }))} />
-        <p className="ai-controls-note">Selection affects AI Mail only. The validator and other workloads are listed, read only, under Workload Configurations.</p>
         <div className="ai-controls-section">
           <div className="ai-controls-section-head">
             <h3>Installed models <Badge>{data.catalog ? rows.length : '—'}</Badge></h3>
             <label className="ai-controls-filter">Node <select className="ui-input" aria-label="Model inventory node" value={nodeFilter} onChange={e => setNodeFilter(e.target.value)}><option value="all">All nodes</option>{catalog.map(n => <option key={n.id} value={n.id}>{n.label}</option>)}</select></label>
           </div>
           <Rows key={nodeFilter} headings={['Model', 'Node', 'Disk size', 'Availability', 'Residency']} rows={rows} pageSize={6} label="Model inventory" highlight={row => sameModel(row[0], selection?.model)} className="ai-controls-inventory" />
-          <Disclosure summary="Inventory details"><p>Sizes are installed bytes in decimal GB, not GPU capacity. No pull, delete or explicit load control exists here.</p></Disclosure>
         </div>
       </Card>
-      <Card title="AI Policies" subtitle="Global switches for AI processing and content extraction" aside={!isAdmin && <Badge>Admin only</Badge>}>
+      <Card title="AI Policies" aside={!isAdmin && <Badge>Admin only</Badge>}>
         <div className="ai-controls-policies">
-          <div className="ai-control-policy"><PureOllamaToggle /><p>ON sends inbound mail to Ollama after duplicate/direction checks; OFF restores rules-first detection. Safety validation remains.</p>{isAdmin && <Button size="sm" aria-label="View Pure Ollama history" onClick={() => readHistory('pure-ollama')}>View history</Button>}</div>
-          <div className="ai-control-policy"><OcrToggle /><p>Global policy for local Tesseract across workflows; not an external-provider switch.</p>{isAdmin && <Button size="sm" aria-label="View OCR history" onClick={() => readHistory('ocr')}>View history</Button>}</div>
+          <div className="ai-control-policy"><PureOllamaToggle />{isAdmin && <Button size="sm" aria-label="View Pure Ollama history" onClick={() => readHistory('pure-ollama')}>View history</Button>}</div>
+          <div className="ai-control-policy"><OcrToggle />{isAdmin && <Button size="sm" aria-label="View OCR history" onClick={() => readHistory('ocr')}>View history</Button>}</div>
         </div>
         {history && <div className="ai-controls-section" aria-live="polite">
           <div className="ai-controls-section-head"><h3>{history.policy === 'ocr' ? 'OCR' : 'Pure Ollama'} policy history</h3><Button size="sm" variant="ghost" onClick={() => setHistory(null)}>Close</Button></div>
@@ -213,45 +211,41 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
       </Card>
     </div>
     <div className="ai-controls-column">
-      <Card title="AI Nodes" subtitle="Set the primary node, or free a node's GPU memory" className="ai-controls-nodes">
+      <Card title="AI Nodes" className="ai-controls-nodes">
         <AiNodeManager nodes={nodes} activity={stream === 'Live' ? activity.nodes : {}} busy={busy} onMakePrimary={makePrimary} onUnload={unload} />
         {strayPrimary && <p className="ai-controls-note">Reported primary <strong>{strayPrimary}</strong> is not one of the listed nodes.</p>}
         <div className="ai-controls-section">
           <h3>Failover and routing {readOnly}</h3>
-          <p className="ai-controls-note">Primary is a one-hour preference. Per-model pins and full routing order have no read API; decision affinity can route elsewhere. A resident model is not proof of active work.</p>
           <Disclosure summary="Node diagnostics · readiness, breakers and residency">
             <Rows headings={['Node', 'Required models', 'Breaker', 'Loaded models', 'Ollama']} rows={nodes.map(n => [n.label,
               n.required_models ? Object.entries(n.required_models).map(([model, installed]) => `${model}: ${installed ? 'installed' : 'missing'}`).join(' · ') : 'Unavailable',
               n.breaker ? <span>{n.breaker.in_cooldown ? `Cooling down · ${number(n.breaker.cooldown_remaining_s)}s left` : 'Not cooling down'}<small>{number(n.breaker.consecutive_failures)} consecutive failures</small></span> : 'Unavailable',
               <span>{n.loaded_models?.join(', ') || 'None reported'}<small>{n.gpu ? `${gb(n.gpu.size_vram_bytes)} VRAM / ${gb(n.gpu.size_bytes)} model` : 'Residency unavailable'}</small></span>,
               n.ollama_version || 'Unavailable'])} />
-            <p className="ai-controls-note">Residency is the first loaded model reported by the health API; physical GPU capacity and utilization are not exposed.</p>
           </Disclosure>
         </div>
       </Card>
-      <Card title="Workload Configurations" subtitle="The model each AI workload is configured to use" aside={readOnly}>
+      <Card title="Workload Configurations" aside={readOnly}>
         <Rows headings={['Workload', 'Configured model']} rows={[
           ['Mail classifier environment route', models.primary || 'Unavailable'], ['Independent mail validator', models.validator || 'Unavailable'], ['Recruitment document vision', models.vision || 'Unavailable'], ['Mail fallback', models.fallback || 'Unavailable'],
         ]} />
-        <p className="ai-controls-note">The mail classifier's effective model is the AI Model selection, so it is not repeated here.</p>
-        <Disclosure summary="Feature configuration"><Rows headings={['Feature configuration', 'API value']} rows={['enabled', 'mailbox_sync_enabled', 'interview_auto_booking_enabled', 'offer_verification_enabled', 'oauth_configured', 'gmail_pubsub_configured'].map(key => [key.replaceAll('_', ' '), text(data.config?.[key])])} /><p className="ai-controls-note">Backend-only overrides, timeouts and model pins have no read API here; no editing controls are added.</p></Disclosure>
+        <Disclosure summary="Feature configuration"><Rows headings={['Feature configuration', 'API value']} rows={['enabled', 'mailbox_sync_enabled', 'interview_auto_booking_enabled', 'offer_verification_enabled', 'oauth_configured', 'gmail_pubsub_configured'].map(key => [key.replaceAll('_', ' '), text(data.config?.[key])])} /></Disclosure>
       </Card>
     </div>
   </div>
 
   const monitoring = <div className="ai-controls-columns">
     <div className="ai-controls-column">
-      <Card title="System Health and Diagnostics" subtitle="Gateway, node reachability and mailbox errors">
+      <Card title="System Health and Diagnostics">
         <div className="ai-controls-tiles ai-controls-health">
           <Tile label="Gateway" value={gateway ? gateway.charAt(0).toUpperCase() + gateway.slice(1) : 'Unavailable'} detail={status?.configured_model ? `Configured model ${status.configured_model}` : 'Model unavailable'} tone={!gateway ? '' : gateway === 'healthy' ? 'good' : 'warn'} />
-          <Tile label="AI nodes reachable" value={data.nodes ? `${reachable} / ${nodes.length}` : 'Unavailable'} detail="Reachability, not inference proof" tone={!data.nodes || !nodes.length ? '' : reachable === nodes.length ? 'good' : reachable ? 'warn' : 'bad'} />
-          <Tile label="Mailboxes in ERROR" value={number(errorCount)} detail="Current mailbox health" tone={failureTone(errorCount)} />
+          <Tile label="AI nodes reachable" value={data.nodes ? `${reachable} / ${nodes.length}` : 'Unavailable'} tone={!data.nodes || !nodes.length ? '' : reachable === nodes.length ? 'good' : reachable ? 'warn' : 'bad'} />
+          <Tile label="Mailboxes in ERROR" value={number(errorCount)} tone={failureTone(errorCount)} />
           <Tile label="Last successful inference" value={lastSuccess ? lastSuccess.toLocaleTimeString() : 'Not recorded'} detail={lastSuccess ? lastSuccess.toLocaleDateString() : 'From gateway status'} tone={lastSuccess ? 'info' : ''} />
         </div>
         <div className="ai-controls-test-actions">
           <Button disabled={busy} onClick={() => test('connection')}><Icon name="bolt" />Test Connection</Button>
           <Button disabled={busy} onClick={() => test('model')}><Icon name="sparkles" />Test Model Response</Button>
-          <p className="ai-controls-note">Tests run only when clicked; the model test performs inference and can load a model.</p>
         </div>
         <Disclosure summary="Advanced health diagnostics" open>
           <dl className="ai-controls-kv">
@@ -259,36 +253,32 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
               .map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}
           </dl>
           {status?.error_message && <p>{status.error_message}</p>}
-          <p className="ai-controls-note">Counters reset on restart.</p>
         </Disclosure>
       </Card>
-      <Card title="Live Gateway Activity" subtitle="AI calls running on the nodes right now" aside={<Badge tone={stream === 'Live' ? 'success' : 'warning'}>Activity stream: {stream}</Badge>}>
+      <Card title="Live Gateway Activity" aside={<Badge tone={stream === 'Live' ? 'success' : 'warning'}>Activity stream: {stream}</Badge>}>
         <Rows headings={['Node', 'Kind', 'Workload', 'Started']} rows={stream === 'Live' ? active : []} empty={stream === 'Live' ? 'No active gateway calls reported.' : 'Live activity unavailable; not evidence of an idle node.'} />
-        <p className="ai-controls-note">Pushed over the activity stream and re-read whenever it reconnects. Finished calls leave this list.</p>
       </Card>
     </div>
     <div className="ai-controls-column">
-      <Card title="Queue Statistics" subtitle="Mailbox sync and AI processing counters">
+      <Card title="Queue Statistics">
         <p className="ai-controls-group">Current</p>
         <div className="ai-controls-tiles is-four">
           <Tile label="Mailbox sync queued" value={number(metrics.queue_depth)} tone={backlogTone(metrics.queue_depth)} />
           <Tile label="AI retry pending" value={number(metrics.ai_retry_pending_total)} tone={backlogTone(metrics.ai_retry_pending_total)} />
-          <Tile label="AI processing failed" value={number(metrics.ai_processing_failure_total)} detail="Parked rows" tone={failureTone(metrics.ai_processing_failure_total)} />
+          <Tile label="AI processing failed" value={number(metrics.ai_processing_failure_total)} tone={failureTone(metrics.ai_processing_failure_total)} />
           <Tile label="Websocket connections" value={number(metrics.websocket_connection_count)} />
         </div>
         <p className="ai-controls-group">Cumulative</p>
         <div className="ai-controls-tiles is-three">
           <Tile label="Mailbox sync completed" value={number(metrics.mailbox_sync_success_total)} tone={typeof metrics.mailbox_sync_success_total === 'number' ? 'good' : ''} />
           <Tile label="Mailbox sync failed / dead-letter" value={number(metrics.mailbox_sync_failure_total)} tone={failureTone(metrics.mailbox_sync_failure_total)} />
-          <Tile label="Average AI event processing" value={metrics.ai_processing_duration_ms_avg == null ? 'Unavailable' : `${Math.round(Number(metrics.ai_processing_duration_ms_avg)).toLocaleString()} ms`} detail="All stored events" />
+          <Tile label="Average AI event processing" value={metrics.ai_processing_duration_ms_avg == null ? 'Unavailable' : `${Math.round(Number(metrics.ai_processing_duration_ms_avg)).toLocaleString()} ms`} />
         </div>
-        <Disclosure summary="Counter scope"><p>No running/queued AI totals, 24-hour success totals, trends or cancellation are exposed by this API.</p></Disclosure>
       </Card>
-      <Card title="Recruitment Event History" subtitle="Recent recruitment review events and how they were validated">
+      <Card title="Recruitment Event History">
         <Rows headings={['Recorded', 'Model / node provenance', 'Validation', 'Duration']} rows={(data.events?.events || []).map(e => [when(e.created_at), e.ai_model || 'Not recorded',
           e.validation_status ? <Badge className="ai-controls-badge" tone={KIT_TONE[validationTone(e.validation_status)] || 'neutral'}>{e.validation_status}</Badge> : 'Not recorded',
           e.processing_duration_ms == null ? 'Not recorded' : `${e.processing_duration_ms} ms`])} pageSize={5} label="Recruitment events" className="ai-controls-events" />
-        <Disclosure summary="History scope"><p>Up to 20 recruitment review events; not a complete AI job log. No Naukri jobs or general server logs are supplied by this API.</p></Disclosure>
       </Card>
     </div>
   </div>

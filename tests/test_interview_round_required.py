@@ -30,6 +30,13 @@ from api.routers import candidates as route
 from core import dashboard_access
 from features import candidate_store as cs
 
+
+@pytest.fixture(autouse=True)
+def _resume_on_file(monkeypatch):
+    """Every candidate here has a resume: the status changes these tests make
+    are about something else. The resume rule is in test_status_needs_resume.py."""
+    monkeypatch.setattr(cs, "resume_missing_row_ids", lambda ids: set())
+
 MESSAGE = "Interview round is missing. Update the round before changing the status."
 STATUSES = ["attended", "not_attended", "rescheduled", "cancelled", "technical_issue", ""]
 

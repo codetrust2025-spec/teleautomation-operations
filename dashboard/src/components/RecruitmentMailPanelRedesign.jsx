@@ -291,7 +291,7 @@ export function SummaryCard({
       <div>
         <strong>{value ?? 0}</strong>
         <h3>{title}</h3>
-        <p>{subtitle}</p>
+        {subtitle && <p>{subtitle}</p>}
       </div>
     </article>
   );
@@ -581,7 +581,6 @@ export function AdvancedToolsAccordion({
         <span className="sot-tool-icon">⌕</span>
         <div>
           <strong>Advanced Mailbox Tools</strong>
-          <small>Technical tools for email recovery and historical sync</small>
         </div>
         <b>⌄</b>
       </summary>
@@ -658,10 +657,6 @@ function AddMailboxForm({
     >
       <div className="sot-add-mailbox-copy">
         <h3>Connect a candidate Gmail</h3>
-        <span>
-          Select a candidate and authorize Gmail securely with Google. You can
-          add multiple Gmail accounts without leaving this screen.
-        </span>
       </div>
       <label>
         Candidate
@@ -759,22 +754,15 @@ function AutomationActivity({
         <article className={pendingEvents.length ? "is-urgent" : ""}>
           <small>Automatic retries</small>
           <strong>{pendingEvents.length}</strong>
-          <span>Awaiting AI recovery</span>
         </article>
         <article>
           <small>Selection &amp; offers</small>
           <strong>{selectionEvents}</strong>
-          <span>Career outcome emails</span>
         </article>
         <article>
           <small>Interviews</small>
           <strong>{interviewEvents.length}</strong>
-          <span>Schedule and booking emails</span>
         </article>
-        <div className="sot-priority-order-note">
-          <strong>No approval queue</strong>
-          <span>Booking, cancellation, and reschedule changes apply automatically.</span>
-        </div>
       </div>
       <div className="sot-table-wrap">
         <table className="sot-review-table">
@@ -934,7 +922,6 @@ export function CandidateOutcomes({
       <header>
         <div>
           <h2>Candidate history</h2>
-          <p>Bookings, moves, attendance, payments and mail, newest first.</p>
         </div>
       </header>
       <div className="sot-candidate-details">
@@ -1304,11 +1291,6 @@ function EvidenceDrawer({ id, onClose, onChanged }) {
           </ul>
           <section className="sot-full-email">
             <h4>Complete email</h4>
-            {event.received_email?.subject !== event.subject && (
-              <p className="sot-full-email-note">
-                Showing the original received message from this Gmail thread.
-              </p>
-            )}
             <dl>
               <div>
                 <dt>From</dt>
@@ -1367,7 +1349,7 @@ function JourneyFlow({ steps, tone = "blue" }) {
           <span className="sot-journey-index">{index + 1}</span>
           <div>
             <strong>{step.title}</strong>
-            <small>{step.detail}</small>
+            {step.detail && <small>{step.detail}</small>}
           </div>
         </li>
       ))}
@@ -1399,7 +1381,6 @@ function MonitoringOverview({
           <span>02</span>
           <div>
             <strong>Relevance filter</strong>
-            <small>Noise is removed before lifecycle analysis</small>
           </div>
         </article>
         <i aria-hidden="true">&rarr;</i>
@@ -1407,9 +1388,6 @@ function MonitoringOverview({
           <span>03</span>
           <div>
             <strong>AI validation</strong>
-            <small>
-              Evidence validation and automatic retry
-            </small>
           </div>
         </article>
         <i aria-hidden="true">&rarr;</i>
@@ -1417,7 +1395,6 @@ function MonitoringOverview({
           <span>04</span>
           <div>
             <strong>Outcome router</strong>
-            <small>Selection and interview flows separate here</small>
           </div>
         </article>
       </div>
@@ -1435,28 +1412,20 @@ function MonitoringOverview({
                 (metrics.joining_confirmed || 0)}
             </strong>
           </header>
-          <p>
-            Tracks positive employment outcomes and advances the candidate
-            lifecycle only after validation.
-          </p>
           <JourneyFlow
             tone="blue"
             steps={[
               {
                 title: "Selected",
-                detail: "Candidate-specific selection evidence",
               },
               {
                 title: "Offer received",
-                detail: "Offer or appointment letter detected",
               },
               {
                 title: "Offer accepted",
-                detail: "Acceptance confirmed by source email",
               },
               {
                 title: "Joining",
-                detail: "Joining date and onboarding monitored",
               },
             ]}
           />
@@ -1475,28 +1444,20 @@ function MonitoringOverview({
               {interviewSummary.auto_booked_interviews || 0}
             </strong>
           </header>
-          <p>
-            Extracts confirmed interview schedules and books only when every
-            safety check succeeds.
-          </p>
           <JourneyFlow
             tone="violet"
             steps={[
               {
                 title: "Interview detected",
-                detail: "Date, time, timezone and round extracted",
               },
               {
                 title: "Safety validation",
-                detail: "Candidate, payment, duplicate and conflict checks",
               },
               {
                 title: "Slot booked",
-                detail: "Confirmed slot appears in Daily Ops",
               },
               {
                 title: "Attendance",
-                detail: "Upcoming, attended or missed status recorded",
               },
             ]}
           />
@@ -1510,11 +1471,6 @@ function MonitoringOverview({
         <span className="sot-review-rule-icon">!</span>
         <div>
           <strong>Fail-safe automation</strong>
-          <small>
-            Low confidence, model timeout, missing schedule, payment block or
-            a deterministic booking block remains visible and is retried
-            automatically; it never needs an approval decision.
-          </small>
         </div>
         <button type="button" onClick={() => onOpen("reviews")}>
           {metrics.automation_pending ?? 0} retrying
@@ -1542,7 +1498,6 @@ function InterviewWorkspace({ notifications, summary, onOpenMail }) {
         <div>
           <span className="sot-workspace-eyebrow">INTERVIEW OPERATIONS</span>
           <h2>Interview Monitoring</h2>
-          <p>From a confirmed email schedule to a safe Daily Ops booking.</p>
         </div>
       </header>
       <div className="sot-interview-metrics">
@@ -1575,19 +1530,15 @@ function InterviewWorkspace({ notifications, summary, onOpenMail }) {
         steps={[
           {
             title: "Confirmed email",
-            detail: "Not a generic invite or recruiter campaign",
           },
           {
             title: "Structured schedule",
-            detail: "Future date, 12-hour time and timezone required",
           },
           {
             title: "Operations checks",
-            detail: "Owner, payment, duplicate and overlap validation",
           },
           {
             title: "Daily Ops slot",
-            detail: "Booking, reschedule or cancellation is audited",
           },
         ]}
       />
@@ -1595,10 +1546,6 @@ function InterviewWorkspace({ notifications, summary, onOpenMail }) {
         <div className="sot-section-title">
           <div>
             <h3>Recent interview activity</h3>
-            <p>
-              Select any row to open the complete source mail and its detection
-              evidence.
-            </p>
           </div>
           <span>{notifications.length} records</span>
         </div>
@@ -2138,7 +2085,6 @@ export default function RecruitmentMailPanelRedesign() {
       icon: "△",
       value: metrics.automation_pending ?? 0,
       title: "AI Retry Pending",
-      subtitle: "Retries automatically",
       group: "automation_pending",
     },
     {
@@ -2146,7 +2092,6 @@ export default function RecruitmentMailPanelRedesign() {
       icon: "♙",
       value: metrics.selected ?? 0,
       title: "Selected",
-      subtitle: "AI-detected selections",
       group: "selected",
     },
     {
@@ -2254,9 +2199,6 @@ export default function RecruitmentMailPanelRedesign() {
           />
           <details className="sot-content-card sot-overview-analytics">
             <summary>Mail operational analytics</summary>
-            <p>
-              Open for mail trends and conflict checks.
-            </p>
             <Analytics
               charts={charts}
               flags={flags}
@@ -2272,10 +2214,6 @@ export default function RecruitmentMailPanelRedesign() {
               <div>
                 <span className="sot-workspace-eyebrow">CAREER OUTCOMES</span>
                 <h2>Selection &amp; Offer Tracking</h2>
-                <p>
-                  Only candidate-specific, source-supported positive outcomes
-                  advance this flow.
-                </p>
               </div>
               <button
                 type="button"
@@ -2295,27 +2233,6 @@ export default function RecruitmentMailPanelRedesign() {
                 />
               ))}
             </section>
-            <div className="sot-selection-flow-copy">
-              <div>
-                <span>What enters</span>
-                <strong>
-                  Selection, offer, acceptance, joining and onboarding evidence
-                </strong>
-              </div>
-              <div>
-                <span>What stays out</span>
-                <strong>
-                  Job alerts, generic recruiter campaigns, rejections and
-                  unconfirmed applications
-                </strong>
-              </div>
-              <div>
-                <span>Safety rule</span>
-                <strong>
-                  Unknown or unsupported outcomes retry automatically
-                </strong>
-              </div>
-            </div>
           </section>
           {candidateId && (
             <CandidateOutcomes
@@ -2344,9 +2261,6 @@ export default function RecruitmentMailPanelRedesign() {
             <div className="sot-overview-head">
               <div>
                 <h2>Candidate Gmail</h2>
-                <p>
-                  Link accounts and monitor important job outcomes.
-                </p>
               </div>
             </div>
             {/* One row, and every count on it exactly once. The three

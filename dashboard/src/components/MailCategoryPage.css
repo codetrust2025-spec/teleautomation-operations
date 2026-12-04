@@ -870,3 +870,48 @@
   .mcp--selection .mcp-mail__row .mcp-state { justify-self: start; }
   .mcp--selection .mcp-mail__when { justify-self: end; }
 }
+
+/* By Candidate / All Mails (Selection Related, 29 Nov 2026): two equal halves
+   of one control, the active one filled in the page's blue. */
+.mcp--selection .mcp-view { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-top: 2px;
+  border: 1px solid var(--mcp-border, rgba(148, 163, 184, .2)); border-radius: 12px; background: rgba(15, 23, 42, .55); }
+.mcp--selection .mcp-view__option { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 12px;
+  border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--mcp-text-2, #94a3b8);
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.mcp--selection .mcp-view__option:hover { color: var(--mcp-text, #e8ecf2); }
+.mcp--selection .mcp-view__option:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
+.mcp--selection .mcp-view__option--active { border-color: #3b82f6; background: rgba(59, 130, 246, .18); color: #dbeafe; }
+
+/* Selection Related on a phone, compact (owner, 29 Nov 2026): the counters
+   lose their icon squares, the search shares its row with a Filters button
+   that opens company, status, Download and sound, and the All Mails / By
+   Candidate switch takes the title's line, so the mails start high. */
+.mcp--selection .mcp-more { display: none; }
+@media (max-width: 640px) {
+  .mcp--selection .mcp-tiles .mcp-tile { min-height: 52px; padding: 6px 2px 5px; justify-content: center; }
+  .mcp--selection .mcp-tiles .mcp-tile__icon { display: none; }
+  .mcp--selection .mcp-tiles .mcp-tile__label { font-size: 12.5px; line-height: 15px; }
+  .mcp--selection .mcp-tiles .mcp-tile__count { font-size: 21px; line-height: 24px; }
+  .mcp--selection .mcp-tiles .mcp-tile--unread .mcp-tile__count { color: #60a5fa; }
+  .mcp--selection .mcp-tiles .mcp-tile--retry .mcp-tile__count { color: #c084fc; }
+
+  .mcp--selection .mcp-filters { display: flex; flex-wrap: wrap; gap: 10px 8px; }
+  .mcp--selection .mcp-filters .mcp-search { flex: 1 1 calc(100% - 130px); min-width: 0; order: 1; }
+  .mcp--selection .mcp-filters .mcp-more { flex: none; order: 2; }
+  .mcp--selection .mcp-filters .mcp-select { flex: 1 1 calc(50% - 4px); min-width: 0; order: 3; }
+  .mcp--selection .mcp-more {
+    display: inline-flex; align-items: center; gap: 6px; height: 41px; padding: 0 10px;
+    border: 1px solid #3b82f6; border-radius: 9px; background: rgba(59, 130, 246, .12); color: #dbeafe;
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .mcp--selection .mcp-more .mcp-glyph:last-child { transition: transform .15s; }
+  .mcp--selection .mcp-more--open .mcp-glyph:last-child { transform: rotate(180deg); }
+  .mcp--selection .mcp-more__count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #2563eb; color: #fff; font-size: 11px; }
+  .mcp--selection.mcp--tools-closed .mcp-filters .mcp-select,
+  .mcp--selection.mcp--tools-closed .mcp-tools { display: none; }
+
+  .mcp--selection .mcp-results h2 { display: none; }
+  .mcp--selection .mcp-results .mcp-view { flex: 1 1 auto; margin: 0; padding: 3px; }
+  .mcp--selection .mcp-results .mcp-view__option { min-height: 34px; font-size: 14px; gap: 6px; }
+  .mcp--selection .mcp-results > span { font-size: 14px; }
+}

@@ -49,9 +49,7 @@ describe('DailyOpsFilterMenu', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Filter interviews' })
     expect(screen.getByRole('heading', { level: 3, name: 'Filters' })).toBeInTheDocument()
-    expect(
-      screen.getByText('Tick several values in a field to match any of them. Different fields must all match.')
-    ).toBeInTheDocument()
+    expect(screen.queryByText(/Tick several values/)).toBeNull()
 
     const labels = Array.from(dialog.querySelectorAll('.ops-filter-field__label')).map(el => el.textContent.trim())
     expect(labels).toEqual(['Candidate', 'Attendee', 'Sort by'])
