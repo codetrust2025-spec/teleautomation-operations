@@ -560,6 +560,27 @@ def _mailbox_health_rows(cur) -> list[dict[str, Any]]:
     return rows
 
 
+def verified_offer_rows() -> list[dict[str, Any]]:
+    """Every offer a person has verified, with the Candidate IDs it belongs to.
+
+    Read-only. The placement fee (features/placement_fee.py) is due once an
+    offer is verified, and is worked out from the CTC stated here.
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT c.candidate_id,
+                      COALESCE(l.canonical_candidate_id, c.candidate_id) AS canonical_candidate_id,
+                      c.company_name, c.job_title, c.offered_ctc, c.currency,
+                      c.offer_date::text AS offer_date, c.joining_date::text AS joining_date,
+                      c.reviewed_by, c.reviewed_at::text AS reviewed_at,
+                      c.updated_at::text AS updated_at
+                 FROM offer_verification_cases c
+                 LEFT JOIN candidate_identity_links l ON l.alias_candidate_id = c.candidate_id
+                WHERE c.verification_status = 'VERIFIED'"""
+        )
+        return _rows(cur)
+
+
 def mailbox_health_rows() -> list[dict[str, Any]]:
     """Return credential-free mailbox state for lightweight health polling."""
     with get_connection() as conn, conn.cursor() as cur:

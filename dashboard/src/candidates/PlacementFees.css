@@ -1,0 +1,26 @@
+/* Placement fees: reuses the Total expenditure modal (CompanyExpenditure.css). */
+.pf-modal .compexp-content { padding: 0 20px 20px; overflow-y: auto; }
+.pf-table { min-width: 760px; }
+.pf-name { font-weight: 700; color: var(--text, #eef2f7); }
+.pf-sub { font-size: 11px; color: var(--text-dim, #7b8a9e); }
+.pf-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pf-outstanding { font-weight: 700; }
+.pf-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(148, 163, 184, .15);
+  color: var(--text-muted, #a8b4c4);
+}
+.pf-status--due { background: rgba(245, 158, 11, .16); color: #f59e0b; }
+.pf-status--part_paid { background: rgba(59, 130, 246, .16); color: #60a5fa; }
+.pf-status--paid { background: rgba(34, 197, 94, .16); color: #22c55e; }
+.pf-status--needs_ctc { background: rgba(239, 68, 68, .14); color: #f87171; }
+.pf-edit-row td { background: rgba(255, 255, 255, .02); }
+.pf-edit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.pf-edit .cand-field { min-width: 200px; flex: 1 1 200px; }
+.pf-edit-actions { display: flex; gap: 8px; }
+.pf-edit .cand-error { flex-basis: 100%; }

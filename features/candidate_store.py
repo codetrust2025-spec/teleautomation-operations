@@ -1647,6 +1647,9 @@ _ALLOWED_FIELDS = {
     "re_service_grant_row_id",
     "name", "stage", "technology", "task", "phone", "email", "reference",
     "consultancy", "bgv_certificates", "ctc_percentage",
+    # Placement fee (owner, 4 Dec): an admin's yearly CTC and the money
+    # received against % on CTC. Kept apart from `payment`; see placement_fee.py.
+    "placement_ctc", "placement_fee_received",
     "payment", "expected_payment", "follow_up",
     "date", "logged_date", "time", "time_end", "expenses", "notes",
     # Auto-stamped when a profile is marked completed; patchable so an operator
@@ -1727,6 +1730,26 @@ def can_confirm_slot(row: dict) -> bool:
 def _normalise_service_type(raw, base: dict | None = None) -> str:
     val = _clean_str(raw if raw is not None else (base or {}).get("service_type", "profile_service")).lower()
     return val if val in VALID_SERVICE_TYPES else "profile_service"
+
+
+def _placement_amount(raw, *, allow_zero: bool = False) -> int | str:
+    """A whole-rupee placement figure, or "" when none was given.
+
+    Commas and a ₹ sign are accepted ("12,00,000"). A negative, a non-number,
+    or zero where zero means nothing all store as "" rather than a guess.
+    """
+    if raw is None or isinstance(raw, bool):
+        return ""
+    text = str(raw).strip().replace(",", "").replace("₹", "").strip()
+    if not text:
+        return ""
+    try:
+        value = float(text)
+    except ValueError:
+        raise ValueError("Placement amounts must be a number of rupees.")
+    if value < 0 or (value == 0 and not allow_zero):
+        raise ValueError("Placement amounts must be more than zero.")
+    return int(round(value))
 
 
 def validate_profile_ctc_percentage(record: dict, *, existing: dict | None = None) -> float | str:
@@ -1858,6 +1881,14 @@ def _normalise(record: dict, *, existing: dict | None = None) -> dict:
         ctc_percentage = ""
     if service_type != "profile_service":
         ctc_percentage = ""
+    placement_ctc = _placement_amount(record.get("placement_ctc", base.get("placement_ctc", "")))
+    placement_fee_received = _placement_amount(
+        record.get("placement_fee_received", base.get("placement_fee_received", "")),
+        allow_zero=True,
+    )
+    if service_type != "profile_service":
+        placement_ctc = ""
+        placement_fee_received = ""
 
     default_for_channel = baseline_for_service(
         service_type,
@@ -1907,6 +1938,8 @@ def _normalise(record: dict, *, existing: dict | None = None) -> dict:
         "consultancy":      consultancy,
         "bgv_certificates": bgv_certificates,
         "ctc_percentage":   ctc_percentage,
+        "placement_ctc":    placement_ctc,
+        "placement_fee_received": placement_fee_received,
         "service_type":     service_type,
         "interview_scope":  interview_scope if service_type == "round_wise" else "",
         "payment":          _coerce_payment(record.get("payment", base.get("payment"))),
@@ -2655,6 +2688,12 @@ def _collapse_profile_candidates(rows: list[dict], *, month: str | None = None) 
             merged["slot_screenshot_proofs"] = list(slot_proofs.values())
         merged = _recompute_group_payment(merged, group)
         merged["slot_count"] = len(group)
+        # The placement figures belong to the person, not to one slot row: a
+        # newer slot row must not hide an admin's CTC or the fee received.
+        for field in ("placement_ctc", "placement_fee_received"):
+            holders = [r for r in group if r.get(field) not in (None, "")]
+            if holders:
+                merged[field] = max(holders, key=lambda r: (r.get("updated_at") or "", r.get("date") or ""))[field]
         result.append(merged)
     result.sort(key=lambda r: (r.get("date") or "", r.get("updated_at") or ""), reverse=True)
     return result
@@ -8078,6 +8117,7 @@ def _update_candidate(
                 "name", "stage", "phone", "email", "technology",
                 "payment", "expected_payment", "follow_up", "reference",
                 "consultancy", "bgv_certificates", "ctc_percentage",
+                "placement_ctc", "placement_fee_received",
             }
             shared_patch = {k: rows[i].get(k) for k in shared_keys if k in allowed_patch}
             if shared_patch and _normalise_service_type(rows[i].get("service_type"), rows[i]) != "round_wise":

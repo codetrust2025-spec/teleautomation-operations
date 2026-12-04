@@ -61,6 +61,21 @@ async def candidates_stats(
     # Earnings and payout totals must never expose another handler's figures.
     reference = handler_payout_reference_scope(request, reference)
     return {"status": "ok", "stats": await asyncio.to_thread(candidate_store.stats, month=month, reference=reference, service_type=service_type)}
+@router.get("/candidates/placement-fees")
+async def candidates_placement_fees(request: Request):
+    """% on CTC owed by hired profile-service candidates (admin only)."""
+    if not _is_admin_request(request):
+        raise HTTPException(status_code=403, detail="Only an admin can see placement fees")
+    from features import placement_fee
+
+    try:
+        result = await asyncio.to_thread(placement_fee.placement_fees)
+    except Exception:
+        logger.exception("placement fees could not be read")
+        return {"status": "error", "message": "Placement fees could not be read right now. Try again."}
+    return {"status": "ok", **result}
+
+
 @router.get("/candidates/roster")
 async def candidates_active_roster(
     request: Request,
@@ -693,6 +708,13 @@ async def candidates_update(cid: str, request: Request, body: dict):
     assert_candidate_row_access(request, existing)
     body = dict(body or {})
     allow_shorter_name = bool(body.pop("allow_shorter_name", False))
+    # The placement fee is company money: only an admin sets its CTC or the
+    # amount received. Re-sending the stored value is not a change.
+    for field in ("placement_ctc", "placement_fee_received"):
+        if field in body and str(body.get(field) if body.get(field) is not None else "").strip() != str(
+            existing.get(field) if existing.get(field) is not None else ""
+        ).strip() and not _is_admin_request(request):
+            return {"status": "error", "message": "Only an admin can change the placement fee."}
     # A saved 10-digit phone or full name is not replaced by a cut-short one
     # ("77995", "Kolla Raghava") without the person confirming the name.
     from features.resume_autofill import identity_overwrite_problem
