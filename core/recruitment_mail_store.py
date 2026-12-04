@@ -560,6 +560,24 @@ def _mailbox_health_rows(cur) -> list[dict[str, Any]]:
     return rows
 
 
+def offer_stage_rows() -> list[dict[str, Any]]:
+    """Candidates the mail pipeline has moved to an offer stage, read-only.
+
+    candidate_job_status is written only for high-confidence, validated,
+    monotonic transitions (apply_candidate_job_status); these are the rows
+    whose status says an offer exists. Keyed by canonical Candidate ID.
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT candidate_id, status, confidence, source_id,
+                      updated_at::text AS updated_at
+                 FROM candidate_job_status
+                WHERE status IN ('Offer Received', 'Offer Accepted', 'Joining Confirmed',
+                                 'Onboarding Started', 'Joined')"""
+        )
+        return _rows(cur)
+
+
 def placement_offer_rows() -> list[dict[str, Any]]:
     """Offer cases that can still describe a placement, with their Candidate IDs.
 
@@ -3119,6 +3137,10 @@ def finalize_detection(event: dict[str, Any], *, result: dict[str, Any], model: 
         event = _rows(cur)[0]
     event['validation_status']=validation_status
     status_updated = apply_candidate_job_status(event, classification, candidate_status)
+    if status_updated:
+        # Off unless AI_OFFER_AUTO_SELECT_ENABLED=true; never fails detection.
+        from features import placement_fee
+        placement_fee.select_on_offer(str(event.get("candidate_id") or ""), candidate_status)
     if not status_updated and classification not in {"needs_review","ai_retry_pending","not_relevant","interview_update"}:
         with get_connection() as conn,conn.cursor() as cur:
             cur.execute("SELECT status,status_rank FROM candidate_job_status WHERE candidate_id=%s",(event['candidate_id'],));current=cur.fetchone()

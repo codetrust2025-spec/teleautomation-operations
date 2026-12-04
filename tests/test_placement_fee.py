@@ -60,6 +60,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(dashboard_access, "operator_profile", lambda request: {"role": state["role"], "username": "u1"})
     monkeypatch.setattr(route, "_ops_by", lambda request: "u1")
     monkeypatch.setattr(pf, "_offers", lambda: list(state["offers"]))
+    monkeypatch.setattr(pf, "_offer_stage_rows", lambda: [])
     return state
 
 

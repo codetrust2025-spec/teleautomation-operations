@@ -116,3 +116,27 @@ describe("Placement CTC in Edit Candidate", () => {
     expect(JSON.stringify(onSave.mock.calls[0][0])).not.toContain("placement_ctc");
   });
 });
+
+describe("Offer detected, not Selected", () => {
+  it("lists them and marks one Selected with the ordinary candidate update", async () => {
+    const calls = [];
+    vi.stubGlobal("fetch", vi.fn(async (url, init = {}) => {
+      calls.push({ url, init });
+      if (init.method === "PATCH") return { json: async () => ({ status: "ok" }) };
+      return { json: async () => ({
+        status: "ok", items: [], totals: { due: 0, received: 0, outstanding: 0, needs_ctc: 0, count: 0 },
+        awaiting_selection: [{ candidate_id: "c9", name: "Mira Fakename", reference: "Referrer One",
+          mail_status: "Offer Accepted", confidence: 0.96, detected_at: "2026-11-25" }],
+        auto_select: false,
+      }) };
+    }));
+    render(<PlacementFees onClose={() => {}} apiBase="" />);
+    const row = await screen.findByTestId("awaiting-c9");
+    expect(row.textContent).toContain("Offer Accepted · 96%");
+    fireEvent.click(within(row).getByRole("button", { name: "Mark Selected" }));
+    await waitFor(() => expect(calls.filter((c) => c.init.method === "PATCH")).toHaveLength(1));
+    const patch = calls.find((c) => c.init.method === "PATCH");
+    expect(patch.url).toBe("/candidates/c9");
+    expect(JSON.parse(patch.init.body)).toEqual({ stage: "completed" });
+  });
+});

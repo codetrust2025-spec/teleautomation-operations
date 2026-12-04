@@ -73,7 +73,17 @@ async def candidates_placement_fees(request: Request):
     except Exception:
         logger.exception("placement fees could not be read")
         return {"status": "error", "message": "Placement fees could not be read right now. Try again."}
-    return {"status": "ok", **result}
+    try:
+        awaiting = await asyncio.to_thread(placement_fee.offers_not_selected)
+    except Exception:
+        # The fees stand on their own; the offer list is a prompt beside them.
+        logger.exception("offers awaiting Selected could not be read")
+        awaiting = None
+    return {
+        "status": "ok", **result,
+        "awaiting_selection": awaiting,
+        "auto_select": placement_fee.auto_select_enabled(),
+    }
 
 
 @router.get("/candidates/roster")

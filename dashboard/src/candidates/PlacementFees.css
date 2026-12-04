@@ -24,3 +24,10 @@
 .pf-edit .cand-field { min-width: 200px; flex: 1 1 200px; }
 .pf-edit-actions { display: flex; gap: 8px; }
 .pf-edit .cand-error { flex-basis: 100%; }
+.pf-awaiting { margin: 4px 0 16px; }
+.pf-awaiting-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pf-awaiting-list li {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 10px; border: 1px solid rgba(255, 255, 255, .06); border-radius: 8px;
+}
+.pf-awaiting-list .pf-sub { flex: 1 1 auto; }

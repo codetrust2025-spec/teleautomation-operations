@@ -146,6 +146,62 @@ function FeeRow({ item, apiBase, onSaved }) {
   );
 }
 
+// Offers the mail pipeline detected for candidates not yet Selected. Selected
+// releases the closure complimentary amounts and makes the fee due, so a
+// person confirms it here unless the owner has turned on automatic selection.
+function AwaitingSelection({ rows, apiBase, onSaved }) {
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  async function markSelected(row) {
+    setBusy(row.candidate_id);
+    setError("");
+    try {
+      const res = await (
+        await fetch(`${apiBase}/candidates/${encodeURIComponent(row.candidate_id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ stage: "completed" }),
+          credentials: "include",
+        })
+      ).json();
+      if (res.status !== "ok") throw new Error(res.message || "Could not mark Selected");
+      onSaved();
+    } catch (failure) {
+      setError(failure.message || "Could not mark Selected");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <section className="pf-awaiting" aria-label="Offer detected, not Selected">
+      <h4 className="compexp-section-title">Offer detected, not Selected yet ({rows.length})</h4>
+      {error && <div className="cand-error" role="alert">{error}</div>}
+      <ul className="pf-awaiting-list">
+        {rows.map((row) => (
+          <li key={row.candidate_id} data-testid={`awaiting-${row.candidate_id}`}>
+            <span className="pf-name">{row.name || "—"}</span>
+            <span className="pf-sub">
+              {row.mail_status}
+              {row.confidence != null ? ` · ${Math.round(Number(row.confidence) * 100)}%` : ""}
+              {row.reference ? ` · ${row.reference}` : ""}
+            </span>
+            <button
+              type="button"
+              className="cand-btn cand-btn--primary cand-btn--sm"
+              onClick={() => markSelected(row)}
+              disabled={busy !== ""}
+            >
+              {busy === row.candidate_id ? "Saving…" : "Mark Selected"}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function PlacementFees({ onClose, apiBase = "" }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -212,6 +268,9 @@ export default function PlacementFees({ onClose, apiBase = "" }) {
         <div className="compexp-content">
           {error && <div className="cand-error" role="alert">{error}</div>}
           {loading && !data && <p className="compexp-empty">Loading…</p>}
+          {data?.awaiting_selection?.length > 0 && (
+            <AwaitingSelection rows={data.awaiting_selection} apiBase={apiBase} onSaved={load} />
+          )}
           {data && items.length === 0 && (
             <p className="compexp-empty">No Selected profile-service candidates yet.</p>
           )}

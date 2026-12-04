@@ -27,7 +27,11 @@ it; nothing is guessed.
 """
 from __future__ import annotations
 
+import logging
+import os
 from typing import Any, Callable, Iterable
+
+logger = logging.getLogger("teleautomation.placement_fee")
 
 # Offer letters state CTC in rupees ("12,00,000") or in lakhs ("12 LPA").
 # Below this a number is read as lakhs; at or above LAKH it is rupees. Anything
@@ -228,3 +232,101 @@ def placement_fees(
             "count": len(items),
         },
     }
+
+
+# Mail statuses that say an offer exists (candidate_job_status). "Selected"
+# from an employer is not one: an offer may still not follow.
+OFFER_STAGE_STATUSES = frozenset({
+    "Offer Received", "Offer Accepted", "Joining Confirmed", "Onboarding Started", "Joined",
+})
+_NOT_SELECTABLE_STAGES = {"completed", "dropped"}
+
+
+def _offer_stage_rows() -> list[dict]:
+    from core import recruitment_mail_store
+
+    return recruitment_mail_store.offer_stage_rows()
+
+
+def _selectable(row: dict) -> bool:
+    from features import candidate_store
+
+    return (
+        candidate_store._normalise_service_type(row.get("service_type"), row) == "profile_service"
+        and str(row.get("stage") or "").strip().lower() not in _NOT_SELECTABLE_STAGES
+    )
+
+
+def offers_not_selected(
+    rows: Iterable[dict] | None = None,
+    *,
+    statuses: Iterable[dict] | None = None,
+    ids_for: Callable[[str], set[str]] | None = None,
+) -> list[dict[str, Any]]:
+    """Profile-service candidates the mail pipeline saw an offer for, not yet Selected.
+
+    Read-only: what an admin confirms with one click (Mark Selected), or what
+    AI_OFFER_AUTO_SELECT_ENABLED would select on its own.
+    """
+    from features import candidate_store
+
+    if rows is None:
+        rows = candidate_store.list_candidates()
+    by_id: dict[str, dict] = {}
+    for status in (_offer_stage_rows() if statuses is None else statuses):
+        if str(status.get("status") or "") in OFFER_STAGE_STATUSES:
+            by_id[str(status.get("candidate_id") or "")] = status
+    ids_for = ids_for or _candidate_ids
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in rows:
+        cid = str(row.get("id") or "")
+        if not cid or cid in seen or not _selectable(row):
+            continue
+        seen.add(cid)
+        matches = [by_id[i] for i in ids_for(cid) if i in by_id]
+        if not matches:
+            continue
+        latest = max(matches, key=lambda m: str(m.get("updated_at") or ""))
+        out.append({
+            "candidate_id": cid,
+            "name": str(row.get("name") or ""),
+            "reference": str(row.get("reference") or ""),
+            "stage": str(row.get("stage") or ""),
+            "mail_status": str(latest.get("status") or ""),
+            "confidence": latest.get("confidence"),
+            "detected_at": str(latest.get("updated_at") or "") or None,
+        })
+    out.sort(key=lambda item: str(item["detected_at"] or ""), reverse=True)
+    return out
+
+
+def auto_select_enabled() -> bool:
+    return os.getenv("AI_OFFER_AUTO_SELECT_ENABLED", "false").strip().lower() == "true"
+
+
+def select_on_offer(candidate_id: str, mail_status: str) -> bool:
+    """Mark a profile-service candidate Selected once the mail pipeline sees an offer.
+
+    Off unless AI_OFFER_AUTO_SELECT_ENABLED=true: Selected releases the
+    profile-closure complimentary amounts and makes the placement fee due, so
+    the owner turns it on after checking "Offer detected, not Selected" in
+    Placement fees. Only the high-confidence, validated transitions
+    apply_candidate_job_status already accepts reach here. Never raises: the
+    mail pipeline must not fail on it.
+    """
+    if not auto_select_enabled() or mail_status not in OFFER_STAGE_STATUSES or not candidate_id:
+        return False
+    try:
+        from features import candidate_store
+
+        row = candidate_store.get_candidate(candidate_id)
+        if not row or not _selectable(row):
+            return False
+        updated = candidate_store.update_candidate(candidate_id, {"stage": "completed"})
+        if updated:
+            logger.info("candidate %s marked Selected on mail status %s", candidate_id, mail_status)
+        return bool(updated)
+    except Exception:
+        logger.exception("could not mark candidate %s Selected on an offer", candidate_id)
+        return False
