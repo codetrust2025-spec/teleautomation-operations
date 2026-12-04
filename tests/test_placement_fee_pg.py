@@ -103,7 +103,7 @@ def test_verified_and_pending_offers_are_read_with_their_canonical_candidate(db)
     add_offer(db, "alias-9", "VERIFIED", 12, currency="LPA")
     with db() as conn, conn.cursor() as cur:
         cur.execute(
-            "INSERT INTO candidate_identity_links(alias_candidate_id, canonical_candidate_id, match_method) VALUES ('alias-9','c4','explicit')"
+            "INSERT INTO candidate_identity_links(alias_candidate_id, canonical_candidate_id, match_method, match_priority) VALUES ('alias-9','c4','explicit',1)"
         )
 
     rows = {r["candidate_id"]: r for r in store.placement_offer_rows()}
