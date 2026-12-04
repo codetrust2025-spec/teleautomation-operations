@@ -55,6 +55,13 @@ PAUSED = mailbox("c1", enabled=False, email="paused@example.test")
 ENDED = mailbox("c1", excluded=True, email="ended@example.test")
 
 
+@pytest.fixture(autouse=True)
+def _resume_on_file(monkeypatch):
+    """Every candidate here has a resume: the status changes these tests make
+    are about Gmail monitoring. The resume rule is in test_status_needs_resume.py."""
+    monkeypatch.setattr(cs, "resume_missing_row_ids", lambda ids: set())
+
+
 @pytest.fixture()
 def env(tmp_path, monkeypatch):
     monkeypatch.setattr(cs, "_FILE", str(tmp_path / "candidates.json"))
@@ -106,6 +113,18 @@ def test_no_monitored_gmail_blocks_attended_and_changes_nothing(env, round_name,
     before = stored("c1")
     out = mark("c1")
     assert out == {"status": "error", "code": gate.GMAIL_MONITORING_REQUIRED, "message": REQUIRED}
+    assert stored("c1") == before
+
+
+def test_a_missing_resume_still_holds_the_status_beside_a_monitored_gmail(env, monkeypatch):
+    """The two rules stack: a monitored Gmail does not release a status the
+    missing resume holds back, and the resume rule answers first."""
+    monkeypatch.setattr(cs, "resume_missing_row_ids", lambda ids: {"c1"})
+    env["mailboxes"] = [ACTIVE]
+    seed([booking("c1")])
+    before = stored("c1")
+    out = mark("c1")
+    assert out["code"] == "resume_missing", out
     assert stored("c1") == before
 
 
