@@ -4,8 +4,9 @@ import "./PlacementFees.css";
 
 // Placement fee (owner, 4 Dec 2026): a hired profile-service candidate owes
 // "% on CTC" of the offered yearly CTC, on top of the up-front service fee,
-// as soon as the offer is confirmed. The company's alone: no referrer share.
-// Admin only -- the server refuses anyone else.
+// as soon as the offer is confirmed (the candidate is Selected, or the offer is
+// verified). The company's alone: no referrer share. Admin only -- the server
+// refuses anyone else.
 
 const STATUS_LABEL = {
   needs_ctc: "Needs CTC",
@@ -72,9 +73,8 @@ function FeeRow({ item, apiBase, onSaved }) {
     }
   }
 
-  const ctcText = item.ctc
-    ? `${formatRupees(item.ctc)}${item.ctc_source === "admin" ? " (set by admin)" : ""}`
-    : "—";
+  const SOURCE_NOTE = { admin: " (set by admin)", offer_unverified: " (offer letter, check it)" };
+  const ctcText = item.ctc ? `${formatRupees(item.ctc)}${SOURCE_NOTE[item.ctc_source] || ""}` : "—";
 
   return (
     <>
@@ -114,7 +114,7 @@ function FeeRow({ item, apiBase, onSaved }) {
                   inputMode="numeric"
                   value={ctc}
                   onChange={(ev) => setCtc(ev.target.value)}
-                  placeholder={item.ctc_source === "offer" ? String(item.ctc) : "e.g. 1200000"}
+                  placeholder={item.ctc && item.ctc_source !== "admin" ? String(item.ctc) : "e.g. 1200000"}
                   aria-label="Yearly CTC in rupees"
                 />
               </label>
@@ -183,7 +183,7 @@ export default function PlacementFees({ onClose, apiBase = "" }) {
         <header className="compexp-header">
           <div className="compexp-header-left">
             <h3 className="compexp-title">Placement fees</h3>
-            <p className="compexp-sub">% on CTC, due once the offer is confirmed. No referrer share.</p>
+            <p className="compexp-sub">% on CTC, due once a candidate is Selected or their offer is verified. No referrer share.</p>
           </div>
           <button type="button" className="cand-modal-close" onClick={onClose} aria-label="Close">×</button>
         </header>
@@ -213,7 +213,7 @@ export default function PlacementFees({ onClose, apiBase = "" }) {
           {error && <div className="cand-error" role="alert">{error}</div>}
           {loading && !data && <p className="compexp-empty">Loading…</p>}
           {data && items.length === 0 && (
-            <p className="compexp-empty">No confirmed offers for profile-service candidates yet.</p>
+            <p className="compexp-empty">No Selected profile-service candidates yet.</p>
           )}
           {items.length > 0 && (
             <div className="compexp-table-wrap">

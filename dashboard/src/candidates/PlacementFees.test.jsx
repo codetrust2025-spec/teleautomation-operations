@@ -11,7 +11,7 @@ const ITEMS = [
   },
   {
     candidate_id: "c1", name: "Ravi Fakename", reference: "Referrer One", ctc_percentage: 8.33,
-    company: "Example Systems", job_title: "Engineer", ctc: 1200000, ctc_source: "offer",
+    company: "Example Systems", job_title: "Engineer", ctc: 1200000, ctc_source: "offer_unverified",
     due: 99960, received: 50000, outstanding: 49960, status: "part_paid",
   },
 ];
@@ -38,7 +38,7 @@ describe("Placement fees", () => {
     stubFetch();
     render(<PlacementFees onClose={() => {}} apiBase="/api" />);
     const row = await screen.findByTestId("placement-fee-c1");
-    expect(row.textContent).toContain("₹12,00,000");
+    expect(row.textContent).toContain("₹12,00,000 (offer letter, check it)");
     expect(row.textContent).toContain("₹99,960");
     expect(row.textContent).toContain("₹49,960");
     expect(within(row).getByText("Part paid")).toBeTruthy();

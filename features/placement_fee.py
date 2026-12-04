@@ -5,6 +5,11 @@ Owner, 4 Dec 2026: a profile-service candidate who is hired owes
 service fee, falls due as soon as the offer is confirmed, and is the company's
 alone -- no referrer share.
 
+The offer counts as confirmed when the candidate is Selected (profile-wise,
+stage Completed -- how the team records a placement today) or an offer case
+for them is VERIFIED. Nothing moves offer cases to VERIFIED at present (manual
+review answers 410), so Selected is the signal that actually fires.
+
 This module only derives figures. It never touches `payment`,
 `expected_payment` or the service/BGV allocation, so referrer commission,
 complimentary amounts and company revenue are computed exactly as before.
@@ -14,9 +19,11 @@ Money received against the fee is recorded on its own field,
 The yearly CTC comes from, in order:
   1. `placement_ctc` on the candidate, set by an admin (rupees a year);
   2. the newest VERIFIED offer for the candidate's Candidate IDs, when the
-     amount it states can be read as a yearly rupee figure.
-A verified offer whose CTC cannot be read leaves the fee as "needs CTC" so an
-admin enters it; nothing is guessed.
+     amount it states can be read as a yearly rupee figure ("offer");
+  3. the newest offer still awaiting review, read the same way, and shown as
+     "offer_unverified" so an admin can check it against the letter.
+A confirmed placement with no readable CTC is "needs CTC" so an admin enters
+it; nothing is guessed.
 """
 from __future__ import annotations
 
@@ -88,21 +95,27 @@ def _offer_sort_key(offer: dict) -> str:
     return str(offer.get("reviewed_at") or offer.get("updated_at") or offer.get("offer_date") or "")
 
 
+def _is_verified(offer: dict) -> bool:
+    return str(offer.get("verification_status") or "").upper() == "VERIFIED"
+
+
 def offers_for(ids: Iterable[str], offers: Iterable[dict]) -> list[dict]:
-    """Verified offers whose Candidate ID is one of `ids`, newest first."""
+    """Offers whose Candidate ID is one of `ids`: verified first, each newest first."""
     wanted = {str(i) for i in ids if i}
     matched = [
         offer for offer in offers
         if {str(offer.get("candidate_id") or ""), str(offer.get("canonical_candidate_id") or "")} & wanted
     ]
-    return sorted(matched, key=_offer_sort_key, reverse=True)
+    matched.sort(key=_offer_sort_key, reverse=True)
+    return sorted(matched, key=lambda offer: not _is_verified(offer))
 
 
 def fee_for(row: dict, offers: Iterable[dict]) -> dict[str, Any] | None:
     """The placement fee for one profile-service candidate row.
 
-    `offers` are that candidate's VERIFIED offers, newest first. Returns None
-    for a row the fee does not apply to (round-wise, or no valid % on CTC).
+    `offers` are that candidate's offer cases as `offers_for` orders them.
+    Returns None for a row the fee does not apply to (round-wise, or no valid
+    % on CTC).
     """
     from features import candidate_store
 
@@ -113,6 +126,8 @@ def fee_for(row: dict, offers: Iterable[dict]) -> dict[str, Any] | None:
         return None
     offers = list(offers)
     offer = offers[0] if offers else None
+    verified = any(_is_verified(o) for o in offers)
+    selected = bool(candidate_store.candidate_is_selected(row))
     manual = _manual_ctc(row)
     if manual is not None:
         ctc, source = manual, "admin"
@@ -121,7 +136,8 @@ def fee_for(row: dict, offers: Iterable[dict]) -> dict[str, Any] | None:
         for candidate_offer in offers:
             ctc = annual_ctc_rupees(candidate_offer.get("offered_ctc"), candidate_offer.get("currency"))
             if ctc is not None:
-                offer, source = candidate_offer, "offer"
+                offer = candidate_offer
+                source = "offer" if _is_verified(candidate_offer) else "offer_unverified"
                 break
     paid = received(row)
     result: dict[str, Any] = {
@@ -133,7 +149,8 @@ def fee_for(row: dict, offers: Iterable[dict]) -> dict[str, Any] | None:
         "job_title": str((offer or {}).get("job_title") or ""),
         "offer_date": str((offer or {}).get("offer_date") or "") or None,
         "joining_date": str((offer or {}).get("joining_date") or "") or None,
-        "offer_verified": bool(offers),
+        "offer_verified": verified,
+        "selected": selected,
         "ctc": ctc,
         "ctc_source": source,
         "offered_ctc_raw": (offer or {}).get("offered_ctc"),
@@ -141,8 +158,12 @@ def fee_for(row: dict, offers: Iterable[dict]) -> dict[str, Any] | None:
         "received": paid,
         "outstanding": 0,
     }
+    if not (verified or selected):
+        # An offer still awaiting review is not yet a placement.
+        result["status"] = STATUS_AWAITING_OFFER
+        return result
     if ctc is None:
-        result["status"] = STATUS_NEEDS_CTC if offers else STATUS_AWAITING_OFFER
+        result["status"] = STATUS_NEEDS_CTC
         return result
     due = int(round(ctc * float(pct) / 100))
     result["due"] = due
@@ -156,10 +177,10 @@ def fee_for(row: dict, offers: Iterable[dict]) -> dict[str, Any] | None:
     return result
 
 
-def _verified_offers() -> list[dict]:
+def _offers() -> list[dict]:
     from core import recruitment_mail_store
 
-    return recruitment_mail_store.verified_offer_rows()
+    return recruitment_mail_store.placement_offer_rows()
 
 
 def _candidate_ids(cid: str) -> set[str]:
@@ -174,15 +195,15 @@ def placement_fees(
     offers: Iterable[dict] | None = None,
     ids_for: Callable[[str], set[str]] | None = None,
 ) -> dict[str, Any]:
-    """Every profile-service candidate with a verified offer or an admin CTC.
+    """Every Selected profile-service candidate, and any with a verified offer.
 
-    Candidates still waiting for an offer are left out: nothing is due yet.
+    Candidates not yet placed are left out: nothing is due yet.
     """
     from features import candidate_store
 
     if rows is None:
         rows = candidate_store.list_candidates()
-    offer_list = list(_verified_offers() if offers is None else offers)
+    offer_list = list(_offers() if offers is None else offers)
     ids_for = ids_for or _candidate_ids
     items: list[dict] = []
     seen: set[str] = set()

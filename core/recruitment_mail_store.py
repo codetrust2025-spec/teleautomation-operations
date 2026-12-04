@@ -560,11 +560,13 @@ def _mailbox_health_rows(cur) -> list[dict[str, Any]]:
     return rows
 
 
-def verified_offer_rows() -> list[dict[str, Any]]:
-    """Every offer a person has verified, with the Candidate IDs it belongs to.
+def placement_offer_rows() -> list[dict[str, Any]]:
+    """Offer cases that can still describe a placement, with their Candidate IDs.
 
-    Read-only. The placement fee (features/placement_fee.py) is due once an
-    offer is verified, and is worked out from the CTC stated here.
+    Read-only. VERIFIED cases, and PENDING_REVIEW ones whose CTC the AI read
+    from the letter; ignored, rejected, duplicate and disputed cases are not
+    offers. The placement fee (features/placement_fee.py) is worked out from
+    the CTC stated here.
     """
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
@@ -572,11 +574,12 @@ def verified_offer_rows() -> list[dict[str, Any]]:
                       COALESCE(l.canonical_candidate_id, c.candidate_id) AS canonical_candidate_id,
                       c.company_name, c.job_title, c.offered_ctc, c.currency,
                       c.offer_date::text AS offer_date, c.joining_date::text AS joining_date,
+                      c.verification_status, c.confidence,
                       c.reviewed_by, c.reviewed_at::text AS reviewed_at,
                       c.updated_at::text AS updated_at
                  FROM offer_verification_cases c
                  LEFT JOIN candidate_identity_links l ON l.alias_candidate_id = c.candidate_id
-                WHERE c.verification_status = 'VERIFIED'"""
+                WHERE c.verification_status IN ('VERIFIED', 'PENDING_REVIEW')"""
         )
         return _rows(cur)
 

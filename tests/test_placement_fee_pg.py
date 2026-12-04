@@ -1,7 +1,7 @@
-"""verified_offer_rows, run as the real query on the real schema.
+"""placement_offer_rows, run as the real query on the real schema.
 
-The placement fee falls due once an offer is VERIFIED and is worked out from
-the CTC that offer states. These tests build `offer_verification_cases` and
+The placement fee is worked out from the CTC an offer case states: a VERIFIED
+one, or one still awaiting review. These tests build `offer_verification_cases` and
 `candidate_identity_links` from the migrations that define them and read them
 the way GET /candidates/placement-fees does. Invented ids and amounts.
 """
@@ -96,7 +96,7 @@ def add_offer(connect, candidate_id, status, ctc, *, currency="INR"):
         )
 
 
-def test_only_verified_offers_are_read_with_their_canonical_candidate(db):
+def test_verified_and_pending_offers_are_read_with_their_canonical_candidate(db):
     add_offer(db, "c1", "VERIFIED", 1200000)
     add_offer(db, "c2", "PENDING_REVIEW", 900000)
     add_offer(db, "c3", "IGNORED", 800000)
@@ -106,8 +106,9 @@ def test_only_verified_offers_are_read_with_their_canonical_candidate(db):
             "INSERT INTO candidate_identity_links(alias_candidate_id, canonical_candidate_id, match_method) VALUES ('alias-9','c4','explicit')"
         )
 
-    rows = {r["candidate_id"]: r for r in store.verified_offer_rows()}
-    assert set(rows) == {"c1", "alias-9"}
+    rows = {r["candidate_id"]: r for r in store.placement_offer_rows()}
+    assert set(rows) == {"c1", "c2", "alias-9"}
+    assert rows["c2"]["verification_status"] == "PENDING_REVIEW"
     assert rows["alias-9"]["canonical_candidate_id"] == "c4"
     assert rows["c1"]["canonical_candidate_id"] == "c1"
     assert rows["c1"]["offer_date"] == "2026-11-20"

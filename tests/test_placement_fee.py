@@ -1,10 +1,11 @@
-"""Placement fee: % on CTC owed once a hired candidate's offer is verified.
+"""Placement fee: % on CTC owed once a candidate is placed.
 
 Owner, 4 Dec 2026: charged on top of the up-front service fee, due as soon as
-the offer is confirmed, and the company's alone -- no referrer share.
+the offer is confirmed, and the company's alone -- no referrer share. Placed
+means Selected (profile-wise, stage Completed) or a VERIFIED offer case.
 
 Drives the real routes (GET /candidates/placement-fees and the candidate
-update) over the real JSON store; only access control and the verified-offer
+update) over the real JSON store; only access control and the offer-case
 query are replaced. Invented names, ids and amounts throughout.
 """
 from __future__ import annotations
@@ -40,6 +41,7 @@ def offer(candidate_id, ctc, currency="INR", **over):
         "company_name": "Example Systems", "job_title": "Engineer",
         "offered_ctc": ctc, "currency": currency,
         "offer_date": "2026-11-20", "joining_date": "2026-12-15",
+        "verification_status": "VERIFIED",
         "reviewed_at": "2026-11-21 10:00:00+00", "updated_at": "2026-11-21 10:00:00+00",
     }
     base.update(over)
@@ -57,7 +59,7 @@ def env(tmp_path, monkeypatch):
     state = {"role": "admin", "offers": []}
     monkeypatch.setattr(dashboard_access, "operator_profile", lambda request: {"role": state["role"], "username": "u1"})
     monkeypatch.setattr(route, "_ops_by", lambda request: "u1")
-    monkeypatch.setattr(pf, "_verified_offers", lambda: list(state["offers"]))
+    monkeypatch.setattr(pf, "_offers", lambda: list(state["offers"]))
     return state
 
 
@@ -105,9 +107,45 @@ def test_a_verified_offer_makes_the_fee_due_at_percent_of_ctc_on_top_of_the_serv
     assert out["totals"] == {"due": 99_960, "received": 0, "outstanding": 99_960, "needs_ctc": 0, "count": 1}
 
 
-def test_no_verified_offer_means_nothing_is_due_yet(env):
-    seed([candidate("c1")])
+def test_nothing_is_due_before_the_candidate_is_placed(env):
+    seed([candidate("c1", stage="in_progress")])
     assert fees()["items"] == []
+    # An offer still awaiting review is not a placement either.
+    env["offers"] = [offer("c1", 1200000, verification_status="PENDING_REVIEW")]
+    assert fees()["items"] == []
+    # A verified offer is, whatever the stage says.
+    env["offers"] = [offer("c1", 1200000)]
+    [item] = fees()["items"]
+    assert item["status"] == "due" and item["offer_verified"] and not item["selected"]
+
+
+def test_a_selected_candidate_owes_it_from_the_offer_the_ai_read_marked_unverified(env):
+    # Nothing moves offer cases to VERIFIED today: Selected is what fires.
+    seed([candidate("c1")])
+    env["offers"] = [offer("c1", 1500000, verification_status="PENDING_REVIEW")]
+    [item] = fees()["items"]
+    assert item["selected"] and not item["offer_verified"]
+    assert item["ctc"] == 1_500_000 and item["ctc_source"] == "offer_unverified"
+    assert item["due"] == 124_950
+
+
+def test_a_verified_offer_is_preferred_to_a_newer_unverified_one(env):
+    seed([candidate("c1")])
+    env["offers"] = [
+        offer("c1", 1500000, verification_status="PENDING_REVIEW", updated_at="2026-11-30 10:00:00+00", reviewed_at=None),
+        offer("c1", 1200000),
+    ]
+    [item] = fees()["items"]
+    assert item["ctc"] == 1_200_000 and item["ctc_source"] == "offer"
+
+
+def test_a_selected_candidate_with_no_offer_asks_an_admin_for_the_ctc(env):
+    seed([candidate("c1")])
+    [item] = fees()["items"]
+    assert item["status"] == "needs_ctc" and item["company"] == ""
+    assert update("c1", {"placement_ctc": 1000000})["status"] == "ok"
+    [item] = fees()["items"]
+    assert item["status"] == "due" and item["due"] == 83_300
 
 
 def test_an_unreadable_ctc_asks_an_admin_and_the_admin_figure_wins(env):
@@ -123,7 +161,7 @@ def test_an_unreadable_ctc_asks_an_admin_and_the_admin_figure_wins(env):
 
 
 def test_the_offer_is_matched_through_linked_candidate_ids_only(env, monkeypatch):
-    seed([candidate("c1"), candidate("c2", name="Asha Fakename", phone="9000000802")])
+    seed([candidate("c1", stage="in_progress"), candidate("c2", name="Asha Fakename", phone="9000000802", stage="in_progress")])
     env["offers"] = [offer("alias-9", 1000000, canonical_candidate_id="alias-9")]
     monkeypatch.setattr(pf, "_candidate_ids", lambda cid: {cid, "alias-9"} if cid == "c1" else {cid})
     [item] = fees()["items"]
