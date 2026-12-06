@@ -61,6 +61,31 @@ async def candidates_stats(
     # Earnings and payout totals must never expose another handler's figures.
     reference = handler_payout_reference_scope(request, reference)
     return {"status": "ok", "stats": await asyncio.to_thread(candidate_store.stats, month=month, reference=reference, service_type=service_type)}
+@router.get("/candidates/placement-fees")
+async def candidates_placement_fees(request: Request):
+    """% on CTC owed by hired profile-service candidates (admin only)."""
+    if not _is_admin_request(request):
+        raise HTTPException(status_code=403, detail="Only an admin can see placement fees")
+    from features import placement_fee
+
+    try:
+        result = await asyncio.to_thread(placement_fee.placement_fees)
+    except Exception:
+        logger.exception("placement fees could not be read")
+        return {"status": "error", "message": "Placement fees could not be read right now. Try again."}
+    try:
+        awaiting = await asyncio.to_thread(placement_fee.offers_not_selected)
+    except Exception:
+        # The fees stand on their own; the offer list is a prompt beside them.
+        logger.exception("offers awaiting Selected could not be read")
+        awaiting = None
+    return {
+        "status": "ok", **result,
+        "awaiting_selection": awaiting,
+        "auto_select": placement_fee.auto_select_enabled(),
+    }
+
+
 @router.get("/candidates/roster")
 async def candidates_active_roster(
     request: Request,
@@ -563,6 +588,12 @@ async def candidates_interview_attendance(cid: str, request: Request, body: dict
             "code": "resume_missing",
             "message": RESUME_MISSING_MESSAGE,
         }
+    # Profile-wise L2 / HR / Final: Attended needs at least one Gmail of this
+    # candidate with Monitoring Active in AI Mail Review (owner, 26 Nov).
+    from features.attendance_gmail_gate import attended_block
+    blocked = await asyncio.to_thread(attended_block, existing, cid, status=requested_status)
+    if blocked:
+        return blocked
     try:
         row = candidate_store.set_interview_attendance(
             cid,
@@ -580,6 +611,22 @@ async def candidates_interview_attendance(cid: str, request: Request, body: dict
     if not row:
         return {"status": "error", "message": "Candidate not found"}
     return {"status": "ok", "candidate": row}
+@router.get("/candidates/{cid}/attended-gmail")
+async def candidates_attended_gmail(cid: str, request: Request):
+    """Whether Attended needs a monitored Gmail here, and whether one exists. Read-only."""
+    from core.dashboard_access import assert_candidate_row_access
+    from features import candidate_store
+    from features.attendance_gmail_gate import gmail_monitoring_summary
+
+    existing = candidate_store.get_candidate(cid)
+    if not existing:
+        return {"status": "error", "message": "Candidate not found"}
+    assert_candidate_row_access(request, existing)
+    try:
+        summary = await asyncio.to_thread(gmail_monitoring_summary, existing, cid)
+    except Exception:
+        return {"status": "error", "message": "Gmail monitoring could not be checked right now."}
+    return {"status": "ok", **summary}
 @router.patch("/candidates/{cid}/interview-attendee")
 async def candidates_interview_attendee(cid: str, request: Request, body: dict):
     """Change the assigned interview attendee without changing attendance."""
@@ -671,6 +718,13 @@ async def candidates_update(cid: str, request: Request, body: dict):
     assert_candidate_row_access(request, existing)
     body = dict(body or {})
     allow_shorter_name = bool(body.pop("allow_shorter_name", False))
+    # The placement fee is company money: only an admin sets its CTC or the
+    # amount received. Re-sending the stored value is not a change.
+    for field in ("placement_ctc", "placement_fee_received"):
+        if field in body and str(body.get(field) if body.get(field) is not None else "").strip() != str(
+            existing.get(field) if existing.get(field) is not None else ""
+        ).strip() and not _is_admin_request(request):
+            return {"status": "error", "message": "Only an admin can change the placement fee."}
     # A saved 10-digit phone or full name is not replaced by a cut-short one
     # ("77995", "Kolla Raghava") without the person confirming the name.
     from features.resume_autofill import identity_overwrite_problem

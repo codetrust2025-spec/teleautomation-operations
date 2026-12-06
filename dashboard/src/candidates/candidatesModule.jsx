@@ -25,6 +25,7 @@ import EarningsBreakdown from "./EarningsBreakdown.jsx";
 import "./EarningsBreakdown.css";
 import CompanyExpenditure from "./CompanyExpenditure.jsx";
 import "./CompanyExpenditure.css";
+import PlacementFees from "./PlacementFees.jsx";
 import {
   dedupeProofsForDisplay,
   normalizePaymentProofs,
@@ -2361,6 +2362,7 @@ function K8(e) {
     consultancy: r === "round_wise" ? false : t,
     bgv_certificates: !!e.bgv_certificates,
     ctc_percentage: e.ctc_percentage || "",
+    placement_ctc: e.placement_ctc ? String(e.placement_ctc) : "",
     payment: e.payment ? String(e.payment) : "",
     expected_payment: e.expected_payment
       ? String(e.expected_payment)
@@ -2920,6 +2922,11 @@ export function CandidateEditModal({
         consultancy: l.service_type === "round_wise" ? false : !!l.consultancy,
         bgv_certificates: !!l.bgv_certificates,
         ctc_percentage: l.ctc_percentage === "" ? "" : Number(l.ctc_percentage),
+        // The placement fee's CTC is company money: only an admin sends it.
+        placement_ctc:
+          i && e && l.service_type === "profile_service"
+            ? String(l.placement_ctc ?? "").replace(/[,₹\s]/g, "")
+            : undefined,
         // A proof-derived total belongs to the proofs, so the draft never sends
         // one back. The server re-derives it regardless; omitting it here stops
         // a stale snapshot from racing a verification that landed mid-edit.
@@ -3174,6 +3181,22 @@ export function CandidateEditModal({
                   type="date"
                   value={l.closure_date || ""}
                   onChange={(C) => g("closure_date", C.target.value)}
+                />
+              </label>
+            )}
+            {i && e && l.service_type === "profile_service" && l.stage === "completed" && (
+              <label
+                className="cand-field"
+                title="The hired candidate's yearly CTC, when the offer letter's figure is missing or wrong. Blank uses the confirmed offer. The placement fee is this × % on CTC."
+              >
+                <span className="cand-field-label">Placement CTC ₹/year</span>
+                <input
+                  className="cand-input"
+                  inputMode="numeric"
+                  value={l.placement_ctc || ""}
+                  onChange={(C) => g("placement_ctc", C.target.value)}
+                  placeholder="From the offer"
+                  aria-label="Placement CTC in rupees a year"
                 />
               </label>
             )}
@@ -6309,6 +6332,7 @@ function CandidatesPanelImpl() {
   const [ro, setRo] = w.useState(false);
   const [sortBy, setSortBy] = w.useState("newest");
   const [showExpenditure, setShowExpenditure] = w.useState(false);
+  const [showPlacementFees, setShowPlacementFees] = w.useState(false);
   const { confirm: U } = nc();
   const { gate: W, closeGate: H, runProtected: re } = cR();
   const ue = () =>
@@ -7009,6 +7033,15 @@ function CandidatesPanelImpl() {
               title: "View total company expenditure — handler payouts + operational costs",
               onSelect: () => setShowExpenditure(true),
             },
+            // % on CTC owed once a hired candidate's offer is confirmed (4 Dec).
+            a && {
+              key: "placement-fees",
+              icon: "building",
+              label: "Placement fees",
+              ariaLabel: "Placement fees",
+              title: "% on CTC due from hired profile-service candidates",
+              onSelect: () => setShowPlacementFees(true),
+            },
           ]}
         />
         {/* + Add sits in the shell header beside the account button. */}
@@ -7278,6 +7311,12 @@ function CandidatesPanelImpl() {
       {showExpenditure && (
         <CompanyExpenditure
           onClose={() => setShowExpenditure(false)}
+          apiBase={ve}
+        />
+      )}
+      {showPlacementFees && (
+        <PlacementFees
+          onClose={() => setShowPlacementFees(false)}
           apiBase={ve}
         />
       )}
