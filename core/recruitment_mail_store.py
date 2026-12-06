@@ -4045,8 +4045,12 @@ def annotate_employment_processes(rows: list[dict[str, Any]], *, id_field: str =
     """Each alert's employment process (`employment_process`), for the all-alerts page and downloads. Read-only."""
     if not any(isinstance(r, dict) and r.get(id_field) for r in rows or []):
         return rows
-    with get_connection() as conn, conn.cursor() as cur:
-        index = employment_process_index(cur)
+    try:
+        with get_connection() as conn, conn.cursor() as cur:
+            index = employment_process_index(cur)
+    except Exception:  # noqa: BLE001 - the grouping adds to a list or download; it never withholds one
+        logger.exception("employment process: grouping unavailable, rows left ungrouped")
+        return rows
     for row in rows:
         if not isinstance(row, dict):
             continue

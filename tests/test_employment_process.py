@@ -49,14 +49,14 @@ def gangadhar_shape():
              body="Hi Ravi, as part of the onboarding please upload your documents."),
         mail("n5", nw, PAYROLL, days=4, sender=hr, kind="document_verification", subject="Documents received",
              body="Hi Ravi, we have received your documents."),
-        mail("n6", nw, PAYROLL, days=5, sender="priya.recruits@gmail.com", kind="hr_confirmation",
+        mail("n6", nw, PAYROLL, days=5, sender="priya.recruits@example.com", kind="hr_confirmation",
              subject="Northwind - joining formalities", body="Hi Ravi, Northwind HR here. Please carry your ID."),
         mail("n7", nw, PAYROLL, days=6, sender=hr, kind="joining_confirmed", subject="Joining instructions",
              body="Hi Ravi, report to the CCS client location on your date of joining."),
         mail("c1", "ccs", "CCS", days=7, sender="onboarding@ccs.example", kind="onboarding_started",
              subject="Welcome to CCS - pre-onboarding",
              body="Dear Ravi, welcome aboard. Contoso Consultancy Services Limited, Pune."),
-        mail("u1", "~a1b2", "", days=8, sender="priya.recruits@gmail.com", kind="joining_confirmed",
+        mail("u1", "~a1b2", "", days=8, sender="priya.recruits@example.com", kind="joining_confirmed",
              subject="Joining date confirmation", body="Hi Ravi, confirming your joining on 17 November 2026."),
         mail("t1", "contoso electronics", "Contoso Electronics", days=9, sender="talent@contosoelectronics.example",
              kind="job_selection_confirmed", subject="Your application at Contoso Electronics",
@@ -165,7 +165,7 @@ def test_a_check_that_names_nobody_joins_the_only_open_offer_and_no_other():
 
 def test_a_mail_with_no_company_and_no_evidence_is_only_an_association():
     offer = mail("a1", "adatum", "Adatum", sender="hr@adatum.example", subject="Offer of Employment")
-    loose = mail("u1", "~u", "", days=2, sender="someone@gmail.com", kind="hr_confirmation",
+    loose = mail("u1", "~u", "", days=2, sender="someone@example.com", kind="hr_confirmation",
                  subject="Documents", body="Please send your documents.")
     grouping = group_person([offer, loose])
     assert grouping.process_of("~u") == "~u"

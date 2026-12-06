@@ -96,7 +96,7 @@ def ravi(ledger):
          "Hi Ravi, report to the CCS client location on your date of joining.", 6, None),
         ("c1", "onboarding_started", "CCS", "onboarding@ccs.example", "Welcome to CCS - pre-onboarding",
          "Dear Ravi, welcome aboard. Contoso Consultancy Services Limited, Pune.", 7, None),
-        ("u1", "joining_confirmed", None, "priya.recruits@gmail.com", "Joining date confirmation",
+        ("u1", "joining_confirmed", None, "priya.recruits@example.com", "Joining date confirmation",
          "Hi Ravi, confirming your joining on 17 November 2026.", 8, None),
         ("t1", "job_selection_confirmed", "Contoso Electronics", "talent@contosoelectronics.example",
          "Your application at Contoso Electronics",
