@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { API } from '../config.js'
 import { Icon } from '../components/ui/Icon.jsx'
+import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Alert, Badge } from '../components/ui/Feedback.jsx'
 import { DarkSelect } from '../dailyOps/DarkSelect.jsx'
@@ -387,6 +388,10 @@ function View({ title, subtitle, onClose, children, wide = false }) {
 function AllCandidatesView({ rows, selected, onPick, onInterviews, onClose, period }) {
   const [query, setQuery] = useState('')
   const [selectedOnly, setSelectedOnly] = useState(false)
+  const filterReset = useFilterReset([
+    { value: query, initial: '', set: setQuery },
+    { value: selectedOnly, initial: false, set: setSelectedOnly },
+  ])
   const matched = useMemo(() => {
     const found = matchCandidates(rows, query)
     return selectedOnly ? found.filter(row => row.selected) : found
@@ -400,6 +405,7 @@ function AllCandidatesView({ rows, selected, onPick, onInterviews, onClose, peri
         <button type="button" className={`ba-status-tab ba-tone--green${selectedOnly ? ' is-active' : ''}`} aria-pressed={selectedOnly} onClick={() => setSelectedOnly(value => !value)} disabled={!selectedCount && !selectedOnly}>
           ★ {SELECTED_LABEL} only<b>{selectedCount}</b>
         </button>
+        <ResetFilters filters={filterReset} className="ba-reset" />
         <span className="ba-muted">{matched.length} shown</span>
       </div>
       <CandidateTable rows={matched} selected={selected} onPick={onPick} onInterviews={onInterviews} label="All candidates by bookings" emptyText="No candidate matches that search." />
@@ -409,11 +415,12 @@ function AllCandidatesView({ rows, selected, onPick, onInterviews, onClose, peri
 
 function AllTechnologiesView({ items, active, onPick, onClose, period, total }) {
   const [query, setQuery] = useState('')
+  const filterReset = useFilterReset([{ value: query, initial: '', set: setQuery }])
   const needle = query.trim().toLowerCase()
   const matched = needle ? items.filter(item => item.name.toLowerCase().includes(needle)) : items
   return (
     <View title="All technologies" subtitle={`${items.length} technologies · ${total} bookings · ${period}`} onClose={onClose}>
-      <div className="ba-view__tools"><SearchBox value={query} onChange={setQuery} placeholder="Search technologies" label="Search all technologies" /><span className="ba-muted">{matched.length} shown</span></div>
+      <div className="ba-view__tools"><SearchBox value={query} onChange={setQuery} placeholder="Search technologies" label="Search all technologies" /><ResetFilters filters={filterReset} className="ba-reset" /><span className="ba-muted">{matched.length} shown</span></div>
       <BarList items={matched} active={active} onPick={onPick} colorFor={() => '#14b8a6'} label="Technologies" />
       {!matched.length && <p className="ba-empty">No technology matches that search.</p>}
     </View>
@@ -427,6 +434,12 @@ function InterviewsView({ range, filters, initialStatus, period, onClose }) {
   const [status, setStatus] = useState(initialStatus || '')
   const [query, setQuery] = useState('')
   const [reload, setReload] = useState(0)
+  // Reset Filters here clears this window's search and status tab; the
+  // candidate, level and technology it opened on are the page's filters.
+  const filterReset = useFilterReset([
+    { value: query, initial: '', set: setQuery },
+    { value: status, initial: '', set: setStatus },
+  ])
   useEffect(() => {
     const controller = new AbortController()
     setState(current => ({ ...current, loading: true, error: '' }))
@@ -460,6 +473,7 @@ function InterviewsView({ range, filters, initialStatus, period, onClose }) {
         {/* The fields go in the tooltip: spelled out as the placeholder they
             needed 336px of a phone's 245 in Verdana and were cut at "level,". */}
         <SearchBox value={query} onChange={setQuery} placeholder="Search interviews" label="Search interviews" title="Search by name, company, level, technology or attendee" />
+        <ResetFilters filters={filterReset} className="ba-reset" />
         <span className="ba-muted">{state.loading ? 'Loading…' : `${shown.length} of ${state.rows.length}`}</span>
       </div>
       <div className="ba-status-tabs" role="tablist" aria-label="Interview status">
@@ -584,7 +598,14 @@ export function BookingsAnalyticsPanel() {
 
   const toggle = (key, value) => setFilters(current => ({ ...current, [key]: current[key] === value ? '' : value }))
   const setFilter = (key, value) => setFilters(current => ({ ...current, [key]: value }))
-  const activeFilters = [filters.candidate, filters.technology, filters.round].filter(Boolean).length
+  // Reset Filters (shared): the period back to its default, every filter and
+  // the candidate search cleared. Comparison and views are not filters.
+  const filterReset = useFilterReset([
+    { value: presetId, initial: DEFAULT_PRESET, set: setPresetId },
+    { value: customRange, initial: null, set: setCustomRange, isActive: () => false },
+    { value: filters, initial: EMPTY_FILTERS, set: setFilters },
+    { value: search, initial: '', set: setSearch },
+  ])
   const period = formatRange(range)
 
   const openInterviews = (statusValue = '', overrides = {}) => setView({ kind: 'interviews', status: statusValue, filters: { ...filters, ...overrides } })
@@ -613,11 +634,7 @@ export function BookingsAnalyticsPanel() {
         <FilterSelect icon="user" label="Candidate" value={filters.candidate} options={candidateOptions} onChange={value => setFilter('candidate', value)} />
         <FilterSelect icon="code" label="Technology" value={filters.technology} options={technologyOptions} onChange={value => setFilter('technology', value)} />
         <FilterSelect icon="filter" label="Interview level" value={filters.round} options={levelOptions} onChange={value => setFilter('round', value)} />
-        {activeFilters > 0 && (
-          <Button variant="ghost" className="ba-clear" onClick={() => setFilters(EMPTY_FILTERS)}>
-            <Icon name="x" size={14} />Clear filters<Badge tone="info">{activeFilters}</Badge>
-          </Button>
-        )}
+        <ResetFilters filters={filterReset} showCount className="ba-reset" />
         <div className="ba-toolbar__end">
           <span className="ba-updated" aria-live="polite">{status.refreshing ? 'Updating…' : status.updatedAt ? `Updated ${status.updatedAt}` : ''}</span>
           <Button onClick={() => openInterviews()} disabled={!total}>

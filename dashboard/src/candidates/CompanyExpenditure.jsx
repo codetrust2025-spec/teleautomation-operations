@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRowEdit, ROW_EDIT_CLASS } from "../utils/rowEdit.js";
 import "./CompanyExpenditure.css";
 import { CandidateSelectedBadge } from "./SelectedBadge.jsx";
+import { ResetFilters, useFilterReset } from "../components/ui/ResetFilters.jsx";
 
 const CATEGORIES = [
   { value: "rent", label: "Rent / space" },
@@ -46,6 +47,13 @@ export default function CompanyExpenditure({ onClose, apiBase = "" }) {
   });
   const [saving, setSaving] = useState(false);
   const [page, setPage] = useState(0);
+  // Reset Filters (shared): every period and every category, on the first page.
+  // The tab (Revenue, Expenses...) is a view and stays.
+  const filterReset = useFilterReset([
+    { value: filterMonth, initial: "all", set: setFilterMonth },
+    { value: filterCat, initial: "all", set: setFilterCat },
+    { value: page, initial: 0, set: setPage, pagination: true },
+  ]);
   // Tabs: revenue | expenditure | profit | handler | company
   const [activeTab, setActiveTab] = useState("revenue");
 
@@ -193,6 +201,7 @@ export default function CompanyExpenditure({ onClose, apiBase = "" }) {
           <select className="cand-input cand-input--compact" value={filterMonth} onChange={ev => setFilterMonth(ev.target.value)}>
             {monthOptions.map(m => <option value={m.value} key={m.value}>{m.label}</option>)}
           </select>
+          <ResetFilters filters={filterReset} className="cand-btn cand-btn--ghost compexp-reset ui-reset-filters--icon" iconSize={14} />
           <button type="button" className="cand-modal-close" onClick={onClose} aria-label="Close">×</button>
         </header>
 

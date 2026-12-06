@@ -2363,14 +2363,23 @@
   /* Reset ends the first row; the dropdowns keep the two columns. */
   .mail-filters--compact > .mail-reset { grid-column: 3; grid-row: 1; }
 }
+/* Beside the sidebar the search needs the room Reset takes: the first column
+   is the wider, which the dropdowns under it can spare ("All booking results"
+   needs 160px; the second column still has 230px at 902px). */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .mail-filters--compact {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr) auto;
+  }
+}
 /* Narrow viewports stack them instead, since three controls across a phone
    leaves each too small to read its own label. */
 @media (max-width: 900px) {
   .mail-filters--compact {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 1fr auto;
   }
-  /* The search shares its row with Reset; each dropdown has a row of its own. */
-  .mail-filters--compact > :not(.mail-reset) { grid-column: 1; }
+  /* The search shares its row with Reset; each dropdown has a full row of its own. */
+  .mail-filters--compact > :not(.mail-reset) { grid-column: 1 / -1; }
+  .mail-filters--compact > :first-child { grid-column: 1; }
   .mail-filters--compact > .mail-reset { grid-column: 2; grid-row: 1; }
 }
 /* Beside the sidebar, from about 900px to 1024px, the search box is narrower

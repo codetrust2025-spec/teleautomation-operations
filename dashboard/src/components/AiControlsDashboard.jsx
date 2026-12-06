@@ -8,6 +8,7 @@ import AiNodeManager from './AiNodeManager.jsx'
 import { PureOllamaToggle } from './PureOllamaToggle.jsx'
 import { OcrToggle } from './OcrToggle.jsx'
 import { Icon } from './ui/Icon.jsx'
+import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
 import { Button } from './ui/Button.jsx'
 import { Card as KitCard, StatTile } from './ui/Card.jsx'
 import { Alert, Badge } from './ui/Feedback.jsx'
@@ -89,6 +90,8 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [nodeFilter, setNodeFilter] = useState('all')
+  // Reset Filters (shared): the inventory back to every node, on its first page.
+  const filterReset = useFilterReset([{ value: nodeFilter, initial: 'all', set: setNodeFilter }])
   const [activity, setActivity] = useState({ boot: '', version: -1, nodes: {} })
   const [stream, setStream] = useState('Connecting')
   const [history, setHistory] = useState(null)
@@ -194,7 +197,10 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
         <div className="ai-controls-section">
           <div className="ai-controls-section-head">
             <h3>Installed models <Badge>{data.catalog ? rows.length : '—'}</Badge></h3>
-            <label className="ai-controls-filter">Node <select className="ui-input" aria-label="Model inventory node" value={nodeFilter} onChange={e => setNodeFilter(e.target.value)}><option value="all">All nodes</option>{catalog.map(n => <option key={n.id} value={n.id}>{n.label}</option>)}</select></label>
+            <div className="ai-controls-filters">
+              <label className="ai-controls-filter">Node <select className="ui-input" aria-label="Model inventory node" value={nodeFilter} onChange={e => setNodeFilter(e.target.value)}><option value="all">All nodes</option>{catalog.map(n => <option key={n.id} value={n.id}>{n.label}</option>)}</select></label>
+              <ResetFilters filters={filterReset} className="ai-controls-reset" />
+            </div>
           </div>
           <Rows key={nodeFilter} headings={['Model', 'Node', 'Disk size', 'Availability', 'Residency']} rows={rows} pageSize={6} label="Model inventory" highlight={row => sameModel(row[0], selection?.model)} className="ai-controls-inventory" />
         </div>

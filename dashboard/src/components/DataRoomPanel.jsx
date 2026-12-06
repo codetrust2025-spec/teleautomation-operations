@@ -10,6 +10,7 @@ import { DataRoomOffersTab } from './DataRoomOffersTab.jsx'
 import { DataRoomDaybreakTab } from './DataRoomDaybreakTab.jsx'
 import { OPERATIONS_PUBLIC_URL } from '../config.js'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
+import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -129,6 +130,12 @@ export function DataRoomPanel() {
   const [statusFilter, setStatusFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [search, setSearch] = useState('')
+  // Reset Filters (shared) on Opportunities: search, status and type back to all.
+  const partnerReset = useFilterReset([
+    { value: search, initial: '', set: setSearch },
+    { value: statusFilter, initial: '', set: setStatusFilter },
+    { value: typeFilter, initial: '', set: setTypeFilter },
+  ])
   const [editor, setEditor] = useState(null)
   const closeEditor = useCallback(() => setEditor(null), [])
   const editorDialogRef = useDialogA11y(Boolean(editor), closeEditor)
@@ -402,6 +409,7 @@ export function DataRoomPanel() {
             <option key={k} value={k}>{v}</option>
           ))}
         </select>
+        <ResetFilters filters={partnerReset} className="cand-btn dr-reset" iconSize={14} />
       </div>
 
       {loading && activeTab === 'partners' && <p className="dr-muted">Loading…</p>}

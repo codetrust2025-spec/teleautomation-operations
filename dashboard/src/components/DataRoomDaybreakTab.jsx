@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { formatIstDateTime } from '../utils/istTime.js'
+import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
 
 // Data Room -> Daybreak. The Naukri accounts here are the logins Daybreak's workers (RTX 4060, Jagadeesh) use.
 // Operations seals each password to every enrolled worker and hands the sealed copies to Daybreak's own
@@ -93,6 +94,12 @@ export function DataRoomDaybreakTab() {
   const [busy, setBusy] = useState(false)
   const [filter, setFilter] = useState('')
   const [search, setSearch] = useState('')
+  // Reset Filters (shared): the status chip and the search back to every account.
+  // The accounts ticked for delivery are a selection, not a filter, and stay.
+  const filterReset = useFilterReset([
+    { value: filter, initial: '', set: setFilter },
+    { value: search, initial: '', set: setSearch },
+  ])
   const [selected, setSelected] = useState(() => new Set())
 
   const load = useCallback(async () => {
@@ -239,7 +246,10 @@ export function DataRoomDaybreakTab() {
       )}
 
       <div className="dr-tab-header">
-        <input className="dr-db-search" type="search" placeholder="Search name or address" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search accounts" />
+        <div className="dr-db-filters">
+          <input className="dr-db-search" type="search" placeholder="Search name or address" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search accounts" />
+          <ResetFilters filters={filterReset} className="dr-reset" iconSize={14} />
+        </div>
         <div className="dr-tab-header-actions">
           {!allApproved && <span className="dr-muted">Approve every worker&apos;s key before delivering.</span>}
           <button type="button" className="dr-add-btn" disabled={busy || !allApproved || selected.size === 0}

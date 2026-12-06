@@ -116,6 +116,22 @@ describe('AI Controls: two tabs', () => {
     expect(screen.getByText('Not loaded', { exact: true })).toBeInTheDocument()
   })
 
+  it('Reset Filters (shared) puts the inventory back to every node, and is off on All nodes', async () => {
+    await open()
+    const reset = () => screen.getByRole('button', { name: 'Reset Filters' })
+    expect(reset()).toBeDisabled()
+    const node = screen.getByRole('combobox', { name: 'Model inventory node' })
+    fireEvent.change(node, { target: { value: 'jagadeesh' } })
+    expect(screen.queryByText('6.14 GB')).not.toBeInTheDocument()
+    const reads = request.mock.calls.length
+    fireEvent.click(reset())
+    expect(node).toHaveValue('all')
+    expect(screen.getByText('6.14 GB')).toBeInTheDocument()
+    expect(reset()).toBeDisabled()
+    // Filtering is on the page: no request, and nothing written.
+    expect(request.mock.calls.length).toBe(reads)
+  })
+
   it('reuses the mail selector Test then Save contract including revision', async () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: 'Test model & failover' }))

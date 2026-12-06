@@ -19335,6 +19335,35 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   .cand-page.cand-page--candidates > .cand-bar .cand-bar__sort { grid-column: 2 / -1; }
 }
 
+/* Reset Filters (the shared button) beside Filters, as tall as the toolbar.
+   Below 1280px it is its icon (still named Reset Filters), so Sort keeps its
+   width; on a phone it ends the search row, so the second row is unchanged. */
+.cand-page .cand-bar .cand-reset { height: 44px; min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 14px; }
+@media (max-width: 1279px) {
+  .cand-page .cand-bar .cand-reset { width: 44px; padding: 0; }
+  .cand-page .cand-bar .cand-reset .ui-reset-filters__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (min-width: 1101px) {
+  .cand-page.cand-page--candidates > .cand-bar.cand-bar {
+    grid-template-columns: minmax(240px, 1fr) auto auto minmax(150px, 200px) auto auto;
+  }
+}
+/* 600-1100px: one row had no room for a sixth control (Active ran off the
+   edge at 640px and the search lost its placeholder), so the search and Reset
+   share the first row and Filters, Sort, Active and More the second. */
+@media (min-width: 600px) and (max-width: 1100px) {
+  .cand-page.cand-page--candidates > .cand-bar.cand-bar {
+    grid-template-columns: auto minmax(150px, 1fr) auto auto;
+  }
+  .cand-page.cand-page--candidates > .cand-bar .cand-bar__search { grid-column: 1 / -2; grid-row: 1; }
+  .cand-page.cand-page--candidates > .cand-bar .cand-reset { grid-column: -2; grid-row: 1; }
+}
+/* A phone has the same Reset Filters inside the Filters popup, as on the
+   Selection Related page: beside the search it took the placeholder's room. */
+@media (max-width: 599px) {
+  .cand-page.cand-page--candidates > .cand-bar .cand-reset { display: none; }
+}
+
 /* ── Edit Candidate modal: proof cards, footer and scroll ──────────────────────
    Three faults, all from rules written for the old 120px thumbnail layout that
    outranked the later card rules:
@@ -20147,6 +20176,16 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 .dr-db-only { font-size: 0.8rem; }
 .dr-db-notice { color: #86efac; margin: 0; }
 .dr-db-search { min-width: 0; width: min(280px, 100%); }
+.dr-db-filters { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
+
+/* Reset Filters (the shared button) on the Data Room tabs. Beside the Accounts
+   title the header holds search, type, Download and Add: from 641px to 1439px
+   the button is its icon (still named Reset Filters) so the row keeps its fit. */
+.dr-page .dr-reset { gap: 6px; }
+@media (min-width: 641px) and (max-width: 1439px) {
+  .dr-page .dr-tab-header-actions .dr-reset { width: 34px; padding: 0; flex: none; }
+  .dr-page .dr-tab-header-actions .dr-reset .ui-reset-filters__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 .dr-db-name { font-weight: 600; }
 .dr-db-steps { display: flex; gap: 6px; margin-top: 4px; font-size: 0.7rem; color: #64748b; flex-wrap: wrap; }
 .dr-db-step--done { color: #86efac; }

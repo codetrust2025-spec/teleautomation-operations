@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import {
   canonicalTechnology,
   fetchActiveRoster,
@@ -42,6 +43,11 @@ export function CandidatesActiveRoster({
   const [roster, setRoster] = useState(null)
   const [techFilter, setTechFilter] = useState('all')
   const [month, setMonth] = useState('all')
+  // Reset Filters (shared): every deal month and every technology again.
+  const filterReset = useFilterReset([
+    { value: month, initial: 'all', set: setMonth },
+    { value: techFilter, initial: 'all', set: setTechFilter },
+  ])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -216,6 +222,7 @@ export function CandidatesActiveRoster({
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </select>
+          <ResetFilters filters={filterReset} className="cand-btn cand-btn--ghost cand-roster-reset" iconSize={14} />
           <span className="cand-roster-count">
             {visibleRows.length}
             {' '}

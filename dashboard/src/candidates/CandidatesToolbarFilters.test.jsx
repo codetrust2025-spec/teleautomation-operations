@@ -123,8 +123,8 @@ describe("Candidates toolbar — surviving filters", () => {
     expect(
       toolbar.querySelector(".cand-input--search"),
     ).not.toBeNull();
-    // Three controls: search, Filters and Sort.
-    expect(toolbar.querySelectorAll(".cand-bar__controls > *")).toHaveLength(3);
+    // Four controls: search, Filters, Reset Filters and Sort.
+    expect(toolbar.querySelectorAll(".cand-bar__controls > *")).toHaveLength(4);
     const popup = openFilters();
     expect(
       popup.querySelector('[aria-label="Filter by service type"]'),

@@ -247,8 +247,9 @@ describe('choosing a candidate, a level or a technology narrows the page', () =>
     // Only React JS people are left in the candidate list.
     const names = bodyRows(topTable()).map(row => row.querySelector('.ba-table__name').textContent)
     expect(names.sort()).toEqual(PEOPLE.filter(([, , tech]) => tech === 'React JS').map(([name]) => name).sort())
-    fireEvent.click(screen.getByRole('button', { name: /Clear filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Filters (1 set)' }))
     await waitFor(() => expect(kpiValue('Total bookings')).toBe(String(ROWS.length)))
+    expect(screen.getByRole('button', { name: 'Reset Filters' })).toBeDisabled()
   })
 
   it('a level, including bookings with none recorded', async () => {

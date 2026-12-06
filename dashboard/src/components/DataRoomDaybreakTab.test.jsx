@@ -125,6 +125,25 @@ describe('DataRoomDaybreakTab', () => {
     expect(screen.queryByText('Asha Rao')).toBeNull()
     expect(screen.getByText('New Person')).toBeInTheDocument()
   })
+
+  it('Reset Filters (shared) clears the status and the search together, and is off with neither set', async () => {
+    render(<DataRoomDaybreakTab />)
+    const reset = () => screen.getByRole('button', { name: 'Reset Filters' })
+    await screen.findByText('Asha Rao')
+    expect(reset()).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Needs Attention · 1' }))
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search accounts' }), { target: { value: 'new' } })
+    expect(screen.queryByText('Asha Rao')).toBeNull()
+    const before = calls.length
+    fireEvent.click(reset())
+    expect(screen.getByText('Asha Rao')).toBeInTheDocument()
+    expect(screen.getByText('Ravi Kumar')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Search accounts' })).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Needs Attention · 1' })).toHaveAttribute('aria-pressed', 'false')
+    expect(reset()).toBeDisabled()
+    expect(posts()).toHaveLength(0)
+    expect(calls.length).toBe(before)
+  })
 })
 
 describe('the progress steps stylesheet', () => {

@@ -142,6 +142,29 @@ describe("Mail Alerts Download Button", () => {
     expect(exportCalls[0].href).toContain("is_read=false");
   });
 
+  it("waits for the counts of new filters: Download is off while the list reloads, then offers the new count", async () => {
+    renderView();
+    await screen.findByRole("button", { name: "Download 42 Mails" });
+    // Hold the next list read, as a slow network would, and answer with 3.
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    const original = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+      if (String(url).includes("/mail-monitoring/notifications")) {
+        await held;
+        return { ok: true, json: () => Promise.resolve({ notifications: SAMPLE_NOTIFICATIONS.slice(0, 1), total: 3, email_count: 3 }) };
+      }
+      return original(url, init);
+    }));
+    fireEvent.change(screen.getByLabelText("Search notifications"), { target: { value: "fake" } });
+    await waitFor(() => expect(document.querySelector(".mail-table-wrap.is-loading")).not.toBeNull());
+    expect(screen.getByRole("button", { name: "Download 42 Mails" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Download as JSON" })).toBeDisabled();
+    await act(async () => { release(); });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Download 3 Mails" })).toBeEnabled());
+    expect(screen.getByRole("button", { name: "Download as JSON" })).toBeEnabled();
+  });
+
   it("disables download buttons when matching email count is 0", async () => {
     setupFetchMock({ notifications: [], total: 0, email_count: 0 });
     renderView();

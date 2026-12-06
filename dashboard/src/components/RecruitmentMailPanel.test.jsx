@@ -178,6 +178,31 @@ describe("RecruitmentMailPanel", () => {
       ).not.toBeInTheDocument();
     }
   });
+  it("offers one shared Reset Filters for the candidate, status and Gmail search, keeping the Gmail list", async () => {
+    render(
+      <ConfirmProvider>
+        <RecruitmentMailPanel />
+      </ConfirmProvider>,
+    );
+    await screen.findByRole("button", { name: "+ Add Gmail" });
+    const toolbar = document.querySelector(".sot-header-actions");
+    const reset = () => within(toolbar).getByRole("button", { name: "Reset Filters" });
+    expect(reset()).toBeDisabled();
+    // The former per-filter links are gone.
+    expect(screen.queryByRole("button", { name: "Show all candidates" })).toBeNull();
+    const candidate = screen.getByRole("combobox", { name: "Global candidate filter" });
+    fireEvent.change(candidate, { target: { value: "c1" } });
+    expect(reset()).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Show all candidates" })).toBeNull();
+    // The Mail Automation card offers the same reset while a filter is set.
+    expect(screen.getAllByRole("button", { name: "Reset Filters" }).length).toBeGreaterThanOrEqual(1);
+    const selected = document.querySelector('[aria-selected="true"]')?.textContent;
+    fireEvent.click(reset());
+    expect(candidate).toHaveValue("");
+    expect(reset()).toBeDisabled();
+    expect(document.querySelector('[aria-selected="true"]')?.textContent).toBe(selected);
+  });
+
   it("opens Gmail connection inline from the main review screen", async () => {
     render(
       <ConfirmProvider>

@@ -140,6 +140,12 @@ describe('the filter row fits its controls', () => {
     expect(/@media[^{]*max-width: 900px[^{]*\{\s*\.mail-filters--compact\s*\{\s*grid-template-columns: 1fr/.test(css)).toBe(true)
   })
 
+  it('keeps Reset Filters on the first row at every width, beside the search', () => {
+    // A fifth grid item would otherwise wrap onto a row of its own.
+    expect(/max-width: 1180px[^@]*\.mail-filters--compact > \.mail-reset \{ grid-column: 3; grid-row: 1; \}/.test(css)).toBe(true)
+    expect(/max-width: 900px[^@]*\.mail-filters--compact > \.mail-reset \{ grid-column: 2; grid-row: 1; \}/.test(css)).toBe(true)
+  })
+
   it('ends a search placeholder that does not fit with an ellipsis', () => {
     // From about 900px to 1024px "Search candidate, email, company or subject"
     // is wider than the search box, and it was cut off mid-letter.

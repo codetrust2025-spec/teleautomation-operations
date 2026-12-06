@@ -192,3 +192,6 @@
 .compexp-sublist-date { color: var(--text-dim, #7b8a9e); font-size: 11px; white-space: nowrap; }
 .compexp-sublist-amount { font-size: 12px; font-weight: 700; color: #4ade80; font-variant-numeric: tabular-nums; text-align: right; }
 .compexp-sublist-amount--expense { color: #fca5a5; }
+
+/* Reset Filters (the shared button) beside the period, as an icon the select's height. */
+.compexp-header .compexp-reset { flex: none; width: 34px; min-height: 34px; padding: 0; }

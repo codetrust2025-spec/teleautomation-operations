@@ -16,7 +16,8 @@ import { isSelectedCandidate, stageLabel } from "./candidateOutcome.js";
 import { consumePendingWorkOpenIntent } from "../dailyOps/PendingWorksProvider.jsx";
 import { PendingWorksTab } from "./PendingWorksTab.jsx";
 import { Icon } from "../components/ui/Icon.jsx";
-import { CandidatesFilterBar, sortCandidates } from "./CandidatesFilterBar.jsx";
+import { CandidatesFilterBar, countActiveFilters, sortCandidates } from "./CandidatesFilterBar.jsx";
+import { useFilterReset } from "../components/ui/ResetFilters.jsx";
 import { CandidatesMoreMenu, HeaderAction } from "./CandidatesMoreMenu.jsx";
 import { useRowEdit, ROW_EDIT_CLASS } from "../utils/rowEdit.js";
 import PayoutModal from "./PayoutModal.jsx";
@@ -6918,6 +6919,17 @@ function CandidatesPanelImpl() {
     p(next.stage);
     k(Boolean(next.pending));
   };
+  // Reset Filters (shared): the search and all five filters back to how the
+  // page opens. Sort By, the tab and the Active list are views and stay.
+  const filterReset = useFilterReset([
+    { value: E, initial: "", set: b },
+    {
+      value: appliedFilters,
+      initial: defaultFilters,
+      set: applyFilters,
+      isActive: () => countActiveFilters(appliedFilters, defaultFilters, { showReference: a }) > 0,
+    },
+  ]);
   const sortedRows = w.useMemo(() => sortCandidates(i, sortBy), [i, sortBy]);
   // One line under the controls says what the list holds.
   const filterSummary = (() => {
@@ -7002,6 +7014,7 @@ function CandidatesPanelImpl() {
         showReference={a}
         pendingCount={(c == null ? undefined : c.pending_count) || 0}
         summary={candTab === "candidates" ? filterSummary : ""}
+        filterReset={filterReset}
       >
         <button
           type="button"

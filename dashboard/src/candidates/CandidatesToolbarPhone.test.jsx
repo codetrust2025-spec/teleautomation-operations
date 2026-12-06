@@ -2,7 +2,8 @@
  * Candidates toolbar (owner, 24 Nov): three controls at most.
  *
  * Search, a Filters button whose popup holds type, referrer, month, stage and
- * pending only (Apply, Reset, and a count of the filters in use), and Sort.
+ * pending only (Apply, Reset Filters, and a count of the filters in use), Reset Filters
+ * (the shared button) beside Filters, and Sort.
  * The actions sit on their own line, short-labelled on a phone; the cards
  * drop their labels and empty space. jsdom performs no layout, so the CSS is
  * read as text; the fit was measured live at 390px and 1440px.
@@ -74,7 +75,8 @@ describe("what the toolbar holds", () => {
   it("gives an admin three controls, Active, More (CSV, Expenses) and Add; every filter is in the popup", async () => {
     const toolbar = await renderToolbar();
     const controls = [...toolbar.querySelectorAll(".cand-bar__controls > *")];
-    expect(controls.map((el) => el.className.split(" ")[0])).toEqual(["cand-bar__search", "cand-bar__filters", "cand-bar__sort"]);
+    expect(controls.map((el) => el.className.split(" ")[0])).toEqual(["cand-bar__search", "cand-bar__filters", "ui-reset-filters", "cand-bar__sort"]);
+    expect(within(toolbar).getByRole("button", { name: "Reset Filters" })).toBeDisabled();
     expect(toolbar.querySelectorAll("select")).toHaveLength(1);
     // Outside the app shell there is no header slot, so Add stays on the toolbar.
     expect(actions(toolbar)).toEqual(["Active list", "Add candidate"]);
@@ -85,7 +87,7 @@ describe("what the toolbar holds", () => {
       ["Filter by service type", "Filter by handler / reference", "Filter by month", "Filter by stage"],
     );
     expect(within(popup).getByText("Pending payments only").closest("label").querySelector(".cand-toggle-badge").textContent).toBe("3");
-    expect(within(popup).getByRole("button", { name: "Reset" })).toBeTruthy();
+    expect(within(popup).getByRole("button", { name: "Reset Filters" })).toBeDisabled();
     expect(within(popup).getByRole("button", { name: "Apply" })).toBeTruthy();
     captureLayout("candidates-toolbar-admin");
   });
@@ -97,9 +99,13 @@ describe("what the toolbar holds", () => {
     expect(moreItems(toolbar)).toEqual(["Download active CSV"]);
     fireEvent.click(within(toolbar).getByRole("button", { name: "Filters" }));
     expect(screen.getByRole("dialog", { name: "Filters" }).querySelectorAll("select")).toHaveLength(3);
-    // Reset keeps the handler's own referrer.
-    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
-    await waitFor(() => expect(lastList().get("reference")).toBe("Karthik"));
+    // Reset Filters keeps the handler's own referrer.
+    fireEvent.change(screen.getByLabelText("Filter by stage"), { target: { value: "dropped" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Apply/ }));
+    await waitFor(() => expect(lastList().get("stage")).toBe("dropped"));
+    fireEvent.click(screen.getByRole("button", { name: "Reset Filters" }));
+    await waitFor(() => expect(lastList().has("stage")).toBe(false));
+    expect(lastList().get("reference")).toBe("Karthik");
     captureLayout("candidates-toolbar-handler");
   });
 });
@@ -120,16 +126,20 @@ describe("the Filters popup", () => {
     expect(document.querySelector(".cand-bar__summary").textContent).toContain("Round-wise · Pending only");
   });
 
-  it("Reset clears every filter at once", async () => {
+  it("Reset Filters in the popup clears every filter and the search at once, and keeps Sort", async () => {
     await renderToolbar();
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByLabelText("Filter by stage"), { target: { value: "dropped" } });
     fireEvent.click(screen.getByRole("button", { name: /^Apply/ }));
     await waitFor(() => expect(lastList().get("stage")).toBe("dropped"));
+    fireEvent.change(screen.getByLabelText("Sort candidates"), { target: { value: "name" } });
+    fireEvent.change(screen.getByLabelText("Search candidates"), { target: { value: "zz" } });
     fireEvent.click(screen.getByRole("button", { name: "Filters, 1 in use" }));
-    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Filters" })).getByRole("button", { name: "Reset Filters" }));
     await waitFor(() => expect(lastList().has("stage")).toBe(false));
     expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
+    expect(screen.getByLabelText("Search candidates")).toHaveValue("");
+    expect(screen.getByLabelText("Sort candidates")).toHaveValue("name");
   });
 
   it("closes on Escape without applying", async () => {

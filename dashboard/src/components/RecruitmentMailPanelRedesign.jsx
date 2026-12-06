@@ -7,6 +7,7 @@ import { ButtonContent, InlineLoader, OverlayLoader } from "../Loader.jsx";
 import { ReconnectWorklist } from "./ReconnectWorklist.jsx";
 import { useReconnectStatus } from "../hooks/useReconnectStatus.js";
 import { readMailboxHealth } from "../notifications/mailboxHealth.js";
+import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
 
 const request = async (path, options = {}) => {
   const isGet = !options.method || options.method === "GET";
@@ -700,9 +701,8 @@ function AutomationActivity({
   events,
   names,
   candidateId,
-  onClearCandidate,
   statusFilterLabel,
-  onClearStatusFilter,
+  filterReset,
   onEvidence,
   onAddMailbox,
   addMailboxOpen,
@@ -736,13 +736,8 @@ function AutomationActivity({
           >
             {addMailboxOpen ? "Close Gmail form" : "+ Add candidate Gmail"}
           </button>
-          {candidateId && (
-            <button onClick={onClearCandidate}>Show all candidates</button>
-          )}
-          {statusFilterLabel && (
-            <button onClick={onClearStatusFilter}>
-              Clear "{statusFilterLabel}" filter
-            </button>
+          {(candidateId || statusFilterLabel) && (
+            <ResetFilters filters={filterReset} />
           )}
           <span>{events.length} records</span>
         </div>
@@ -2133,6 +2128,14 @@ export default function RecruitmentMailPanelRedesign() {
     setReviewStatusFilter((current) => (current === group ? "" : group));
     setTab("reviews");
   };
+  // Reset Filters (shared): the candidate, the status card and the Gmail
+  // search back to all. The tab and the Gmail list (Linked / Pending /
+  // Reconnect) are views, not filters, and stay.
+  const filterReset = useFilterReset([
+    { value: candidateId, initial: "", set: setCandidateId },
+    { value: reviewStatusFilter, initial: "", set: setReviewStatusFilter },
+    { value: search, initial: "", set: setSearch },
+  ]);
   return (
     <main className="sot-page sot-mailboxes-page">
       {/* The page is named once, in the shell header ("AI Mail Review"); this
@@ -2153,6 +2156,7 @@ export default function RecruitmentMailPanelRedesign() {
               ))}
             </select>
           </label>
+          <ResetFilters filters={filterReset} className="sot-reset" />
           <button
             type="button"
             className="sot-manage-ai-controls"
@@ -2426,14 +2430,13 @@ export default function RecruitmentMailPanelRedesign() {
               )}
             names={names}
             candidateId={candidateId}
-            onClearCandidate={() => setCandidateId("")}
+            filterReset={filterReset}
             statusFilterLabel={
               reviewStatusFilter
                 ? summary.find((card) => card.group === reviewStatusFilter)
                     ?.title
                 : ""
             }
-            onClearStatusFilter={() => setReviewStatusFilter("")}
             onEvidence={setEvidenceId}
             onAddMailbox={() => setShowAddMailbox((visible) => !visible)}
             addMailboxOpen={showAddMailbox}

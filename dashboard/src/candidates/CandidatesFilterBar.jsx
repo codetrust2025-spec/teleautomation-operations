@@ -4,6 +4,7 @@
 // the filters in use, and Sort. The page's actions sit on their own line.
 import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/ui/Icon.jsx";
+import { ResetFilters } from "../components/ui/ResetFilters.jsx";
 
 export const SORT_OPTIONS = [
   { value: "newest", label: "Newest first" },
@@ -60,6 +61,7 @@ export function CandidatesFilterBar({
   showReference,
   pendingCount = 0,
   summary,
+  filterReset,
   children,
 }) {
   const [open, setOpen] = useState(false);
@@ -82,9 +84,15 @@ export function CandidatesFilterBar({
     onApply(draft);
     close();
   };
-  const reset = () => {
-    setDraft(defaults);
-    onApply(defaults);
+  // The popup's Reset is the page's Reset Filters (shared): search and every
+  // filter back to the defaults, and the draft with them. Sort is kept.
+  const popupReset = filterReset && {
+    active: filterReset.active || draftActive > 0,
+    count: filterReset.count,
+    reset: () => {
+      setDraft(defaults);
+      filterReset.reset();
+    },
   };
 
   useEffect(() => {
@@ -154,6 +162,7 @@ export function CandidatesFilterBar({
           <span>Filters</span>
           {active > 0 && <span className="cand-bar__count" aria-hidden="true">{active}</span>}
         </button>
+        {filterReset && <ResetFilters filters={filterReset} className="cand-reset" iconSize={16} />}
         <label className="cand-bar__sort">
           <Icon name="sort" size={16} />
           <select
@@ -190,7 +199,7 @@ export function CandidatesFilterBar({
                 </label>
               </div>
               <div className="cand-filter-pop__foot">
-                <button type="button" className="cand-btn cand-btn--ghost" onClick={reset}>Reset</button>
+                {popupReset && <ResetFilters filters={popupReset} className="cand-btn cand-btn--ghost cand-filter-pop__reset" iconSize={14} />}
                 <button type="button" className="cand-btn cand-btn--primary" onClick={apply}>
                   {draftActive ? `Apply (${draftActive})` : "Apply"}
                 </button>

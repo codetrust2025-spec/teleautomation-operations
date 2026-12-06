@@ -34,6 +34,9 @@
 .ai-controls-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .ai-controls-filter { display: flex; align-items: center; gap: var(--space-2); color: var(--ui-text-muted); font-size: var(--fs-xs); }
 .ai-controls-filter .ui-input { width: auto; min-height: var(--control-h-sm); font-size: var(--fs-sm); }
+/* The node filter and its Reset Filters (the shared button), sized to the select. */
+.ai-controls-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ai-controls-reset { min-height: var(--control-h-sm); padding: 0 var(--space-2); font-size: var(--fs-xs); }
 
 /* Tables are the kit's; long model and event names wrap inside their column. */
 .ai-controls .ui-table { table-layout: fixed; font-size: var(--fs-xs); }

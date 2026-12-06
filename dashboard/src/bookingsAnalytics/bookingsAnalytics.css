@@ -124,7 +124,6 @@
 /* Kit buttons on this page. Refresh and Export give up their words where the
    toolbar is tight (below); the row and close buttons are icon squares. */
 .ba-page .ui-btn > svg, .ba-view .ui-btn > svg { flex: 0 0 auto; }
-.ba-page .ba-clear { border-style: dashed; border-color: var(--ui-control-border); }
 .ba-page .ba-icon-button, .ba-view .ba-icon-button { width: var(--control-h-sm); padding: 0; }
 .ba-page .ui-btn--link, .ba-view .ui-btn--link { gap: var(--space-1); font-size: var(--fs-xs); }
 
@@ -470,12 +469,13 @@ button.ba-kpi:disabled { cursor: default; }
 
 @media (max-width: 599px) {
   .ba-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .ba-toolbar > .ba-clear,
+  .ba-toolbar > .ba-reset,
   .ba-toolbar__end { grid-column: 1 / -1; }
   .ba-control--range { width: 100%; min-width: 0; }
   .ba-toolbar .ba-select { width: 100%; }
   .ba-toolbar .ba-select .dark-select__trigger.ba-control { width: 100%; min-width: 0; max-width: none; height: var(--control-h-lg); }
   .ba-control { height: var(--control-h-lg); }
+  .ba-page .ba-reset { min-height: var(--control-h-lg); }
   .ba-range__menu { width: min(320px, calc(100vw - 20px)); }
   .ba-toolbar__end { display: grid; grid-template-columns: minmax(0, 1fr) var(--control-h-lg) var(--control-h-lg); margin-left: 0; }
   .ba-toolbar__end .ba-updated { grid-column: 1 / -1; order: 2; text-align: right; }
