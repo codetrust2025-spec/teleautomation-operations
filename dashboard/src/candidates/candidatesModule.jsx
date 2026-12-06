@@ -23,6 +23,7 @@ import PayoutModal from "./PayoutModal.jsx";
 import "./PayoutModal.css";
 import EarningsBreakdown from "./EarningsBreakdown.jsx";
 import "./EarningsBreakdown.css";
+import CareerFunnel from "./CareerFunnel.jsx";
 import CompanyExpenditure from "./CompanyExpenditure.jsx";
 import "./CompanyExpenditure.css";
 import PlacementFees from "./PlacementFees.jsx";
@@ -6332,6 +6333,7 @@ function CandidatesPanelImpl() {
   const [ro, setRo] = w.useState(false);
   const [sortBy, setSortBy] = w.useState("newest");
   const [showExpenditure, setShowExpenditure] = w.useState(false);
+  const [showCareerFunnel, setShowCareerFunnel] = w.useState(false);
   const [showPlacementFees, setShowPlacementFees] = w.useState(false);
   const { confirm: U } = nc();
   const { gate: W, closeGate: H, runProtected: re } = cR();
@@ -7033,6 +7035,13 @@ function CandidatesPanelImpl() {
               title: "View total company expenditure — handler payouts + operational costs",
               onSelect: () => setShowExpenditure(true),
             },
+            a && {
+              key: "career-funnel",
+              icon: "chart",
+              label: "Career service conversions",
+              ariaLabel: "Career service conversions",
+              onSelect: () => setShowCareerFunnel(true),
+            },
             // % on CTC owed once a hired candidate's offer is confirmed (4 Dec).
             a && {
               key: "placement-fees",
@@ -7314,6 +7323,7 @@ function CandidatesPanelImpl() {
           apiBase={ve}
         />
       )}
+      {showCareerFunnel && <CareerFunnel onClose={() => setShowCareerFunnel(false)} apiBase={ve} />}
       {showPlacementFees && (
         <PlacementFees
           onClose={() => setShowPlacementFees(false)}

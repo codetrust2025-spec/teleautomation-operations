@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from api.routers.career_funnel import router as career_funnel_router
 from api.routers.candidates import router as candidates_router
 from api.routers.attendance import router as attendance_router
 from api.routers.data_room import router as data_room_router
@@ -37,6 +38,7 @@ install_dashboard_auth(app)
 install_public_slot_routes(app)
 install_recruitment_mail_routes(app)
 app.include_router(candidates_router)
+app.include_router(career_funnel_router)
 app.include_router(attendance_router)
 app.include_router(expenses_router)
 # Before the Data Room router: its GET /data-room/{oid} would otherwise answer /data-room/daybreak as an opportunity.

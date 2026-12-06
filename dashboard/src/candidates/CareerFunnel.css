@@ -1,0 +1,9 @@
+.career-funnel { width: min(74rem, 100%); }
+.career-funnel-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; }
+.career-funnel-metrics strong { display: block; font-size: 1.25rem; }
+.career-funnel-table { overflow-x: auto; }
+.career-funnel table { border-collapse: collapse; min-width: 42rem; width: 100%; }
+.career-funnel th, .career-funnel td { text-align: left; padding: .55rem .65rem; border-bottom: 1px solid var(--border, #d2d9e0); }
+.career-funnel-form, .career-funnel-slots li { display: flex; align-items: end; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
+.career-funnel label { display: grid; gap: .3rem; }
+.career-funnel h4 { margin-top: 1.25rem; }

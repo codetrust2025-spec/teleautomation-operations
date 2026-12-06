@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import { CareerConsultationPage } from './pages/CareerConsultationPage.jsx'
 import { AuthGate } from './components/AuthGate.jsx'
 import { SubmitSlotPage } from './pages/SubmitSlotPage.jsx'
 import { ConfirmProvider } from './context/ConfirmContext.jsx'
@@ -16,10 +17,11 @@ import './components/ui/CommonModal.css'
 import './styles/tokens.css'
 import './styles/ui.css'
 
+const consultation = window.location.pathname.replace(/\/+$/, '') === '/career-consultation'
 const submitSlot = window.location.pathname.replace(/\/+$/, '') === '/submit-slot'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    {submitSlot ? <SubmitSlotPage /> : <AuthProvider><ConfirmProvider><AuthGate><AttendanceProvider><App /></AttendanceProvider></AuthGate></ConfirmProvider></AuthProvider>}
+    {consultation ? <CareerConsultationPage /> : submitSlot ? <SubmitSlotPage /> : <AuthProvider><ConfirmProvider><AuthGate><AttendanceProvider><App /></AttendanceProvider></AuthGate></ConfirmProvider></AuthProvider>}
   </React.StrictMode>,
 )
