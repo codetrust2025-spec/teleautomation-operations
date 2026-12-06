@@ -242,7 +242,7 @@ describe('on Daily Ops', () => {
 
     // The page Reset: everything again.
     fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
     await waitFor(() => {
       expect(lastRoster().get('channel')).toBeNull()
       expect(lastRoster().getAll('round')).toEqual([])
@@ -290,8 +290,8 @@ describe('on Daily Ops', () => {
     tick('Booking type', 'Profile-wise')
     tick('Interview rounds', 'Final')
     fireEvent.keyDown(document, { key: 'Escape' })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset all filters (2 set)' })).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (2 set)' })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
     await waitFor(() => {
       expect(lastRoster().get('channel')).toBeNull()
       expect(lastRoster().getAll('round')).toEqual([])
@@ -310,11 +310,11 @@ describe('on Daily Ops', () => {
     openFilters()
     toggleFilterValue('Attendee filter', 'Tool')
     applyFilters()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset all filters (4 set)' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (4 set)' })).toBeInTheDocument())
 
     // The only reset/clear control anywhere on the page, menus open or shut.
     const resets = () => screen.queryAllByRole('button', { name: /reset|clear|all rounds|all statuses/i })
-    expect(resets().map(b => b.getAttribute('aria-label'))).toEqual(['Reset all filters (4 set)'])
+    expect(resets().map(b => b.getAttribute('aria-label'))).toEqual(['Reset Filters (4 set)'])
     openMenu()
     expect(resets()).toHaveLength(1)
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -322,7 +322,7 @@ describe('on Daily Ops', () => {
     expect(resets()).toHaveLength(1)
     fireEvent.keyDown(document, { key: 'Escape' })
 
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
     await waitFor(() => {
       const last = lastRoster()
       expect(last.get('channel')).toBeNull()
@@ -330,7 +330,7 @@ describe('on Daily Ops', () => {
       expect(last.getAll('attendee')).toEqual([])
     })
     expect(screen.getByRole('textbox', { name: 'Candidate search' })).toHaveValue('')
-    expect(screen.getByRole('button', { name: 'Reset all filters' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reset Filters' })).toBeInTheDocument()
     await waitFor(() => expect(shown()).toHaveLength(ROWS.length))
     expect(screen.getByRole('button', { name: /^(Refresh|Updating)$/ })).toBeInTheDocument()
   })

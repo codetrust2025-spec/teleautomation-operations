@@ -151,7 +151,7 @@
 @media (max-width: 1365px) {
   .mcp-filters { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
   .mcp-reset { width: 46px; padding: 0; }
-  .mcp-reset__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mcp-reset .ui-reset-filters__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 /* Download menu and the alert sound, one row. */
@@ -934,7 +934,7 @@
   /* Reset Filters, with its words, on a row of its own under company and
      status: beside them it would cut "All Companies" short. */
   .mcp--selection .mcp-filters .mcp-reset { flex: 1 1 100%; order: 4; width: auto; min-height: 41px; border-color: #1f2c3d; border-radius: 9px; background: #0b1523; color: #e8ecf2; }
-  .mcp--selection .mcp-reset__text { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .mcp--selection .mcp-reset .ui-reset-filters__label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
   .mcp--selection .mcp-more {
     display: inline-flex; align-items: center; gap: 6px; height: 41px; padding: 0 10px;
     border: 1px solid #3b82f6; border-radius: 9px; background: rgba(59, 130, 246, .12); color: #dbeafe;

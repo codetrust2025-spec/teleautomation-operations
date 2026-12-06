@@ -122,7 +122,7 @@ describe('the Today button', () => {
   it('is cleared by Reset', async () => {
     await renderPanel()
     await turnTodayOn()
-    fireEvent.click(screen.getByRole('button', { name: /Reset all filters \(1 set\)/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Reset Filters \(1 set\)/ }))
     await expectUpcoming()
   })
 

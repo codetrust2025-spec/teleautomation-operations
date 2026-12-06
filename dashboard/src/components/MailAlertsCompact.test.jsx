@@ -203,21 +203,24 @@ describe("an empty result", () => {
     // The filter hides the 6 unread alerts the badge counted before it was set.
     await screen.findByText("None of the 6 in Unread Invitations match these filters.");
     expect(lastList()).toContain("search=nobody");
-    expect(screen.getByText("Try another search, or clear the filters to see every alert in this tab.")).toBeInTheDocument();
+    expect(screen.getByText("Try another search, or reset the filters.")).toBeInTheDocument();
     captureLayout("mail-alerts-empty", document.querySelector(".mail-monitoring-page"));
     listed = ROWS;
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    // The empty state offers the same shared Reset Filters as the filter row.
+    expect(screen.getAllByRole("button", { name: "Reset Filters" })).toHaveLength(2);
+    fireEvent.click(document.querySelector(".mail-empty-state .ui-reset-filters"));
     await waitFor(() => expect(rows()).toHaveLength(20));
     expect(lastList()).not.toContain("search=");
     expect(screen.getByLabelText("Search notifications")).toHaveValue("");
   });
 
-  it("offers no Clear filters when the tab alone is empty", async () => {
+  it("offers no reset in the empty state when the tab alone is empty, and the filter row's is off", async () => {
     install([], 0);
     renderScreen();
     await screen.findByText("No unread invitations. All caught up!");
     expect(screen.getByText("New invitations appear here as soon as they arrive.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    expect(document.querySelector(".mail-empty-state .ui-reset-filters")).toBeNull();
+    expect(screen.getByRole("button", { name: "Reset Filters" })).toBeDisabled();
     expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
   });
 });

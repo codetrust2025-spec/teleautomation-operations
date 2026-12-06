@@ -53,6 +53,31 @@
 .ui-btn--block { width: 100%; }
 .ui-btn .ui-spinner { flex-shrink: 0; }
 
+/* ── Reset Filters (components/ui/ResetFilters.jsx) ─────────────────────────
+ * One look on every page. Written with :where() so these rules weigh nothing:
+ * a page sizes the button to its own toolbar (height, width, icon-only below a
+ * breakpoint) with a plain class and never fights this block. */
+:where(.ui-reset-filters) {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: var(--control-h-md); padding: 0 var(--space-3);
+  border: 1px solid var(--ui-control-border); border-radius: var(--radius-md);
+  background: var(--ui-control-raised); color: var(--ui-text);
+  font: var(--fw-semibold) var(--fs-sm)/1 var(--font-ui); white-space: nowrap;
+  cursor: pointer; transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease, opacity var(--duration-fast) ease;
+}
+:where(.ui-reset-filters:hover:not(:disabled)) { border-color: var(--ui-control-border-hover); background: var(--ui-control-raised-hover); color: var(--ui-text-strong); }
+:where(.ui-reset-filters:focus-visible) { outline: none; box-shadow: var(--focus-ring); }
+:where(.ui-reset-filters:disabled) { opacity: 0.45; cursor: not-allowed; }
+:where(.ui-reset-filters) > svg { flex-shrink: 0; }
+:where(.ui-reset-filters__count) {
+  display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: var(--radius-pill); background: var(--tone-neutral-soft); color: var(--ui-text);
+  font-size: var(--fs-2xs); font-variant-numeric: tabular-nums;
+}
+/* Icon-only: the label leaves the screen but stays the button's name. */
+:where(.ui-reset-filters--icon) { padding: 0; aspect-ratio: 1; }
+:where(.ui-reset-filters--icon) .ui-reset-filters__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 /* ── Badge ──────────────────────────────────────────────────────────────── */
 .ui-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border: 1px solid var(--tone-neutral-border); border-radius: var(--radius-pill); background: var(--tone-neutral-soft); color: var(--tone-neutral-text); font-size: var(--fs-2xs); font-weight: var(--fw-semibold); line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ui-badge--accent, .ui-badge--info { border-color: var(--tone-info-border); background: var(--tone-info-soft); color: var(--tone-info-text); }

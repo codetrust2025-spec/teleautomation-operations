@@ -11,6 +11,7 @@ import { OverlayLoader } from "../Loader.jsx";
 import { formatIstDateTime } from "../utils/istTime.js";
 import { OriginalEmail } from "./OriginalEmail.jsx";
 import { useMediaQuery } from "../utils/useMediaQuery.js";
+import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
 import "./MailCategoryPage.css";
 import {
   CLASSIFICATION_GROUPS, MAIL_CATEGORY_PAGES, displayLabel, mailAlertCategory,
@@ -93,7 +94,6 @@ const SVG = {
   speaker: <><path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></>,
   bell: <><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>,
   bellOff: <><path d="M6.5 16.5V11a5.5 5.5 0 0 1 9.3-4" /><path d="M17.5 11v5.5l1.5 2H8.5M10 20.5a2 2 0 0 0 4 0M4 4l16 16" /></>,
-  reset: <><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9" /><path d="M19.5 4.5V9H15" /></>,
 };
 function Glyph({ name, size = 20 }) {
   return <svg className={`mcp-glyph mcp-glyph--${name}`} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{SVG[name]}</svg>;
@@ -703,13 +703,19 @@ export function MailCategoryPage({ category }) {
   // start in the first half of the screen (owner, 29 Nov 2026).
   const [toolsOpen, setToolsOpen] = useState(false);
   const activeFilters = (companyKey ? 1 : 0) + (status ? 1 : 0);
-  // Reset Filters (owner, 6 Dec 2026): search, company, status and the alert
-  // tab back to their defaults in one click; the counters, the list and the
-  // download follow, as they follow each filter. The All Mails / By Candidate
-  // view, the page size and the alert sound are the reader's settings, not
-  // filters, and stay as they are.
-  const filtersActive = Boolean(search.trim() || companyKey || status || tile !== "all");
-  const resetFilters = () => { setSearch(""); setCompanyKey(""); setStatus(""); setTile("all"); setOffset(0); };
+  // Reset Filters (owner, 6 Dec 2026; the shared button since): search,
+  // company, status and the alert tab back to their defaults in one click, and
+  // the list back to its first page; the counters, the list and the download
+  // follow, as they follow each filter. The All Mails / By Candidate view, the
+  // page size and the alert sound are the reader's settings, not filters, and
+  // stay as they are.
+  const filterReset = useFilterReset([
+    { value: search, initial: "", set: setSearch },
+    { value: companyKey, initial: "", set: setCompanyKey },
+    { value: status, initial: "", set: setStatus },
+    { value: tile, initial: "all", set: setTile },
+    { value: offset, initial: 0, set: setOffset, pagination: true },
+  ]);
   return <section className={`mcp mcp--${category}${phone && !toolsOpen ? " mcp--tools-closed" : ""}`}>
     <div className="mcp-tiles" role="tablist" aria-label={`${page.title} tabs`}>
       {CATEGORY_TILES.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tile === t.id}
@@ -745,10 +751,8 @@ export function MailCategoryPage({ category }) {
         </select>
         <Glyph name="chevron" size={18} />
       </label>
-      <button type="button" className="mcp-reset" disabled={!filtersActive} onClick={resetFilters}
-        title="Clear the search, company, status and alert category">
-        <Glyph name="reset" size={18} /><span className="mcp-reset__text">Reset Filters</span>
-      </button>
+      <ResetFilters filters={filterReset} className="mcp-reset" iconSize={18}
+        title="Clear the search, company, status and alert category" />
     </div>
 
     <div className="mcp-tools">
@@ -773,8 +777,8 @@ export function MailCategoryPage({ category }) {
       {!loading && loadError && <div className="mcp-empty" role="alert"><strong>Mail alerts could not be loaded.</strong><span>{loadError}</span><button type="button" onClick={() => load()}>Retry</button></div>}
       {!loading && !loadError && !(perEmail ? emails : data.groups).length && <div className="mcp-empty">
         <strong>{filtered ? "No alerts match these filters." : tile === "unread" ? page.emptyUnread : tile === "retry" ? "No alerts are waiting for AI retry." : tile === "booking" ? "No automatic booking has failed." : page.emptyAll}</strong>
-        <span>{filtered ? "Try another search, or clear the filters." : tile === "retry" ? "Mails the AI could not read yet appear here until a retry succeeds." : tile === "booking" ? "Mails read correctly whose interview could not be booked, cancelled or moved appear here, with the reason." : page.arriving}</span>
-        {filtered && <button type="button" onClick={() => { setSearch(""); setCompanyKey(""); setStatus(""); setOffset(0); }}>Clear filters</button>}
+        <span>{filtered ? "Try another search, or reset the filters." : tile === "retry" ? "Mails the AI could not read yet appear here until a retry succeeds." : tile === "booking" ? "Mails read correctly whose interview could not be booked, cancelled or moved appear here, with the reason." : page.arriving}</span>
+        {filtered && <ResetFilters filters={filterReset} />}
       </div>}
       {perEmail && emails.map((item) => <EmailCard key={item.id} item={item} open={openMails.has(item.id)}
         content={contents[item.id]} onOpenMail={openMail} onAction={act} />)}

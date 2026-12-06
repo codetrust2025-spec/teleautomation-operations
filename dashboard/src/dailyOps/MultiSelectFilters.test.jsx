@@ -189,9 +189,9 @@ describe('Reset', () => {
     tickProfileRound('Booking type', 'Round-wise')
     closeMenus()
     // Two fields, three values: Reset puts back two things.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset all filters (2 set)' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (2 set)' })).toBeInTheDocument())
 
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
     await waitFor(() => {
       const last = rosterCalls().at(-1).searchParams
       expect(last.getAll('round')).toEqual([])

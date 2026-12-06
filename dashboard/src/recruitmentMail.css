@@ -2340,7 +2340,15 @@
    control wrapping onto a row of its own, which is what the two-column
    version did to the third. */
 .mail-filters--compact {
-  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(150px, 1fr));
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(150px, 1fr)) auto;
+}
+/* Reset Filters (the shared button) at the end of the row, as tall as the
+   fields. Below 1441px its words would take a dropdown's room ("All booking
+   results" needs its 115px), so it is its icon there, still named Reset Filters. */
+.mail-filters .mail-reset { min-height: 38px; border-radius: 8px; }
+@media (max-width: 1440px) {
+  .mail-filters .mail-reset { width: 40px; padding: 0; }
+  .mail-filters .mail-reset .ui-reset-filters__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 /* Four across needs the width to keep every label whole. Beside the 232px
    sidebar the row is the viewport less 324px: at 1025px a dropdown gets
@@ -2350,15 +2358,20 @@
    stacks them. */
 @media (max-width: 1180px) {
   .mail-filters--compact {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   }
+  /* Reset ends the first row; the dropdowns keep the two columns. */
+  .mail-filters--compact > .mail-reset { grid-column: 3; grid-row: 1; }
 }
 /* Narrow viewports stack them instead, since three controls across a phone
    leaves each too small to read its own label. */
 @media (max-width: 900px) {
   .mail-filters--compact {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
+  /* The search shares its row with Reset; each dropdown has a row of its own. */
+  .mail-filters--compact > :not(.mail-reset) { grid-column: 1; }
+  .mail-filters--compact > .mail-reset { grid-column: 2; grid-row: 1; }
 }
 /* Beside the sidebar, from about 900px to 1024px, the search box is narrower
    than its placeholder at the 16px index.css sets there, and the text was cut

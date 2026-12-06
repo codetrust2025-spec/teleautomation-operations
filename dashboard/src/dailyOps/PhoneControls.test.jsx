@@ -101,7 +101,7 @@ describe('on a phone', () => {
 
     expect(screen.queryByRole('button', { name: /clear|all statuses|all rounds/i })).toBeNull()
     fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
     await waitFor(() => expect(shown()).toHaveLength(ROWS.length))
     expect(screen.getByRole('button', { name: 'Profile, round and status' })).toBeTruthy()
   })

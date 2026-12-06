@@ -398,7 +398,7 @@ describe("badges follow the filters the table applies", () => {
     const counted = listRequests.filter((p) => p.get("limit") === "1");
     expect(counted.some((p) => p.get("is_read") === "false" && p.get("classification_group") === "selection" && !p.has("group_by"))).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(document.querySelector(".mail-empty-state .ui-reset-filters"));
     await screen.findByText("Invite 6");
     await waitFor(() => expect(tab.querySelector(".mail-tab__count").textContent).toBe("7"));
     expect(tab).not.toHaveAttribute("title");

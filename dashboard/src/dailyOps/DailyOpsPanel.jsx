@@ -3,7 +3,7 @@ import { API } from '../config.js'
 import { STATUS_TABS } from './interviewStatuses.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { InterviewRoster } from './InterviewRoster.jsx'
-import { DEFAULT_ROSTER_SORT, ROSTER_SORT_OPTIONS, readRosterSort, rosterSortLabel, saveRosterSort } from './rosterSort.js'
+import { ROSTER_SORT_OPTIONS, readRosterSort, rosterSortLabel, saveRosterSort } from './rosterSort.js'
 import { DateCalendarPicker } from './DateCalendarPicker.jsx'
 import { DailyOpsFilterMenu, toFilterList } from './DailyOpsFilterMenu.jsx'
 import { appendFilterValues, sameValues } from './filterParams.js'
@@ -11,6 +11,7 @@ import { ALL_BOOKING_TYPES, ROUND_FILTER_OPTIONS, ProfileRoundFilter, channelFor
 import { FeedbackStatusFilter } from './FeedbackStatusFilter.jsx'
 import { addDaysIso, isValidIsoDay, resolveCalendarPreset, todayIso } from './calendarDates.js'
 import { Icon } from '../components/ui/Icon.jsx'
+import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 
 const ATTENDEES = ['Nikhila', 'Bhavana', 'Tool']
@@ -122,8 +123,8 @@ export function DailyOpsPanel({
   const phone = useMediaQuery(PHONE_QUERY)
   const [statusFilter, setStatusFilter] = useState('')
   // Sort By is a view preference, kept across reloads in this browser. Reset
-  // puts it back to the default with everything else (owner, 25 Nov: one Reset
-  // restores the page as it opens).
+  // Filters leaves it alone (6 Dec: one shared reset on every page, which keeps
+  // view preferences; until then Reset also put the sort back, owner 25 Nov).
   const [sortOrder, setSortOrder] = useState(readRosterSort)
   const changeSortOrder = value => { setSortOrder(value); saveRosterSort(value) }
   const [globalStats, setGlobalStats] = useState(null)
@@ -231,39 +232,26 @@ export function DailyOpsPanel({
   // they stay on the range summary. Only the counters moved.
   const rangeInterviews = globalStats?.interviews || {}
   const candidateOptions = rangeInterviews.by_candidate || []
-  // Reset's badge counts fields in use, not values: Level HR + L2 is one thing to put back.
-  const activeFilterCount = [attendeeFilter, roundFilter, candidateFilter, feedbackFilter]
-    .filter(list => list.length > 0).length + (candidateSearch.trim() ? 1 : 0) + (bookingChannel ? 1 : 0)
-
-  function clearFilters() {
-    setAttendeeFilter([])
-    setRoundFilter([])
-    setBookingTypeFilter(ALL_BOOKING_TYPES)
-    setCandidateSearch('')
-    setCandidateFilter([])
-    setFeedbackFilter([])
-  }
-
-  // Everything Reset puts back, counted for its badge: a picked date/preset, the status tab,
-  // and the filters beside the search box.
-  const resetCount = activeFilterCount
-    + (selectedDate || selectedPreset ? 1 : 0)
-    + (statusFilter ? 1 : 0)
-    + (sortOrder !== DEFAULT_ROSTER_SORT ? 1 : 0)
-
-  /** The only reset on the page (owner, 25 Nov: the filter menus have no
-   *  clear buttons of their own). One click back to the page as it opens --
-   *  search, every filter, date, status tab and sort order -- then a fresh read
-   *  of both the counters and the table. */
-  function resetAll() {
-    clearFilters()
-    if (sortOrder !== DEFAULT_ROSTER_SORT) changeSortOrder(DEFAULT_ROSTER_SORT)
-    setStatusFilter('')
-    setSelectedDate('')
-    setSelectedPreset('')
-    setSummaryReload(value => value + 1)
-    setRefreshNonce(value => value + 1)
-  }
+  /** Reset Filters (the shared one): search, date or preset, the status tab
+   *  and every Filters field back to how the page opens, then a fresh read of
+   *  both the counters and the table. Sort By is a view preference and stays.
+   *  The badge counts fields in use, not values: Level HR + L2 is one thing to
+   *  put back, and so is a picked date or preset. */
+  const filterReset = useFilterReset([
+    { value: candidateSearch, initial: '', set: setCandidateSearch },
+    { value: selectedDate || selectedPreset, initial: '', set: () => { setSelectedDate(''); setSelectedPreset('') } },
+    { value: statusFilter, initial: '', set: setStatusFilter },
+    { value: attendeeFilter, initial: [], set: setAttendeeFilter },
+    { value: roundFilter, initial: [], set: setRoundFilter },
+    { value: bookingTypeFilter, initial: ALL_BOOKING_TYPES, set: setBookingTypeFilter, isActive: () => Boolean(bookingChannel) },
+    { value: candidateFilter, initial: [], set: setCandidateFilter },
+    { value: feedbackFilter, initial: [], set: setFeedbackFilter },
+  ], {
+    onReset: () => {
+      setSummaryReload(value => value + 1)
+      setRefreshNonce(value => value + 1)
+    },
+  })
 
   return (
     <div className="daily-ops-page daily-ops-page--dashboard">
@@ -381,17 +369,13 @@ export function DailyOpsPanel({
           </button>
 
           <div className="ops-roster-controls__actions">
-            <button
-              type="button"
+            <ResetFilters
+              filters={filterReset}
+              showCount
+              iconSize={13}
               className="ops-roster-clear ops-roster-reset"
-              onClick={resetAll}
-              title="Reset search, date, candidate, attendee, profile, round, status and sort, and reload"
-              aria-label={resetCount > 0 ? `Reset all filters (${resetCount} set)` : 'Reset all filters'}
-            >
-              <Icon name="reset" size={13} strokeWidth={2.1} />
-              <span className="ops-roster-reset__label">Reset</span>
-              {resetCount > 0 && <span className="ops-roster-reset__count">{resetCount}</span>}
-            </button>
+              title="Reset search, date, candidate, attendee, profile, round and status (Sort By stays)"
+            />
             <button
               type="button"
               className="ops-roster-refresh"

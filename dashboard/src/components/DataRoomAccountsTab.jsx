@@ -6,6 +6,7 @@ import { copyToClipboard } from '../utils/copyToClipboard.js'
 import { formatCredentialBlock } from './dataRoomCredentialBlock.js'
 import { LOGINS_TYPE, credentialType, standardCredentialName } from '../utils/credentialNames.js'
 import { Icon } from './ui/Icon.jsx'
+import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
 
 const API_BASE =
@@ -698,6 +699,12 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
   // Not set is offered only while some account has no service; once none is
   // left, a remembered Not set falls back to All Accounts.
   const activeFilter = serviceFilter === UNSET_SERVICE && !unsetCount ? 'all' : serviceFilter
+  // Reset Filters (shared): the search and the credential type back to All.
+  // Nothing stored changes; the list, its count and Download follow at once.
+  const filterReset = useFilterReset([
+    { value: search, initial: '', set: setSearch },
+    { value: activeFilter, initial: 'all', set: chooseServiceFilter },
+  ])
 
   // The Account type filter and the search narrow the same list.
   const query = search.trim().toLowerCase()
@@ -768,6 +775,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
             {SEPARATE_SERVICES.map(name => <option key={name} value={name}>{name} ({serviceCounts[name]})</option>)}
             {unsetCount > 0 && <option value={UNSET_SERVICE}>Not set ({unsetCount})</option>}
           </select>
+          <ResetFilters filters={filterReset} className="cand-btn dr-reset" iconSize={14} />
           {/* The admin's, by role: the server refuses everyone else too. */}
           {canExport && (
             // What is shown is what is downloaded: the count follows the type filter and the search.

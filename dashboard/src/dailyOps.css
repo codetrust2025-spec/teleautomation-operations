@@ -1588,8 +1588,8 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-roster-search input::placeholder{color:#526071}
 .ops-roster-controls__actions{display:flex;align-items:center;gap:7px;margin-left:auto;flex-shrink:0}
 .ops-roster-clear,.ops-roster-refresh{height:34px;border-radius:7px;font-size:11px;font-weight:650;cursor:pointer;white-space:nowrap}
-.ops-roster-clear{padding:0 9px;border:0;background:transparent;color:#94a3b8}.ops-roster-clear:hover{color:#f8fafc;background:rgba(255,255,255,.06)}
-.ops-roster-clear .ops-roster-reset__count{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:3px;border-radius:99px;background:rgba(148,163,184,.14);font-size:9px}
+.ops-roster-clear{padding:0 9px;border:0;background:transparent;color:#94a3b8}.ops-roster-clear:hover:not(:disabled){color:#f8fafc;background:rgba(255,255,255,.06)}
+.ops-roster-clear .ui-reset-filters__count{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:3px;border-radius:99px;background:rgba(148,163,184,.14);font-size:9px}
 .ops-roster-refresh{display:flex;align-items:center;gap:6px;padding:0 12px;border:1px solid rgba(59,130,246,.45);background:rgba(37,99,235,.14);color:#bfdbfe}.ops-roster-refresh:hover:not(:disabled){background:rgba(37,99,235,.25);border-color:#3b82f6}.ops-roster-refresh:disabled{opacity:.55;cursor:wait}.ops-roster-refresh span{font-size:15px}
 .ops-booking-pie{display:flex;align-items:center;gap:9px;padding:4px 9px 4px 5px;border:1px solid rgba(148,163,184,.13);border-radius:9px;background:rgba(15,20,28,.72)}
 .ops-booking-pie__chart{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;box-shadow:0 0 16px rgba(59,130,246,.08)}
@@ -2014,8 +2014,9 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-slot-shot-thumb--missing{display:inline-flex;align-items:flex-start;justify-content:center;padding-top:6px;color:#64748b;border-color:rgba(148,163,184,.25)}
 
 /* Reset: icon, word and how many things it will put back. */
-.ops-roster-reset{display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(148,163,184,.22)}
-.ops-roster-reset:hover{border-color:rgba(148,163,184,.45)}
+/* Reset Filters (the shared button) sized to this toolbar: 34px like Refresh. */
+.ops-roster-reset{display:inline-flex;align-items:center;gap:4px;min-height:0;border:1px solid rgba(148,163,184,.22)}
+.ops-roster-reset:hover:not(:disabled){border-color:rgba(148,163,184,.45)}
 
 /* Interview feedback in the Notes column: the stored value's own label, in
    its tone -- green for Excellent / Good / (legacy) Positive, slate for
@@ -3331,7 +3332,7 @@ tr.row-edit :is(button,a){cursor:pointer}
   }
   .ops-roster-controls .ops-roster-controls__actions .ops-roster-refresh { width: 44px; flex: 0 0 44px; padding: 0; }
   /* Reset keeps its icon and count; its name stays in the aria-label and title. */
-  .ops-roster-controls .ops-roster-reset__label { display: none; }
+  .ops-roster-controls .ops-roster-reset .ui-reset-filters__label { display: none; }
 
   .ops-roster-controls .ops-roster-controls__filters .ops-roster-control--date,
   .ops-roster-controls .ops-roster-controls__filters .ops-roster-today {

@@ -7,7 +7,7 @@
  *   columns came out equal; a <colgroup> now gives each one its share, and it
  *   has to stay one <col> per <th> in the same order.
  * - No Actions column: a row click opens Edit (12 Oct), so Notes is the last column.
- * - Reset puts back the period, date, search, candidate, attendee, level,
+ * - Reset Filters puts back the period, date, search, candidate, attendee, level,
  *   profile and status tab together, and reloads the counters and the table
  *   even when nothing was set.
  * - The booking source is a small chip instead of a third line of
@@ -237,16 +237,17 @@ describe('Reset', () => {
     fireEvent.click(trigger)
   }
 
-  it('is always offered, and counts what it will put back', async () => {
+  it('is offered but disabled until a filter is set, and counts what it will put back', async () => {
     await renderPanel()
-    const reset = screen.getByRole('button', { name: 'Reset all filters' })
-    expect(reset).toBeInTheDocument()
+    const reset = screen.getByRole('button', { name: 'Reset Filters' })
+    expect(reset).toBeDisabled()
+    expect(reset).toHaveClass('ui-reset-filters')
     tickProfileRound('Interview rounds', 'L1')
     closeMenus()
     fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
     const todayBtn = document.querySelector('.ops-datepicker__day--today')
     if (todayBtn) fireEvent.click(todayBtn)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset all filters (2 set)' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (2 set)' })).toBeEnabled())
   })
 
   it('puts back date, search, candidate, attendee, level, profile and status in one click', async () => {
@@ -265,7 +266,7 @@ describe('Reset', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Attended/ }))
     await waitFor(() => expect(globalCalls().at(-1).searchParams.get('channel')).toBe('profile'))
 
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
 
     await waitFor(() => {
       const last = globalCalls().at(-1).searchParams
@@ -288,14 +289,18 @@ describe('Reset', () => {
     expect(tickedProfileRound('Booking type')).toEqual(['Profile-wise', 'Round-wise'])
     expect(tickedProfileRound('Interview rounds')).toEqual([])
     expect(screen.getByRole('button', { name: /^Scheduled/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Reset all filters' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reset Filters' })).toBeDisabled()
   })
 
-  it('reloads the counters and the table even when nothing was set', async () => {
+  it('reloads the counters and the table when it resets; with nothing set it is off and Refresh reloads', async () => {
     await renderPanel()
+    expect(screen.getByRole('button', { name: 'Reset Filters' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: /^Attended/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (1 set)' })).toBeEnabled())
     const before = { global: globalCalls().length, roster: rosterCalls().length }
-    fireEvent.click(screen.getByRole('button', { name: 'Reset all filters' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
     await waitFor(() => expect(globalCalls().length).toBeGreaterThan(before.global))
     await waitFor(() => expect(rosterCalls().length).toBeGreaterThan(before.roster))
+    expect(screen.getByRole('button', { name: 'Reset Filters' })).toBeDisabled()
   })
 })

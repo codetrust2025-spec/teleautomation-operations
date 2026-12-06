@@ -325,7 +325,7 @@ describe('default behavior and clearing the date', () => {
     // No Clear in the calendar (25 Nov): the page Reset is the only reset.
     expect(within(calendar).queryByRole('button', { name: 'Clear' })).toBeNull()
     fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
 
     await waitFor(() => expect(dateTrigger()).toHaveTextContent('Upcoming'))
     await waitFor(() => expect(lastRosterCall().pathname).toMatch(/\/interviews\/monitor$/))

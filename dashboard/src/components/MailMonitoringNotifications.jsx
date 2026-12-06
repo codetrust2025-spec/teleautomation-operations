@@ -11,6 +11,7 @@ import { useConfirm } from "../context/ConfirmContext.jsx";
 import { OverlayLoader } from "../Loader.jsx";
 import { OriginalEmail } from "./OriginalEmail.jsx";
 import { Icon } from "./ui/Icon.jsx";
+import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
 
 // Important candidate employment outcomes and actionable interview activity.
 // NOTE: "recruitment_walkin" is intentionally absent here. Walk-in audit
@@ -562,7 +563,15 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   // Switching tabs resets page only — user's candidate/alert-type/search/booking
   // filters are preserved so they keep working within the new tab view.
   const switchTab = (tabId) => { setActiveTab(tabId); setPage(0); };
-  const clearFilters = () => { setPage(0); setCandidateQuery(""); setFilters(EMPTY_FILTERS); };
+  // Reset Filters (the shared button, 6 Dec 2026): search, candidate, alert
+  // type, booking result and the tab back to how the page opens, on page one.
+  // The alert sound and bell settings are not filters and stay.
+  const filterReset = useFilterReset([
+    { value: filters, initial: EMPTY_FILTERS, set: setFilters, isActive: () => filtersActive },
+    { value: candidateQuery, initial: "", set: setCandidateQuery },
+    { value: activeTab, initial: category ? "all" : "unread", set: setActiveTab },
+    { value: page, initial: 0, set: setPage, pagination: true },
+  ]);
   // The table scrolls inside its own box on a desktop, so another page, tab or
   // filter starts that box at the top rather than wherever the last one was.
   const wrapRef = useRef(null);
@@ -745,7 +754,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         );
       })}
     </nav>
-    <header className="mail-monitoring-page__head"><div className="mail-monitoring-page__actions"><div className="mail-download-group"><button type="button" className="mail-download-btn" disabled={!emailCount || downloading !== null} onClick={() => downloadMails("xlsx")}>{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button><button type="button" className="mail-download-btn mail-download-btn--json" disabled={!emailCount || downloading !== null} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button></div>{/* Clear all empties every category, so it stays on the main page only. */}{!category && <button type="button" className="mail-clear-all" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}<span className="mail-live mail-live--live">Live</span>{category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}</div></header>
+    <header className="mail-monitoring-page__head"><div className="mail-monitoring-page__actions"><div className="mail-download-group"><button type="button" className="mail-download-btn" disabled={!emailCount || downloading !== null || loading} onClick={() => downloadMails("xlsx")}>{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button><button type="button" className="mail-download-btn mail-download-btn--json" disabled={!emailCount || downloading !== null || loading} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button></div>{/* Clear all empties every category, so it stays on the main page only. */}{!category && <button type="button" className="mail-clear-all" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}<span className="mail-live mail-live--live">Live</span>{category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}</div></header>
     </div>
     <div className="mail-filters mail-filters--compact">
       <input aria-label="Search notifications" placeholder="Search candidate, email, company or subject" value={filters.search} onChange={set("search")} />
@@ -785,6 +794,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         <option value="">All booking results</option>
         {BOOKING_RESULTS.map((result) => <option value={result.value} key={result.value}>{result.label}</option>)}
       </select>
+      <ResetFilters filters={filterReset} className="mail-reset" />
     </div>
     <div ref={wrapRef} className={`mail-table-wrap${loading ? " is-loading" : ""}`}>{loading && <OverlayLoader label="Loading notifications…" />}<table className="mail-table mail-table--grouped"><thead><tr><th className="mail-col mail-col--candidate">Candidate</th><th className="mail-col mail-col--company">Company</th><th className="mail-col mail-col--status">Detected status</th><th className="mail-col mail-col--subject">Email subject</th><th className="mail-col mail-col--confidence">Confidence</th><th className="mail-col mail-col--received">Mail received</th><th className="mail-col mail-col--detected">Tool detected</th><th className="mail-col mail-col--automation">Automation</th><th className="mail-col mail-col--actions">Action</th></tr></thead>
       {/* One <tbody> per candidate; inside it one heading per company, then
@@ -829,12 +839,12 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
               : "No notifications match these filters."
           }</strong>
           <span>{filtersActive
-            ? "Try another search, or clear the filters to see every alert in this tab."
+            ? "Try another search, or reset the filters."
             : activeTab === "retry" ? "Mails the AI could not read yet appear here until a retry succeeds."
             : categoryPage ? categoryPage.arriving
             : activeTab === "unread" ? "New invitations appear here as soon as they arrive."
             : "Mail alerts appear here as they arrive."}</span>
-          {filtersActive && <button type="button" className="mail-empty-state__clear" onClick={clearFilters}>Clear filters</button>}
+          {filtersActive && <ResetFilters filters={filterReset} className="mail-empty-state__clear" />}
         </div>
       </td></tr></tbody>}
     </table></div>
