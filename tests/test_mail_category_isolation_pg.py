@@ -40,7 +40,7 @@ def _no_booking_evidence(monkeypatch):
 
 
 def put(connect, alert_id, *, candidate, classification, company=None, subject=None, thread=None,
-        hours_ago=1, read=True, dismissed=False, sender="recruiter@gmail.com"):
+        hours_ago=1, read=True, dismissed=False, sender="recruiter@example.com"):
     with connect() as conn, conn.cursor() as cur:
         cur.execute(
             """INSERT INTO mail_monitoring_notifications(
