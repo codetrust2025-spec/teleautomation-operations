@@ -213,3 +213,99 @@ describe("an open card's history follows the filters", () => {
     expect(asked.get("classification")).toBe("offer_received");
   });
 });
+
+// Reset Filters (owner, 6 Dec 2026): one click puts the search, company, status
+// and alert tab back to their defaults; the counters, the list and both files
+// follow at once. The reader's view, page and alert sound are settings, not
+// filters, and stay.
+describe("Reset Filters", () => {
+  const resetButton = () => screen.getByRole("button", { name: "Reset Filters" });
+  const searchBox = () => screen.getByRole("textbox", { name: "Search notifications" });
+  const selection = ALERTS.filter((row) => kindOf(row) === "selection");
+
+  it("All Mails: clears every filter, and the counters, list and both files hold all 71 again", async () => {
+    renderPage("selection", "mails");
+    await screen.findByText("71 Emails");
+    expect(resetButton()).toBeDisabled();
+    // The reader's alarm settings, which a reset leaves alone.
+    const sound = screen.getByRole("group", { name: "Selection alarm sound" });
+    fireEvent.click(within(sound).getByRole("button", { name: "Mute selection alarm" }));
+    fireEvent.change(within(sound).getByRole("slider", { name: "Selection alarm volume" }), { target: { value: "40" } });
+
+    await pick("Company filter", "hitachi");
+    await pick("Status filter", "offer_received");
+    fireEvent.change(searchBox(), { target: { value: "offer" } });
+    fireEvent.click(tile("Unread"));
+    const narrowed = select(new URLSearchParams({ classification_group: "selection", company_key: "hitachi",
+      classification: "offer_received", search: "offer", is_read: "false" })).length;
+    await waitFor(() => expect(tileCount("Unread")).toBe(narrowed));
+    await screen.findByText(new RegExp(`^${narrowed} Emails?$`));
+    expect(resetButton()).toBeEnabled();
+
+    fireEvent.click(resetButton());
+    expect(searchBox()).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Company filter" })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Status filter" })).toHaveValue("");
+    expect(tile("All Alerts")).toHaveAttribute("aria-selected", "true");
+    expect(resetButton()).toBeDisabled();
+    await waitFor(() => expect(tileCount("All Alerts")).toBe(71));
+    await waitFor(() => expect(tileCount("Unread")).toBe(selection.filter((row) => !row.is_read).length));
+    await screen.findByText("71 Emails");
+    const { shown, files } = await downloads();
+    expect(shown).toEqual([71, 71]);
+    for (const file of files) {
+      expect(file.ids.slice().sort()).toEqual(selection.map((row) => row.id).sort());
+      for (const key of ["company_key", "classification", "search", "is_read", "priority"]) expect(file.params.get(key) || "").toBe("");
+    }
+    // Still All Mails, still muted at 40%.
+    expect(screen.getByRole("tab", { name: /All Mails/ })).toHaveAttribute("aria-selected", "true");
+    expect(window.localStorage.getItem("mailAlerts.selection.view")).toBe("mails");
+    expect(within(sound).getByRole("button", { name: "Unmute selection alarm" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(sound).getByRole("slider", { name: "Selection alarm volume" }).value).toBe("40");
+  });
+
+  it("By Candidate: every candidate's card comes back, in the same view", async () => {
+    renderPage("selection", "candidates");
+    await pick("Company filter", "hitachi");
+    await screen.findByText("2 Candidates");
+    fireEvent.click(resetButton());
+    const everyone = new Set(selection.map((row) => row.candidate_id)).size;
+    await screen.findByText(`${everyone} Candidates`);
+    await waitFor(() => expect(tileCount("All Alerts")).toBe(71));
+    const counted = screen.getAllByLabelText(/^\d+ Selection alerts?$/).map((pill) => Number(pill.getAttribute("aria-label").match(/^\d+/)[0]));
+    expect(counted.reduce((sum, n) => sum + n, 0)).toBe(71);
+    expect(screen.getByRole("tab", { name: /By Candidate/ })).toHaveAttribute("aria-selected", "true");
+    expect(window.localStorage.getItem("mailAlerts.selection.view")).toBe("candidates");
+    const { shown, files } = await downloads();
+    expect(shown).toEqual([71, 71]);
+    expect(files.map((file) => file.ids.length)).toEqual([71, 71]);
+  });
+
+  it("is on while any filter is -- a tab alone counts, a blank search does not -- and goes back to page one", async () => {
+    renderPage("interview");
+    await screen.findByText("20 Emails");
+    expect(resetButton()).toBeDisabled();
+    fireEvent.change(searchBox(), { target: { value: "   " } });
+    expect(resetButton()).toBeDisabled();
+    fireEvent.click(tile("Opened"));
+    expect(resetButton()).toBeEnabled();
+    const opened = ALERTS.filter((row) => kindOf(row) === "interview" && row.is_read).length;
+    await screen.findByText(new RegExp(`^1–10 of ${opened} · Opened$`));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText(new RegExp(`^11–${opened} of ${opened} · Opened$`));
+
+    fireEvent.click(resetButton());
+    expect(searchBox()).toHaveValue("");
+    expect(tile("All Alerts")).toHaveAttribute("aria-selected", "true");
+    await screen.findByText("1–10 of 20 · All Alerts");
+    expect(resetButton()).toBeDisabled();
+    for (const [label, value] of [["Company filter", "hitachi"], ["Status filter", "interview_confirmed"]]) {
+      await pick(label, value);
+      expect(resetButton()).toBeEnabled();
+      fireEvent.click(resetButton());
+      expect(screen.getByRole("combobox", { name: label })).toHaveValue("");
+      expect(resetButton()).toBeDisabled();
+    }
+    await waitFor(() => expect(tileCount("All Alerts")).toBe(20));
+  });
+});

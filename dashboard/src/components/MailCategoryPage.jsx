@@ -93,6 +93,7 @@ const SVG = {
   speaker: <><path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></>,
   bell: <><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>,
   bellOff: <><path d="M6.5 16.5V11a5.5 5.5 0 0 1 9.3-4" /><path d="M17.5 11v5.5l1.5 2H8.5M10 20.5a2 2 0 0 0 4 0M4 4l16 16" /></>,
+  reset: <><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9" /><path d="M19.5 4.5V9H15" /></>,
 };
 function Glyph({ name, size = 20 }) {
   return <svg className={`mcp-glyph mcp-glyph--${name}`} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{SVG[name]}</svg>;
@@ -696,6 +697,13 @@ export function MailCategoryPage({ category }) {
   // start in the first half of the screen (owner, 29 Nov 2026).
   const [toolsOpen, setToolsOpen] = useState(false);
   const activeFilters = (companyKey ? 1 : 0) + (status ? 1 : 0);
+  // Reset Filters (owner, 6 Dec 2026): search, company, status and the alert
+  // tab back to their defaults in one click; the counters, the list and the
+  // download follow, as they follow each filter. The All Mails / By Candidate
+  // view, the page size and the alert sound are the reader's settings, not
+  // filters, and stay as they are.
+  const filtersActive = Boolean(search.trim() || companyKey || status || tile !== "all");
+  const resetFilters = () => { setSearch(""); setCompanyKey(""); setStatus(""); setTile("all"); setOffset(0); };
   return <section className={`mcp mcp--${category}${phone && !toolsOpen ? " mcp--tools-closed" : ""}`}>
     <div className="mcp-tiles" role="tablist" aria-label={`${page.title} tabs`}>
       {CATEGORY_TILES.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tile === t.id}
@@ -731,6 +739,10 @@ export function MailCategoryPage({ category }) {
         </select>
         <Glyph name="chevron" size={18} />
       </label>
+      <button type="button" className="mcp-reset" disabled={!filtersActive} onClick={resetFilters}
+        title="Clear the search, company, status and alert category">
+        <Glyph name="reset" size={18} /><span className="mcp-reset__text">Reset Filters</span>
+      </button>
     </div>
 
     <div className="mcp-tools">

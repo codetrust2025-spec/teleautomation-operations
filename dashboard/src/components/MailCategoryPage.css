@@ -88,8 +88,8 @@
   .mcp-tile + .mcp-tile::before { top: 12%; bottom: 12%; }
 }
 
-/* Search, company and status in one row. */
-.mcp-filters { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+/* Search, company, status and Reset Filters in one row. */
+.mcp-filters { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; }
 .mcp-search,
 .mcp-select {
   position: relative;
@@ -124,6 +124,35 @@
 .mcp-select select { appearance: none; -webkit-appearance: none; padding-right: 22px; cursor: pointer; }
 .mcp-select select option { background: #111a2e; color: var(--mcp-text); }
 .mcp-select .mcp-glyph--chevron { position: absolute; right: 12px; pointer-events: none; color: var(--mcp-text-2); }
+/* Reset Filters: a field-coloured button, dimmed while nothing is filtered. */
+.mcp-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--mcp-border);
+  border-radius: 11px;
+  background: var(--mcp-bg-field);
+  color: var(--mcp-text-2);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mcp-reset:hover:not(:disabled) { border-color: var(--mcp-blue); color: var(--mcp-text); }
+.mcp-reset:focus-visible { outline: 2px solid var(--mcp-blue); outline-offset: 2px; }
+.mcp-reset:disabled { opacity: 0.45; cursor: default; }
+/* Under 1366px the words would take the status filter's room: the button is
+   its icon, still named Reset Filters, and the search gives up a little width
+   so company and status keep what they had before it. */
+@media (max-width: 1365px) {
+  .mcp-filters { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .mcp-reset { width: 46px; padding: 0; }
+  .mcp-reset__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 
 /* Download menu and the alert sound, one row. */
 .mcp-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
@@ -503,9 +532,12 @@
   .mcp-tile__icon .mcp-glyph { width: 16px; height: 16px; }
   .mcp-tile__label { font-size: 11.5px; letter-spacing: -0.01em; }
   .mcp-tile__count { font-size: 19px; }
-  /* Search across the row; company and status side by side under it. */
-  .mcp-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
-  .mcp-search { grid-column: 1 / -1; }
+  /* Search across the row, Reset Filters' icon at its end, over the status
+     filter; company and status side by side under it, as wide as before. */
+  .mcp-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mcp-search { flex: 1 1 calc(100% - 48px); order: 1; }
+  .mcp-reset { flex: none; order: 2; width: 42px; min-height: 42px; border-radius: 10px; }
+  .mcp-select { flex: 1 1 calc(50% - 3px); order: 3; }
   /* The filter text reads in full: the selects' leading icons give way. */
   .mcp-select > .mcp-glyph:first-child { display: none; }
   .mcp-search, .mcp-select { gap: 6px; min-height: 42px; padding: 0 8px; border-radius: 10px; }
@@ -899,6 +931,10 @@
   .mcp--selection .mcp-filters .mcp-search { flex: 1 1 calc(100% - 130px); min-width: 0; order: 1; }
   .mcp--selection .mcp-filters .mcp-more { flex: none; order: 2; }
   .mcp--selection .mcp-filters .mcp-select { flex: 1 1 calc(50% - 4px); min-width: 0; order: 3; }
+  /* Reset Filters, with its words, on a row of its own under company and
+     status: beside them it would cut "All Companies" short. */
+  .mcp--selection .mcp-filters .mcp-reset { flex: 1 1 100%; order: 4; width: auto; min-height: 41px; border-color: #1f2c3d; border-radius: 9px; background: #0b1523; color: #e8ecf2; }
+  .mcp--selection .mcp-reset__text { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
   .mcp--selection .mcp-more {
     display: inline-flex; align-items: center; gap: 6px; height: 41px; padding: 0 10px;
     border: 1px solid #3b82f6; border-radius: 9px; background: rgba(59, 130, 246, .12); color: #dbeafe;
@@ -908,6 +944,7 @@
   .mcp--selection .mcp-more--open .mcp-glyph:last-child { transform: rotate(180deg); }
   .mcp--selection .mcp-more__count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #2563eb; color: #fff; font-size: 11px; }
   .mcp--selection.mcp--tools-closed .mcp-filters .mcp-select,
+  .mcp--selection.mcp--tools-closed .mcp-filters .mcp-reset,
   .mcp--selection.mcp--tools-closed .mcp-tools { display: none; }
 
   .mcp--selection .mcp-results h2 { display: none; }
