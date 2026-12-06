@@ -71,8 +71,9 @@ export function CareerConsultationPage() {
                 {schedule.slots.map(time => <option key={time} value={time}>{indianTime.format(new Date(time))}</option>)}
               </select>
               <button type="submit" className="cand-btn cand-btn--primary" disabled={!selection || busy}>Book free consultation</button>
+              <p>You will get a confirmation and reminders on the chat where you asked for this consultation. Reply STOP there at any time.</p>
             </form>
-          ) : <p>No times are available. Check back using this link.</p>
+          ) : <p>No times are free yet. We will message you as soon as new times open, and this link will still work.</p>
         )}
       </section>
     </main>

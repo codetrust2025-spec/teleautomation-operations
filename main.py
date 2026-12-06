@@ -237,6 +237,9 @@ async def startup() -> None:
     start_gmail_reconnect_loop()
     start_daybreak_credential_sync_loop()
     start_outbox_dispatcher()
+    from services.career_funnel_loop import start_career_funnel_loop
+
+    start_career_funnel_loop()
 
 
 @app.on_event("shutdown")
@@ -250,6 +253,9 @@ async def shutdown() -> None:
 
     from core import recruitment_realtime
 
+    from services.career_funnel_loop import stop_career_funnel_loop
+
+    await stop_career_funnel_loop()
     await stop_gmail_watch_renewal_loop()
     await stop_gmail_reconnect_loop()
     await stop_daybreak_credential_sync_loop()
