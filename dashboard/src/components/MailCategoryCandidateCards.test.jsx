@@ -11,6 +11,12 @@ import { MailCategoryPage, groupsByCandidate } from "./MailCategoryPage.jsx";
 // These cases cover the By Candidate view; All Mails is the default since 29 Nov.
 beforeEach(() => window.localStorage.setItem("mailAlerts.selection.view", "candidates"));
 
+// The server's split (recruitment_mail_store INTERVIEW_RELATED_CLASSIFICATIONS),
+// written out here rather than taken from the screen's own copy.
+const INTERVIEW_KINDS = new Set(["interview_shortlisted", "interview_confirmed", "interview_rescheduled", "interview_cancelled",
+  "interview_needs_reading", "post_interview_shortlisted", "final_round_cleared"]);
+const kindOf = (row) => (row.classification === "recruitment_walkin" ? "" : INTERVIEW_KINDS.has(row.classification) ? "interview" : "selection");
+
 const g = (over) => ({
   candidate_id: "c-asha", candidate_name: "Asha Fakename", candidate_email: "asha@example.com",
   total: 2, unread: 1, read: 1, category_total: 2, category_unread: 1, category_read: 1,
@@ -103,11 +109,12 @@ describe("one card per candidate", () => {
 // company's card under it. With one visible company the counts are on the
 // candidate's card only; with several, each company keeps its own.
 describe("each count once", () => {
-  // Kavya: Northwind with 15 Selection alerts (7 unread) and 1 Interview mail
-  // besides; Contoso with 1 opened alert. Invented names.
+  // Kavya: Northwind with 15 Selection alerts (7 unread) -- the store also
+  // holds 1 Interview mail with Northwind, which this page never shows; Contoso
+  // with 1 opened alert. Invented names.
   const kavya = (over) => g({ candidate_id: "c-kavya", candidate_name: "Kavya Fakename", candidate_email: "kavya@example.com", ...over });
   const NORTHWIND = kavya({ company_key: "northwind", company_name: "Northwind", latest_at: "2026-12-04T10:00:00Z",
-    total: 16, unread: 7, read: 9, category_total: 15, category_unread: 7, category_read: 8,
+    total: 15, unread: 7, read: 8, category_total: 15, category_unread: 7, category_read: 8,
     latest_classification: "joining_confirmed", latest_status: "Joining Confirmed" });
   const CONTOSO = kavya({ company_key: "contoso", company_name: "Contoso", latest_at: "2026-11-02T10:00:00Z",
     total: 1, unread: 0, read: 1, category_total: 1, category_unread: 0, category_read: 1 });
@@ -118,14 +125,15 @@ describe("each count once", () => {
     contoso: [mail(20, { classification: "offer_received", candidate_status: "Offer Received", is_read: true })],
   };
   // As the server does: a group is listed when any of its alerts matches the
-  // page's filters, and its counts are its whole history (recruitment_mail_store
-  // list_notification_groups).
+  // page's filters, and its counts are its whole history in the page's
+  // category, which is what its history lists (recruitment_mail_store
+  // list_notification_groups, list_group_emails).
   function serveFiltered(groups = [NORTHWIND, CONTOSO]) {
     vi.stubGlobal("fetch", vi.fn(async (url) => {
       const params = new URL(String(url), "http://test.invalid").searchParams;
       let body;
       if (String(url).includes("/groups/emails?")) {
-        const rows = HISTORY[params.get("company_key")] || [];
+        const rows = (HISTORY[params.get("company_key")] || []).filter((row) => kindOf(row) === params.get("classification_group"));
         body = { notifications: rows, total: rows.length };
       } else if (String(url).includes("/groups?")) {
         const search = (params.get("search") || "").toLowerCase();
@@ -152,15 +160,15 @@ describe("each count once", () => {
     const kavyaCard = await card();
     openCandidate(kavyaCard);
     const northwind = await screen.findByRole("article", { name: "Kavya Fakename, Northwind" });
-    await waitFor(() => expect(within(northwind).getAllByRole("listitem")).toHaveLength(16));
+    await waitFor(() => expect(within(northwind).getAllByRole("listitem")).toHaveLength(15));
     // The company card is its name and its emails: no counts, no unread, no status.
     expect(northwind.querySelector(".mcp-group__badges")).toBeNull();
     expect(northwind.querySelector(".mcp-pill")).toBeNull();
     expect(northwind.className).toContain("mcp-group--alone");
-    // The history line keeps only what the card above does not say: the one
-    // Interview mail. Its unread equals the card's, so it is not repeated.
-    expect(northwind.querySelector(".mcp-history__summary").textContent).toBe("All emails with Northwind: 16 (15 Selection, 1 Interview)");
-    expect(northwind.querySelector(".mcp-history__unread")).toBeNull();
+    // Its history is the 15 the candidate's card counts: no line counting the
+    // Interview mail beside them, which this page does not list (6 Dec 2026).
+    expect(northwind.querySelector(".mcp-history__summary")).toBeNull();
+    expect(northwind.textContent).not.toMatch(/Interview|All emails with/);
     expect(within(northwind).getByRole("button", { name: "Mark all as read" })).toBeInTheDocument();
     // Each figure appears once in the whole candidate card.
     expect(kavyaCard.textContent.match(/7 unread/g)).toHaveLength(1);
@@ -216,6 +224,162 @@ describe("each count once", () => {
     expect(await within(northwind).findByRole("list", { name: "Emails, newest first" })).toBeInTheDocument();
     fireEvent.click(within(kavyaCard).getByRole("button", { name: "Hide companies and emails for Kavya Fakename" }));
     expect(screen.queryByRole("article", { name: "Kavya Fakename, Northwind" })).toBeNull();
+  });
+});
+
+// P0, 6 Dec 2026: Selection Related -> By Candidate -> a candidate -> "Company
+// not identified" listed 15 emails, 1 Selection and 14 Interview. Each page
+// lists its own category only, whatever the server sends. Invented names.
+describe("one category per page", () => {
+  const pooja = { candidate_id: "c-pooja", candidate_name: "Pooja Fakename", candidate_email: "pooja@example.com" };
+  const row = (id, classification, over = {}) => ({ id, ...pooja, classification, candidate_status: "", company_name: null,
+    email_subject: `Mail ${id}`, is_read: true, email_received_at: `2026-12-0${1 + (Number(id.replace(/\D/g, "")) % 5)}T08:00:00Z`, ...over });
+  // What the store holds for Pooja with no company: one Selection mail (a
+  // joining-date request) and fourteen interviews with as many employers.
+  const STORED = [
+    row("s1", "selection_needs_reading", { email_subject: "Fwd: Change joining date at Contoso" }),
+    ...Array.from({ length: 14 }, (_, i) => row(`i${i}`, ["interview_confirmed", "interview_needs_reading", "interview_cancelled"][i % 3],
+      { email_subject: `Interview round ${i} with employer ${i}`, is_read: i % 4 !== 0 })),
+  ];
+  const FABRIKAM = [row("f1", "offer_received", { company_name: "Fabrikam", is_read: false }), row("f2", "joining_confirmed", { company_name: "Fabrikam" }),
+    row("f3", "interview_confirmed", { company_name: "Fabrikam", is_read: false })];
+  const groupOf = (key, name, rows, over = {}) => {
+    const own = rows.filter((r) => kindOf(r) === "selection");
+    const unread = own.filter((r) => !r.is_read).length;
+    return { ...pooja, company_key: key, company_name: name, total: own.length, unread, read: own.length - unread,
+      category_total: own.length, category_unread: unread, category_read: own.length - unread,
+      latest_classification: own[0]?.classification, latest_status: "", latest_subject: own[0]?.email_subject,
+      latest_at: own[0]?.email_received_at, ...over };
+  };
+  const HISTORIES = { "~c0nversat10n001": STORED, fabrikam: FABRIKAM };
+  const SELECTION_GROUPS = [groupOf("fabrikam", "Fabrikam", FABRIKAM), groupOf("~c0nversat10n001", null, STORED)];
+
+  // `stale`: the history and the per-email list ignore the category, as the
+  // server before 6 Dec 2026 did.
+  function serveStore({ groups = SELECTION_GROUPS, histories = HISTORIES, emails = [], stale = false } = {}) {
+    const calls = [];
+    vi.stubGlobal("fetch", vi.fn(async (url, options = {}) => {
+      calls.push({ url: String(url), method: options.method || "GET" });
+      const params = new URL(String(url), "http://test.invalid").searchParams;
+      const mine = (rows) => rows.filter((r) => stale || kindOf(r) === params.get("classification_group"));
+      const body = String(url).includes("/groups/emails?") ? (() => { const rows = mine(histories[params.get("company_key")] || []); return { notifications: rows, total: rows.length }; })()
+        : String(url).includes("/groups?") ? { groups, total: new Set(groups.map((x) => x.candidate_id)).size, companies: [] }
+        : String(url).includes("/mail-monitoring/emails?") ? { emails: mine(emails), total: mine(emails).length, companies: [] }
+        : { notifications: [], total: 0, summary: {}, status: "ok" };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+    return calls;
+  }
+  const page = (category = "selection") => render(<ConfirmProvider><MailCategoryPage category={category} /></ConfirmProvider>);
+  async function openCard(candidateName, label) {
+    const candidate = await screen.findByRole("article", { name: candidateName });
+    const open = within(candidate).getByRole("button", { name: /companies and emails for/ });
+    if (open.getAttribute("aria-expanded") !== "true") fireEvent.click(open);
+    const card = (await screen.findAllByRole("article", { name: `${candidateName}, ${label}` }))[0];
+    const show = within(card).getByRole("button", { name: /(Show|Hide) emails for/ });
+    if (show.getAttribute("aria-expanded") !== "true") fireEvent.click(show);
+    return card;
+  }
+  const listed = (card) => within(card).queryAllByRole("listitem").filter((li) => li.querySelector(".mcp-mail__subject"));
+
+  for (const stale of [false, true]) {
+    it(`the reproduction: "Company not identified" lists the 1 Selection email, not the 14 Interview ones${stale ? " (stale server)" : ""}`, async () => {
+      const calls = serveStore({ stale });
+      page();
+      const card = await openCard("Pooja Fakename", "Company not identified");
+      await waitFor(() => expect(listed(card)).toHaveLength(1));
+      expect(listed(card)[0].querySelector(".mcp-mail__subject").textContent).toBe("Fwd: Change joining date at Contoso");
+      expect(within(card).getByLabelText("1 Selection email").textContent).toBe("1 email");
+      expect(card.textContent).not.toMatch(/Interview|All emails with/);
+      const asked = calls.filter((c) => c.url.includes("/groups/emails?")).map((c) => new URL(c.url, "http://test.invalid").searchParams);
+      expect(asked.every((p) => p.get("classification_group") === "selection")).toBe(true);
+      const fabrikam = await openCard("Pooja Fakename", "Fabrikam");
+      await waitFor(() => expect(listed(fabrikam)).toHaveLength(2));
+      expect(fabrikam.textContent).not.toMatch(/Interview/);
+      // Mark all as read: the Selection offer only, never the unread interview.
+      fireEvent.click(within(fabrikam).getByRole("button", { name: "Mark all as read" }));
+      await waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.url.split("/").at(-2))).toEqual(["f1"]));
+      captureLayout(`mail-category-isolated${stale ? "-stale" : ""}`, document.querySelector(".mcp"));
+    });
+  }
+
+  it("every candidate's every card lists its own category only, as many as it counts", async () => {
+    // A seeded mix: 12 candidates, up to 3 companies and no-company
+    // conversations each, Selection, Interview and walk-in rows interleaved.
+    let seed = 7;  // Park-Miller: exact in doubles
+    const rand = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+    const kinds = ["offer_received", "joining_confirmed", "selection_needs_reading", "interview_confirmed",
+      "interview_needs_reading", "post_interview_shortlisted", "recruitment_walkin", "background_verification"];
+    const groups = []; const histories = {};
+    for (let c = 0; c < 12; c += 1) {
+      const who = { candidate_id: `c-${c}`, candidate_name: `Candidate ${c} Fakename`, candidate_email: `c${c}@example.com` };
+      for (let k = 0; k < 1 + rand(3); k += 1) {
+        const named = rand(3) > 0;
+        const key = named ? `employer ${c}-${k}` : `~conv${c}${k}`;
+        const rows = Array.from({ length: 2 + rand(6) }, (_, i) => ({ id: `${c}-${k}-${i}`, ...who, company_name: named ? `Employer ${c}-${k}` : null,
+          classification: kinds[rand(kinds.length)], email_subject: `Mail ${c}-${k}-${i}`, is_read: rand(2) === 0,
+          email_received_at: `2026-11-${String(10 + rand(18)).padStart(2, "0")}T08:00:00Z` }));
+        rows[0].classification = "offer_received";  // every group has Selection mail, as the server lists it
+        histories[key] = rows;
+        const own = rows.filter((r) => kindOf(r) === "selection");
+        const unread = own.filter((r) => !r.is_read).length;
+        groups.push({ ...who, company_key: key, company_name: named ? `Employer ${c}-${k}` : null, total: own.length, unread,
+          read: own.length - unread, category_total: own.length, category_unread: unread, category_read: own.length - unread,
+          latest_classification: "offer_received", latest_status: "Offer Received", latest_subject: rows[0].email_subject,
+          latest_at: `2026-11-${String(28 - c).padStart(2, "0")}T08:00:00Z` });
+      }
+    }
+    // The mix holds what the page must leave out.
+    const stored = Object.values(histories).flat();
+    expect(stored.filter((r) => kindOf(r) === "interview").length).toBeGreaterThan(10);
+    expect(stored.some((r) => r.classification === "recruitment_walkin")).toBe(true);
+    serveStore({ groups, histories, stale: true });
+    page();
+    let checked = 0;
+    for (let c = 0; c < 12; c += 1) {
+      const candidate = await screen.findByRole("article", { name: `Candidate ${c} Fakename` });
+      fireEvent.click(within(candidate).getByRole("button", { name: /companies and emails for/ }));
+      for (const group of groups.filter((x) => x.candidate_id === `c-${c}`)) {
+        // Each card by its own history list, as the chevron names it.
+        const id = `mcp-history-${`${group.candidate_id}::${group.company_key}`.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+        const chevron = await waitFor(() => { const el = candidate.querySelector(`[aria-controls="${id}"]`); expect(el).not.toBeNull(); return el; });
+        const card = chevron.closest("article");
+        if (chevron.getAttribute("aria-expanded") !== "true") fireEvent.click(chevron);
+        await waitFor(() => expect(listed(card)).toHaveLength(group.category_total));
+        const labels = listed(card).map((li) => li.querySelector(".mcp-mail__label").textContent);
+        expect(labels.every((label) => label.startsWith("Selection"))).toBe(true);
+        checked += 1;
+      }
+    }
+    expect(checked).toBe(groups.length);
+  });
+
+  it("Interview Related lists Interview mail only, even from a response holding Selection mail", async () => {
+    serveStore({ emails: [...STORED, ...FABRIKAM], stale: true });
+    page("interview");
+    await waitFor(() => expect(screen.getAllByRole("article").length).toBe(15));
+    const cards = screen.getAllByRole("article");
+    expect(cards.some((a) => a.textContent.includes("Change joining date"))).toBe(false);
+    expect(cards.some((a) => a.textContent.includes("Fabrikam") && a.textContent.includes("Offer"))).toBe(false);
+  });
+
+  it("no-company conversations are separate cards, named by their subject, one company in the count", async () => {
+    const other = [row("s9", "background_verification", { email_subject: "Invitation - Digital Employment BGV" }),
+      row("s8", "background_verification", { email_subject: "Reminder: Invitation - Digital Employment BGV" })];
+    serveStore({
+      groups: [groupOf("fabrikam", "Fabrikam", FABRIKAM), groupOf("~c0nversat10n001", null, STORED), groupOf("~c0nversat10n002", null, other)],
+      histories: { ...HISTORIES, "~c0nversat10n002": other },
+    });
+    page();
+    const pooja = await screen.findByRole("article", { name: "Pooja Fakename" });
+    expect(pooja.querySelector(".mcp-pill--companies").textContent).toBe("2 companies");
+    fireEvent.click(within(pooja).getByRole("button", { name: /companies and emails for/ }));
+    const cards = await screen.findAllByRole("article", { name: "Pooja Fakename, Company not identified" });
+    expect(cards.map((card) => card.querySelector(".mcp-group__meta").textContent))
+      .toEqual(["Fwd: Change joining date at Contoso", "Invitation - Digital Employment BGV"]);
+    fireEvent.click(within(cards[1]).getByRole("button", { name: /Show emails for/ }));
+    await waitFor(() => expect(listed(cards[1])).toHaveLength(2));
+    captureLayout("mail-category-conversations", document.querySelector(".mcp"));
   });
 });
 

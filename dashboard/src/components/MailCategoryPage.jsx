@@ -201,24 +201,29 @@ function query(params) {
   }
   return search.toString();
 }
+// A card's history is asked for in the page's category: the server lists
+// that category's mail only (6 Dec 2026).
+const historyQuery = (group, category) => query({ candidate_id: group.candidate_id, company_key: group.company_key || "", classification_group: category });
 
 // `alone`: the candidate's only visible company (6 Dec 2026). Its counts and
 // status are then the candidate's own, already on the candidate's card, so
 // this card is the company's name and its emails, with no badge row.
-function GroupCard({ group, category, expanded, onToggle, history, openMails, contents, onOpenMail, onAction, onMarkAllRead, nested = false, alone = false }) {
+// `conversation`: with no company known, a card is one conversation (server:
+// `_conversation_key_sql`); when a candidate has several, its subject tells
+// them apart.
+function GroupCard({ group, category, expanded, onToggle, history, openMails, contents, onOpenMail, onAction, onMarkAllRead, nested = false, alone = false, conversation = "" }) {
   const company = group.company_name || "Company not identified";
   const needsReading = isNeedsReading(group.latest_classification);
   const tone = mailStatusTone({ candidate_status: group.latest_status, classification: group.latest_classification });
   const listId = `mcp-history-${groupKey(group).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
   const name = group.candidate_name || "Candidate";
   const kind = CATEGORY_NAME[category] || "";
-  // The card counts this page's category, as the counters above it do; the
-  // history it expands to holds every mail with this company, both kinds.
+  // One category (6 Dec 2026): the card counts this page's kind of mail, and
+  // its history lists exactly those mails -- never the other page's.
   const total = Number(group.category_total ?? group.total) || 0;
   const unread = Number(group.category_unread ?? group.unread) || 0;
   const opened = Number(group.category_read ?? group.read) || 0;
-  const historyTotal = Number(group.total) || 0;
-  const historyUnread = Number(group.unread) || 0;
+  const items = inCategory(history?.items, category);
   const status = selectionVisibleStatus(needsReading ? needsReadingLabel(unread > 0) : group.latest_status || displayLabel(group.latest_classification || ""), category);
   const logo = group.company_name ? logoText(company) : "—";
   return <article className={`mcp-group${nested ? " mcp-group--nested" : ""}${alone ? " mcp-group--alone" : ""}${expanded ? " mcp-group--open" : ""}${unread ? " mcp-group--unread" : ""}`} aria-label={`${name}, ${company}`}>
@@ -229,6 +234,7 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
       <div className="mcp-group__main">
         {/* Inside a candidate's card the candidate is already named: the company leads. */}
         <strong className="mcp-group__name" title={nested ? company : name}>{nested ? company : name}</strong>
+        {nested && conversation && <span className="mcp-group__meta"><span className="mcp-group__company" title={conversation}>{conversation}</span></span>}
         {!nested && <span className="mcp-group__meta">
           {group.candidate_email && <span className="mcp-group__email" title={group.candidate_email}>{group.candidate_email}</span>}
           <span className="mcp-group__company" title={company}>{company}</span>
@@ -249,14 +255,13 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
       </span>}
     </div>
     {expanded && <div className="mcp-history-wrap">
-      {(historyUnread > 0 || historyTotal !== total) && <div className="mcp-history__head">
-        <HistorySummary items={history?.items} total={historyTotal} unread={historyUnread} company={company} shownTotal={total} shownUnread={unread} />
-        {historyUnread > 0 && <button type="button" className="mcp-markall" onClick={onMarkAllRead}>Mark all as read</button>}
+      {unread > 0 && <div className="mcp-history__head">
+        <button type="button" className="mcp-markall" onClick={onMarkAllRead}>Mark all as read</button>
       </div>}
       <ol className="mcp-history" id={listId} aria-label="Emails, newest first">
         {history?.loading && <li className="mcp-history__note">Loading emails…</li>}
         {history?.error && <li className="mcp-history__note" role="alert">{history.error}</li>}
-        {(history?.items || []).map((item) => {
+        {items.map((item) => {
           const itemKind = mailAlertCategory(item);
           const evidence = evidenceOf(item);
           const visibleStatus = selectionVisibleStatus(statusText(item), category);
@@ -277,7 +282,7 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
             {open && <MailContent item={item} content={contents[item.id]} onAction={onAction} />}
           </li>;
         })}
-        {history && !history.loading && !history.error && !(history.items || []).length && <li className="mcp-history__note">No emails in this group.</li>}
+        {history && !history.loading && !history.error && !items.length && <li className="mcp-history__note">No emails in this group.</li>}
       </ol>
     </div>}
   </article>;
@@ -321,7 +326,8 @@ function CandidateCard({ candidate, category, expanded, onToggle, children }) {
   const needsReading = isNeedsReading(latest?.latest_classification);
   const tone = mailStatusTone({ candidate_status: latest?.latest_status, classification: latest?.latest_classification });
   const status = latest ? selectionVisibleStatus(needsReading ? needsReadingLabel(candidate.unread > 0) : latest.latest_status || displayLabel(latest.latest_classification || ""), category) : "";
-  const companies = candidate.groups.length;
+  // Several conversations with no company known are one "Company not identified".
+  const companies = new Set(candidate.groups.map((g) => (g.company_name ? g.company_key : ""))).size;
   const listId = `mcp-candidate-${String(candidate.key).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
   return <article className={`mcp-group mcp-group--candidate${expanded ? " mcp-group--open" : ""}${candidate.unread ? " mcp-group--unread" : ""}`} aria-label={candidate.name}>
     <div className="mcp-group__head" onClick={(event) => { if (!event.target.closest("button, a, input, select")) onToggle(); }}>
@@ -389,28 +395,12 @@ export function EmailCard({ item, open, content, onOpenMail, onAction }) {
   </article>;
 }
 
-// One line over the history: everything with this company, by kind, and how
-// much of it is unread -- the card's own counts are this page's kind only.
-// Each figure is shown only where it differs from the one on the card above
-// (`shownTotal`, `shownUnread`), so no number is repeated (6 Dec 2026).
-function HistorySummary({ items, total, unread, company, shownTotal, shownUnread }) {
-  const showTotal = total !== shownTotal;
-  const showUnread = unread !== shownUnread;
-  if (!showTotal && !showUnread) return null;
-  const byKind = { selection: 0, interview: 0 };
-  for (const item of items || []) {
-    const kind = mailAlertCategory(item);
-    if (kind in byKind) byKind[kind] += 1;
-  }
-  const parts = [];
-  if (items?.length) {
-    if (byKind.selection) parts.push(`${byKind.selection} Selection`);
-    if (byKind.interview) parts.push(`${byKind.interview} Interview`);
-  }
-  return <p className="mcp-history__summary">
-    {showTotal && <span>All emails with {company}: <b>{total}</b>{parts.length ? ` (${parts.join(", ")})` : ""}</span>}
-    {showUnread && <span className="mcp-history__unread">{unread ? `${unread} unread` : "All opened"}</span>}
-  </p>;
+// A page lists its own category's mail only (6 Dec 2026). The server already
+// sends only those (`classification_group`); this keeps a stale or foreign
+// row -- a walk-in audit row, the other page's mail -- off the page and out
+// of "Mark all as read" whatever a response holds.
+export function inCategory(items, category) {
+  return (items || []).filter((item) => mailAlertCategory(item) === category);
 }
 
 // One Download button; Excel and JSON inside it, each with the count it holds.
@@ -514,12 +504,12 @@ export function MailCategoryPage({ category }) {
     const key = groupKey(group);
     setHistories((value) => ({ ...value, [key]: { ...(value[key] || {}), loading: !value[key]?.items, error: "" } }));
     try {
-      const body = await request(`/api/mail-monitoring/groups/emails?${query({ candidate_id: group.candidate_id, company_key: group.company_key || "" })}`);
+      const body = await request(`/api/mail-monitoring/groups/emails?${historyQuery(group, category)}`);
       setHistories((value) => ({ ...value, [key]: { items: body.notifications || [], loading: false, error: "" } }));
     } catch (error) {
       setHistories((value) => ({ ...value, [key]: { ...(value[key] || {}), loading: false, error: error?.message || "Emails could not be loaded." } }));
     }
-  }, []);
+  }, [category]);
 
   const load = useCallback(async ({ silent = false } = {}) => {
     const current = ++version.current;
@@ -581,6 +571,8 @@ export function MailCategoryPage({ category }) {
     if (open && candidate.groups.length === 1 && !expanded.has(groupKey(only))) toggle(only, true);
   };
   const candidates = useMemo(() => groupsByCandidate(data.groups), [data.groups]);
+  // Interview Related and Selection's All Mails: this page's category only.
+  const emails = useMemo(() => inCategory(data.emails, category), [data.emails, category]);
   // Opening a mail shows its content inside the card and marks that one mail
   // read: the row, its group's counts and the tile at once, then the server's
   // own figures. Opening it again closes it.
@@ -605,10 +597,10 @@ export function MailCategoryPage({ category }) {
       ...entry, items: (entry.items || []).map((row) => (row.id === item.id ? { ...row, is_read: true } : row)),
     }])));
     setData((value) => ({ ...value, emails: value.emails.map((row) => (row.id === item.id ? { ...row, is_read: true } : row)), groups: value.groups.map((group) => (
-      histories[groupKey(group)]?.items?.some((row) => row.id === item.id)
+      mailAlertCategory(item) === category && histories[groupKey(group)]?.items?.some((row) => row.id === item.id)
         ? {
           ...group, unread: Math.max(0, Number(group.unread) - 1), read: Number(group.read) + 1,
-          ...(mailAlertCategory(item) === category && group.category_unread !== undefined ? {
+          ...(group.category_unread !== undefined ? {
             category_unread: Math.max(0, Number(group.category_unread) - 1), category_read: Number(group.category_read) + 1,
           } : {}),
         }
@@ -626,10 +618,12 @@ export function MailCategoryPage({ category }) {
     for (const group of data.groups) if (expanded.has(groupKey(group))) loadHistory(group);
     load({ silent: true });
   };
+  // Marks this card's mail read: this page's category only, never a mail the
+  // other page lists (the server sends no other; `inCategory` makes sure).
   const markAllRead = async (group) => {
     const key = groupKey(group);
-    const items = histories[key]?.items || (await request(`/api/mail-monitoring/groups/emails?${query({ candidate_id: group.candidate_id, company_key: group.company_key || "" })}`)).notifications || [];
-    for (const item of items.filter((row) => !row.is_read)) {
+    const items = histories[key]?.items || (await request(`/api/mail-monitoring/groups/emails?${historyQuery(group, category)}`)).notifications || [];
+    for (const item of inCategory(items, category).filter((row) => !row.is_read)) {
       acknowledgeSelectionAlarm(item.id);
       await request(`/api/mail-monitoring/notifications/${item.id}/read`, { method: "POST", body: "{}" });
     }
@@ -726,16 +720,17 @@ export function MailCategoryPage({ category }) {
     <div className={`mcp-list${loading ? " is-loading" : ""}`}>
       {loading && <OverlayLoader label="Loading alerts…" />}
       {!loading && loadError && <div className="mcp-empty" role="alert"><strong>Mail alerts could not be loaded.</strong><span>{loadError}</span><button type="button" onClick={() => load()}>Retry</button></div>}
-      {!loading && !loadError && !(perEmail ? data.emails : data.groups).length && <div className="mcp-empty">
+      {!loading && !loadError && !(perEmail ? emails : data.groups).length && <div className="mcp-empty">
         <strong>{filtered ? "No alerts match these filters." : tile === "unread" ? page.emptyUnread : tile === "retry" ? "No alerts are waiting for AI retry." : tile === "booking" ? "No automatic booking has failed." : page.emptyAll}</strong>
         <span>{filtered ? "Try another search, or clear the filters." : tile === "retry" ? "Mails the AI could not read yet appear here until a retry succeeds." : tile === "booking" ? "Mails read correctly whose interview could not be booked, cancelled or moved appear here, with the reason." : page.arriving}</span>
         {filtered && <button type="button" onClick={() => { setSearch(""); setCompanyKey(""); setStatus(""); setOffset(0); }}>Clear filters</button>}
       </div>}
-      {perEmail && data.emails.map((item) => <EmailCard key={item.id} item={item} open={openMails.has(item.id)}
+      {perEmail && emails.map((item) => <EmailCard key={item.id} item={item} open={openMails.has(item.id)}
         content={contents[item.id]} onOpenMail={openMail} onAction={act} />)}
       {!perEmail && candidates.map((candidate) => <CandidateCard key={candidate.key} candidate={candidate} category={category}
         expanded={openCandidates.has(candidate.key)} onToggle={() => toggleCandidate(candidate)}>
         {candidate.groups.map((group) => <GroupCard key={groupKey(group)} group={group} nested alone={candidate.groups.length === 1}
+          conversation={!group.company_name && candidate.groups.filter((g) => !g.company_name).length > 1 ? group.latest_subject || "" : ""}
           category={category} expanded={expanded.has(groupKey(group))} onToggle={(force) => toggle(group, force)}
           history={histories[groupKey(group)]} openMails={openMails} contents={contents} onOpenMail={openMail}
           onAction={act} onMarkAllRead={() => markAllRead(group)} />)}

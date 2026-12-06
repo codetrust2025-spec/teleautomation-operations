@@ -578,10 +578,14 @@ def install_recruitment_mail_routes(app):
         return {'status':'ok',**result,'limit':min(max(limit,1),100),'offset':max(offset,0)}
 
     @app.get('/api/mail-monitoring/groups/emails')
-    async def mail_notification_group_emails(request:Request, response:Response, candidate_id:str, company_key:str=''):
-        """One group's whole history, newest first, Selection and Interview alike."""
+    async def mail_notification_group_emails(request:Request, response:Response, candidate_id:str, classification_group:str, company_key:str=''):
+        """One group's history in the page's category, newest first: a Selection
+        card lists Selection mail only, an Interview card Interview mail only."""
         _guard();require_fleet_admin(request)
-        rows=await asyncio.to_thread(store.list_group_emails,candidate_id,company_key)
+        group=str(classification_group or '').strip().lower()
+        if group not in store.CLASSIFICATION_GROUPS:
+            raise HTTPException(400,'classification_group must be one of: '+', '.join(sorted(store.CLASSIFICATION_GROUPS)))
+        rows=await asyncio.to_thread(store.list_group_emails,candidate_id,company_key,classification_group=group)
         response.headers['Cache-Control']='no-store, max-age=0'
         return {'status':'ok','notifications':rows,'total':len(rows)}
 

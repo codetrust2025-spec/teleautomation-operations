@@ -3244,9 +3244,16 @@ def notification_filter_sql(
     params: list[Any] = list(rows_params)
     exact = {"candidate_id", "candidate_status", "priority"}
 
+    category = CLASSIFICATION_GROUPS.get(str(filters.get("classification_group") or "").strip().lower())
     if filters.get("classification"):
         where.append(f"{p}classification=%s")
         params.append(filters["classification"])
+        if category:
+            # A status of the other category matches nothing on this one: a
+            # page's category bounds every filter under it (6 Dec 2026).
+            placeholders = ", ".join("%s" for _ in sorted(category))
+            where.append(f"{p}classification IN ({placeholders})")
+            params.extend(sorted(category))
     elif filters.get("classification_group"):
         group = CLASSIFICATION_GROUPS.get(
             str(filters["classification_group"]).strip().lower()
@@ -3664,10 +3671,30 @@ def _person_sql(prefix: str = "") -> str:
     return f"COALESCE((SELECT pm.person_id FROM person pm WHERE pm.candidate_id = {p}candidate_id), {p}candidate_id)"
 
 
+def _conversation_key_sql(table: str) -> str:
+    """The group key of a mail no company is known for: its conversation.
+
+    The subject without its Re: / Fwd: / Reminder: prefixes, else the Gmail
+    thread, else the alert itself -- so a reply, a forward or a reminder sits
+    with the mail it answers, and nothing else does. Until 6 Dec 2026 every
+    such mail of a candidate shared the key '', and one "Company not
+    identified" card held fourteen interviews with eleven employers beside a
+    joining-date request. A named company's key is words and spaces only, so
+    a '~' key never meets one. Grouping only: the stored rows are untouched.
+    """
+    p = f"{table}."
+    subject = (f"btrim(regexp_replace(regexp_replace(lower(COALESCE({p}email_subject, '')),"
+               f" '^(\\s*(re|fw|fwd|reminder)\\s*:\\s*)+', ''), '[^a-z0-9]+', ' ', 'g'))")
+    return (f"('~' || left(md5(COALESCE(NULLIF({subject}, ''), 'thread ' || NULLIF({p}gmail_thread_id, ''),"
+            f" 'alert ' || {p}id::text)), 16))")
+
+
 def _employer_key_sql(prefix: str = "") -> str:
-    raw = _company_key_sql(prefix or "mail_monitoring_notifications")
-    return (f"COALESCE((SELECT a.employer_key FROM alias a WHERE a.person_id = {_person_sql(prefix)}"
-            f" AND a.raw_key = {raw}), {raw})")
+    table = prefix or "mail_monitoring_notifications"
+    raw = _company_key_sql(table)
+    return (f"(CASE WHEN {raw} = '' THEN {_conversation_key_sql(table)}"
+            f" ELSE COALESCE((SELECT a.employer_key FROM alias a WHERE a.person_id = {_person_sql(prefix)}"
+            f" AND a.raw_key = {raw}), {raw}) END)")
 
 
 # The status a Selection alert shows is the one its own mail states, checked
@@ -3769,11 +3796,15 @@ def list_notification_groups(
     """Mail Alerts by Candidate + Company, for the Selection / Interview pages.
 
     A group is listed when any of its alerts matches the filters (the page's
-    category, tab, search, status and company). Its counts and its history are
-    the whole visible history of that candidate with that company, both
-    categories, because that is what expanding it shows. `latest_*` is the
-    newest alert of the page's category (or of any, without one): the latest
-    status the pipeline verified for that group. Read-only.
+    category, tab, search, status and company). Its counts are that
+    candidate's whole visible history with that company in the page's
+    category only, as `list_group_emails` lists it when the card expands: a
+    Selection card never counts or holds an Interview mail, nor the other
+    way round (6 Dec 2026; before, both categories were counted and listed).
+    `category_*` repeat them for older screens. A mail with no company is
+    grouped by its conversation (`_conversation_key_sql`). `latest_*` is the
+    newest alert of the group: the latest status the pipeline verified for
+    it; `latest_subject` names a no-company conversation. Read-only.
 
     `by_candidate` (Selection Related, 24 Nov): the page unit is the candidate,
     not the group. `limit` / `offset` count candidates -- each by their latest
@@ -3806,11 +3837,11 @@ def list_notification_groups(
                   SELECT n.*, {_person_sql("n")} AS person_id, {_employer_key_sql("n")} AS company_key
                     FROM mail_monitoring_notifications n
                     JOIN matched m ON m.candidate_id = {_person_sql("n")} AND m.company_key = {_employer_key_sql("n")}
-                   WHERE {_visibility_for("n")}
+                   WHERE {_visibility_for("n")} AND n.classification = ANY(%s)
                 ), latest AS (
                   SELECT DISTINCT ON (person_id, company_key) person_id, company_key,
                          classification, candidate_status, id AS latest_id
-                    FROM hist WHERE classification = ANY(%s)
+                    FROM hist
                    ORDER BY person_id, company_key, COALESCE(email_received_at, created_at) DESC, id
                 )"""
         )
@@ -3822,9 +3853,8 @@ def list_notification_groups(
                           FILTER (WHERE COALESCE(h.candidate_email, '') <> ''))[1] AS candidate_email,
                        (array_agg(btrim(h.company_name) ORDER BY COALESCE(h.email_received_at, h.created_at) DESC)
                           FILTER (WHERE btrim(COALESCE(h.company_name, '')) <> ''))[1] AS company_name,
+                       (array_agg(h.email_subject ORDER BY COALESCE(h.email_received_at, h.created_at) DESC, h.id))[1] AS latest_subject,
                        count(*) AS total, count(*) FILTER (WHERE NOT h.is_read) AS unread,
-                       count(*) FILTER (WHERE h.classification = ANY(%s)) AS category_total,
-                       count(*) FILTER (WHERE h.classification = ANY(%s) AND NOT h.is_read) AS category_unread,
                        max(COALESCE(h.email_received_at, h.created_at)) AS latest_at,
                        l.classification AS latest_classification, l.candidate_status AS latest_status,
                        l.latest_id, count(*) OVER () AS group_total
@@ -3843,7 +3873,7 @@ def list_notification_groups(
                 {grouped}
                  ORDER BY latest_at DESC NULLS LAST, h.person_id, h.company_key
                  LIMIT %s OFFSET %s"""
-        cur.execute(sql, alias_params + params + _visibility_params() + [status_set, status_set, status_set, page, skip])
+        cur.execute(sql, alias_params + params + _visibility_params() + [status_set, page, skip])
         rows = _rows(cur)
         texts = _mail_texts(cur, [r["latest_id"] for r in rows if r.get("latest_id")])
         total = int(rows[0]["cand_total" if by_candidate else "group_total"]) if rows else 0
@@ -3870,9 +3900,9 @@ def list_notification_groups(
         row.pop("group_total", None)
         row.pop("cand_total", None)
         row["read"] = int(row["total"]) - int(row["unread"])
-        # The card counts this page's category, as the counters above it do;
-        # total / unread / read are the whole history the card expands to.
-        row["category_read"] = int(row["category_total"]) - int(row["category_unread"])
+        # One category, so the card's counts and the history it expands to
+        # are the same mails; `category_*` keep the names screens read.
+        row["category_total"], row["category_unread"], row["category_read"] = row["total"], row["unread"], row["read"]
         row["company_name"] = names.get(row["company_key"], row["company_name"])
         latest_id = row.pop("latest_id", None)
         if latest_id:
@@ -4116,23 +4146,31 @@ def list_category_emails(*, filters: dict[str, Any] | None = None, limit: int = 
     return {"emails": rows, "total": total, "companies": companies}
 
 
-def list_group_emails(candidate_id: str, company_key: str, *, limit: int = 200) -> list[dict[str, Any]]:
-    """Every visible alert of one person with one employer, newest first, both categories.
+def list_group_emails(
+    candidate_id: str, company_key: str, *, classification_group: str | None = None, limit: int = 200,
+) -> list[dict[str, Any]]:
+    """Every visible alert of one person with one employer in one category, newest first.
 
     `candidate_id` is the group's person (see `employer_aliases`) and
     `company_key` its employer key, as `list_notification_groups` returns them.
+    `classification_group` is the page's category: Selection Related lists
+    Selection mail only and Interview Related Interview mail only, exactly the
+    mails the group's counts count. Without one, every tracked alert.
     """
     vis, vis_params = notification_visibility_sql()
+    category = CLASSIFICATION_GROUPS.get(str(classification_group or "").strip().lower())
+    kinds = sorted(category or (TRACKED_NOTIFICATION_CLASSIFICATIONS | {"recruitment_walkin"}))
     with get_connection() as conn, conn.cursor() as cur:
         shadow, shadow_params = _resolved_company_shadow(cur)
         alias_sql, alias_params = _alias_cte(employer_aliases(cur))
         alias_sql, alias_params = f"{shadow}, {alias_sql}", shadow_params + alias_params
         cur.execute(
             f"""WITH {alias_sql} SELECT * FROM mail_monitoring_notifications
-                 WHERE {vis} AND {_person_sql()} = %s AND {_employer_key_sql()} = %s
+                 WHERE {vis} AND classification = ANY(%s) AND {_person_sql()} = %s AND {_employer_key_sql()} = %s
                  ORDER BY COALESCE(email_received_at, created_at) DESC, id
                  LIMIT %s""",
-            alias_params + list(vis_params) + [candidate_id, str(company_key or "").strip().lower(), max(1, min(int(limit), 500))],
+            alias_params + list(vis_params) + [kinds, candidate_id, str(company_key or "").strip().lower(),
+                                               max(1, min(int(limit), 500))],
         )
         rows = reconcile_booking_claims(_rows(cur))
         texts = _mail_texts(cur, [r["id"] for r in rows if r.get("classification") in _PROOF])

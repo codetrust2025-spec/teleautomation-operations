@@ -2,8 +2,9 @@
 
 A group is listed when any of its mails matches the page (category, tab,
 filters); its counts and its history are the whole visible history of that
-candidate with that company, Selection and Interview alike. Company names
-that differ only in case, punctuation or a legal suffix are one company.
+candidate with that company in the page's category only (6 Dec 2026: they
+were Selection and Interview alike). Company names that differ only in
+case, punctuation or a legal suffix are one company.
 Read-only. Run as the real query on the real schema (see
 test_booking_result_filter_pg).
 """
@@ -65,13 +66,13 @@ def mails(schema):
     return schema
 
 
-def test_a_selection_group_counts_its_whole_history(mails):
+def test_a_selection_group_counts_its_selection_mail_only(mails):
     result = store.list_notification_groups(filters={"classification_group": "selection"})
     by = {(g["candidate_id"], g["company_key"]): g for g in result["groups"]}
     assert result["total"] == 2 and len(by) == 2  # Capgemini has no selection mail
     ashok = by[("ashok", "hcltech")]
-    assert (ashok["total"], ashok["unread"], ashok["read"]) == (3, 1, 2)
-    # The card's own counts: Selection mail only, as the page's counters count.
+    # Ashok's two Interview mails with HCLTech are not counted here.
+    assert (ashok["total"], ashok["unread"], ashok["read"]) == (1, 1, 0)
     assert (ashok["category_total"], ashok["category_unread"], ashok["category_read"]) == (1, 1, 0)
     # Its newest selection mail is Joining Confirmed, but no mail text states anything.
     assert (ashok["latest_status"], ashok["latest_status_evidence"]) == ("Needs Review", "not stated")
@@ -81,19 +82,26 @@ def test_a_selection_group_counts_its_whole_history(mails):
     assert [g["candidate_id"] for g in result["groups"]] == ["ashok", "gopal"]
 
 
-def test_the_history_is_both_categories_newest_first(mails):
-    rows = store.list_group_emails("ashok", "hcltech")
-    assert [r["id"] for r in rows] == ["h-join", "h-eval", "h-int"]
+def test_the_history_is_the_pages_category_newest_first(mails):
+    selection = store.list_group_emails("ashok", "hcltech", classification_group="selection")
+    assert [r["id"] for r in selection] == ["h-join"]
+    interview = store.list_group_emails("ashok", "hcltech", classification_group="interview")
+    assert [r["id"] for r in interview] == ["h-eval", "h-int"]
+    # Asked without a category (no screen does): every tracked alert.
+    assert [r["id"] for r in store.list_group_emails("ashok", "hcltech")] == ["h-join", "h-eval", "h-int"]
 
 
 def test_tabs_and_filters_choose_groups_not_their_counts(mails):
     unread = store.list_notification_groups(filters={"classification_group": "selection", "is_read": False})
-    assert [(g["candidate_id"], g["total"]) for g in unread["groups"]] == [("ashok", 3)]
+    assert [(g["candidate_id"], g["total"]) for g in unread["groups"]] == [("ashok", 1)]
     company = store.list_notification_groups(filters={"classification_group": "selection", "company_key": "northwind professional services"})
     assert [g["candidate_id"] for g in company["groups"]] == ["gopal"]
     interview = store.list_notification_groups(filters={"classification_group": "interview"})
     assert {g["candidate_id"] for g in interview["groups"]} == {"ashok", "ravi"}
     assert {c["key"] for c in interview["companies"]} == {"hcltech", "capgemini"}
+    # Ashok's Interview card counts his two interviews, not the joining mail.
+    ashok = next(g for g in interview["groups"] if g["candidate_id"] == "ashok")
+    assert (ashok["total"], ashok["unread"], ashok["latest_classification"]) == (2, 0, "post_interview_shortlisted")
 
 
 def test_reading_writes_nothing(mails):
@@ -114,8 +122,10 @@ def test_name_variants_of_one_employer_are_one_card(schema):
     cards = {g["company_key"]: g for g in result["groups"] if g["candidate_id"] == "meera"}
     assert set(cards) == {"acme analytics", "zenith"}
     acme = cards["acme analytics"]
-    assert (acme["total"], acme["unread"], acme["read"]) == (3, 1, 2)
-    assert [r["id"] for r in store.list_group_emails("meera", "acme analytics")] == ["a-1", "a-2", "a-3"]
+    assert (acme["total"], acme["unread"], acme["read"]) == (2, 1, 1)
+    assert [r["id"] for r in store.list_group_emails("meera", "acme analytics", classification_group="selection")] == ["a-1", "a-2"]
+    # The interview with the third name variant is on the same employer's Interview card.
+    assert [r["id"] for r in store.list_group_emails("meera", "acme analytics", classification_group="interview")] == ["a-3"]
 
 
 def test_an_alerts_mail_is_read_in_the_app_with_gmail_optional(schema):

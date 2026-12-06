@@ -388,9 +388,6 @@
 /* The history: a timeline, newest first. */
 .mcp-history-wrap { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .mcp-history__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
-.mcp-history__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; color: var(--mcp-text-2); font-size: 13px; }
-.mcp-history__summary b { color: var(--mcp-text); }
-.mcp-history__unread { color: #93c5fd; font-weight: 600; }
 .mcp-markall {
   min-height: 32px;
   padding: 0 12px;
@@ -537,7 +534,6 @@
   .mcp-group__email { white-space: nowrap; }
   .mcp-group__email + .mcp-group__company::before { content: none; }
   .mcp-group__company, .mcp-group__email + .mcp-group__company { max-width: none; overflow-wrap: anywhere; white-space: normal; }
-  .mcp-history__summary { font-size: 12.5px; }
   .mcp-group__badges { gap: 6px; }
   .mcp-pill { min-height: 26px; padding: 1px 9px; font-size: 13px; }
   .mcp-group__opened { grid-area: opened; padding: 0 0 2px 10px; font-size: 15px; }
@@ -848,10 +844,10 @@
 /* A candidate's only visible company (6 Dec 2026): no badge row, so no empty
    grid row or gap under its name either. */
 .mcp--selection .mcp-group.mcp-group--nested.mcp-group--alone .mcp-group__head { grid-template-areas: "logo main chevron"; }
-.mcp--selection .mcp-history__head > .mcp-markall:only-child { margin-left: auto; }
+/* The history's head holds only "Mark all as read" (6 Dec 2026): to the right. */
+.mcp--selection .mcp-history__head > .mcp-markall { margin-left: auto; }
 .mcp--selection .mcp-mail__subject { display: -webkit-box; overflow: hidden; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .mcp--selection .mcp-mail__label { white-space: normal; overflow-wrap: anywhere; }
-.mcp--selection .mcp-history__summary { flex-wrap: wrap; gap: 2px 10px; }
 @media (max-width: 640px) {
   .mcp--selection .mcp-group { padding: 10px 12px; }
   .mcp--selection .mcp-group__head { gap: 8px 10px; }
