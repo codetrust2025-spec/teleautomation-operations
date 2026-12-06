@@ -633,6 +633,38 @@
   .mcp-read__actions .mcp-read__gmail { margin-left: 0; }
 }
 
+/* Employment processes (7 Dec 2026): a card that is several companies of one
+   hiring process lists them with their roles and the joining date; a company
+   whose tie to a process no mail proves is an unverified association, shown
+   under that process with a dashed edge and decided in AI Mail Review. */
+.mcp-process { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--mcp-text-2); font-size: 13px; }
+.mcp-process__member {
+  display: inline-flex; min-width: 0; max-width: 100%; align-items: baseline; gap: 4px; overflow: hidden;
+  padding: 1px 8px; border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 999px;
+  color: var(--mcp-text); text-overflow: ellipsis; white-space: nowrap;
+}
+.mcp-process__member em { flex: none; color: var(--mcp-muted); font-size: 12px; font-style: normal; font-weight: 600; }
+.mcp-process__date { padding: 1px 8px; border: 1px solid rgba(52, 211, 153, 0.5); border-radius: 999px; color: #6ee7b7; white-space: nowrap; }
+.mcp-pill--unverified { border-style: dashed; border-color: rgba(250, 204, 21, 0.8); background: rgba(234, 179, 8, 0.08); color: #fde047; }
+.mcp-group__meta .mcp-pill--unverified { min-height: 22px; max-width: 100%; overflow: hidden; padding: 0 8px; font-size: 12.5px; text-overflow: ellipsis; }
+.mcp-group--unverified { border-style: dashed; }
+.mcp-evidence { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--mcp-border-soft); border-radius: 10px; background: rgba(30, 41, 66, 0.35); color: var(--mcp-text-2); font-size: 13px; }
+.mcp-evidence strong { display: block; margin-bottom: 4px; color: var(--mcp-text); font-size: 13px; }
+.mcp-evidence ul { margin: 0; padding-left: 18px; }
+.mcp-evidence li { overflow-wrap: anywhere; }
+.mcp-evidence--unverified { border-style: dashed; border-color: rgba(250, 204, 21, 0.6); }
+.mcp-evidence__review {
+  margin-top: 8px; padding: 4px 12px; border: 1px solid rgba(250, 204, 21, 0.7); border-radius: 8px;
+  background: transparent; color: #fde047; font: inherit; font-weight: 600; cursor: pointer;
+}
+.mcp-evidence__review:focus-visible { outline: 2px solid var(--mcp-blue); outline-offset: 2px; }
+.mcp-mail__from { overflow: hidden; color: #b9c6ff; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-email__process { overflow: hidden; color: var(--mcp-text-2); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-email__process--unverified { color: #fde047; }
+@container mcp-emails (min-width: 720px) {
+  .mcp-email__process { grid-column: 1 / -1; }
+}
+
 /* Unread vs Opened, both category pages, every screen size (owner, 12 Nov
    2026): the difference must read at a glance, without opening anything.
    Unread: blue left edge, blue-tinted background, bold text, solid blue badge.

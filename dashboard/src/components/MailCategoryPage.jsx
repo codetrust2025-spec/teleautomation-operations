@@ -168,6 +168,66 @@ export function gmailUrl(gmail) {
 const readWhen = (value) => formatIstDateTime(value, { day: "numeric", hour: "numeric", second: undefined });
 const goTo = (view, detail = {}) => window.dispatchEvent(new CustomEvent("teleautomation:navigate", { detail: { view, ...detail } }));
 
+// Employment processes (7 Dec 2026). The server groups a candidate's
+// companies into one hiring process -- payroll employer, client, agency,
+// background-check vendor -- from the mail's evidence (core/employment_process.py),
+// and a group is then a process. `process.merged`: several companies;
+// `process.association`: a company whose tie to a process no mail proves,
+// shown under that process and decided in AI Mail Review.
+const UNIDENTIFIED = "Company not identified";
+export function joiningDay(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  if (!match) return "";
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return `${Number(match[3])} ${months[Number(match[2]) - 1]} ${match[1]}`;
+}
+// The candidate's groups with each unverified association straight after the
+// process it may belong to, so it reads as that process's open question.
+export function withAssociations(groups) {
+  const list = [...(groups || [])];
+  const keys = new Set(list.map((g) => g.company_key));
+  const loose = list.filter((g) => g.process?.association && keys.has(g.process.association.process_key));
+  const out = [];
+  for (const group of list) {
+    if (loose.includes(group)) continue;
+    out.push(group);
+    for (const extra of loose) if (extra.process.association.process_key === group.company_key) out.push(extra);
+  }
+  return out;
+}
+// Employment processes a candidate's groups are -- unverified associations
+// and conversations with no company known counted as they read: the
+// associations apart, every company-less conversation as one.
+export const processLabel = (count) => `${count} employment ${count === 1 ? "process" : "processes"}`;
+export function countProcesses(groups) {
+  const list = groups || [];
+  const unverified = list.filter((g) => g.process?.association).length;
+  const processes = new Set(list.filter((g) => !g.process?.association).map((g) => (g.company_name ? g.company_key : ""))).size;
+  return { processes, unverified };
+}
+
+function ProcessLine({ process }) {
+  const day = joiningDay(process.joining_date);
+  return <span className="mcp-process" aria-label="Employment process">
+    {process.members.filter((m) => m.role !== UNIDENTIFIED || m.total).map((member) => <span key={member.key} className="mcp-process__member"
+      title={`${member.name || UNIDENTIFIED} — ${member.role}${member.total ? ` · ${plural(member.total, "email")}` : ""}`}>
+      <em>{member.role}</em>{member.role === UNIDENTIFIED ? (member.total ? ` · ${plural(member.total, "email")}` : "") : ` ${member.name}`}
+    </span>)}
+    {day && <span className="mcp-process__date">Joining {day}</span>}
+  </span>;
+}
+
+function ProcessEvidence({ process }) {
+  const association = process.association;
+  const lines = association ? association.evidence : process.evidence;
+  if (!lines?.length) return null;
+  return <div className={`mcp-evidence${association ? " mcp-evidence--unverified" : ""}`}>
+    <strong>{association ? `Possibly part of ${association.name || "another"}'s employment process — not merged` : "Why these companies are one employment process"}</strong>
+    <ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul>
+    {association && <button type="button" className="mcp-evidence__review" onClick={() => goTo("ai-recruitment")}>Review in AI Mail Review</button>}
+  </div>;
+}
+
 // One mail, opened inside the card: its content as the sender wrote it, and
 // what can be done with it. Gmail is one optional action among them.
 function MailContent({ item, content, onAction }) {
@@ -230,7 +290,10 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
   const items = inCategory(history?.items, category);
   const status = selectionVisibleStatus(needsReading ? needsReadingLabel(unread > 0) : group.latest_status || displayLabel(group.latest_classification || ""), category);
   const logo = group.company_name ? logoText(company) : "—";
-  return <article className={`mcp-group${nested ? " mcp-group--nested" : ""}${alone ? " mcp-group--alone" : ""}${expanded ? " mcp-group--open" : ""}${unread ? " mcp-group--unread" : ""}`} aria-label={`${name}, ${company}`}>
+  const process = group.process || null;
+  const merged = Boolean(process?.merged);
+  const association = process?.association || null;
+  return <article className={`mcp-group${nested ? " mcp-group--nested" : ""}${alone ? " mcp-group--alone" : ""}${expanded ? " mcp-group--open" : ""}${unread ? " mcp-group--unread" : ""}${association ? " mcp-group--unverified" : ""}`} aria-label={`${name}, ${company}`}>
     {/* Tapping anywhere on the card opens its emails here, in the app; only
         its own buttons and links do something else. */}
     <div className="mcp-group__head" onClick={(event) => { if (!event.target.closest("button, a, input, select")) onToggle(); }}>
@@ -239,6 +302,10 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
         {/* Inside a candidate's card the candidate is already named: the company leads. */}
         <strong className="mcp-group__name" title={nested ? company : name}>{nested ? company : name}</strong>
         {nested && conversation && <span className="mcp-group__meta"><span className="mcp-group__company" title={conversation}>{conversation}</span></span>}
+        {merged && <ProcessLine process={process} />}
+        {association && <span className="mcp-group__meta"><span className="mcp-pill mcp-pill--unverified"
+          title={`Not merged: ${association.evidence.join("; ")}. It joins ${association.name || "that"}'s process only if evidence or a review confirms it.`}>
+          Unverified association · {association.name || "another process"}</span></span>}
         {!nested && <span className="mcp-group__meta">
           {group.candidate_email && <span className="mcp-group__email" title={group.candidate_email}>{group.candidate_email}</span>}
           <span className="mcp-group__company" title={company}>{company}</span>
@@ -259,6 +326,7 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
       </span>}
     </div>
     {expanded && <div className="mcp-history-wrap">
+      {(merged || association) && <ProcessEvidence process={process} />}
       {unread > 0 && <div className="mcp-history__head">
         <button type="button" className="mcp-markall" onClick={onMarkAllRead}>Mark all as read</button>
       </div>}
@@ -277,6 +345,7 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
               <span className="mcp-mail__icon"><Glyph name="mail" size={18} /></span>
               <span className="mcp-mail__text">
                 <span className="mcp-mail__subject">{item.email_subject || "(no subject)"}</span>
+                {merged && item.process_role && <span className="mcp-mail__from">{item.process_role === UNIDENTIFIED ? UNIDENTIFIED : `${item.process_role} · ${item.member_name || UNIDENTIFIED}`}</span>}
                 <span className={`mcp-mail__label${itemKind ? ` mcp-mail__label--${itemKind}` : ""}${visibleStatus && (evidence === "not stated" || evidence === "needs reading") ? " mcp-mail__label--review" : ""}`}
                   title={visibleStatus ? EVIDENCE_NOTE[evidence] : undefined}>{itemKind ? CATEGORY_NAME[itemKind] : ""}{visibleStatus ? `${itemKind ? " · " : ""}${visibleStatus}` : ""}</span>
               </span>
@@ -330,8 +399,10 @@ function CandidateCard({ candidate, category, expanded, onToggle, children }) {
   const needsReading = isNeedsReading(latest?.latest_classification);
   const tone = mailStatusTone({ candidate_status: latest?.latest_status, classification: latest?.latest_classification });
   const status = latest ? selectionVisibleStatus(needsReading ? needsReadingLabel(candidate.unread > 0) : latest.latest_status || displayLabel(latest.latest_classification || ""), category) : "";
-  // Several conversations with no company known are one "Company not identified".
-  const companies = new Set(candidate.groups.map((g) => (g.company_name ? g.company_key : ""))).size;
+  // Distinct employment opportunities (7 Dec 2026): a payroll employer, its
+  // client and the mail around them are one process; an unverified
+  // association is counted apart; conversations with no company known are one.
+  const { processes, unverified } = countProcesses(candidate.groups);
   const listId = `mcp-candidate-${String(candidate.key).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
   return <article className={`mcp-group mcp-group--candidate${expanded ? " mcp-group--open" : ""}${candidate.unread ? " mcp-group--unread" : ""}`} aria-label={candidate.name}>
     <div className="mcp-group__head" onClick={(event) => { if (!event.target.closest("button, a, input, select")) onToggle(); }}>
@@ -348,9 +419,11 @@ function CandidateCard({ candidate, category, expanded, onToggle, children }) {
         <span className="mcp-pill mcp-pill--count" title={`${plural(candidate.total, `${kind} alert`)} in total · ${candidate.opened} opened`} aria-label={plural(candidate.total, `${kind} alert`)}>
           <Glyph name="mail" size={16} />{plural(candidate.total, "alert")}
         </span>
-        <span className="mcp-pill mcp-pill--companies" title={companies === 1 ? "1 company" : `${companies} companies`}>
-          <Glyph name="building" size={16} />{companies === 1 ? "1 company" : `${companies} companies`}
+        <span className="mcp-pill mcp-pill--companies" title={`${processLabel(processes)}: the companies of one hiring process count once`}>
+          <Glyph name="building" size={16} />{processLabel(processes)}
         </span>
+        {unverified > 0 && <span className="mcp-pill mcp-pill--unverified" title="Companies whose tie to an employment process no mail proves yet: review them in AI Mail Review">
+          {unverified} unverified</span>}
         {candidate.unread > 0 && <span className="mcp-pill mcp-pill--new" title={`Unread ${kind} alerts`}>{candidate.unread} unread</span>}
         {status && <StatusPill label={status} evidence={needsReading ? "needs reading" : latest?.latest_status_evidence} tone={tone} />}
       </span>
@@ -390,6 +463,9 @@ export function EmailCard({ item, open, content, onOpenMail, onAction }) {
       </span>
       <span className="mcp-email__company" title={COMPANY_SOURCE[item.company_source] ? `${company} — ${COMPANY_SOURCE[item.company_source]}` : company}><Glyph name="building" size={15} />{company}{item.job_role ? <span className="mcp-email__role"> · {item.job_role}</span> : null}</span>
       <span className="mcp-email__subject" title={item.email_subject || undefined}>{item.email_subject || "(no subject)"}</span>
+      {item.process?.merged && <span className="mcp-email__process" title={item.process.label}>{item.process.role} · {item.process.label}</span>}
+      {item.process?.association && <span className="mcp-email__process mcp-email__process--unverified"
+        title={item.process.association.evidence.join("; ")}>Unverified association · {item.process.association.name}</span>}
       <span className="mcp-email__foot">
         <StatusPill label={statusText(item)} evidence={evidence} tone={mailStatusTone(item)} />
         <span className="mcp-email__when">{mailWhen(item.email_received_at || item.created_at)}</span>
@@ -784,7 +860,7 @@ export function MailCategoryPage({ category }) {
         content={contents[item.id]} onOpenMail={openMail} onAction={act} />)}
       {!perEmail && candidates.map((candidate) => <CandidateCard key={candidate.key} candidate={candidate} category={category}
         expanded={openCandidates.has(candidate.key)} onToggle={() => toggleCandidate(candidate)}>
-        {candidate.groups.map((group) => <GroupCard key={groupKey(group)} group={group} nested alone={candidate.groups.length === 1}
+        {withAssociations(candidate.groups).map((group) => <GroupCard key={groupKey(group)} group={group} nested alone={candidate.groups.length === 1}
           conversation={!group.company_name && candidate.groups.filter((g) => !g.company_name).length > 1 ? group.latest_subject || "" : ""}
           category={category} expanded={expanded.has(groupKey(group))} onToggle={(force) => toggle(group, force)}
           history={historyOf(group)} openMails={openMails} contents={contents} onOpenMail={openMail}

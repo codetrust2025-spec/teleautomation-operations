@@ -1,0 +1,246 @@
+"""Employment processes on Mail Alerts, through the real queries on the real schema (7 Dec 2026).
+
+The owner's report, Selection Related -> By Candidate, one candidate:
+
+    VHS Professional Services -- 7 emails   TCS -- 1 email
+    Company not identified    -- 1 email    Tata Electronics -- 1 email
+    Total: 4 companies, 10 emails
+
+when the mail showed one employment process (payroll employer VHS, client
+TCS, 9 emails, a joining date) and one mail from a company that only shares a
+word with the client, to be merged only on evidence. The same shape here with
+invented people, companies and domains: the cards, the card's history, the
+counters, the company filter and the Excel/JSON download all read one
+process; the namesake waits in AI Mail Review; a review merges or separates
+and is audited; the ledger records the grouping and every change to it. No
+alert, company or classification is ever written.
+"""
+from __future__ import annotations
+
+import io
+import json
+import re
+import zipfile
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from core import recruitment_mail_store as store
+from core.recruitment_mail_api import install_recruitment_mail_routes
+from tests.test_booking_result_filter_pg import MIGRATIONS, _create_table
+from tests.test_booking_result_filter_pg import alerts  # noqa: F401  (fixture)
+from tests.test_mail_category_groups_pg import _fresh_company_resolution, schema  # noqa: F401  (fixtures)
+
+T0 = datetime(2026, 11, 1, 9, 0, tzinfo=timezone.utc)
+PAYROLL = "Northwind Professional Services Pvt. Ltd"
+NW = "northwind professional services"
+
+
+@pytest.fixture(autouse=True)
+def _no_booking_evidence(monkeypatch):
+    monkeypatch.setattr(store, "_booking_companies", lambda: {})
+
+
+@pytest.fixture
+def ledger(schema):  # noqa: F811
+    """The review answers, the process ledger (migration 042) and the audit log (001)."""
+    with schema() as conn, conn.cursor() as cur:
+        cur.execute(_create_table("001_recruitment_mail_tracking.sql", "recruitment_audit_log"))
+        cur.execute((MIGRATIONS / "042_employment_processes.sql").read_text(encoding="utf-8"))
+        cur.execute(_create_table("001_recruitment_mail_tracking.sql", "mailbox_attachments").replace(" ON DELETE CASCADE", ""))
+        # The download reads each mail's RFC id and attachments too.
+        cur.execute(re.search(r"ALTER TABLE mailbox_messages ADD COLUMN IF NOT EXISTS rfc_message_id[^;]*;",
+                              (MIGRATIONS / "014_recruitment_mail_ai_queue.sql").read_text()).group(0))
+    return schema
+
+
+def put(connect, alert_id, *, candidate, classification, company=None, sender, subject, body, days, thread=None, read=True):
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            """INSERT INTO mail_monitoring_notifications(
+                   id, candidate_id, candidate_name, candidate_email, gmail_message_id, gmail_thread_id, classification,
+                   company_name, sender_email, email_subject, is_read, email_received_at, created_at)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (alert_id, candidate, candidate.title() + " Kumar", candidate + "@example.com", "gm-" + alert_id,
+             thread or "th-" + alert_id, classification, company, sender, subject, read,
+             T0 + timedelta(days=days), T0 + timedelta(days=days)),
+        )
+        cur.execute(
+            """INSERT INTO mailbox_messages(id, mailbox_id, candidate_id, provider_message_id, provider_thread_id,
+                   sender_email, subject, body_text)
+               VALUES (%s, 'mb-1', %s, %s, %s, %s, %s, %s)""",
+            ("mm-" + alert_id, candidate, "gm-" + alert_id, thread or "th-" + alert_id, sender, subject, body),
+        )
+
+
+@pytest.fixture
+def ravi(ledger):
+    """Seven payroll-employer mails, the client's one, one naming no company, one from a namesake; and another
+    candidate's own mail with the same client."""
+    hr = "hr@northwindpro.example"
+    rows = [
+        ("n1", "offer_received", PAYROLL, hr, "Northwind Professional_ Offer of Employment_Ravi Kumar",
+         "Hi Ravi Kumar, Congratulations! We are pleased to offer you employment in Northwind Professional Services "
+         "Pvt. Ltd. You will be deployed at our client CCS, Pune. Your Date of Joining 10th Nov 2026.", 0, "th-n1"),
+        ("n2", "joining_date_updated", PAYROLL, hr, "RE: Northwind Professional_ Offer of Employment_Ravi Kumar",
+         "Hi Ravi, please consider the revised Date of Joining: 17th November 2026.", 1, "th-n1"),
+        ("n3", "background_verification", PAYROLL, hr, "BGV Form Completion",
+         "Hi Ravi, Please find attached BGV form.", 2, None),
+        ("n4", "onboarding_started", PAYROLL, hr, "Onboarding documents",
+         "Hi Ravi, as part of the onboarding please upload your documents.", 3, None),
+        ("n5", "document_verification", PAYROLL, hr, "Documents received", "Hi Ravi, we have received your documents.", 4, None),
+        ("n6", "hr_confirmation", PAYROLL, hr, "Joining formalities", "Hi Ravi, please carry your ID on day one.", 5, None),
+        ("n7", "joining_confirmed", PAYROLL, hr, "Joining instructions",
+         "Hi Ravi, report to the CCS client location on your date of joining.", 6, None),
+        ("c1", "onboarding_started", "CCS", "onboarding@ccs.example", "Welcome to CCS - pre-onboarding",
+         "Dear Ravi, welcome aboard. Contoso Consultancy Services Limited, Pune.", 7, None),
+        ("u1", "joining_confirmed", None, "priya.recruits@gmail.com", "Joining date confirmation",
+         "Hi Ravi, confirming your joining on 17 November 2026.", 8, None),
+        ("t1", "job_selection_confirmed", "Contoso Electronics", "talent@contosoelectronics.example",
+         "Your application at Contoso Electronics",
+         "Dear Ravi, you have been selected for the next stage at Contoso Electronics.", 9, None),
+    ]
+    for alert_id, kind, company, sender, subject, body, days, thread in rows:
+        put(ledger, alert_id, candidate="ravi", classification=kind, company=company, sender=sender,
+            subject=subject, body=body, days=days, thread=thread, read=alert_id != "t1")
+    put(ledger, "m1", candidate="meera", classification="offer_received", company="CCS", sender="offers@ccs.example",
+        subject="Offer letter", body="Your offer letter from CCS is attached.", days=3)
+    return ledger
+
+
+def stored(connect):
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT id, candidate_id, company_name, company_source, classification, candidate_status, is_read
+                         FROM mail_monitoring_notifications ORDER BY id""")
+        return cur.fetchall()
+
+
+def selection_cards(**filters):
+    return store.list_notification_groups(filters={"classification_group": "selection", **filters}, by_candidate=True)["groups"]
+
+
+def ravis(groups):
+    return {g["company_key"]: g for g in groups if g["candidate_id"] == "ravi"}
+
+
+def client(monkeypatch):
+    monkeypatch.delenv("DASHBOARD_PASSWORD", raising=False)
+    monkeypatch.setenv("AI_INTERVIEW_OFFER_TRACKING_ENABLED", "true")
+    app = FastAPI()
+    install_recruitment_mail_routes(app)
+    return TestClient(app)
+
+
+def test_one_process_of_nine_mails_and_one_unverified_association(ravi):
+    before = stored(ravi)
+    cards = ravis(selection_cards())
+    assert set(cards) == {NW, "contoso electronics"}
+    job = cards[NW]
+    assert job["total"] == 9 and job["company_name"] == PAYROLL
+    process = job["process"]
+    assert process["merged"] and process["label"] == f"Payroll employer: {PAYROLL} · Client: CCS"
+    assert process["joining_date"] == "2026-11-17"
+    assert {(m["key"], m["role"], m["total"]) for m in process["members"]} == {
+        (NW, "Payroll employer", 7), ("ccs", "Client", 1), (process["members"][-1]["key"], "Company not identified", 1)}
+    assert process["evidence"] and not process["association"]
+    namesake = cards["contoso electronics"]
+    assert namesake["total"] == 1 and not namesake["process"]["merged"]
+    assert namesake["process"]["association"]["process_key"] == NW
+    assert any("Contoso" in e for e in namesake["process"]["association"]["evidence"])
+    # The card's history is the process's nine mails, each with its company's role.
+    history = store.list_group_emails("ravi", NW, classification_group="selection")
+    assert sorted(r["id"] for r in history) == ["c1", "n1", "n2", "n3", "n4", "n5", "n6", "n7", "u1"]
+    assert {r["id"]: r["process_role"] for r in history}["c1"] == "Client"
+    # Meera's own mail with the client is her own card.
+    assert [g["total"] for g in selection_cards() if g["candidate_id"] == "meera"] == [1]
+    # Nothing was written.
+    assert stored(ravi) == before
+
+
+def test_the_company_filter_counters_and_download_read_the_same_processes(ravi, monkeypatch):
+    # Picking the client lists the whole process it takes part in, and the other candidate's own mail with it.
+    picked = selection_cards(company_key="ccs")
+    assert sorted((g["candidate_id"], g["company_key"], g["total"]) for g in picked) == [("meera", "ccs", 1), ("ravi", NW, 9)]
+    counts = store.category_counts({"classification_group": "selection", "company_key": "ccs"})
+    assert counts["all"] == 10 and counts["unread"] == 0
+    # The options are companies, each once.
+    options = store.list_notification_groups(filters={"classification_group": "selection"})["companies"]
+    assert {o["key"] for o in options} == {NW, "ccs", "contoso electronics"}
+    http = client(monkeypatch)
+    page = "classification_group=selection&company_key=ccs&view=category"
+    payload = json.loads(http.get(f"/api/mail-monitoring/export?format=json&{page}").content)
+    records = {r["notification_id"]: r for r in payload["records"]}
+    assert len(records) == 10
+    # The mail keeps its own company; its process says what it is part of.
+    assert records["c1"]["company"] == "CCS"
+    assert records["c1"]["employment_process"]["role"] == "Client"
+    assert records["c1"]["employment_process"]["relationship"] == "Confirmed process"
+    assert records["n1"]["employment_process"]["label"] == f"Payroll employer: {PAYROLL} · Client: CCS"
+    assert records["m1"]["employment_process"] is None  # one company, nothing to group
+    workbook = zipfile.ZipFile(io.BytesIO(http.get(f"/api/mail-monitoring/export?format=xlsx&{page}").content))
+    shared = workbook.read("xl/sharedStrings.xml").decode() if "xl/sharedStrings.xml" in workbook.namelist() else ""
+    sheet = workbook.read("xl/worksheets/sheet1.xml").decode() + shared
+    assert "Employment Process" in sheet and "Payroll employer" in sheet
+
+
+def test_the_namesake_waits_in_ai_mail_review_and_an_answer_is_audited(ravi, monkeypatch):
+    http = client(monkeypatch)
+    pending = http.get("/api/mail-monitoring/relationships").json()["pending"]
+    assert [(p["person_id"], p["company_key"], p["process_key"], p["mails"], p["process_mails"]) for p in pending] == [
+        ("ravi", "contoso electronics", NW, 1, 9)]
+    before = stored(ravi)
+    answer = {"person_id": "ravi", "member_key": "contoso electronics", "other_key": NW, "decision": "merge",
+              "note": "Same requisition"}
+    assert http.post("/api/mail-monitoring/relationships/decision", json=answer).json()["decision"]["decision"] == "merge"
+    cards = ravis(selection_cards())
+    assert set(cards) == {NW} and cards[NW]["total"] == 10
+    assert any("AI Mail Review" in e for e in cards[NW]["process"]["evidence"])
+    assert http.get("/api/mail-monitoring/relationships").json()["pending"] == []
+    # Answering again replaces it: separate, and the namesake is not even suggested any more.
+    http.post("/api/mail-monitoring/relationships/decision", json={**answer, "decision": "separate"})
+    cards = ravis(selection_cards())
+    assert set(cards) == {NW, "contoso electronics"} and not cards["contoso electronics"]["process"]["association"]
+    with ravi() as conn, conn.cursor() as cur:
+        cur.execute("SELECT action, candidate_id, new_value->>'decision' FROM recruitment_audit_log ORDER BY created_at, id")
+        audit = cur.fetchall()
+        cur.execute("SELECT decision, decided_by FROM employment_relationship_decisions ORDER BY decided_at")
+        decided = cur.fetchall()
+    assert sorted(audit) == [("EMPLOYMENT_RELATIONSHIP_DECIDED", "ravi", "merge"), ("EMPLOYMENT_RELATIONSHIP_DECIDED", "ravi", "separate")]
+    assert [d[0] for d in decided] == ["merge", "separate"]
+    assert stored(ravi) == before
+    # Nonsense is refused.
+    assert http.post("/api/mail-monitoring/relationships/decision", json={**answer, "decision": "maybe"}).status_code == 400
+    assert http.post("/api/mail-monitoring/relationships/decision", json={**answer, "member_key": "nobody"}).status_code == 404
+
+
+def test_the_ledger_records_the_history_once_and_audits_each_change(ravi):
+    before = stored(ravi)
+    dry = store.sync_employment_processes(dry_run=True)
+    assert (dry["recorded"], dry["changed"], dry["released"]) == (4, 0, 0)
+    with ravi() as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM employment_process_members")
+        assert cur.fetchone()[0] == 0  # a dry run writes nothing
+    first = store.sync_employment_processes()
+    assert first["recorded"] == 4
+    with ravi() as conn, conn.cursor() as cur:
+        cur.execute("SELECT member_key, process_key, role, relation FROM employment_process_members ORDER BY member_key")
+        rows = cur.fetchall()
+    assert [(r[1], r[2], r[3]) for r in rows if not r[0].startswith("~")] == [
+        (NW, "Client", "member"), (NW, "Employer", "unverified"), (NW, "Payroll employer", "member")]
+    # Again: nothing changed, nothing written.
+    again = store.sync_employment_processes()
+    assert (again["recorded"], again["changed"], again["released"], again["unchanged"]) == (0, 0, 0, 4)
+    # A new mail that ties the namesake to the job: the change is audited.
+    put(ravi, "t2", candidate="ravi", classification="offer_received", company="Contoso Electronics",
+        sender="talent@contosoelectronics.example", subject="Offer for the CCS project",
+        body="Dear Ravi, this offer is for the CCS project, deployed at our client CCS.", days=10)
+    changed = store.sync_employment_processes()
+    assert changed["changed"] == 1
+    with ravi() as conn, conn.cursor() as cur:
+        cur.execute("SELECT action FROM recruitment_audit_log ORDER BY created_at, id")
+        actions = [r[0] for r in cur.fetchall()]
+    assert actions.count("EMPLOYMENT_PROCESS_MEMBER_RECORDED") == 4
+    assert actions.count("EMPLOYMENT_PROCESS_MEMBER_CHANGED") == 1
+    assert [r for r in stored(ravi) if r[0] != "t2"] == before

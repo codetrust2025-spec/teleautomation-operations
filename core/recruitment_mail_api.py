@@ -541,6 +541,13 @@ def install_recruitment_mail_routes(app):
         # not empty the screen.
         grouped=str(group_by or '').strip().lower()=='candidate'
         rows,total=await asyncio.to_thread(store.list_notifications,filters=filters,limit=limit,offset=offset,group_by_candidate=grouped)
+        # Each alert's employment process, so the candidate view groups a
+        # payroll employer, its client and the mail around them as one job.
+        # The list never depends on it: without it the rows group by company.
+        try:
+            rows=await asyncio.to_thread(store.annotate_employment_processes,rows)
+        except Exception:
+            logging.getLogger(__name__).exception('Mail Alerts: employment processes unavailable')
         email_count = await asyncio.to_thread(store.count_notifications, filters) if grouped else total
         response.headers['Cache-Control']='no-store, max-age=0'
         return {'status':'ok','notifications':rows,'total':total,'email_count':email_count,'grouped_by':'candidate' if grouped else None,'limit':min(max(limit,1),100),'offset':max(offset,0)}
@@ -611,6 +618,36 @@ def install_recruitment_mail_routes(app):
         rows=await asyncio.to_thread(store.list_group_emails,candidate_id,company_key,classification_group=group,filters=filters)
         response.headers['Cache-Control']='no-store, max-age=0'
         return {'status':'ok','notifications':rows,'total':len(rows)}
+
+    @app.get('/api/mail-monitoring/relationships')
+    async def mail_employment_relationships(request:Request, response:Response):
+        """AI Mail Review: companies whose tie to an employment process the mail
+        does not prove (an unverified association), with the evidence that
+        suggests it, and the answers given so far."""
+        _guard();require_fleet_admin(request)
+        result=await asyncio.to_thread(store.employment_relationships)
+        response.headers['Cache-Control']='no-store, max-age=0'
+        return {'status':'ok',**result}
+
+    @app.post('/api/mail-monitoring/relationships/decision')
+    async def mail_employment_relationship_decision(request:Request, body:dict|None=None):
+        """A person's answer: `member_key`'s company is part of `other_key`'s
+        process (`merge`) or not (`separate`). Recorded and audited; no alert,
+        company or classification is changed, and answering again replaces it."""
+        _guard();profile=require_fleet_admin(request);body=body or {}
+        actor=profile.get('username') or 'admin'
+        try:
+            result=await asyncio.to_thread(
+                store.decide_employment_relationship,
+                str(body.get('person_id') or ''),str(body.get('member_key') or ''),str(body.get('other_key') or ''),
+                str(body.get('decision') or ''),actor=actor,note=str(body.get('note') or ''))
+        except ValueError as exc:
+            raise HTTPException(400,str(exc))
+        except LookupError as exc:
+            raise HTTPException(404,str(exc))
+        except RuntimeError as exc:
+            raise HTTPException(503,str(exc))
+        return {'status':'ok','decision':result}
 
     @app.get('/api/mail-monitoring/notifications/{notification_id}/email')
     async def mail_notification_email(notification_id:str, request:Request, response:Response):

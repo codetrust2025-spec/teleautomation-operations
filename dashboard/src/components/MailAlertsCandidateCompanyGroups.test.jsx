@@ -87,9 +87,9 @@ describe("the table is Candidate -> Company -> Mail", () => {
     await waitFor(() => expect(candidates().length).toBe(2));
     const [ashok, puja] = outline();
     expect(ashok[0]).toBe("Ashok");
-    expect(ashok[1]).toBe("20 mails · 2 companies");
+    expect(ashok[1]).toBe("20 mails · 2 employment processes");
     expect(ashok[2].map(([name, count]) => [name, count])).toEqual([["HCLTech", "10 mails"], ["Infosys", "10 mails"]]);
-    expect(puja[1]).toBe("2 mails · 2 companies");
+    expect(puja[1]).toBe("2 mails · 2 employment processes");
     expect(puja[2].map(([name, count]) => [name, count])).toEqual([["Fractal", "1 mail"], ["Company not identified", "1 mail"]]);
   });
 
@@ -160,5 +160,42 @@ describe("grouping loses nothing", () => {
     expect(ashok.count).toBe(4);
     expect(ashok.companies.map((c) => [c.name, c.items.length])).toEqual([["HCLTech", 3], ["Company not identified", 1]]);
     expect(ashok.companies.flatMap((c) => c.items).map((m) => m.id).sort()).toEqual(rows.map((m) => m.id).sort());
+  });
+});
+
+// Employment processes (7 Dec 2026): a payroll employer's mail and its
+// client's are one job. The server names each mail's process; the candidate
+// view heads them as one section and counts processes, not company names.
+describe("one employment process is one section", () => {
+  const RAVI = { id: "cand-ravi", name: "Ravi", email: "ravi@example.com" };
+  const job = { key: "northwind professional services", name: "Northwind Professional Services", merged: true,
+    label: "Payroll employer: Northwind Professional Services · Client: CCS" };
+  const rows = [
+    mail(RAVI, "CCS", "2026-11-08T10:00:00Z", { employment_process: { ...job, role: "Client" } }),
+    mail(RAVI, "Northwind Professional Services", "2026-11-07T10:00:00Z", { employment_process: { ...job, role: "Payroll employer" } }),
+    mail(RAVI, "", "2026-11-06T10:00:00Z", { employment_process: { ...job, role: "Company not identified" } }),
+    // A namesake no mail ties to the job: its own section.
+    mail(RAVI, "Contoso Electronics", "2026-11-05T10:00:00Z", { employment_process: {
+      key: "contoso electronics", name: "Contoso Electronics", merged: false, label: "Contoso Electronics",
+      association: { process_key: job.key, name: job.name } } }),
+  ];
+
+  it("groups the payroll employer, its client and the mail with no company under the process", () => {
+    const [ravi] = groupByCandidateAndCompany(rows);
+    expect(ravi.companies.map((c) => [c.name, c.label, c.items.length])).toEqual([
+      ["Northwind Professional Services", job.label, 3],
+      ["Contoso Electronics", "", 1],
+    ]);
+  });
+
+  it("counts employment processes on the candidate's heading, the namesake as unverified", async () => {
+    install(rows, 1);
+    renderScreen();
+    await waitFor(() => expect(candidates().length).toBe(1));
+    const [ravi] = outline();
+    expect(ravi[1]).toBe("4 mails · 1 employment process · 1 unverified");
+    expect(ravi[2].map(([name, count]) => [name, count])).toEqual([["Northwind Professional Services", "3 mails"], ["Contoso Electronics", "1 mail"]]);
+    expect(text(candidates()[0], ".mail-company__process")).toBe(job.label);
+    expect(text(candidates()[0], ".mail-company__unverified").trim()).toBe("Unverified association · Northwind Professional Services");
   });
 });

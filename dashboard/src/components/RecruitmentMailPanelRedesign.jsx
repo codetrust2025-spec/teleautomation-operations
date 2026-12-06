@@ -8,6 +8,7 @@ import { ReconnectWorklist } from "./ReconnectWorklist.jsx";
 import { useReconnectStatus } from "../hooks/useReconnectStatus.js";
 import { readMailboxHealth } from "../notifications/mailboxHealth.js";
 import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
+import { EmploymentRelationshipsReview } from "./EmploymentRelationshipsReview.jsx";
 
 const request = async (path, options = {}) => {
   const isGet = !options.method || options.method === "GET";
@@ -2193,6 +2194,10 @@ export default function RecruitmentMailPanelRedesign() {
           {notice}
         </div>
       )}
+      {/* Companies Mail Alerts did not merge into an employment process
+          because no mail states the tie: a person decides here. Renders
+          nothing while none are waiting and none were answered. */}
+      {(tab === "mailboxes" || tab === "selection") && <EmploymentRelationshipsReview />}
       {tab === "overview" && (
         <>
           <MonitoringOverview

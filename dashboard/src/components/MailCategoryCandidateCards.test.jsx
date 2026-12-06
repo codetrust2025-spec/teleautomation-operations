@@ -63,7 +63,7 @@ describe("one card per candidate", () => {
     const asha = await screen.findByRole("article", { name: "Asha Fakename" });
     expect(screen.getAllByRole("article", { name: "Asha Fakename" })).toHaveLength(1);
     expect(within(asha).getByLabelText("6 Selection alerts")).toBeInTheDocument();
-    expect(asha.querySelector(".mcp-pill--companies").textContent).toBe("3 companies");
+    expect(asha.querySelector(".mcp-pill--companies").textContent).toBe("3 employment processes");
     expect(asha.querySelector(".mcp-pill--new").textContent).toBe("2 unread");
     expect(asha.querySelector(".mcp-pill--status").textContent).toBe("Joining Confirmed");
     // Each figure once: the count says what it counts, and opened is not repeated.
@@ -72,7 +72,7 @@ describe("one card per candidate", () => {
     const badges = asha.querySelector(".mcp-group__badges");
     expect(badges.parentElement.className).toContain("mcp-group__head");
     expect([...badges.children].map((b) => b.className.match(/mcp-pill--(\w+)/)[1])).toEqual(["count", "companies", "new", "status"]);
-    expect(screen.getByRole("article", { name: "Ravi Testcase" }).querySelector(".mcp-pill--companies").textContent).toBe("1 company");
+    expect(screen.getByRole("article", { name: "Ravi Testcase" }).querySelector(".mcp-pill--companies").textContent).toBe("1 employment process");
     expect(screen.getByText("2 Candidates")).toBeInTheDocument();
     // Folded: no company card until it is opened.
     expect(screen.queryByRole("article", { name: "Asha Fakename, Infosys" })).toBeNull();
@@ -154,9 +154,9 @@ describe("each count once", () => {
   it("one visible company: total and unread on the candidate's card only, nothing repeated under it", async () => {
     serveFiltered();
     page();
-    expect(figures(await card())).toEqual(["16 alerts", "2 companies", "7 unread"]);
+    expect(figures(await card())).toEqual(["16 alerts", "2 employment processes", "7 unread"]);
     fireEvent.change(screen.getByLabelText("Company filter"), { target: { value: "northwind" } });
-    await waitFor(async () => expect(figures(await card())).toEqual(["15 alerts", "1 company", "7 unread"]));
+    await waitFor(async () => expect(figures(await card())).toEqual(["15 alerts", "1 employment process", "7 unread"]));
     const kavyaCard = await card();
     openCandidate(kavyaCard);
     const northwind = await screen.findByRole("article", { name: "Kavya Fakename, Northwind" });
@@ -181,7 +181,7 @@ describe("each count once", () => {
     serveFiltered();
     page();
     const kavyaCard = await card();
-    expect(figures(kavyaCard)).toEqual(["16 alerts", "2 companies", "7 unread"]);
+    expect(figures(kavyaCard)).toEqual(["16 alerts", "2 employment processes", "7 unread"]);
     openCandidate(kavyaCard);
     const northwind = await screen.findByRole("article", { name: "Kavya Fakename, Northwind" });
     const contoso = screen.getByRole("article", { name: "Kavya Fakename, Contoso" });
@@ -195,10 +195,10 @@ describe("each count once", () => {
   it("the counts and the one-company view follow the search and the tabs", async () => {
     serveFiltered();
     page();
-    expect(figures(await card())).toEqual(["16 alerts", "2 companies", "7 unread"]);
+    expect(figures(await card())).toEqual(["16 alerts", "2 employment processes", "7 unread"]);
     // Search narrows Kavya to Contoso: its counts become hers, shown once.
     fireEvent.change(screen.getByLabelText("Search notifications"), { target: { value: "contoso" } });
-    await waitFor(async () => expect(figures(await card())).toEqual(["1 alert", "1 company"]));
+    await waitFor(async () => expect(figures(await card())).toEqual(["1 alert", "1 employment process"]));
     openCandidate(await card());
     const contoso = await screen.findByRole("article", { name: "Kavya Fakename, Contoso" });
     await waitFor(() => expect(within(contoso).getAllByRole("listitem")).toHaveLength(1));
@@ -208,7 +208,7 @@ describe("each count once", () => {
     // Unread narrows her to Northwind.
     fireEvent.change(screen.getByLabelText("Search notifications"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("tab", { name: /^Unread/ }));
-    await waitFor(async () => expect(figures(await card())).toEqual(["15 alerts", "1 company", "7 unread"]));
+    await waitFor(async () => expect(figures(await card())).toEqual(["15 alerts", "1 employment process", "7 unread"]));
   });
 
   it("still opens and closes: the candidate, and the company's emails inside it", async () => {
@@ -372,7 +372,7 @@ describe("one category per page", () => {
     });
     page();
     const pooja = await screen.findByRole("article", { name: "Pooja Fakename" });
-    expect(pooja.querySelector(".mcp-pill--companies").textContent).toBe("2 companies");
+    expect(pooja.querySelector(".mcp-pill--companies").textContent).toBe("2 employment processes");
     fireEvent.click(within(pooja).getByRole("button", { name: /companies and emails for/ }));
     const cards = await screen.findAllByRole("article", { name: "Pooja Fakename, Company not identified" });
     expect(cards.map((card) => card.querySelector(".mcp-group__meta").textContent))
@@ -395,5 +395,74 @@ describe("live Selection page (24 Nov)", () => {
     const css = readFileSync(join(here, "MailCategoryPage.css"), "utf-8").replace(/\r\n/g, "\n");
     // On a phone an email subject has the whole row; state and time sit under it.
     expect(css).toContain('.mcp--selection .mcp-mail__row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icon text text" "icon state when";');
+  });
+});
+
+// Employment processes (7 Dec 2026): the server groups a payroll employer, its
+// client and the mail with no company into one process; the candidate's card
+// counts processes, the process card names each company's role and the stated
+// joining date, and a namesake no mail ties to it is shown apart, unverified,
+// with a way to AI Mail Review. The owner's case, with invented names.
+describe("one card per employment process", () => {
+  const job = {
+    key: "northwind professional services", merged: true, name: "Northwind Professional Services",
+    label: "Payroll employer: Northwind Professional Services · Client: CCS", joining_date: "2026-11-17",
+    evidence: ["A CCS mail states Northwind Professional Services is the payroll employer."],
+    members: [
+      { key: "northwind professional services", name: "Northwind Professional Services", role: "Payroll employer", total: 7 },
+      { key: "ccs", name: "CCS", role: "Client", total: 1 },
+      { key: "~joining formalities", name: "", role: "Company not identified", total: 1 },
+    ],
+    association: null,
+  };
+  const loose = {
+    key: "contoso electronics", merged: false, name: "Contoso Electronics", label: "Contoso Electronics", joining_date: "",
+    evidence: [], members: [{ key: "contoso electronics", name: "Contoso Electronics", role: "Employer", total: 1 }],
+    association: { process_key: job.key, name: job.name, label: job.label,
+      evidence: ["A Northwind Professional Services mail mentions Contoso Electronics without stating how they are related."] },
+  };
+  const RAVI = { candidate_id: "c-ravi", candidate_name: "Ravi Testcase", candidate_email: "ravi@example.com" };
+  const PROCESS_GROUPS = [
+    g({ ...RAVI, company_key: "contoso electronics", company_name: "Contoso Electronics", latest_at: "2026-11-20T10:00:00Z",
+        category_total: 1, category_unread: 1, category_read: 0, process: loose }),
+    g({ ...RAVI, company_key: job.key, company_name: job.name, latest_at: "2026-11-18T10:00:00Z",
+        category_total: 9, category_unread: 0, category_read: 9, latest_status: "Joining Confirmed", process: job }),
+  ];
+
+  it("counts one employment process and one unverified association, not four companies", async () => {
+    serve(PROCESS_GROUPS);
+    render(<ConfirmProvider><MailCategoryPage category="selection" /></ConfirmProvider>);
+    const ravi = await screen.findByRole("article", { name: "Ravi Testcase" });
+    expect(within(ravi).getByLabelText("10 Selection alerts")).toBeInTheDocument();
+    expect(ravi.querySelector(".mcp-pill--companies").textContent).toBe("1 employment process");
+    expect(ravi.querySelector(".mcp-pill--unverified").textContent).toBe("1 unverified");
+  });
+
+  it("names the payroll employer, the client and the joining date, and keeps the namesake apart and unmerged", async () => {
+    serve(PROCESS_GROUPS);
+    render(<ConfirmProvider><MailCategoryPage category="selection" /></ConfirmProvider>);
+    const ravi = await screen.findByRole("article", { name: "Ravi Testcase" });
+    fireEvent.click(within(ravi).getByRole("button", { name: "Show companies and emails for Ravi Testcase" }));
+    const companies = within(ravi).getByRole("group", { name: "Ravi Testcase's companies" });
+    // The process first, the association after it, whatever order the mail arrived in.
+    expect(within(companies).getAllByRole("article").map((a) => a.getAttribute("aria-label")))
+      .toEqual(["Ravi Testcase, Northwind Professional Services", "Ravi Testcase, Contoso Electronics"]);
+    const process = within(companies).getByRole("article", { name: "Ravi Testcase, Northwind Professional Services" });
+    expect(within(process).getByLabelText("9 Selection emails")).toBeInTheDocument();
+    const line = within(process).getByLabelText("Employment process");
+    expect([...line.querySelectorAll(".mcp-process__member")].map((m) => m.textContent))
+      .toEqual(["Payroll employer Northwind Professional Services", "Client CCS", "Company not identified · 1 email"]);
+    expect(line.querySelector(".mcp-process__date").textContent).toBe("Joining 17 November 2026");
+    const namesake = within(companies).getByRole("article", { name: "Ravi Testcase, Contoso Electronics" });
+    expect(namesake.className).toContain("mcp-group--unverified");
+    expect(namesake.textContent).toContain("Unverified association · Northwind Professional Services");
+    fireEvent.click(within(namesake).getByRole("button", { name: "Show emails for Ravi Testcase at Contoso Electronics" }));
+    const why = await waitFor(() => namesake.querySelector(".mcp-evidence--unverified"));
+    expect(why.textContent).toContain("Possibly part of Northwind Professional Services's employment process — not merged");
+    const navigate = vi.fn();
+    window.addEventListener("teleautomation:navigate", navigate);
+    fireEvent.click(within(why).getByRole("button", { name: "Review in AI Mail Review" }));
+    window.removeEventListener("teleautomation:navigate", navigate);
+    expect(navigate.mock.calls[0][0].detail.view).toBe("ai-recruitment");
   });
 });

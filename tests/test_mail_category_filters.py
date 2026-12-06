@@ -71,7 +71,13 @@ def test_a_cards_history_is_read_under_the_pages_tab_search_and_status(monkeypat
 
 def test_the_company_filter_is_one_clause_for_every_surface():
     clause, params, _ = store.category_filter_sql({"classification_group": "selection", "company_key": " Hitachi "})
-    assert clause.endswith(f"AND {store._employer_key_sql()} = %s") and params[-1] == "hitachi"
+    # The company's employment process (7 Dec 2026): the process it is the
+    # key of, or one it takes part in -- picking a client lists its payroll
+    # employer's mail too.
+    process = store._employer_key_sql()
+    assert clause.endswith(f"AND ({process} = %s OR EXISTS (SELECT 1 FROM alias pa WHERE pa.person_id = {store._person_sql()}"
+                           f" AND pa.employer_key = %s AND pa.process_key = {process}))")
+    assert params[-2:] == ["hitachi", "hitachi"]
     # Without a company it is exactly the page's other filters.
     bare = store.category_filter_sql({"classification_group": "selection", "search": "offer"})
     assert bare == store.notification_filter_sql({"classification_group": "selection", "search": "offer"})

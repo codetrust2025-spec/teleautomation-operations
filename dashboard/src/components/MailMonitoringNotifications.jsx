@@ -340,7 +340,10 @@ export const companyKey = (item) => String(item?.company_name || "").trim().toLo
 // Candidate -> Company -> Mail, in the order the server returned the rows
 // (each level by its latest Mail received). Built from that order rather than
 // re-sorted here, so the screen cannot disagree with paging. Nothing is merged:
-// every mail stays its own row.
+// every mail stays its own row. A company that belongs to an employment
+// process with others (server: `employment_process`, 7 Dec 2026) is headed by
+// that process -- payroll employer, client and the mail around them as one
+// job -- and the candidate's count is of processes, not company names.
 export function groupByCandidateAndCompany(items) {
   const candidates = new Map();
   for (const item of items) {
@@ -352,11 +355,16 @@ export function groupByCandidateAndCompany(items) {
       });
     }
     const candidate = candidates.get(candidateId);
-    const company = companyKey(item);
+    const process = item.employment_process?.merged ? item.employment_process : null;
+    const company = process ? `process:${process.key}` : companyKey(item);
     if (!candidate.companies.has(company)) {
       candidate.companies.set(company, {
         key: `${candidate.key}::${company}`,
-        name: String(item.company_name || "").trim() || "Company not identified",
+        name: process ? (process.name || "Company not identified") : (String(item.company_name || "").trim() || "Company not identified"),
+        label: process ? process.label : "",
+        // A company the mail only suggests belongs to another process: shown
+        // apart and counted as unverified, never as a process of its own.
+        association: process ? null : item.employment_process?.association || null,
         items: [],
       });
     }
@@ -366,6 +374,13 @@ export function groupByCandidateAndCompany(items) {
   return [...candidates.values()].map((candidate) => ({ ...candidate, companies: [...candidate.companies.values()] }));
 }
 const mailsLabel = (count) => `${count} ${count === 1 ? "mail" : "mails"}`;
+// "4 mails · 1 employment process · 1 unverified": the same count the
+// Selection and Interview pages give (MailCategoryPage countProcesses).
+const processCount = (candidate) => {
+  const unverified = candidate.companies.filter((c) => c.association).length;
+  const processes = candidate.companies.length - unverified;
+  return `${mailsLabel(candidate.count)} · ${processes} employment ${processes === 1 ? "process" : "processes"}${unverified ? ` · ${unverified} unverified` : ""}`;
+};
 // The person's filters with a tab's own key applied: exactly what that tab's
 // table asks the server for.
 export function filtersForTab(filters, tabId, category = "") {
@@ -804,11 +819,14 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
       <tr className="mail-group__head"><th colSpan={9} scope="colgroup">
         <strong>{candidate.name}</strong>
         {candidate.email && <small>{candidate.email}</small>}
-        <span className="mail-group__count">{mailsLabel(candidate.count)} · {candidate.companies.length} {candidate.companies.length === 1 ? "company" : "companies"}</span>
+        <span className="mail-group__count">{processCount(candidate)}</span>
       </th></tr>
       {candidate.companies.map((company) => <React.Fragment key={company.key}>
         <tr className="mail-company__head"><th colSpan={9} scope="rowgroup">
           <span className="mail-company__name">{company.name}</span>
+          {company.label && <span className="mail-company__process" title={company.label}>{company.label}</span>}
+          {company.association && <span className="mail-company__unverified" title={(company.association.evidence || []).join("; ")}>
+            Unverified association · {company.association.name || "another process"}</span>}
           <span className="mail-company__count">{mailsLabel(company.items.length)}</span>
         </th></tr>
         {company.items.map(mailRow)}
