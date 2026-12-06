@@ -31,7 +31,8 @@ def test_the_history_endpoint_lists_the_category_the_page_asks_for(monkeypatch):
                         lambda candidate_id, company_key, **kwargs: asked.append((candidate_id, company_key, kwargs)) or [])
     response = client(monkeypatch).get("/api/mail-monitoring/groups/emails?candidate_id=c1&company_key=~ab12&classification_group=Selection")
     assert response.status_code == 200 and response.json()["notifications"] == []
-    assert asked == [("c1", "~ab12", {"classification_group": "selection"})]
+    assert asked == [("c1", "~ab12", {"classification_group": "selection", "filters": {
+        "search": None, "classification": None, "priority": None, "is_read": None}})]
 
 
 def test_the_history_endpoint_refuses_a_request_without_a_known_category(monkeypatch):

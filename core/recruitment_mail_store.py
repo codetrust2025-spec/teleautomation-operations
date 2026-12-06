@@ -3368,10 +3368,19 @@ def count_notifications(filters: dict[str, Any] | None = None) -> int:
 
 
 def export_notifications(
-    filters: dict[str, Any] | None = None, batch_size: int = 500,
+    filters: dict[str, Any] | None = None, batch_size: int = 500, *, category_view: bool = False,
 ) -> list[dict[str, Any]]:
-    """Export genuine email notifications with full body, recipient and attachment metadata."""
-    clause, params, order = notification_filter_sql(filters, prefix="n")
+    """Export genuine email notifications with full body, recipient and attachment metadata.
+
+    `category_view`: the rows Selection / Interview Related list under the
+    same filters (`category_filter_sql`: the company by its employer key,
+    each alert's company resolved from its evidence), with the company named
+    as the page names it. Otherwise the filters of the all-alerts page.
+    """
+    if category_view:
+        clause, params, order = category_filter_sql(filters)
+    else:
+        clause, params, order = notification_filter_sql(filters, prefix="n")
     select_fields = """
         n.id AS notification_id,
         n.candidate_id,
@@ -3405,18 +3414,38 @@ def export_notifications(
     records: list[dict[str, Any]] = []
     offset = 0
     with get_connection() as conn, conn.cursor() as cur:
+        head, head_params, names = ("", [], {})
+        if category_view:
+            ctes, head_params, names = _category_head(cur)
+            # `n` is the resolved table the page reads; the filter runs on it
+            # unaliased, as `category_filter_sql` is written.
+            head = (f"WITH {ctes}, scoped AS (SELECT id, {_employer_key_sql()} AS company_key"
+                    f" FROM mail_monitoring_notifications WHERE {clause})")
         while True:
-            query = f"""
-                SELECT {select_fields}
-                FROM mail_monitoring_notifications n
-                WHERE {clause}
-                ORDER BY {notification_order_sql(order, "n")}
-                LIMIT %s OFFSET %s
-            """
-            cur.execute(query, params + [batch_size, offset])
+            if category_view:
+                query = f"""{head}
+                    SELECT {select_fields}, s.company_key
+                    FROM mail_monitoring_notifications n JOIN scoped s ON s.id = n.id
+                    ORDER BY {notification_order_sql(order, "n")}
+                    LIMIT %s OFFSET %s
+                """
+                cur.execute(query, head_params + params + [batch_size, offset])
+            else:
+                query = f"""
+                    SELECT {select_fields}
+                    FROM mail_monitoring_notifications n
+                    WHERE {clause}
+                    ORDER BY {notification_order_sql(order, "n")}
+                    LIMIT %s OFFSET %s
+                """
+                cur.execute(query, params + [batch_size, offset])
             batch = _rows(cur)
             if not batch:
                 break
+            for r in batch:
+                key = r.pop("company_key", None)
+                if key and key in names:
+                    r["company_name"] = names[key]
 
             # Look up corresponding mailbox_messages without multiplying notification rows
             gmail_ids = [r["gmail_message_id"] for r in batch if r.get("gmail_message_id")]
@@ -3790,21 +3819,92 @@ def _mail_texts(cur, ids: list[str]) -> dict[str, list[str]]:
     return {row[0]: [row[1] or "", clean_email(row[2] or "")] for row in cur.fetchall()}
 
 
+def _category_head(cur) -> tuple[str, list[Any], dict[str, str]]:
+    """The CTEs every Selection / Interview Related query reads through.
+
+    The alerts with each one's company resolved from its evidence
+    (`_resolved_company_shadow`), and who and which employer each belongs to
+    (`employer_aliases`), for `category_filter_sql` and the employer key.
+    Returns (ctes without WITH, their params, employer key -> display name).
+    """
+    shadow, shadow_params = _resolved_company_shadow(cur)
+    resolved = employer_aliases(cur)
+    alias_sql, alias_params = _alias_cte(resolved)
+    return f"{shadow}, {alias_sql}", shadow_params + alias_params, {v[0]: v[1] for v in resolved[0].values()}
+
+
+def category_filter_sql(filters: dict[str, Any] | None = None) -> tuple[str, list[Any], str]:
+    """The Selection / Interview Related filters as one WHERE clause.
+
+    `notification_filter_sql` (category, tab, status, search) plus the company
+    by its employer key (`company_key`, aliases included). It reads through
+    `_category_head`, so search and the company see the company an alert's
+    evidence proves. The list, the group cards and their history, the tile
+    counts and the download all use this one clause, so the number on screen,
+    the rows listed and the rows downloaded are one set: until 6 Dec 2026 the
+    counts and the download ignored the company and searched the stored name
+    only, so "Hitachi" listed 15 alerts and downloaded 71.
+    """
+    filters = dict(filters or {})
+    company_key = str(filters.pop("company_key", "") or "").strip().lower()
+    clause, params, order = notification_filter_sql(filters)
+    if company_key:
+        clause += f" AND {_employer_key_sql()} = %s"
+        params = params + [company_key]
+    return clause, params, order
+
+
+# The Selection / Interview Related tiles: each one's filter, on top of the
+# page's other filters. The screen's tiles (`CATEGORY_TILES`) carry the same.
+CATEGORY_TILE_FILTERS: dict[str, dict[str, Any]] = {
+    "unread": {"is_read": False},
+    "opened": {"is_read": True},
+    "retry": {"priority": "retry_pending"},
+    "booking": {"priority": BOOKING_FAILED_PRIORITY},
+    "all": {},
+}
+
+
+def category_counts(filters: dict[str, Any] | None = None) -> dict[str, int]:
+    """How many alerts each Selection / Interview Related tile holds.
+
+    The page's category, search, status and company apply to every tile; a
+    tile adds its own read state or priority instead of the one the page has
+    picked. Counted with `category_filter_sql`, exactly as the list and the
+    download select. Read-only.
+    """
+    base = {k: v for k, v in dict(filters or {}).items() if k not in ("is_read", "priority")}
+    with get_connection() as conn, conn.cursor() as cur:
+        head, head_params, _names = _category_head(cur)
+        columns, params = [], []
+        for tile, extra in CATEGORY_TILE_FILTERS.items():
+            clause, clause_params, _ = category_filter_sql({**base, **extra})
+            columns.append(f"count(*) FILTER (WHERE {clause}) AS {tile}")
+            params.extend(clause_params)
+        cur.execute(f"WITH {head} SELECT {', '.join(columns)} FROM mail_monitoring_notifications",
+                    head_params + params)
+        row = cur.fetchone()
+    return {tile: int(row[index] or 0) for index, tile in enumerate(CATEGORY_TILE_FILTERS)}
+
+
 def list_notification_groups(
     *, filters: dict[str, Any] | None = None, limit: int = 20, offset: int = 0, by_candidate: bool = False,
 ) -> dict[str, Any]:
     """Mail Alerts by Candidate + Company, for the Selection / Interview pages.
 
-    A group is listed when any of its alerts matches the filters (the page's
-    category, tab, search, status and company). Its counts are that
-    candidate's whole visible history with that company in the page's
-    category only, as `list_group_emails` lists it when the card expands: a
-    Selection card never counts or holds an Interview mail, nor the other
-    way round (6 Dec 2026; before, both categories were counted and listed).
-    `category_*` repeat them for older screens. A mail with no company is
-    grouped by its conversation (`_conversation_key_sql`). `latest_*` is the
-    newest alert of the group: the latest status the pipeline verified for
-    it; `latest_subject` names a no-company conversation. Read-only.
+    A group is a candidate's alerts with one employer that match the filters
+    (`category_filter_sql`: the page's category, tab, search, status and
+    company), and its counts are those alerts, exactly the ones
+    `list_group_emails` lists when the card expands with the same filters.
+    So the cards' totals add up to the tile's count and to the download
+    (6 Dec 2026; before, a filter chose the cards but each still counted its
+    whole history). Unfiltered, a card is the candidate's whole history with
+    that employer in the page's category: a Selection card never counts or
+    holds an Interview mail, nor the other way round. `category_*` repeat the
+    counts for older screens. A mail with no company is grouped by its
+    conversation (`_conversation_key_sql`). `latest_*` is the newest alert of
+    the group: the latest status the pipeline verified for it;
+    `latest_subject` names a no-company conversation. Read-only.
 
     `by_candidate` (Selection Related, 24 Nov): the page unit is the candidate,
     not the group. `limit` / `offset` count candidates -- each by their latest
@@ -3813,31 +3913,18 @@ def list_notification_groups(
     then the number of candidates. The groups themselves are unchanged.
     """
     filters = dict(filters or {})
-    company_key = str(filters.pop("company_key", "") or "").strip().lower()
     group = str(filters.get("classification_group") or "").strip().lower()
-    status_set = sorted(CLASSIFICATION_GROUPS.get(group) or (TRACKED_NOTIFICATION_CLASSIFICATIONS | {"recruitment_walkin"}))
-    clause, params, _order = notification_filter_sql(filters)
+    clause, params, _order = category_filter_sql(filters)
     key = _employer_key_sql()
-    if company_key:
-        clause += f" AND {key} = %s"
-        params = params + [company_key]
     page = max(1, min(int(limit), 100))
     skip = max(0, int(offset))
     with get_connection() as conn, conn.cursor() as cur:
-        shadow, shadow_params = _resolved_company_shadow(cur)
-        resolved = employer_aliases(cur)
-        alias_sql, alias_params = _alias_cte(resolved)
-        alias_sql, alias_params = f"{shadow}, {alias_sql}", shadow_params + alias_params
-        names = {v[0]: v[1] for v in resolved[0].values()}
+        alias_sql, alias_params, names = _category_head(cur)
         ctes = (
-            f"""WITH {alias_sql}, matched AS (
-                  SELECT {_person_sql()} AS candidate_id, {key} AS company_key FROM mail_monitoring_notifications
-                   WHERE {clause} GROUP BY 1, 2
-                ), hist AS (
-                  SELECT n.*, {_person_sql("n")} AS person_id, {_employer_key_sql("n")} AS company_key
-                    FROM mail_monitoring_notifications n
-                    JOIN matched m ON m.candidate_id = {_person_sql("n")} AND m.company_key = {_employer_key_sql("n")}
-                   WHERE {_visibility_for("n")} AND n.classification = ANY(%s)
+            f"""WITH {alias_sql}, hist AS (
+                  SELECT mail_monitoring_notifications.*, {_person_sql()} AS person_id, {key} AS company_key
+                    FROM mail_monitoring_notifications
+                   WHERE {clause}
                 ), latest AS (
                   SELECT DISTINCT ON (person_id, company_key) person_id, company_key,
                          classification, candidate_status, id AS latest_id
@@ -3873,7 +3960,7 @@ def list_notification_groups(
                 {grouped}
                  ORDER BY latest_at DESC NULLS LAST, h.person_id, h.company_key
                  LIMIT %s OFFSET %s"""
-        cur.execute(sql, alias_params + params + _visibility_params() + [status_set, page, skip])
+        cur.execute(sql, alias_params + params + [page, skip])
         rows = _rows(cur)
         texts = _mail_texts(cur, [r["latest_id"] for r in rows if r.get("latest_id")])
         total = int(rows[0]["cand_total" if by_candidate else "group_total"]) if rows else 0
@@ -4099,22 +4186,14 @@ def list_category_emails(*, filters: dict[str, Any] | None = None, limit: int = 
     options use that name too. Read-only: the stored rows keep what they hold.
     """
     filters = dict(filters or {})
-    company_key = str(filters.pop("company_key", "") or "").strip().lower()
     group = str(filters.get("classification_group") or "").strip().lower()
     page = max(1, min(int(limit), 100))
     skip = max(0, int(offset))
     with get_connection() as conn, conn.cursor() as cur:
-        shadow, shadow_params = _resolved_company_shadow(cur)
-        resolved_aliases = employer_aliases(cur)
-        alias_sql, alias_params = _alias_cte(resolved_aliases)
-        names = {v[0]: v[1] for v in resolved_aliases[0].values()}
-        clause, params, _order = notification_filter_sql(filters)
+        ctes, head_params, names = _category_head(cur)
+        clause, params, _order = category_filter_sql(filters)
         key = _employer_key_sql()
-        if company_key:
-            clause += f" AND {key} = %s"
-            params = params + [company_key]
-        head = f"WITH {shadow}, {alias_sql}"
-        head_params = shadow_params + alias_params
+        head = f"WITH {ctes}"
         cur.execute(f"{head} SELECT count(*) FROM mail_monitoring_notifications WHERE {clause}", head_params + params)
         total = int(cur.fetchone()[0])
         cur.execute(
@@ -4147,30 +4226,32 @@ def list_category_emails(*, filters: dict[str, Any] | None = None, limit: int = 
 
 
 def list_group_emails(
-    candidate_id: str, company_key: str, *, classification_group: str | None = None, limit: int = 200,
+    candidate_id: str, company_key: str, *, classification_group: str | None = None,
+    filters: dict[str, Any] | None = None, limit: int = 200,
 ) -> list[dict[str, Any]]:
-    """Every visible alert of one person with one employer in one category, newest first.
+    """The visible alerts of one person with one employer, newest first.
 
     `candidate_id` is the group's person (see `employer_aliases`) and
     `company_key` its employer key, as `list_notification_groups` returns them.
     `classification_group` is the page's category: Selection Related lists
-    Selection mail only and Interview Related Interview mail only, exactly the
-    mails the group's counts count. Without one, every tracked alert.
+    Selection mail only and Interview Related Interview mail only. `filters`
+    are the page's others (tab, search, status), so the history is exactly
+    the mails the card counts under them. Without a category, every tracked
+    alert.
     """
-    vis, vis_params = notification_visibility_sql()
-    category = CLASSIFICATION_GROUPS.get(str(classification_group or "").strip().lower())
-    kinds = sorted(category or (TRACKED_NOTIFICATION_CLASSIFICATIONS | {"recruitment_walkin"}))
+    filters = {k: v for k, v in dict(filters or {}).items() if k != "company_key"}
+    if classification_group is not None:
+        filters["classification_group"] = classification_group
+    clause, params, _order = category_filter_sql(filters)
     with get_connection() as conn, conn.cursor() as cur:
-        shadow, shadow_params = _resolved_company_shadow(cur)
-        alias_sql, alias_params = _alias_cte(employer_aliases(cur))
-        alias_sql, alias_params = f"{shadow}, {alias_sql}", shadow_params + alias_params
+        alias_sql, alias_params, _names = _category_head(cur)
         cur.execute(
             f"""WITH {alias_sql} SELECT * FROM mail_monitoring_notifications
-                 WHERE {vis} AND classification = ANY(%s) AND {_person_sql()} = %s AND {_employer_key_sql()} = %s
+                 WHERE {clause} AND {_person_sql()} = %s AND {_employer_key_sql()} = %s
                  ORDER BY COALESCE(email_received_at, created_at) DESC, id
                  LIMIT %s""",
-            alias_params + list(vis_params) + [kinds, candidate_id, str(company_key or "").strip().lower(),
-                                               max(1, min(int(limit), 500))],
+            alias_params + params + [candidate_id, str(company_key or "").strip().lower(),
+                                     max(1, min(int(limit), 500))],
         )
         rows = reconcile_booking_claims(_rows(cur))
         texts = _mail_texts(cur, [r["id"] for r in rows if r.get("classification") in _PROOF])

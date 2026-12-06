@@ -201,9 +201,12 @@ function query(params) {
   }
   return search.toString();
 }
-// A card's history is asked for in the page's category: the server lists
-// that category's mail only (6 Dec 2026).
-const historyQuery = (group, category) => query({ candidate_id: group.candidate_id, company_key: group.company_key || "", classification_group: category });
+// A card's history is asked for in the page's category (the server lists
+// that category's mail only) and under the page's tab, search and status, so
+// it lists exactly the mails the card counts (6 Dec 2026).
+const historyQuery = (group, category, filters = {}) => query({
+  ...filters, candidate_id: group.candidate_id, company_key: group.company_key || "", classification_group: category,
+});
 
 // `alone`: the candidate's only visible company (6 Dec 2026). Its counts and
 // status are then the candidate's own, already on the candidate's card, so
@@ -499,24 +502,41 @@ export function MailCategoryPage({ category }) {
     classification_group: category, search: search.trim(), classification: status,
   }), [category, search, status]);
   const tileParams = (id) => (CATEGORY_TILES.find((t) => t.id === id) || CATEGORY_TILES[2]).params;
+  // What a card's history is filtered by besides its category and company:
+  // the tab, search and status, as the card's counts are (6 Dec 2026). A
+  // history kept from other filters is not shown; it is asked for again.
+  const historyFilters = useMemo(() => ({
+    search: search.trim(), classification: status, ...(CATEGORY_TILES.find((t) => t.id === tile) || CATEGORY_TILES[2]).params,
+  }), [search, status, tile]);
+  const historySig = query(historyFilters);
 
   const loadHistory = useCallback(async (group) => {
     const key = groupKey(group);
-    setHistories((value) => ({ ...value, [key]: { ...(value[key] || {}), loading: !value[key]?.items, error: "" } }));
+    setHistories((value) => {
+      const kept = value[key]?.sig === historySig ? value[key] : {};
+      return { ...value, [key]: { ...kept, loading: !kept.items, error: "", sig: historySig } };
+    });
     try {
-      const body = await request(`/api/mail-monitoring/groups/emails?${historyQuery(group, category)}`);
-      setHistories((value) => ({ ...value, [key]: { items: body.notifications || [], loading: false, error: "" } }));
+      const body = await request(`/api/mail-monitoring/groups/emails?${historyQuery(group, category, historyFilters)}`);
+      setHistories((value) => (value[key]?.sig !== historySig ? value
+        : { ...value, [key]: { items: body.notifications || [], loading: false, error: "", sig: historySig } }));
     } catch (error) {
-      setHistories((value) => ({ ...value, [key]: { ...(value[key] || {}), loading: false, error: error?.message || "Emails could not be loaded." } }));
+      setHistories((value) => (value[key]?.sig !== historySig ? value
+        : { ...value, [key]: { ...value[key], loading: false, error: error?.message || "Emails could not be loaded." } }));
     }
-  }, [category]);
+  }, [category, historyFilters, historySig]);
+  const historyOf = (group) => {
+    const entry = histories[groupKey(group)];
+    if (entry?.sig === historySig) return entry;
+    return expanded.has(groupKey(group)) ? { loading: true } : undefined;
+  };
 
   const load = useCallback(async ({ silent = false } = {}) => {
     const current = ++version.current;
     if (!silent) setLoading(true);
     try {
       const base = filterParams;
-      const [groups, summary, ...tileCounts] = await Promise.all([
+      const [groups, summary, tileCounts] = await Promise.all([
         perEmail
           // The company options come with the emails: they include companies
           // resolved from an alert's evidence, so those can be filtered too.
@@ -524,12 +544,15 @@ export function MailCategoryPage({ category }) {
             .then((emails) => ({ emails: emails.emails || [], total: emails.total, companies: emails.companies || [] }))
           : request(`/api/mail-monitoring/groups?${query({ ...base, company_key: companyKey, ...tileParams(tile), limit, offset, group_by: "candidate" })}`),
         fetchMailSummary(),
-        ...CATEGORY_TILES.map((t) => request(`/api/mail-monitoring/notifications?${query({ ...base, ...t.params, limit: 1, offset: 0, sort: "newest" })}`)),
+        // Every tile under the page's search, status and company, counted as
+        // the list and the download select (6 Dec 2026: the counters and the
+        // download ignored the company, so "Hitachi" listed 15 and said 71).
+        request(`/api/mail-monitoring/category-counts?${query({ ...base, company_key: companyKey })}`),
       ]);
       if (current !== version.current) return;
       setData({ groups: groups.groups || [], emails: groups.emails || [], total: Number(groups.total) || 0, companies: groups.companies || [] });
-      setCounts(Object.fromEntries(CATEGORY_TILES.map((t, index) => [t.id, Number(tileCounts[index]?.total) || 0])));
-      setEmailCount(Number(tileCounts[CATEGORY_TILES.findIndex((t) => t.id === tile)]?.total) || 0);
+      setCounts(Object.fromEntries(CATEGORY_TILES.map((t) => [t.id, Number(tileCounts?.counts?.[t.id]) || 0])));
+      setEmailCount(Number(tileCounts?.counts?.[tile]) || 0);
       setLoadError("");
       publishMailUnread(summary.summary?.unread);
       publishMailCategoryUnread(summary.summary);
@@ -547,6 +570,13 @@ export function MailCategoryPage({ category }) {
   }, [filterParams, companyKey, tile, offset, limit, perEmail, category]);
 
   useEffect(() => { load(); }, [load]);
+  // An open card whose history was read under other filters reads it again.
+  useEffect(() => {
+    for (const group of data.groups) {
+      const key = groupKey(group);
+      if (expanded.has(key) && histories[key]?.sig !== historySig) loadHistory(group);
+    }
+  }, [data.groups, historySig]);
   useMailLive((event) => {
     if (!["notification_created", "notification_updated", "important_mail_detected", "mail_retry_pending", "connected"].includes(event?.event)) return;
     load({ silent: true });
@@ -622,7 +652,8 @@ export function MailCategoryPage({ category }) {
   // other page lists (the server sends no other; `inCategory` makes sure).
   const markAllRead = async (group) => {
     const key = groupKey(group);
-    const items = histories[key]?.items || (await request(`/api/mail-monitoring/groups/emails?${historyQuery(group, category)}`)).notifications || [];
+    const kept = histories[key]?.sig === historySig ? histories[key].items : null;
+    const items = kept || (await request(`/api/mail-monitoring/groups/emails?${historyQuery(group, category, historyFilters)}`)).notifications || [];
     for (const item of inCategory(items, category).filter((row) => !row.is_read)) {
       acknowledgeSelectionAlarm(item.id);
       await request(`/api/mail-monitoring/notifications/${item.id}/read`, { method: "POST", body: "{}" });
@@ -634,7 +665,9 @@ export function MailCategoryPage({ category }) {
     if (downloading) return;
     setDownloading(format);
     try {
-      const params = query({ format, ...filterParams, ...tileParams(tile), sort: "newest" });
+      // The page's own rows (`view=category`): its category, tab, search,
+      // status and company, so the file holds what the counter says.
+      const params = query({ format, ...filterParams, company_key: companyKey, ...tileParams(tile), view: "category", sort: "newest" });
       const response = await fetch(`${API}/api/mail-monitoring/export?${params}`, { credentials: "include" });
       if (!response.ok) throw new Error("Export failed");
       const blob = await response.blob();
@@ -732,7 +765,7 @@ export function MailCategoryPage({ category }) {
         {candidate.groups.map((group) => <GroupCard key={groupKey(group)} group={group} nested alone={candidate.groups.length === 1}
           conversation={!group.company_name && candidate.groups.filter((g) => !g.company_name).length > 1 ? group.latest_subject || "" : ""}
           category={category} expanded={expanded.has(groupKey(group))} onToggle={(force) => toggle(group, force)}
-          history={histories[groupKey(group)]} openMails={openMails} contents={contents} onOpenMail={openMail}
+          history={historyOf(group)} openMails={openMails} contents={contents} onOpenMail={openMail}
           onAction={act} onMarkAllRead={() => markAllRead(group)} />)}
       </CandidateCard>)}
     </div>

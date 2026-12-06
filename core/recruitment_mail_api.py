@@ -577,15 +577,38 @@ def install_recruitment_mail_routes(app):
         response.headers['Cache-Control']='no-store, max-age=0'
         return {'status':'ok',**result,'limit':min(max(limit,1),100),'offset':max(offset,0)}
 
-    @app.get('/api/mail-monitoring/groups/emails')
-    async def mail_notification_group_emails(request:Request, response:Response, candidate_id:str, classification_group:str, company_key:str=''):
-        """One group's history in the page's category, newest first: a Selection
-        card lists Selection mail only, an Interview card Interview mail only."""
+    @app.get('/api/mail-monitoring/category-counts')
+    async def mail_category_counts(
+        request:Request, response:Response, classification_group:str, search:str|None=None,
+        classification:str|None=None, company_key:str|None=None,
+    ):
+        """Each Selection / Interview Related tile's count under the page's
+        category, search, status and company: the rows the list shows and the
+        download holds for that tile."""
         _guard();require_fleet_admin(request)
         group=str(classification_group or '').strip().lower()
         if group not in store.CLASSIFICATION_GROUPS:
             raise HTTPException(400,'classification_group must be one of: '+', '.join(sorted(store.CLASSIFICATION_GROUPS)))
-        rows=await asyncio.to_thread(store.list_group_emails,candidate_id,company_key,classification_group=group)
+        filters={'search':search,'classification':classification,'classification_group':group,'company_key':company_key}
+        counts=await asyncio.to_thread(store.category_counts,filters)
+        response.headers['Cache-Control']='no-store, max-age=0'
+        return {'status':'ok','counts':counts}
+
+    @app.get('/api/mail-monitoring/groups/emails')
+    async def mail_notification_group_emails(
+        request:Request, response:Response, candidate_id:str, classification_group:str, company_key:str='',
+        search:str|None=None, classification:str|None=None, priority:str|None=None, is_read:bool|None=None,
+    ):
+        """One group's history in the page's category, newest first: a Selection
+        card lists Selection mail only, an Interview card Interview mail only,
+        and under the page's tab, search and status only the mails the card
+        counts."""
+        _guard();require_fleet_admin(request)
+        group=str(classification_group or '').strip().lower()
+        if group not in store.CLASSIFICATION_GROUPS:
+            raise HTTPException(400,'classification_group must be one of: '+', '.join(sorted(store.CLASSIFICATION_GROUPS)))
+        filters={'search':search,'classification':classification,'priority':priority,'is_read':is_read}
+        rows=await asyncio.to_thread(store.list_group_emails,candidate_id,company_key,classification_group=group,filters=filters)
         response.headers['Cache-Control']='no-store, max-age=0'
         return {'status':'ok','notifications':rows,'total':len(rows)}
 
@@ -608,9 +631,15 @@ def install_recruitment_mail_routes(app):
         priority:str|None=None, is_read:bool|None=None, is_reviewed:bool|None=None,
         confidence_min:float|None=None, confidence_max:float|None=None,
         date_from:date|None=None, date_to:date|None=None, sort:str='newest',
-        booking_result:str|None=None,
+        booking_result:str|None=None, company_key:str|None=None, view:str|None=None,
     ):
+        """`view=category`: the rows Selection / Interview Related list under the
+        same filters (the company by `company_key`), so the download holds
+        exactly what the page counts."""
         _guard();require_fleet_admin(request)
+        category_view=str(view or '').strip().lower()=='category'
+        if company_key and not category_view:
+            raise HTTPException(400,'company_key filters the category pages\' download: pass view=category')
         filters={
             'search':search,'candidate_id':candidate_id,'company':company,
             'classification':classification,'classification_group':classification_group,
@@ -620,7 +649,9 @@ def install_recruitment_mail_routes(app):
             'date_from':date_from,'date_to':date_to,'sort':sort,
             'booking_result':booking_result,
         }
-        records = await asyncio.to_thread(store.export_notifications, filters=filters)
+        if category_view:
+            filters['company_key']=company_key
+        records = await asyncio.to_thread(store.export_notifications, filters=filters, category_view=category_view)
         from core.recruitment_mail_export import records_to_xlsx, records_to_json_payload
         fmt = str(format or 'xlsx').strip().lower()
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")

@@ -1,10 +1,13 @@
 """Selection / Interview Related: one card per Candidate + Company.
 
-A group is listed when any of its mails matches the page (category, tab,
-filters); its counts and its history are the whole visible history of that
-candidate with that company in the page's category only (6 Dec 2026: they
-were Selection and Interview alike). Company names that differ only in
-case, punctuation or a legal suffix are one company.
+A group is a candidate's mails with one company that match the page
+(category, tab, search, status, company), and its counts and its history
+are those mails (6 Dec 2026: before, a filter chose the cards and each still
+counted its whole history; earlier still, Selection and Interview alike).
+Unfiltered, that is the candidate's whole history with the company in the
+page's category. Company names that differ only in case, punctuation or a
+legal suffix are one company. Every filter on every surface:
+test_mail_category_filters_pg.
 Read-only. Run as the real query on the real schema (see
 test_booking_result_filter_pg).
 """
@@ -91,7 +94,7 @@ def test_the_history_is_the_pages_category_newest_first(mails):
     assert [r["id"] for r in store.list_group_emails("ashok", "hcltech")] == ["h-join", "h-eval", "h-int"]
 
 
-def test_tabs_and_filters_choose_groups_not_their_counts(mails):
+def test_tabs_and_filters_choose_the_cards_and_what_they_count(mails):
     unread = store.list_notification_groups(filters={"classification_group": "selection", "is_read": False})
     assert [(g["candidate_id"], g["total"]) for g in unread["groups"]] == [("ashok", 1)]
     company = store.list_notification_groups(filters={"classification_group": "selection", "company_key": "northwind professional services"})

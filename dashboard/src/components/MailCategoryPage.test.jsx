@@ -101,6 +101,9 @@ function install({ groups = GROUPS, history = HISTORY, emailTotal = null, stale 
       return respond({ groups: live, total: live.length, companies: [{ key: "hcltech", name: "HCLTech", count: 3 }] });
     }
     if (path.includes("/summary")) return respond({ summary: { unread: 79, selection_unread: 2, interview_unread: 77 } });
+    if (path.includes("/category-counts?")) {
+      return respond({ counts: { unread: COUNTS.unread, opened: COUNTS.all - COUNTS.unread, retry: COUNTS.retry, booking: 0, all: COUNTS.all } });
+    }
     if (path.includes("/notifications?")) {
       const total = params.get("is_read") === "false" ? COUNTS.unread : params.get("priority") ? COUNTS.retry : COUNTS.all;
       return respond({ notifications: [], total });

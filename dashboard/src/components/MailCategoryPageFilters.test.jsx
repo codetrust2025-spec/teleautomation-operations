@@ -1,0 +1,215 @@
+// Selection / Interview Related, 6 Dec 2026: every active filter reaches the
+// counters, the list, the cards, their history and the download. Production,
+// Selection Related, company Hitachi: the list held 15 alerts while the
+// counters, the Download menu and the Excel and JSON files held 71 -- the
+// counters and the download were asked without the company.
+//
+// The fake server below filters exactly by what each request carries, as the
+// real one does: a request that leaves a filter out gets the unfiltered rows,
+// as production's did. Names are invented.
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ConfirmProvider } from "../context/ConfirmContext.jsx";
+import { MailCategoryPage } from "./MailCategoryPage.jsx";
+
+// The server's split (recruitment_mail_store INTERVIEW_RELATED_CLASSIFICATIONS).
+const INTERVIEW_KINDS = new Set(["interview_shortlisted", "interview_confirmed", "interview_rescheduled", "interview_cancelled",
+  "interview_needs_reading", "post_interview_shortlisted", "final_round_cleared"]);
+const kindOf = (row) => (row.classification === "recruitment_walkin" ? "" : INTERVIEW_KINDS.has(row.classification) ? "interview" : "selection");
+
+const COMPANIES = { hitachi: "Hitachi", fractal: "Fractal Analytics", contoso: "Contoso", fabrikam: "Fabrikam", "": "" };
+const PEOPLE = { pooja: "Pooja Fakename", arun: "Arun Testcase", meera: "Meera Fakename", ravi: "Ravi Testcase", sana: "Sana Fakename" };
+const SELECTION_KINDS = ["offer_received", "joining_confirmed", "selection_needs_reading", "document_verification"];
+const SUBJECTS = ["Offer letter", "Joining date", "Documents pending", "BGV form"];
+
+// Production's shape: 71 Selection alerts, 15 at Hitachi; Interview mail beside them.
+const ALERTS = [];
+const alert = (id, who, company, classification, n, over = {}) => ALERTS.push({
+  id, candidate_id: `c-${who}`, candidate_name: PEOPLE[who], candidate_email: `${who}@example.com`,
+  company_key: company, company_name: COMPANIES[company], classification, candidate_status: "",
+  email_subject: over.subject || SUBJECTS[n % 4], is_read: n % 3 !== 0, priority: n % 7 === 5 ? "retry_pending" : "normal",
+  email_received_at: new Date(Date.UTC(2026, 11, 5, 12) - n * 3600e3).toISOString(), ...over,
+});
+for (let n = 0; n < 15; n += 1) alert(`s-hit-${n}`, n < 12 ? "pooja" : "arun", "hitachi", SELECTION_KINDS[n % 4], n);
+const others = [["fractal", "meera"], ["contoso", "ravi"], ["fabrikam", "sana"], ["", "sana"]];
+// Their offers say "Offer letter" too, so a search or status without the company finds them.
+for (let n = 0; n < 56; n += 1) alert(`s-oth-${n}`, others[n % 4][1], others[n % 4][0], SELECTION_KINDS[(n + 1) % 4], 20 + n, { subject: SUBJECTS[(n + 1) % 4] });
+for (let n = 0; n < 20; n += 1) {
+  alert(`i-${n}`, ["pooja", "meera"][n % 2], ["hitachi", "fractal"][n % 2], ["interview_confirmed", "interview_shortlisted"][Math.floor(n / 2) % 2], 90 + n,
+    { subject: "Interview invite" });
+}
+
+// What the real server selects for a request: exactly the filters it names.
+function select(params) {
+  const search = (params.get("search") || "").toLowerCase();
+  return ALERTS.filter((row) => kindOf(row) === params.get("classification_group"))
+    .filter((row) => !params.get("company_key") || row.company_key === params.get("company_key"))
+    .filter((row) => !params.get("classification") || row.classification === params.get("classification"))
+    .filter((row) => !search || `${row.candidate_name} ${row.company_name} ${row.email_subject}`.toLowerCase().includes(search))
+    .filter((row) => params.get("is_read") === null || String(row.is_read) === params.get("is_read"))
+    .filter((row) => !params.get("priority") || row.priority === params.get("priority"));
+}
+const TILES = { unread: { is_read: "false" }, opened: { is_read: "true" }, retry: { priority: "retry_pending" }, booking: { priority: "booking_failed" }, all: {} };
+
+let server;
+function serve() {
+  server = { calls: [], downloads: [] };
+  vi.stubGlobal("fetch", vi.fn(async (url) => {
+    const path = String(url);
+    server.calls.push(path);
+    const params = new URL(path, "http://test.invalid").searchParams;
+    const json = (body, headers = {}) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json", ...headers } });
+    const companies = Object.entries(COMPANIES).filter(([key]) => key).map(([key, name]) => ({ key, name, count: 1 }));
+    if (path.includes("/mail-monitoring/export?")) {
+      const rows = select(params);
+      server.downloads.push({ params, ids: rows.map((row) => row.id) });
+      return json({ total_records: rows.length, records: rows.map((row) => ({ notification_id: row.id })) },
+        { "Content-Disposition": `attachment; filename="mail_alerts.${params.get("format")}"` });
+    }
+    if (path.includes("/category-counts?")) {
+      return json({ counts: Object.fromEntries(Object.entries(TILES).map(([tile, extra]) => {
+        const scoped = new URLSearchParams(params);
+        for (const [key, value] of Object.entries(extra)) scoped.set(key, value);
+        return [tile, select(scoped).length];
+      })) });
+    }
+    if (path.includes("/mail-monitoring/emails?")) {
+      const rows = select(params);
+      const offset = Number(params.get("offset") || 0);
+      return json({ emails: rows.slice(offset, offset + Number(params.get("limit") || 20)), total: rows.length, companies });
+    }
+    if (path.includes("/groups/emails?")) {
+      const rows = select(params).filter((row) => row.candidate_id === params.get("candidate_id") && row.company_key === params.get("company_key"));
+      return json({ notifications: rows, total: rows.length });
+    }
+    if (path.includes("/groups?")) {
+      const byKey = new Map();
+      for (const row of select(params)) {
+        const key = `${row.candidate_id}|${row.company_key}`;
+        if (!byKey.has(key)) byKey.set(key, { candidate_id: row.candidate_id, candidate_name: row.candidate_name, candidate_email: row.candidate_email,
+          company_key: row.company_key, company_name: row.company_name, total: 0, unread: 0, latest_at: row.email_received_at,
+          latest_classification: row.classification, latest_status: "", latest_subject: row.email_subject });
+        const group = byKey.get(key);
+        group.total += 1; group.unread += row.is_read ? 0 : 1;
+      }
+      const groups = [...byKey.values()].map((group) => ({ ...group, read: group.total - group.unread,
+        category_total: group.total, category_unread: group.unread, category_read: group.total - group.unread }));
+      return json({ groups, total: new Set(groups.map((group) => group.candidate_id)).size, companies });
+    }
+    if (path.includes("/notifications?")) return json({ notifications: [], total: select(params).length });
+    if (path.includes("/summary")) return json({ summary: {} });
+    return json({ status: "ok" });
+  }));
+}
+
+class FakeWebSocket {
+  static OPEN = 1;
+  readyState = 1;
+  constructor() { setTimeout(() => this.onopen?.(), 0); }
+  send() {}
+  close() { this.onclose?.(); }
+}
+
+beforeEach(() => { vi.stubGlobal("WebSocket", FakeWebSocket); serve(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear(); });
+
+const renderPage = (category, view) => {
+  if (view) window.localStorage.setItem("mailAlerts.selection.view", view);
+  return render(<ConfirmProvider><MailCategoryPage category={category} /></ConfirmProvider>);
+};
+const tile = (name) => within(screen.getByRole("tablist", { name: /Related tabs$/ })).getByRole("tab", { name: new RegExp(name) });
+const tileCount = (name) => Number(tile(name).querySelector(".mcp-tile__count").textContent);
+async function pick(label, value) {
+  const select = await screen.findByRole("combobox", { name: label });
+  await waitFor(() => expect([...select.options].map((o) => o.value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+}
+// The Download menu's counts, then each file as the server served it.
+async function downloads() {
+  const button = screen.getByRole("button", { name: /Download/ });
+  await waitFor(() => expect(button).not.toBeDisabled());
+  fireEvent.click(button);
+  const menu = screen.getByRole("menu", { name: "Download format" });
+  const shown = within(menu).getAllByRole("menuitem").map((item) => Number(item.textContent.match(/\((\d+)\)/)[1]));
+  const files = [];
+  for (const format of ["xlsx", "json"]) {
+    if (!screen.queryByRole("menu", { name: "Download format" })) fireEvent.click(button);
+    const before = server.downloads.length;
+    fireEvent.click(within(screen.getByRole("menu", { name: "Download format" })).getByRole("menuitem", { name: format === "xlsx" ? /Excel/ : /JSON/ }));
+    await waitFor(() => expect(server.downloads.length).toBe(before + 1));
+    await waitFor(() => expect(button).not.toBeDisabled());
+    files.push(server.downloads.at(-1));
+  }
+  return { shown, files };
+}
+
+describe("Hitachi on Selection Related: shown = filtered = downloaded", () => {
+  it("All Mails: the counter, the list, the Download menu and both files hold the same 15", async () => {
+    renderPage("selection", "mails");
+    await pick("Company filter", "hitachi");
+    await waitFor(() => expect(tileCount("All Alerts")).toBe(15));
+    await screen.findByText("15 Emails");
+    const { shown, files } = await downloads();
+    expect(shown).toEqual([15, 15]);
+    const hitachi = ALERTS.filter((row) => row.company_key === "hitachi" && kindOf(row) === "selection").map((row) => row.id).sort();
+    for (const file of files) {
+      expect(file.ids.slice().sort()).toEqual(hitachi);
+      expect(file.params.get("company_key")).toBe("hitachi");
+      expect(file.params.get("view")).toBe("category");
+      expect(file.params.get("classification_group")).toBe("selection");
+    }
+  });
+
+  it("By Candidate: the candidates' cards add up to the counter and the files", async () => {
+    renderPage("selection", "candidates");
+    await pick("Company filter", "hitachi");
+    await waitFor(() => expect(tileCount("All Alerts")).toBe(15));
+    await screen.findByText("2 Candidates");
+    // Each candidate's count pill: Pooja's 12 and Arun's 3.
+    const counted = screen.getAllByLabelText(/^\d+ Selection alerts?$/).map((pill) => Number(pill.getAttribute("aria-label").match(/^\d+/)[0]));
+    expect(counted.sort((a, b) => b - a)).toEqual([12, 3]);
+    const { shown, files } = await downloads();
+    expect(shown).toEqual([15, 15]);
+    expect(files.map((file) => file.ids.length)).toEqual([15, 15]);
+  });
+});
+
+describe("every tile under search, status and company", () => {
+  it.each(["selection", "interview"])("%s: each tile's counter is its list, its Download count and its files", async (category) => {
+    renderPage(category, "mails");
+    const status = category === "selection" ? "offer_received" : "interview_confirmed";
+    await pick("Company filter", "hitachi");
+    await pick("Status filter", status);
+    fireEvent.change(screen.getByRole("textbox", { name: "Search notifications" }), { target: { value: category === "selection" ? "offer" : "invite" } });
+    for (const name of ["Unread", "Opened", "AI Retry", "All Alerts"]) {
+      fireEvent.click(tile(name));
+      const truth = select(new URLSearchParams({ classification_group: category, company_key: "hitachi", classification: status,
+        search: category === "selection" ? "offer" : "invite", ...TILES[{ Unread: "unread", Opened: "opened", "AI Retry": "retry", "All Alerts": "all" }[name]] })).length;
+      await waitFor(() => expect(tileCount(name)).toBe(truth));
+      await waitFor(() => expect(screen.getByText(new RegExp(`^${truth} Emails?$`))).toBeInTheDocument());
+      if (!truth) continue;
+      const { shown, files } = await downloads();
+      expect(shown).toEqual([truth, truth]);
+      expect(files.map((file) => file.ids.length)).toEqual([truth, truth]);
+    }
+  });
+});
+
+describe("an open card's history follows the filters", () => {
+  it("lists only the mails its count counts, and asks again when the status changes", async () => {
+    renderPage("selection", "candidates");
+    await pick("Company filter", "hitachi");
+    const pooja = await screen.findByRole("article", { name: "Pooja Fakename" });
+    fireEvent.click(within(pooja).getByRole("button", { name: /companies and emails for/ }));
+    const card = await screen.findByRole("article", { name: "Pooja Fakename, Hitachi" });
+    const list = await within(card).findByRole("list", { name: "Emails, newest first" });
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(12));
+    await pick("Status filter", "offer_received");
+    const offers = ALERTS.filter((row) => row.candidate_id === "c-pooja" && row.company_key === "hitachi" && row.classification === "offer_received");
+    await waitFor(() => expect(within(screen.getByRole("article", { name: "Pooja Fakename, Hitachi" })).getAllByRole("listitem")).toHaveLength(offers.length));
+    expect(within(screen.getByRole("article", { name: "Pooja Fakename" })).getAllByLabelText(`${offers.length} Selection alerts`)).toHaveLength(1);
+    const asked = new URL(server.calls.filter((path) => path.includes("/groups/emails?")).at(-1), "http://test.invalid").searchParams;
+    expect(asked.get("classification")).toBe("offer_received");
+  });
+});
