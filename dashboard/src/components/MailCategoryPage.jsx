@@ -408,7 +408,10 @@ export function inCategory(items, category) {
 }
 
 // One Download button; Excel and JSON inside it, each with the count it holds.
-function DownloadMenu({ count, downloading, onDownload }) {
+// While the page reloads under new filters it waits (6 Dec 2026): for that
+// moment the counts were the old filters' and the file the new ones', so a
+// reset from 15 alerts offered "JSON (15)" and downloaded 63.
+function DownloadMenu({ count, downloading, waiting, onDownload }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -420,12 +423,15 @@ function DownloadMenu({ count, downloading, onDownload }) {
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); };
   }, [open]);
   const pick = (format) => { setOpen(false); onDownload(format); };
+  const disabled = !count || waiting || downloading !== null;
+  // A menu open when the filters change closes: its counts are the old ones.
+  useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   return <div className="mcp-download" ref={ref}>
-    <button type="button" className="mcp-download__button" aria-haspopup="menu" aria-expanded={open}
-      disabled={!count || downloading !== null} onClick={() => setOpen((value) => !value)}>
+    <button type="button" className="mcp-download__button" aria-haspopup="menu" aria-expanded={open && !disabled}
+      disabled={disabled} onClick={() => setOpen((value) => !value)}>
       <Glyph name="download" size={20} />{downloading ? "Downloading…" : "Download"}<Glyph name="chevron" size={18} />
     </button>
-    {open && <div className="mcp-download__menu" role="menu" aria-label="Download format">
+    {open && !disabled && <div className="mcp-download__menu" role="menu" aria-label="Download format">
       <button type="button" role="menuitem" onClick={() => pick("xlsx")}><Glyph name="sheet" size={20} />Excel ({count})</button>
       <button type="button" role="menuitem" onClick={() => pick("json")}><Glyph name="braces" size={20} />JSON ({count})</button>
     </div>}
@@ -746,7 +752,7 @@ export function MailCategoryPage({ category }) {
     </div>
 
     <div className="mcp-tools">
-      <DownloadMenu count={emailCount} downloading={downloading} onDownload={download} />
+      <DownloadMenu count={emailCount} downloading={downloading} waiting={loading} onDownload={download} />
       <SoundControls category={category} />
     </div>
 

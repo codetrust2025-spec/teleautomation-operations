@@ -58,6 +58,9 @@ function serve() {
   vi.stubGlobal("fetch", vi.fn(async (url) => {
     const path = String(url);
     server.calls.push(path);
+    // A test may hold the page's reads (not the download) to see it between
+    // a filter change and the counts it brings.
+    if (server.gate && !path.includes("/export?")) await server.gate;
     const params = new URL(path, "http://test.invalid").searchParams;
     const json = (body, headers = {}) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json", ...headers } });
     const companies = Object.entries(COMPANIES).filter(([key]) => key).map(([key, name]) => ({ key, name, count: 1 }));
@@ -307,5 +310,36 @@ describe("Reset Filters", () => {
       expect(resetButton()).toBeDisabled();
     }
     await waitFor(() => expect(tileCount("All Alerts")).toBe(20));
+  });
+});
+
+// Between a filter change and its counts, the menu offered the old filters'
+// count while the file held the new filters' rows. Production, 6 Dec 2026:
+// Reset Filters from Hitachi's 15 left "JSON (15)" on offer for 0.7s, and the
+// file held all 63. The Download button waits for the counts now.
+describe("the Download menu waits for the counts of the current filters", () => {
+  it("is off from a reset until the new counts arrive, then offers what the file holds", async () => {
+    renderPage("selection", "mails");
+    await pick("Company filter", "hitachi");
+    await waitFor(() => expect(tileCount("All Alerts")).toBe(15));
+    const button = screen.getByRole("button", { name: /Download/ });
+    await waitFor(() => expect(button).not.toBeDisabled());
+    fireEvent.click(button);
+    expect(screen.getByRole("menu", { name: "Download format" })).toHaveTextContent("JSON (15)");
+
+    let release;
+    server.gate = new Promise((resolve) => { release = resolve; });
+    fireEvent.click(screen.getByRole("button", { name: "Reset Filters" }));
+    // The counts are still Hitachi's: nothing may be downloaded under them.
+    await waitFor(() => expect(button).toBeDisabled());
+    expect(tileCount("All Alerts")).toBe(15);
+    expect(screen.queryByRole("menu", { name: "Download format" })).toBeNull();
+
+    server.gate = null;
+    release();
+    await waitFor(() => expect(tileCount("All Alerts")).toBe(71));
+    const { shown, files } = await downloads();
+    expect(shown).toEqual([71, 71]);
+    expect(files.map((file) => file.ids.length)).toEqual([71, 71]);
   });
 });
