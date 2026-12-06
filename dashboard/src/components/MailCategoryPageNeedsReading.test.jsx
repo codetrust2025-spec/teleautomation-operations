@@ -33,6 +33,10 @@ async function companyCard(name) {
   if (open.getAttribute("aria-expanded") !== "true") fireEvent.click(open);
   return screen.findByRole("article", { name });
 }
+// Sakthi has one company, so the counts and status are on Sakthi's card and
+// the company card repeats none of them (6 Dec 2026).
+const candidateCard = (card) => card.parentElement.closest("article");
+const statusPills = (card) => [...candidateCard(card).querySelectorAll(".mcp-pill--status")];
 const showEmails = (card) => {
   const button = within(card).getByRole("button", { name: /(Show|Hide) emails for/ });
   if (button.getAttribute("aria-expanded") !== "true") fireEvent.click(button);
@@ -57,16 +61,16 @@ describe("Needs reading vs Opened", () => {
     serve([group({})]);
     render(<ConfirmProvider><MailCategoryPage category="selection" /></ConfirmProvider>);
     const card = await companyCard("Sakthi, Company not identified");
-    expect(card.querySelector(".mcp-pill--status")).toBeNull();
-    expect(within(card).queryByText("Needs Review")).toBeNull();
-    expect(within(card).getByLabelText("5 Selection emails").textContent).toBe("5 emails");
+    expect(statusPills(card)).toHaveLength(0);
+    expect(within(candidateCard(card)).queryByText("Needs Review")).toBeNull();
+    expect(within(candidateCard(card)).getByLabelText("5 Selection alerts").textContent).toBe("5 alerts");
   });
 
   it("also hides a stored Needs Review label without changing its backend status", async () => {
     serve([group({ latest_classification: "selection_other", latest_status: "Needs Review" })]);
     render(<ConfirmProvider><MailCategoryPage category="selection" /></ConfirmProvider>);
     const card = await companyCard("Sakthi, Company not identified");
-    expect(card.querySelector(".mcp-pill--status")).toBeNull();
+    expect(statusPills(card)).toHaveLength(0);
   });
 
   it("expanded Selection emails omit Needs Review but keep Opened and verified statuses", async () => {
@@ -92,16 +96,28 @@ describe("Needs reading vs Opened", () => {
     serve([group({ unread: 2, category_unread: 2, read: 3, category_read: 3 })]);
     render(<ConfirmProvider><MailCategoryPage category="selection" /></ConfirmProvider>);
     const card = await companyCard("Sakthi, Company not identified");
-    expect(card.querySelector(".mcp-pill--status").textContent).toBe("Needs reading");
-    expect(card.querySelector(".mcp-pill--new").textContent).toBe("2 unread");
+    expect(statusPills(card).map((p) => p.textContent)).toEqual(["Needs reading"]);
+    expect([...candidateCard(card).querySelectorAll(".mcp-pill--new")].map((p) => p.textContent)).toEqual(["2 unread"]);
   });
 
   it("other statuses are unchanged", async () => {
     serve([group({ latest_classification: "offer_received", latest_status: "Offer Received", latest_status_evidence: "stated" })]);
     render(<ConfirmProvider><MailCategoryPage category="selection" /></ConfirmProvider>);
     const card = await companyCard("Sakthi, Company not identified");
-    const pill = card.querySelector(".mcp-pill--status");
+    const [pill] = statusPills(card);
     expect(pill.textContent).toBe("Offer Received");
     expect(pill.querySelector(".mcp-glyph--check")).not.toBeNull();
+  });
+
+  it("with two companies, each company card keeps its own status", async () => {
+    serve([
+      group({ unread: 2, category_unread: 2, read: 3, category_read: 3, latest_at: "2026-11-20T10:00:00Z" }),
+      group({ company_key: "tcs", company_name: "TCS", latest_classification: "offer_received", latest_status: "Offer Received",
+        latest_status_evidence: "stated", latest_at: "2026-11-10T10:00:00Z" }),
+    ]);
+    render(<ConfirmProvider><MailCategoryPage category="selection" /></ConfirmProvider>);
+    const card = await companyCard("Sakthi, Company not identified");
+    expect(card.querySelector(".mcp-pill--status").textContent).toBe("Needs reading");
+    expect(screen.getByRole("article", { name: "Sakthi, TCS" }).querySelector(".mcp-pill--status").textContent).toBe("Offer Received");
   });
 });

@@ -202,7 +202,10 @@ function query(params) {
   return search.toString();
 }
 
-function GroupCard({ group, category, expanded, onToggle, history, openMails, contents, onOpenMail, onAction, onMarkAllRead, nested = false }) {
+// `alone`: the candidate's only visible company (6 Dec 2026). Its counts and
+// status are then the candidate's own, already on the candidate's card, so
+// this card is the company's name and its emails, with no badge row.
+function GroupCard({ group, category, expanded, onToggle, history, openMails, contents, onOpenMail, onAction, onMarkAllRead, nested = false, alone = false }) {
   const company = group.company_name || "Company not identified";
   const needsReading = isNeedsReading(group.latest_classification);
   const tone = mailStatusTone({ candidate_status: group.latest_status, classification: group.latest_classification });
@@ -214,10 +217,11 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
   const total = Number(group.category_total ?? group.total) || 0;
   const unread = Number(group.category_unread ?? group.unread) || 0;
   const opened = Number(group.category_read ?? group.read) || 0;
+  const historyTotal = Number(group.total) || 0;
   const historyUnread = Number(group.unread) || 0;
   const status = selectionVisibleStatus(needsReading ? needsReadingLabel(unread > 0) : group.latest_status || displayLabel(group.latest_classification || ""), category);
   const logo = group.company_name ? logoText(company) : "—";
-  return <article className={`mcp-group${nested ? " mcp-group--nested" : ""}${expanded ? " mcp-group--open" : ""}${unread ? " mcp-group--unread" : ""}`} aria-label={`${name}, ${company}`}>
+  return <article className={`mcp-group${nested ? " mcp-group--nested" : ""}${alone ? " mcp-group--alone" : ""}${expanded ? " mcp-group--open" : ""}${unread ? " mcp-group--unread" : ""}`} aria-label={`${name}, ${company}`}>
     {/* Tapping anywhere on the card opens its emails here, in the app; only
         its own buttons and links do something else. */}
     <div className="mcp-group__head" onClick={(event) => { if (!event.target.closest("button, a, input, select")) onToggle(); }}>
@@ -236,19 +240,19 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
       </button>
       {/* One row of badges under the name (24 Nov): the count says what it
           counts; opened is the count less unread, so it is not shown again. */}
-      <span className="mcp-group__badges">
+      {!alone && <span className="mcp-group__badges">
         <span className="mcp-pill mcp-pill--count" title={`${plural(total, `${kind} email`)} with ${company} · ${opened} opened`} aria-label={plural(total, `${kind} email`)}>
           <Glyph name="mail" size={16} />{plural(total, "email")}
         </span>
         {unread > 0 && <span className="mcp-pill mcp-pill--new" title={`Unread ${kind} emails`}>{unread} unread</span>}
         {status && <StatusPill label={status} evidence={needsReading ? "needs reading" : group.latest_status_evidence} tone={tone} />}
-      </span>
+      </span>}
     </div>
     {expanded && <div className="mcp-history-wrap">
-      <div className="mcp-history__head">
-        <HistorySummary items={history?.items} total={Number(group.total) || 0} unread={historyUnread} company={company} />
+      {(historyUnread > 0 || historyTotal !== total) && <div className="mcp-history__head">
+        <HistorySummary items={history?.items} total={historyTotal} unread={historyUnread} company={company} shownTotal={total} shownUnread={unread} />
         {historyUnread > 0 && <button type="button" className="mcp-markall" onClick={onMarkAllRead}>Mark all as read</button>}
-      </div>
+      </div>}
       <ol className="mcp-history" id={listId} aria-label="Emails, newest first">
         {history?.loading && <li className="mcp-history__note">Loading emails…</li>}
         {history?.error && <li className="mcp-history__note" role="alert">{history.error}</li>}
@@ -307,8 +311,10 @@ export function groupsByCandidate(groups) {
 const initials = (name) => String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "—";
 
 // One candidate: their total alerts, how many companies, and the latest
-// status; expanded, each company's card with its own emails, exactly as
-// before (counts, history, mark all read, opening a mail).
+// status; expanded, each company's card with its own emails (history, mark
+// all read, opening a mail). With several visible companies each card keeps
+// its own counts; with one, they would only repeat these, so it shows none.
+// "Visible" is what the server returned under the page's filters and search.
 function CandidateCard({ candidate, category, expanded, onToggle, children }) {
   const kind = CATEGORY_NAME[category] || "";
   const { latest } = candidate;
@@ -385,7 +391,12 @@ export function EmailCard({ item, open, content, onOpenMail, onAction }) {
 
 // One line over the history: everything with this company, by kind, and how
 // much of it is unread -- the card's own counts are this page's kind only.
-function HistorySummary({ items, total, unread, company }) {
+// Each figure is shown only where it differs from the one on the card above
+// (`shownTotal`, `shownUnread`), so no number is repeated (6 Dec 2026).
+function HistorySummary({ items, total, unread, company, shownTotal, shownUnread }) {
+  const showTotal = total !== shownTotal;
+  const showUnread = unread !== shownUnread;
+  if (!showTotal && !showUnread) return null;
   const byKind = { selection: 0, interview: 0 };
   for (const item of items || []) {
     const kind = mailAlertCategory(item);
@@ -397,8 +408,8 @@ function HistorySummary({ items, total, unread, company }) {
     if (byKind.interview) parts.push(`${byKind.interview} Interview`);
   }
   return <p className="mcp-history__summary">
-    <span>All emails with {company}: <b>{total}</b>{parts.length ? ` (${parts.join(", ")})` : ""}</span>
-    <span className="mcp-history__unread">{unread ? `${unread} unread` : "All opened"}</span>
+    {showTotal && <span>All emails with {company}: <b>{total}</b>{parts.length ? ` (${parts.join(", ")})` : ""}</span>}
+    {showUnread && <span className="mcp-history__unread">{unread ? `${unread} unread` : "All opened"}</span>}
   </p>;
 }
 
@@ -724,7 +735,7 @@ export function MailCategoryPage({ category }) {
         content={contents[item.id]} onOpenMail={openMail} onAction={act} />)}
       {!perEmail && candidates.map((candidate) => <CandidateCard key={candidate.key} candidate={candidate} category={category}
         expanded={openCandidates.has(candidate.key)} onToggle={() => toggleCandidate(candidate)}>
-        {candidate.groups.map((group) => <GroupCard key={groupKey(group)} group={group} nested
+        {candidate.groups.map((group) => <GroupCard key={groupKey(group)} group={group} nested alone={candidate.groups.length === 1}
           category={category} expanded={expanded.has(groupKey(group))} onToggle={(force) => toggle(group, force)}
           history={histories[groupKey(group)]} openMails={openMails} contents={contents} onOpenMail={openMail}
           onAction={act} onMarkAllRead={() => markAllRead(group)} />)}

@@ -132,12 +132,15 @@ describe("a Candidate + Company card", () => {
   it("shows total, unread and read, and the latest verified status", async () => {
     renderPage();
     const card = await companyCard("Ashok Rao, HCLTech");
+    const candidate = screen.getByRole("article", { name: "Ashok Rao" });
     // The card counts Selection mail, like the counters; the history counts all.
-    expect(within(card).getByLabelText("1 Selection email")).toBeInTheDocument();
-    expect(card.querySelector(".mcp-pill--new").textContent).toBe("1 unread");
+    // HCLTech is Ashok's only company: the counts are on his card, once (6 Dec).
+    expect(within(candidate).getAllByLabelText("1 Selection alert")).toHaveLength(1);
+    expect([...candidate.querySelectorAll(".mcp-pill--new")].map((p) => p.textContent)).toEqual(["1 unread"]);
+    expect(card.querySelector(".mcp-group__badges")).toBeNull();
     // Opened is the count less unread: not shown again (24 Nov).
-    expect(card.querySelector(".mcp-group__opened")).toBeNull();
-    expect(within(card).getByTitle("Latest verified status").textContent).toBe("Joining Confirmed");
+    expect(candidate.querySelector(".mcp-group__opened")).toBeNull();
+    expect(within(candidate).getAllByTitle("Latest verified status").map((p) => p.textContent)).toEqual(["Joining Confirmed"]);
     expect(screen.getByText("2 Candidates")).toBeInTheDocument();
     // The server pages by candidate and returns all of their companies.
     expect(groupsRequests().at(-1).get("group_by")).toBe("candidate");
@@ -150,8 +153,10 @@ describe("a Candidate + Company card", () => {
     });
     renderPage();
     const card = await companyCard("Ashok Rao, HCLTech");
-    expect(card.querySelector(".mcp-group__head .mcp-pill--status").getAttribute("title")).toMatch(/states this step, not the detected label/);
-    expect(card.querySelector(".mcp-group__head .mcp-pill--status").textContent).toBe("Background Verification");
+    const candidate = screen.getByRole("article", { name: "Ashok Rao" });
+    expect(candidate.querySelector(".mcp-group__head .mcp-pill--status").getAttribute("title")).toMatch(/states this step, not the detected label/);
+    expect(candidate.querySelector(".mcp-group__head .mcp-pill--status").textContent).toBe("Background Verification");
+    expect(card.querySelector(".mcp-pill--status")).toBeNull();
     showEmails(card);
     const list = await within(card).findByRole("list", { name: "Emails, newest first" });
     await waitFor(() => expect(list.textContent).toContain("Selection · Background Verification"));
@@ -189,9 +194,11 @@ describe("a Candidate + Company card", () => {
     const items = within(list).getAllByRole("listitem");
     expect(items[1].className).toContain("mcp-mail--read");
     expect(items[0].className).toContain("mcp-mail--unread");
-    // m2 is an Interview mail: the history's unread drops, the Selection card's does not.
-    await waitFor(() => expect(card.querySelector(".mcp-history__unread").textContent).toBe("1 unread"));
-    expect(card.querySelector(".mcp-pill--new").textContent).toBe("1 unread");
+    // m2 is an Interview mail: the history's unread drops, the Selection card's
+    // does not. Both are now 1, so the history line no longer repeats it.
+    await waitFor(() => expect(card.querySelector(".mcp-history__unread")).toBeNull());
+    expect(screen.getByRole("article", { name: "Ashok Rao" }).querySelector(".mcp-pill--new").textContent).toBe("1 unread");
+    expect(card.querySelector(".mcp-history__summary").textContent).toBe("All emails with HCLTech: 3 (1 Selection, 2 Interview)");
     // The mail opens inside the card, not in Gmail and not in a dialog.
     const reading = await within(card).findByRole("region", { name: "Email: Evaluation 2 Selection for 141850" });
     await waitFor(() => expect(reading.textContent).toContain("Body of mail m2."));
