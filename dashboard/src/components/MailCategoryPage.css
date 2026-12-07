@@ -740,6 +740,9 @@
   box-shadow: none;
 }
 
+.mcp-filters .ui-filter-disclosure { align-self: center; }
+.mcp-filters .ui-filter-disclosure[open] { grid-row: 2; }
+
 /* Selection Related on an iPhone, matched to the approved mockup (owner,
    16 Nov 2026; an iPhone 430pt wide). Phones only and Selection only: desktop
    and Interview Related keep the rules above. Kept last so it wins over the
@@ -945,9 +948,6 @@
 .mcp--selection .mcp-view__option:hover { color: var(--mcp-text, #e8ecf2); }
 .mcp--selection .mcp-view__option:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
 .mcp--selection .mcp-view__option--active { border-color: #3b82f6; background: rgba(59, 130, 246, .18); color: #dbeafe; }
-
-.mcp-filters .ui-filter-disclosure { align-self: center; }
-.mcp-filters .ui-filter-disclosure[open] { grid-row: 2; }
 
 /* Selection Related on a phone, compact (owner, 29 Nov 2026): the counters
    lose their icon squares, the search shares its row with a Filters button
