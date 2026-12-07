@@ -32,6 +32,7 @@ const CLIENTS = [
   { id: 'c-nova', name: 'Nova Q Fakename', needs_payment_proof: false, balance_due: 0 },
   { id: 'c-ravi-1', name: 'Ravi K Sample', needs_payment_proof: false, balance_due: 0 },
   { id: 'c-ravi-2', name: 'Ravi P Sample', needs_payment_proof: false, balance_due: 0 },
+  { id: 'c-tcs', name: 'Gangadhar Mallipudi', needs_payment_proof: false, balance_due: 0 },
 ]
 
 function stubFetch(candidateName) {
@@ -91,13 +92,18 @@ describe('which client an invite name matches', () => {
     ['Testwala Ira', 'Ira Testwala'],           // word order
     ['Nova Fakename', 'Nova Q Fakename'],       // a middle initial
     ['Nova Q. Fakename', 'Nova Q Fakename'],
+    ['MALIPUDI GANGADHAR', 'Gangadhar Mallipudi'],
+    ['Nova Fkaename', 'Nova Q Fakename'],
   ])('%s -> %s', (read, client) => {
     expect(matchClientFromInvite(read, CLIENTS).name).toBe(client)
   })
 
   it.each([
     ['Ira', 'one_word'],                         // one word is not a full name
-    ['I. Testwala', 'one_word'],                 // initials aside, one word
+    ['I. Testwala', 'one_word'],
+    ['Nova P Fakename', 'no_match'],
+    ['Ira Testwila', 'no_match'],
+    ['Ira Testwalla Smith', 'no_match'],                 // initials aside, one word
     ['Ravi Sample', 'ambiguous'],                // two clients have these words
     ['Ira Testwala Kumar', 'no_match'],
     ['Someone Else', 'no_match'],
@@ -110,6 +116,46 @@ describe('which client an invite name matches', () => {
 })
 
 describe('profile service: a reliable match is picked', () => {
+  it('uses the registered spelling for the TCS subject and keeps a missing round blank', async () => {
+    const calls = stubFetch('MALIPUDI GANGADHAR')
+    calls.invite.interview_round = ''
+    render(<SubmitSlotPage />)
+    await screen.findByRole('button', { name: 'Confirm booking' })
+    await readInvite()
+    expect(nameBox()).toHaveValue('Gangadhar Mallipudi')
+    expect(screen.getByRole('option', { name: 'Round not specified' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm booking' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose the interview round')
+    expect(calls.confirms).toHaveLength(0)
+  })
+
+  it('does not reuse a previously extracted round for a new invite', async () => {
+    const { calls } = await openForm('Ira Testwala')
+    calls.invite.interview_round = ''
+    await readInvite()
+    expect(screen.getByRole('option', { name: 'Round not specified' }).selected).toBe(true)
+  })
+
+  it('keeps a round explicitly picked by the user when the next invite omits it', async () => {
+    const { calls } = await openForm('Ira Testwala')
+    const roundSelect = screen.getByRole('option', { name: 'L2' }).closest('select')
+    fireEvent.change(roundSelect, { target: { value: 'L2' } })
+    calls.invite.interview_round = ''
+    await readInvite()
+    expect(roundSelect).toHaveValue('L2')
+  })
+
+  it('treats different IDs as competing even with an exact spelling or word order', () => {
+    const rows = [
+      { id: 'a', name: 'Gangadhar Malipudi' },
+      { id: 'b', name: 'Gangadhar Mallipudi' },
+      { id: 'c', name: 'Malipudi Gangadhar' },
+    ]
+    const match = matchClientFromInvite('Gangadhar Malipudi', rows)
+    expect(match.name).toBe('')
+    expect(match.suggestions.map(row => row.id)).toEqual(['a', 'b', 'c'])
+  })
+
   it('fills the client and books under that client exactly as if picked by hand', async () => {
     const { confirm, calls } = await openForm('Ira Testwala')
     expect(nameBox().value).toBe('Ira Testwala')
@@ -132,11 +178,26 @@ describe('anything less reliable is left for the candidate to confirm', () => {
     '%s: nothing is picked, and a click asks for the candidate', async (_, read) => {
       const { confirm, calls } = await openForm(read)
       expect(nameBox().value).toBe('')
-      expect(neutralHint()).toBeNull()
+      if (read === 'Ravi Sample') {
+        expect(screen.getByRole('button', { name: 'Ravi K Sample' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Ravi P Sample' })).toBeInTheDocument()
+      } else {
+        expect(neutralHint()).toBeNull()
+      }
       fireEvent.click(confirm)
       expect(await screen.findByText('Choose the candidate from the list of subscribed Profile Service candidates.')).toBeInTheDocument()
       expect(calls.confirms).toHaveLength(0)
     })
+
+  it('offers an initial as a suggestion and allows manual selection', async () => {
+    const { confirm, calls } = await openForm('I. Testwala')
+    expect(nameBox()).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'Ira Testwala' }))
+    expect(nameBox()).toHaveValue('Ira Testwala')
+    fireEvent.click(confirm)
+    await waitFor(() => expect(calls.confirms).toHaveLength(1))
+    expect(calls.confirms[0].get('candidate_id')).toBe('c-ira')
+  })
 
   it('an invite that names nobody leaves the box empty, with no helper text', async () => {
     await openForm('')
