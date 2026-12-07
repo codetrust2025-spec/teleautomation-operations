@@ -80,7 +80,7 @@ describe("what the toolbar holds", () => {
     expect(toolbar.querySelectorAll("select")).toHaveLength(1);
     // Outside the app shell there is no header slot, so Add stays on the toolbar.
     expect(actions(toolbar)).toEqual(["Active list", "Add candidate"]);
-    expect(moreItems(toolbar)).toEqual(["Download active CSV", "Total expenditure", "Placement fees"]);
+    expect(moreItems(toolbar)).toEqual(["Download active CSV", "Total expenditure", "Career service conversions", "Placement fees"]);
     fireEvent.click(within(toolbar).getByRole("button", { name: "Filters" }));
     const popup = screen.getByRole("dialog", { name: "Filters" });
     expect([...popup.querySelectorAll("select")].map((s) => s.getAttribute("aria-label"))).toEqual(

@@ -23,6 +23,8 @@ export default defineConfig({
       '/stop': apiTarget,
       '/state': apiTarget,
       '/health': apiTarget,
+      '/career-funnel': apiTarget,
+      '/public/career-consultation': apiTarget,
       '/inbox': apiTarget,
       '/push': apiTarget,
       '/crm': apiTarget,

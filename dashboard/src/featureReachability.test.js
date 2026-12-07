@@ -139,6 +139,8 @@ describe('operations backend routes are reachable from the UI', () => {
     // The route scanner records the decorator path without APIRouter prefixes.
     /^\/headline$/,
     /pubsub/,                    // Gmail push delivery endpoint
+    // Payment gateway webhook: called by Razorpay, signed, never by the dashboard.
+    /^\/public\/career-payments\/razorpay-webhook$/,
     // Read-only production runbook endpoint; deliberately not a dashboard
     // control, because reconciliation must never auto-repair live records.
     /^\/api\/mail-monitoring\/interview-reconciliation$/,

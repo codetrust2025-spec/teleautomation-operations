@@ -1,0 +1,18 @@
+.career-consultation-page {
+  background: #edf2f1;
+  color: #142e2d;
+  min-height: 100vh;
+  padding: clamp(1.25rem, 8vw, 6rem) 1rem;
+}
+.career-consultation-card {
+  background: #fff;
+  border: 1px solid #ccdad7;
+  border-radius: 1rem;
+  margin: auto;
+  max-width: 37rem;
+  padding: clamp(1.25rem, 6vw, 3rem);
+}
+.career-consultation-card h1 { font-size: clamp(1.6rem, 5vw, 2.6rem); line-height: 1.15; }
+.career-consultation-card form { display: grid; gap: .75rem; }
+.career-consultation-card a { margin-right: 1rem; color: #095e50; }
+.career-consultation-card [role="alert"] { color: #9c2626; }
