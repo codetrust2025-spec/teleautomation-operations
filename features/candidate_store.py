@@ -59,6 +59,7 @@ from core.config import DATA_DIR
 from features.candidate_attachments import (
     ATTACHMENT_FIELDS,
     AttachmentType,
+    classify_legacy_attachment,
     parse_attachment_type,
     partition_candidate_attachments,
 )
@@ -10092,24 +10093,47 @@ def _release_credit_for_deleted_proof(cid: str, removed: dict) -> None:
         logging.getLogger(__name__).exception("could not release the credit of a deleted proof")
 
 
-def _discard_proof_file(removed: dict, row_id: str, rows: list[dict]) -> None:
-    """Delete a proof's image only when no row still holds a record of it.
+#: Images of deleted proofs are moved here (inside the folder that held them),
+#: not erased: deleting a proof removes its record, never the evidence itself.
+DELETED_PROOF_DIR = "_deleted"
+
+
+def _set_aside_proof_file(path: str) -> str:
+    """Move one proof image into its folder's `_deleted`; returns where it went."""
+    folder, name = os.path.split(path)
+    target_dir = os.path.join(folder, DELETED_PROOF_DIR)
+    os.makedirs(target_dir, exist_ok=True)
+    target = os.path.join(target_dir, name)
+    if os.path.exists(target):
+        stem, ext = os.path.splitext(name)
+        target = os.path.join(
+            target_dir, f"{stem}.{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f')}{ext}"
+        )
+    os.replace(path, target)
+    return target
+
+
+def _discard_proof_file(removed: dict, row_id: str, rows: list[dict]) -> list[str]:
+    """Set a proof's image aside only when no row still holds a record of it.
 
     A profile's slot rows each carry a copy of the same proof, all pointing at
     the one file its owning row stored. Removing the proof from one row used to
     delete that file whatever the others held, leaving their copies with nothing
-    behind them. The file goes only with the last record.
+    behind them. The file goes only with the last record, and then into the
+    folder's `_deleted` rather than away: nothing reads it there, and nothing is
+    lost. Returns the paths it was moved to.
     """
     proof_id = str(removed.get("id") or "")
     if not proof_id:
-        return
+        return []
     for row in rows:
         for proof in partition_candidate_attachments(row)["payment_proofs"]:
             if str(proof.get("id")) == proof_id:
-                return
+                return []
     name = str(removed.get("filename") or "")
     if not name:
-        return
+        return []
+    moved: list[str] = []
     owners = {row_id, str(removed.get("candidate_id") or "")} - {""}
     for owner in owners:
         for folder in (
@@ -10119,64 +10143,326 @@ def _discard_proof_file(removed: dict, row_id: str, rows: list[dict]) -> None:
             path = os.path.join(folder, name)
             try:
                 if os.path.isfile(path):
-                    os.remove(path)
+                    moved.append(_set_aside_proof_file(path))
             except OSError:
                 pass
+    return moved
+
+
+def _without_payment_proof(row: dict, pid: str) -> tuple[dict, list[tuple[str, dict]]]:
+    """This row's proof lists without payment proof `pid`, and what was taken.
+
+    A payment proof is stored in `payment_proofs` or, for uploads made before
+    typed attachments, in the legacy `proofs` list, where
+    `partition_candidate_attachments` finds it and the editor shows it. Deleting
+    used to look in the first list only, so a legacy record -- the uploads whose
+    images were lost in the 25 Aug 2026 server move -- answered "Proof not
+    found" however often it was deleted. A legacy record is taken only when it
+    is a payment proof by the same test that lists it as one, or when it repeats
+    a typed payment proof's id and would resurface the moment that one went.
+    Returns ({field: remaining list}, [(field, removed record)]).
+    """
+    pid = str(pid or "")
+    patch: dict = {}
+    removed: list[tuple[str, dict]] = []
+    if not pid or not isinstance(row, dict):
+        return patch, removed
+    typed = [p for p in (row.get("payment_proofs") or [])]
+    kept = []
+    for proof in typed:
+        if isinstance(proof, dict) and str(proof.get("id")) == pid:
+            removed.append(("payment_proofs", dict(proof)))
+        else:
+            kept.append(proof)
+    typed_hit = bool(removed)
+    if typed_hit:
+        patch["payment_proofs"] = kept
+    legacy = [p for p in (row.get("proofs") or [])]
+    kept_legacy = []
+    for proof in legacy:
+        if (
+            isinstance(proof, dict)
+            and str(proof.get("id")) == pid
+            and (
+                typed_hit
+                or classify_legacy_attachment(proof, row) == AttachmentType.PAYMENT_PROOF
+            )
+        ):
+            removed.append(("proofs", dict(proof)))
+        else:
+            kept_legacy.append(proof)
+    if len(kept_legacy) != len(legacy):
+        patch["proofs"] = kept_legacy
+    return patch, removed
 
 
 def delete_proof(cid: str, pid: str) -> bool:
-    """Remove a proof from the candidate + delete its file from disk.
-    Also searches slot-clone rows with the same name in case proof was merged from another row."""
-    cdata = _load()
-    rows = cdata.get("candidates") or []
-    # First try the exact row
+    """Remove one row's record of a proof, set its file aside, recalculate.
+
+    Also searches slot-clone rows with the same name in case the proof was
+    merged from another row. The record may be typed or legacy (see
+    `_without_payment_proof`). The editor's delete goes through
+    `delete_payment_proof`, which removes every copy and guards the money.
+    """
+    rows = _load(force=True).get("candidates") or []
     target_row = next((r for r in rows if r.get("id") == cid), None)
-    if target_row:
-        proofs = list(target_row.get("payment_proofs") or [])
-        for i, p in enumerate(proofs):
-            if p.get("id") == pid:
-                removed = proofs.pop(i)
-                target_row["payment_proofs"] = proofs
-                target_row["updated_at"] = _now_iso()
-                cdata["candidates"] = rows
-                _save(cdata)
-                _discard_proof_file(removed, cid, rows)
-                _release_credit_for_deleted_proof(cid, removed)
-                recalculate_received_total(
-                    cid,
-                    trigger="proof_deleted",
-                    proof_change="deleted",
-                    proof_id=pid,
-                    reason=f"Payment proof {pid} deleted.",
-                )
-                return True
-    # If not found on the target row, search all rows with the same name (slot clones)
-    if target_row:
-        name_key = _normalise_candidate_name_key(target_row.get("name") or "")
-        for r in rows:
-            if r.get("id") == cid:
-                continue
-            if _normalise_candidate_name_key(r.get("name") or "") != name_key:
-                continue
-            proofs = list(r.get("payment_proofs") or [])
-            for i, p in enumerate(proofs):
-                if p.get("id") == pid:
-                    removed = proofs.pop(i)
-                    r["payment_proofs"] = proofs
-                    r["updated_at"] = _now_iso()
-                    cdata["candidates"] = rows
-                    _save(cdata)
-                    _discard_proof_file(removed, str(r["id"]), rows)
-                    _release_credit_for_deleted_proof(str(r["id"]), removed)
-                    recalculate_received_total(
-                        str(r["id"]),
-                        trigger="proof_deleted",
-                        proof_change="deleted",
-                        proof_id=pid,
-                        reason=f"Payment proof {pid} deleted from slot-clone row.",
-                    )
-                    return True
+    if not target_row:
+        return False
+    name_key = _normalise_candidate_name_key(target_row.get("name") or "")
+    # First the exact row, then rows with the same name (slot clones).
+    candidates = [target_row] + [
+        r for r in rows
+        if r.get("id") != cid
+        and _normalise_candidate_name_key(r.get("name") or "") == name_key
+    ]
+    for r in candidates:
+        _patch, removed = _without_payment_proof(r, pid)
+        if not removed:
+            continue
+        row_id = str(r["id"])
+        if _patch_row_fields(row_id, lambda current: _without_payment_proof(current, pid)[0]) is None:
+            return False
+        record = removed[0][1]
+        _discard_proof_file(record, row_id, _load(force=True).get("candidates") or [])
+        _release_credit_for_deleted_proof(row_id, record)
+        recalculate_received_total(
+            row_id,
+            trigger="proof_deleted",
+            proof_change="deleted",
+            proof_id=pid,
+            reason=(
+                f"Payment proof {pid} deleted."
+                if row_id == cid
+                else f"Payment proof {pid} deleted from slot-clone row."
+            ),
+        )
+        return True
     return False
+
+
+_PROOF_FILE_URL = re.compile(r"^/candidates/([^/]+)/(?:proofs|attachments/payment_proof)/")
+
+
+def proof_deletion_audit_file() -> str:
+    """Where `delete_payment_proof` keeps its append-only log: beside the store."""
+    return os.environ.get("PAYMENT_PROOF_DELETION_AUDIT_FILE") or os.path.join(
+        os.path.dirname(_FILE), "payment_proof_deletion_audit.json"
+    )
+
+
+def _proof_scope_rows(rows: list[dict], *row_ids: str) -> list[dict]:
+    """The rows the editor shows as one candidate, for the rows it names.
+
+    The named rows, every slot row of their profile (the grouping the editor's
+    detail view uses), and same-name rows (the slot-clone search `delete_proof`
+    has always made). Named rows come first.
+    """
+    wanted = [str(i) for i in row_ids if str(i or "")]
+    by_id = {str(r.get("id") or ""): r for r in rows if isinstance(r, dict)}
+    anchors = [by_id[i] for i in dict.fromkeys(wanted) if i in by_id]
+    if not anchors:
+        return []
+    is_profile = lambda r: _normalise_service_type(r.get("service_type"), r) != "round_wise"  # noqa: E731
+    profile_rows = [r for r in rows if isinstance(r, dict) and is_profile(r)]
+    phones_by_name = _phones_by_name_key(profile_rows)
+    group_keys = {
+        _profile_group_key(a, phones_by_name) for a in anchors if is_profile(a)
+    } - {""}
+    name_keys = {_normalise_candidate_name_key(a.get("name") or "") for a in anchors} - {""}
+    scope = list(anchors)
+    for r in rows:
+        if not isinstance(r, dict) or any(r is a for a in anchors):
+            continue
+        if group_keys and is_profile(r) and _profile_group_key(r, phones_by_name) in group_keys:
+            scope.append(r)
+        elif name_keys and _normalise_candidate_name_key(r.get("name") or "") in name_keys:
+            scope.append(r)
+    return scope
+
+
+def _proof_image_available(copies: list[dict]) -> bool:
+    """Can the editor show this proof's screenshot from any of its copies?
+
+    Asked exactly as the editor asks: through the URL the record carries, served
+    by `get_attachment`. A record whose state already says the file cannot be
+    re-read is unavailable however the disk looks.
+    """
+    for proof in copies:
+        if payment_receipts.file_availability(proof) in payment_receipts.FILE_STATES_BLOCKING_VERIFICATION:
+            continue
+        match = _PROOF_FILE_URL.match(str(proof.get("url") or ""))
+        if match and get_attachment(
+            match.group(1), str(proof.get("id") or ""), AttachmentType.PAYMENT_PROOF
+        ):
+            return True
+    return False
+
+
+def _verified_figures(proofs: list[dict]) -> dict:
+    unique = payment_receipts.unique_verified_proofs(proofs)
+    return {
+        "verified_total": sum(payment_receipts.proof_amount(p) for p in unique),
+        "verified_count": len(unique),
+    }
+
+
+def _proofs_by_id(rows: list[dict]) -> list[dict]:
+    """The union of these rows' payment proofs, one per id, as the editor merges them."""
+    seen: dict[str, dict] = {}
+    for row in rows:
+        for proof in partition_candidate_attachments(row)["payment_proofs"]:
+            key = str(proof.get("id") or "")
+            if key and key not in seen:
+                seen[key] = proof
+    return list(seen.values())
+
+
+def delete_payment_proof(
+    cid: str, pid: str, *, view: str = "", reviewer: str = "administrator"
+) -> dict:
+    """Delete one payment proof as the editor shows it.
+
+    The editor shows a candidate's proofs from all its rows merged by id, and a
+    profile's slot rows each carry a copy of a proof under the same id. Removing
+    the copy on one row left the others, so the proof came back on the next
+    read and the counts never moved. Every copy goes, typed or legacy.
+
+    Money: a proof whose screenshot is still shown is deleted as before -- the
+    received total is recalculated from the remaining verified proofs and the
+    ledger credit is released once no proof of that transaction remains. A
+    proof whose screenshot is gone is a record only: deleting it never
+    recalculates and never touches the ledger, and it is refused outright if
+    removing it would change a verified figure of the candidate or of any row
+    that holds it, because then it is the only evidence of a verified payment
+    (the amount, reference and receiver it recorded are that evidence).
+
+    Every outcome but "not found" is written to the deletion audit, the
+    original records whole, before anything is removed. Returns a dict whose
+    `status` is "deleted", "refused", "not_found" or "failed".
+    """
+    from features import payment_proof_deletion_audit
+
+    cid, pid, view = _clean_str(cid), _clean_str(pid), _clean_str(view)
+    rows = _load(force=True).get("candidates") or []
+    scope = _proof_scope_rows(rows, cid, view)
+    holders: list[tuple[str, str, dict]] = []
+    for row in scope:
+        for field, record in _without_payment_proof(row, pid)[1]:
+            holders.append((str(row.get("id") or ""), field, record))
+    if not pid or not holders:
+        return {"status": "not_found", "message": "Proof not found"}
+
+    holder_ids = list(dict.fromkeys(row_id for row_id, _, _ in holders))
+    record = next((rec for _, field, rec in holders if field == "payment_proofs"), holders[0][2])
+    image_available = _proof_image_available([rec for _, _, rec in holders])
+    orphaned = not image_available
+
+    union = _proofs_by_id(scope)
+    figures = {
+        "candidate": {
+            "before": _verified_figures(union),
+            "after": _verified_figures([p for p in union if str(p.get("id")) != pid]),
+        }
+    }
+    for row in scope:
+        row_id = str(row.get("id") or "")
+        if row_id not in holder_ids:
+            continue
+        own = partition_candidate_attachments(row)["payment_proofs"]
+        figures[row_id] = {
+            "before": _verified_figures(own),
+            "after": _verified_figures([p for p in own if str(p.get("id")) != pid]),
+        }
+    unchanged = all(f["before"] == f["after"] for f in figures.values())
+
+    audit_file = proof_deletion_audit_file()
+    entry = {
+        "proof_id": pid,
+        "requested_candidate_id": cid,
+        "view_candidate_id": view,
+        "reviewer": _clean_str(reviewer) or "administrator",
+        "screenshot_available": image_available,
+        "verified_figures": figures,
+        "copies": [
+            {"row_id": row_id, "field": field, "record": rec}
+            for row_id, field, rec in holders
+        ],
+    }
+    if orphaned and not unchanged:
+        stake = (
+            figures["candidate"]["before"]["verified_total"]
+            - figures["candidate"]["after"]["verified_total"]
+        ) or max(
+            (f["before"]["verified_total"] - f["after"]["verified_total"] for f in figures.values()),
+            default=0,
+        )
+        amount = f"verified ₹{stake:,} payment" if stake > 0 else "verified payment"
+        message = (
+            f"This record is the only evidence of a {amount}, so it was kept: "
+            "deleting it would change the received total. Its screenshot is "
+            "unavailable; re-upload the screenshot to restore it."
+        )
+        payment_proof_deletion_audit.record(
+            audit_file, {**entry, "outcome": "refused", "reason": message}
+        )
+        return {"status": "refused", "reason": "verified_payment_evidence", "message": message}
+
+    logged = payment_proof_deletion_audit.record(
+        audit_file,
+        {
+            **entry,
+            "outcome": "deleted",
+            "reason": (
+                "Screenshot unavailable; record deleted without changing any payment figure."
+                if orphaned
+                else "Payment proof deleted; received total recalculated from the remaining verified proofs."
+            ),
+        },
+    )
+    failed = [
+        row_id for row_id in holder_ids
+        if _patch_row_fields(row_id, lambda current: _without_payment_proof(current, pid)[0]) is None
+    ]
+    if failed:
+        payment_proof_deletion_audit.record(
+            audit_file,
+            {"proof_id": pid, "outcome": "incomplete", "failed_rows": failed,
+             "deleted_entry_id": logged["entry_id"]},
+        )
+        return {
+            "status": "failed",
+            "message": "The proof could not be removed from every record. Try again.",
+        }
+
+    after = _load(force=True).get("candidates") or []
+    set_aside: list[str] = []
+    for row_id, _, rec in holders:
+        set_aside.extend(_discard_proof_file(rec, row_id, after))
+    if set_aside:
+        payment_proof_deletion_audit.record(
+            audit_file,
+            {"proof_id": pid, "outcome": "file_set_aside", "paths": set_aside,
+             "deleted_entry_id": logged["entry_id"]},
+        )
+    if not orphaned:
+        _release_credit_for_deleted_proof(holder_ids[0], record)
+        for row_id in holder_ids:
+            recalculate_received_total(
+                row_id,
+                trigger="proof_deleted",
+                proof_change="deleted",
+                proof_id=pid,
+                reviewer=_clean_str(reviewer) or "administrator",
+                reason=f"Payment proof {pid} deleted.",
+            )
+    return {
+        "status": "deleted",
+        "proof_id": pid,
+        "rows": holder_ids,
+        "screenshot_available": image_available,
+        "financially_unchanged": unchanged,
+        "audit_entry_id": logged["entry_id"],
+    }
 
 
 def update_proof_note(cid: str, pid: str, note: str) -> dict | None:

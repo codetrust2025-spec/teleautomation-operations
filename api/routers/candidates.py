@@ -1012,21 +1012,47 @@ async def candidates_upload_profile_photo(
     }
 @router.delete("/candidates/{cid}/proofs/{pid}")
 async def candidates_delete_proof(cid: str, pid: str, request: Request):
-    from core.dashboard_access import assert_candidate_row_access
-    from features import candidate_store
+    """Delete one payment proof, every copy of it, as the editor shows it.
 
+    The row in the path is the one the proof names as its owner; `?view=` is
+    the candidate on screen. A proof copied onto a slot row can name an owner
+    row that has since gone, so the view row stands in for it. A proof whose
+    screenshot is lost is a record only, and deleting it never changes a
+    payment figure (see `candidate_store.delete_payment_proof`).
+    """
+    from core.dashboard_access import assert_candidate_row_access
+    from features import candidate_store, payment_receipts
+
+    view = str(request.query_params.get("view") or "").strip()
     existing = candidate_store.get_candidate(cid)
-    if not existing:
+    shown = candidate_store.get_candidate(view) if view and view != cid else None
+    if not existing and not shown:
         return {"status": "error", "message": "Proof not found"}
-    assert_candidate_row_access(request, existing)
-    ok = candidate_store.delete_proof(cid, pid)
-    if not ok:
-        return {"status": "error", "message": "Proof not found"}
-    row = _proof_change_row(request, cid)
-    from features import payment_receipts
+    for row in (existing, shown):
+        if row:
+            assert_candidate_row_access(request, row)
+    result = await asyncio.to_thread(
+        candidate_store.delete_payment_proof,
+        cid if existing else "", pid,
+        view=view, reviewer=_reviewer_name(request),
+    )
+    if result.get("status") != "deleted":
+        return {
+            "status": "error",
+            "message": result.get("message") or "Proof not found",
+            "reason": result.get("reason") or result.get("status") or "",
+        }
+    row = _proof_change_row(request, cid if existing else view)
     return {
         "status": "ok", "candidate": row,
         "payment_summary": payment_receipts.api_summary(row),
+        "deleted": {
+            "proof_id": pid,
+            "rows": result.get("rows") or [],
+            "screenshot_available": bool(result.get("screenshot_available")),
+            "financially_unchanged": bool(result.get("financially_unchanged")),
+            "audit_entry_id": result.get("audit_entry_id") or "",
+        },
     }
 def _reviewer_name(request) -> str:
     """Who is making this change, for the audit trail.
@@ -1035,7 +1061,12 @@ def _reviewer_name(request) -> str:
     labels the history, so an unnamed session is recorded honestly rather than
     blocking the correction.
     """
-    session = getattr(request, "session", None) or {}
+    try:
+        session = request.session or {}
+    except (AssertionError, AttributeError):
+        # No session middleware on this request (a scripted or test call):
+        # the change is still recorded, under the honest default below.
+        session = {}
     for key in ("username", "user", "email"):
         value = str(session.get(key) or "").strip() if hasattr(session, "get") else ""
         if value:

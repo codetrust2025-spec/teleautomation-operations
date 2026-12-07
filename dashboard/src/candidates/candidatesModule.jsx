@@ -675,7 +675,12 @@ export function PaymentProofUploader({
     ]
       .filter(Boolean)
       .join(" · ");
-    const message = `${facts || b.note || "This payment proof"}. Deleting it recalculates the received total from the remaining verified proofs and cannot be undone.`;
+    // A proof whose screenshot is gone is a record only: the server deletes it
+    // without changing any payment figure, and keeps a verified one.
+    const screenshotLost = unloadable.has(b.id) || isEvidenceBroken(b);
+    const message = screenshotLost
+      ? `${facts || b.note || "This payment proof"}. Its screenshot is unavailable. Deleting removes this record only; verified payments and the received total stay as they are.`
+      : `${facts || b.note || "This payment proof"}. Deleting it recalculates the received total from the remaining verified proofs and cannot be undone.`;
     // Never delete unconfirmed: if the app's confirm dialog is not mounted, the
     // browser's own is used rather than skipping the question.
     const ask = window.__TA_CONFIRM_VALUE__?.confirm;
@@ -690,15 +695,20 @@ export function PaymentProofUploader({
     if (!ok) return;
     try {
       const ownerId = proofCandidateId(b, e);
-      const L = await (
-        // Only this proof, by its id. `view` is the candidate on screen, so
-        // the answer lists every proof it still holds, on any of its rows,
-        // with the whole candidate's totals (24 Nov: the answer was the one
-        // row that owned this proof, and the other proofs vanished).
-        await fetch(`${ve}/candidates/${ownerId}/proofs/${encodeURIComponent(b.id)}?view=${encodeURIComponent(e)}`, {
-          method: "DELETE",
-        })
-      ).json();
+      // Only this proof, by its id. `view` is the candidate on screen, so
+      // the answer lists every proof it still holds, on any of its rows,
+      // with the whole candidate's totals (24 Nov: the answer was the one
+      // row that owned this proof, and the other proofs vanished).
+      const response = await fetch(
+        `${ve}/candidates/${encodeURIComponent(ownerId)}/proofs/${encodeURIComponent(b.id)}?view=${encodeURIComponent(e)}`,
+        { method: "DELETE", credentials: "include" },
+      );
+      let L;
+      try {
+        L = await response.json();
+      } catch {
+        L = { status: "error", message: `Delete failed (HTTP ${response.status})` };
+      }
       if (L.status === "ok") {
         if (r != null) {
           r(
@@ -2514,6 +2524,10 @@ export function CandidateEditModal({
   const u = w.useCallback((nextProofs, candidate, paymentSummary) => {
     setProofs(nextProofs);
     if (!candidate && !paymentSummary) return;
+    // The proofs changed on the server: the table behind the form refreshes
+    // its counts now, not on the next reload (a deleted proof used to stay
+    // counted there until the page was refreshed).
+    onServerChange?.();
     c((draft) => {
       const next = { ...draft };
       if (paymentSummary) {
@@ -2571,7 +2585,7 @@ export function CandidateEditModal({
       }
       return next;
     });
-  }, []);
+  }, [onServerChange]);
   const [d, f] = w.useState(false);
   const [h, x] = w.useState("");
   const [proofUploadBusy, setProofUploadBusy] = w.useState(false);
