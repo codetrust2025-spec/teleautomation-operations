@@ -18964,11 +18964,17 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 .cand-bar__short { display: none; }
 .cand-bar__summary { margin: 0; font-size: 12px; color: var(--text-dim, #94a3b8); }
 
-/* The popup: a panel under the controls on a wide screen. */
+/* The popup: a panel under the Filters button at every width. It is fixed
+   and placed by AnchoredPopover (components/ui), which keeps it inside the
+   viewport and caps its height to the room it has, so it scrolls inside. It
+   was absolute, but the controls box is display: contents on this page, so
+   it hung off a far ancestor: bottom right, a taller page and a jump. */
 .cand-filter-backdrop { display: none; }
 .cand-filter-pop {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 60;
-  width: min(360px, 100%);
+  position: fixed; z-index: 1200;
+  /* 380: "Closed / Completed" needs 114px of a Stage column; 360 gave 113. */
+  width: min(380px, calc(100vw - 16px));
+  overflow-y: auto;
   display: flex; flex-direction: column;
   background: #0f172a; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
@@ -19007,7 +19013,8 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 }
 
 /* Phone: the three controls on one line under a full-width search; the
-   popup rises from the bottom; cards drop their labels and empty space. */
+   popup opens under Filters over a dimmed page; cards drop their labels and
+   empty space. */
 @media (max-width: 599px) {
   .cand-page.cand-page--candidates > .cand-bar.cand-bar { order: 1; margin: 0; }
   .cand-bar__controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -19022,12 +19029,7 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   .cand-bar__short { display: inline; }
 
   .cand-filter-backdrop { display: block; position: fixed; inset: 0; z-index: 1190; background: rgba(2, 6, 23, 0.6); }
-  .cand-filter-pop {
-    position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 1200;
-    width: 100%; max-height: 85vh; overflow-y: auto;
-    border-radius: 16px 16px 0 0; border-bottom: 0;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
+  .cand-filter-pop { width: calc(100vw - 16px); max-height: 85vh; }
   .cand-filter-pop__body { grid-template-columns: 1fr; gap: 14px; padding: 16px 20px; }
   .cand-filter-pop__head { padding: 14px 14px 12px 20px; }
   .cand-filter-pop__foot { padding: 12px 20px 16px; }

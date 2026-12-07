@@ -4,6 +4,7 @@ import { API } from '../config.js'
 import { Icon } from '../components/ui/Icon.jsx'
 import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import { Button } from '../components/ui/Button.jsx'
+import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx'
 import { Alert, Badge } from '../components/ui/Feedback.jsx'
 import { DarkSelect } from '../dailyOps/DarkSelect.jsx'
 import { INTERVIEW_STATUSES } from '../dailyOps/interviewStatuses.js'
@@ -110,11 +111,12 @@ function clockNow() {
 
 /* ── Controls ─────────────────────────────────────────────────────────── */
 
-function DateRangeControl({ presetId, range, onPreset, onCustom }) {
+export function DateRangeControl({ presetId, range, onPreset, onCustom }) {
   const [open, setOpen] = useState(false)
   const [from, setFrom] = useState(range.from)
   const [to, setTo] = useState(range.to)
   const wrapRef = useRef(null)
+  const buttonRef = useRef(null)
   const allTime = presetId === 'all_time'
   useEffect(() => { setFrom(allTime ? '' : range.from); setTo(allTime ? '' : range.to) }, [range.from, range.to, allTime])
   useEffect(() => {
@@ -128,13 +130,13 @@ function DateRangeControl({ presetId, range, onPreset, onCustom }) {
   const customValid = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to
   return (
     <div className="ba-range" ref={wrapRef}>
-      <button type="button" className="ba-control ba-control--range" aria-haspopup="dialog" aria-expanded={open} aria-label={`Period: ${formatRange(range)}`} onClick={() => setOpen(value => !value)}>
+      <button ref={buttonRef} type="button" className="ba-control ba-control--range" aria-haspopup="dialog" aria-expanded={open} aria-label={`Period: ${formatRange(range)}`} onClick={() => setOpen(value => !value)}>
         <Icon name="calendar" size={16} />
         <span className="ba-control__text">{formatRange(range)}</span>
         <Icon name="chevron-down" size={14} className="ba-control__caret" />
       </button>
       {open && (
-        <div className="ba-range__menu" role="dialog" aria-label="Choose a period">
+        <AnchoredPopover anchorRef={buttonRef} className="ba-range__menu" role="dialog" aria-label="Choose a period">
           <div className="ba-range__presets">
             {RANGE_PRESETS.map(preset => (
               <button type="button" key={preset.id} className={presetId === preset.id ? 'is-active' : ''} aria-pressed={presetId === preset.id} onClick={() => { onPreset(preset.id); setOpen(false) }}>{preset.label}</button>
@@ -145,7 +147,7 @@ function DateRangeControl({ presetId, range, onPreset, onCustom }) {
             <label><span>To</span><input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)} aria-label="To date" /></label>
             <Button type="submit" variant="primary" disabled={!customValid}>Apply</Button>
           </form>
-        </div>
+        </AnchoredPopover>
       )}
     </div>
   )

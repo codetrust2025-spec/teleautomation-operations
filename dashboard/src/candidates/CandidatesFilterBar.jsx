@@ -5,6 +5,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/ui/Icon.jsx";
 import { ResetFilters } from "../components/ui/ResetFilters.jsx";
+import { AnchoredPopover } from "../components/ui/AnchoredPopover.jsx";
 
 export const SORT_OPTIONS = [
   { value: "newest", label: "Newest first" },
@@ -97,7 +98,9 @@ export function CandidatesFilterBar({
 
   useEffect(() => {
     if (!open) return undefined;
-    firstRef.current?.focus();
+    // The panel is already under the button (placed before paint); focusing
+    // its first field must not scroll the page.
+    firstRef.current?.focus({ preventScroll: true });
     const onKey = (event) => {
       if (event.key === "Escape") close();
     };
@@ -179,7 +182,8 @@ export function CandidatesFilterBar({
         {open && (
           <>
             <div className="cand-filter-backdrop" aria-hidden="true" onClick={() => close(false)} />
-            <div className="cand-filter-pop" role="dialog" aria-label="Filters">
+            {/* Under the Filters button, inside the viewport (shared). */}
+            <AnchoredPopover anchorRef={buttonRef} className="cand-filter-pop" role="dialog" aria-label="Filters">
               <div className="cand-filter-pop__head">
                 <strong>Filters</strong>
                 {draftActive > 0 && <span className="cand-bar__count">{draftActive}</span>}
@@ -204,7 +208,7 @@ export function CandidatesFilterBar({
                   {draftActive ? `Apply (${draftActive})` : "Apply"}
                 </button>
               </div>
-            </div>
+            </AnchoredPopover>
           </>
         )}
       </div>

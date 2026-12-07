@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from '../components/ui/Icon.jsx'
+import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx'
 import { toFilterList } from './DailyOpsFilterMenu.jsx'
 import { FeedbackStatusOptions } from './FeedbackStatusFilter.jsx'
 import { feedbackMeta } from './feedbackScale.js'
@@ -93,7 +94,7 @@ export function ProfileRoundFilter({
   }, [open])
 
   useEffect(() => {
-    if (open) wrapRef.current?.querySelector('.ops-profile-round-menu input')?.focus()
+    if (open) wrapRef.current?.querySelector('.ops-profile-round-menu input')?.focus({ preventScroll: true })
   }, [open])
 
   function emit(next) {
@@ -153,9 +154,9 @@ export function ProfileRoundFilter({
 
       {open && (
         <>
-          {/* Phones only (CSS): the menu is a bottom sheet over a dimmed page. */}
+          {/* Phones only (CSS): the page is dimmed behind the menu. */}
           <div className="ops-levels-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />
-          <div className="ops-levels-menu ops-profile-round-menu" id={menuId}>
+          <AnchoredPopover anchorRef={triggerRef} gap={8} className="ops-levels-menu ops-profile-round-menu" id={menuId}>
             <div className="ops-levels-menu__head">
               <span className="ops-levels-menu__title">Profile + Round</span>
             </div>
@@ -217,7 +218,7 @@ export function ProfileRoundFilter({
               </>
             )}
 
-          </div>
+          </AnchoredPopover>
         </>
       )}
     </div>

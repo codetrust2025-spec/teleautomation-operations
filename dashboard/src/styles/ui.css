@@ -78,6 +78,12 @@
 :where(.ui-reset-filters--icon) { padding: 0; aspect-ratio: 1; }
 :where(.ui-reset-filters--icon) .ui-reset-filters__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* ── Anchored popovers (components/ui/AnchoredPopover.jsx) ──────────────────
+ * Every filter popup: fixed, so it takes no room in the page and no box around
+ * it clips it; the component puts it under its button, inside the viewport.
+ * Weightless (:where), so a page's own panel rules decide width and look. */
+:where(.ui-popover) { position: fixed; margin: 0; overscroll-behavior: contain; }
+
 /* ── Badge ──────────────────────────────────────────────────────────────── */
 .ui-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border: 1px solid var(--tone-neutral-border); border-radius: var(--radius-pill); background: var(--tone-neutral-soft); color: var(--tone-neutral-text); font-size: var(--fs-2xs); font-weight: var(--fw-semibold); line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ui-badge--accent, .ui-badge--info { border-color: var(--tone-info-border); background: var(--tone-info-soft); color: var(--tone-info-text); }

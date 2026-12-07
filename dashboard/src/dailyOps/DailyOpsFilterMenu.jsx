@@ -1,12 +1,13 @@
-import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../components/ui/Icon.jsx'
+import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx'
 import { DEFAULT_ROSTER_SORT, ROSTER_SORT_OPTIONS, rosterSortLabel } from './rosterSort.js'
 
 /**
  * Filters for Daily Ops / Interview roster (multi-select since Nov 2026).
  *
  * - Trigger: [icon] Filters (n) [summary] [chevron]; n counts every chosen value.
- * - Panel: a floating panel (a bottom sheet on phones) with one checkbox list
+ * - Panel: a floating panel under the button (AnchoredPopover) with one checkbox list
  *   per field (Candidate, searchable, and Attendee) and Sort by. Profiles and
  *   rounds are filtered by the Profile + Round control beside it (15 Nov).
  * - Matching: values inside one field are alternatives (Bhavana OR Nikhila);
@@ -211,42 +212,7 @@ export function DailyOpsFilterMenu({
   }, [open])
 
   useEffect(() => {
-    if (open) panelRef.current?.querySelector('input, select, button')?.focus()
-  }, [open])
-
-  // Where the trigger sits moves with the width (Filters wraps under the
-  // search between 768 and 1100px), so the panel is kept inside the viewport
-  // here rather than by one fixed alignment: right-aligned to the button ran
-  // 29px off the left edge at 900px. Its height is capped to the room below
-  // the button, so Apply never ends up under the fold. The phone bottom sheet
-  // (position: fixed) is laid out by CSS alone.
-  useLayoutEffect(() => {
-    if (!open) return undefined
-    const panel = panelRef.current
-    if (!panel || typeof window === 'undefined') return undefined
-    function place() {
-      panel.style.left = ''
-      panel.style.right = ''
-      panel.style.maxHeight = ''
-      if (window.getComputedStyle(panel).position === 'fixed') return
-      const margin = 8
-      const viewport = document.documentElement.clientWidth || window.innerWidth
-      const rect = panel.getBoundingClientRect()
-      if (!rect.width) return
-      const parent = panel.offsetParent?.getBoundingClientRect() || { left: 0, right: viewport }
-      if (rect.left < margin) {
-        panel.style.right = 'auto'
-        panel.style.left = `${Math.round(margin - parent.left)}px`
-      } else if (rect.right > viewport - margin) {
-        panel.style.left = 'auto'
-        panel.style.right = `${Math.round(parent.right - (viewport - margin))}px`
-      }
-      const room = window.innerHeight - rect.top - 12
-      panel.style.maxHeight = `${Math.max(320, Math.round(room))}px`
-    }
-    place()
-    window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
+    if (open) panelRef.current?.querySelector('input, select, button')?.focus({ preventScroll: true })
   }, [open])
 
   function emit(state) {
@@ -302,8 +268,15 @@ export function DailyOpsFilterMenu({
       {open && (
         <>
           <div className="ops-filter-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />
-          <div
+          {/* Under the button, right edges together, kept inside the
+              viewport and above the fold by the shared AnchoredPopover:
+              Filters moves with the width (it wraps under the search
+              between 768 and 1100px), so no one alignment fits. */}
+          <AnchoredPopover
             ref={panelRef}
+            anchorRef={triggerRef}
+            align="end"
+            gap={8}
             id={panelId}
             className="ops-filter-panel"
             role="dialog"
@@ -378,7 +351,7 @@ export function DailyOpsFilterMenu({
                 </button>
               </div>
             </form>
-          </div>
+          </AnchoredPopover>
         </>
       )}
     </div>

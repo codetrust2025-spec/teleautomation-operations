@@ -193,8 +193,11 @@ describe("CSS", () => {
     expect(block()).toMatch(/@media \(max-width: 599px\) \{[\s\S]*\.cand-bar__controls \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \}\n\s*\.cand-bar__search \{ grid-column: 1 \/ -1; \}/);
   });
 
-  it("raises the popup from the bottom of a phone, over a backdrop", () => {
-    expect(block()).toMatch(/\.cand-filter-pop \{\n\s*position: fixed; top: auto; left: 0; right: 0; bottom: 0;/);
+  it("opens the popup under Filters on a phone too, over a backdrop, the screen's width less 8px a side", () => {
+    // It was a bottom sheet; it is anchored to the button at every width now
+    // (AnchoredPopover), so no rule pins it to the bottom of the screen.
+    expect(block()).not.toMatch(/\.cand-filter-pop \{[^}]*bottom: 0/);
+    expect(block()).toMatch(/@media \(max-width: 599px\) \{[\s\S]*\.cand-filter-pop \{ width: calc\(100vw - 16px\); max-height: 85vh; \}/);
     expect(block()).toMatch(/\.cand-filter-backdrop \{ display: block; position: fixed; inset: 0;/);
   });
 

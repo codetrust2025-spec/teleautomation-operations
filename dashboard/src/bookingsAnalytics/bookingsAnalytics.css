@@ -78,11 +78,10 @@
 .ba-select.is-set .ba-select__icon { color: var(--accent-text); }
 
 .ba-range { position: relative; }
+/* Fixed, under the period button and inside the viewport: AnchoredPopover. */
 .ba-range__menu {
-  position: absolute;
+  position: fixed;
   z-index: calc(var(--z-drawer) + 200);
-  top: calc(100% + 6px);
-  left: 0;
   width: 300px;
   padding: var(--space-3);
   border: 1px solid var(--ui-card-border);

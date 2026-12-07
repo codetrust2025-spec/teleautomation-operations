@@ -2243,11 +2243,11 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-roster-today--active svg { color: #ffffff; }
 .ops-roster-today:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 
-/* Floating dark-themed panel matching screenshot */
+/* Floating dark-themed panel matching screenshot. Fixed and placed under
+   the button by AnchoredPopover (components/ui): inside the viewport, its
+   height capped to the room it has, at every width. */
 .ops-filter-panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  position: fixed;
   width: 440px;
   max-width: min(94vw, 460px);
   z-index: 1050;
@@ -2634,13 +2634,9 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls { overflow: visible; }
 }
 
-/* Below 1100px the controls wrap and Filters starts its row, so the panel
-   opens to the right of the button instead of hanging off the left edge
-   (it ran 29px past it at 900px). The component also nudges it back inside
-   the viewport and caps its height to the room below the button. */
-@media (max-width: 1100px) {
-  .ops-filter-panel { left: 0; right: auto; }
-}
+/* Below 1100px the controls wrap and Filters starts its row: the panel then
+   opens to the right of the button instead of hanging off the left edge (it
+   ran 29px past it at 900px). AnchoredPopover chooses the side that fits. */
 /* 1101-1240px: one row, little spare width. A long summary took it from the
    search box; the tooltip still names every choice. */
 /* With Profile + Round beside it, the Filters summary fits only on
@@ -2660,8 +2656,9 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-levels-trigger__chevron { display: none; }
 }
 
-/* Phones and small tablets: the panel is a bottom sheet over a dimmed page,
-   the full width of the screen, so nothing is cut off at either edge. */
+/* Phones and small tablets: the panel opens under Filters over a dimmed
+   page, the width of the screen less 8px a side, so nothing is cut off at
+   either edge. */
 @media (max-width: 767px) {
   .ops-filter-backdrop {
     display: block;
@@ -2671,18 +2668,11 @@ tr.row-edit :is(button,a){cursor:pointer}
     background: rgba(2, 6, 23, 0.6);
   }
   .ops-filter-panel {
-    position: fixed;
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    width: 100%;
-    max-width: 100%;
-    border-radius: 16px 16px 0 0;
-    padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 16px);
+    max-width: 460px;
+    padding: 16px;
     max-height: 88vh;
     max-height: 88dvh;
-    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.7);
   }
   .ops-filter-trigger__summary { display: none; }
   .ops-filter-option { min-height: 38px; font-size: 13px; }
@@ -2739,9 +2729,8 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-levels-trigger__chevron svg { color: #94a3b8; }
 
 .ops-levels-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
+  /* Fixed, under the trigger: AnchoredPopover (components/ui). */
+  position: fixed;
   z-index: 1050;
   width: 230px;
   max-width: calc(100vw - 24px);
@@ -3200,21 +3189,20 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls__filters .ops-filter-trigger,
   .ops-roster-controls__filters .ops-levels-trigger,
   .ops-roster-controls__filters .ops-roster-today { height: 40px; }
-  /* Levels on a phone: a bottom sheet, like Filters, so the controls box
-     cannot clip it and it never runs off the right edge. */
+  /* Levels on a phone: under its trigger over a dimmed page, like Filters,
+     the width of the screen less 8px a side. Being fixed, the controls box
+     cannot clip it, and AnchoredPopover keeps it off both edges. */
   .ops-levels-backdrop {
     display: block; position: fixed; inset: 0; z-index: 1049; background: rgba(2, 6, 23, 0.6);
   }
   .ops-levels-menu {
-    position: fixed; top: auto; bottom: 0; left: 0; right: 0; width: 100%; max-width: 100%;
-    border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.7);
+    width: calc(100vw - 16px); max-width: none; padding: 16px;
   }
   .ops-levels-menu__list { grid-template-columns: 1fr 1fr 1fr; }
   .ops-levels-option { min-height: 42px; font-size: 13.5px; }
-  .ops-profile-round-menu { width: 100%; max-height: 88vh; max-height: 88dvh; overflow-y: auto; }
+  .ops-profile-round-menu { width: calc(100vw - 16px); max-height: 88vh; max-height: 88dvh; overflow-y: auto; }
   .ops-profile-round-type { min-height: 42px; font-size: 13.5px; }
-  .ops-feedback-filter-menu { width: 100%; max-height: 88vh; max-height: 88dvh; }
+  .ops-feedback-filter-menu { width: calc(100vw - 16px); max-height: 88vh; max-height: 88dvh; }
   .ops-feedback-filter-option { min-height: 46px; }
   .ops-roster-controls__filters .ops-roster-controls__actions {
     order: 1; flex: 0 0 auto; width: auto; margin-left: 0; gap: 6px;

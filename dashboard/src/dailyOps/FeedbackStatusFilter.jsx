@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from '../components/ui/Icon.jsx'
+import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx'
 import { toFilterList } from './DailyOpsFilterMenu.jsx'
 import { FEEDBACK_FILTER_VALUES, feedbackMeta } from './feedbackScale.js'
 
@@ -44,7 +45,7 @@ export function FeedbackStatusFilter({ selected = [], counts = {}, onChange }) {
   }, [open])
 
   useEffect(() => {
-    if (open) wrapRef.current?.querySelector('.ops-feedback-filter-menu input')?.focus()
+    if (open) wrapRef.current?.querySelector('.ops-feedback-filter-menu input')?.focus({ preventScroll: true })
   }, [open])
 
   const describe = chosen.length
@@ -74,14 +75,14 @@ export function FeedbackStatusFilter({ selected = [], counts = {}, onChange }) {
 
       {open && (
         <>
-          {/* Phones only (CSS): the menu is a bottom sheet over a dimmed page. */}
+          {/* Phones only (CSS): the page is dimmed behind the menu. */}
           <div className="ops-levels-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />
-          <div className="ops-levels-menu ops-feedback-filter-menu" id={menuId}>
+          <AnchoredPopover anchorRef={triggerRef} gap={8} className="ops-levels-menu ops-feedback-filter-menu" id={menuId}>
             <div className="ops-levels-menu__head">
               <span className="ops-levels-menu__title">Status</span>
             </div>
             <FeedbackStatusOptions selected={chosen} counts={counts} onChange={onChange} />
-          </div>
+          </AnchoredPopover>
         </>
       )}
     </div>

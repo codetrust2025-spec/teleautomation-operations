@@ -197,26 +197,33 @@ describe('DailyOpsFilterMenu', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('keeps the floating panel inside the viewport and Apply above the fold', () => {
+  it('keeps the floating panel under its button, inside the viewport and Apply above the fold', () => {
     const original = HTMLElement.prototype.getBoundingClientRect
+    const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top })
     HTMLElement.prototype.getBoundingClientRect = function rect() {
-      if (this.classList?.contains('ops-filter-panel')) {
-        // Right-aligned to a button near the left edge: 29px off-screen.
-        return { left: -29, right: 411, top: 228, bottom: 908, width: 440, height: 680, x: -29, y: 228 }
-      }
+      // Filters near the left edge (it starts its row below 1100px): right-
+      // aligned, the 440px panel ran 29px off-screen at 900px.
+      if (this.classList?.contains('ops-filter-trigger')) return box(20, 200, 100, 34)
+      if (this.classList?.contains('ops-filter-panel')) return box(0, 0, 440, 680)
       return original.call(this)
     }
-    const height = window.innerHeight
+    const { innerWidth: width, innerHeight: height } = window
+    window.innerWidth = 900
     window.innerHeight = 900
     try {
       render(<DailyOpsFilterMenu />)
       openFilters()
       const panel = screen.getByRole('dialog')
-      expect(panel.style.left).toBe('8px')
+      expect(panel.style.position).toBe('fixed')
+      // Its left edge on the button's, since right-aligned does not fit.
+      expect(panel.style.left).toBe('20px')
       expect(panel.style.right).toBe('auto')
-      expect(panel.style.maxHeight).toBe('660px')
+      expect(panel.style.top).toBe('242px')
+      // The room below the button: 900 - 8 - 242.
+      expect(panel.style.maxHeight).toBe('650px')
     } finally {
       HTMLElement.prototype.getBoundingClientRect = original
+      window.innerWidth = width
       window.innerHeight = height
     }
   })
