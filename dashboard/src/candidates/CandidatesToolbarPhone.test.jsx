@@ -193,6 +193,17 @@ describe("CSS", () => {
     expect(block()).toMatch(/@media \(max-width: 599px\) \{[\s\S]*\.cand-bar__controls \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \}\n\s*\.cand-bar__search \{ grid-column: 1 \/ -1; \}/);
   });
 
+  it("leaves Sort room for its longest option on a 375px phone, with Filters, Active and More on its row", () => {
+    // Measured in the layout harness (Segoe UI, the widest of the system
+    // fonts): "Amount paid" needs 83px; these rules give Sort 86px at 375 and
+    // 101px at 390, where it had 60px and 75px.
+    const phone = block().slice(block().indexOf("/* Search full width, then Filters · Sort · Active · More in one row."));
+    expect(phone).toMatch(/grid-template-columns: auto minmax\(0, 1fr\) auto 44px; justify-content: stretch; gap: 8px 6px;/);
+    expect(phone).toMatch(/\.cand-bar__filters \{ padding: 0 10px; gap: 4px; \}/);
+    expect(phone).toMatch(/\.cand-bar__sort > select\.cand-input \{ padding: 0 24px 0 10px; \}/);
+    expect(phone).toMatch(/\.cand-bar__actions > \.cand-btn \{ padding: 0 8px; gap: 4px;/);
+  });
+
   it("opens the popup under Filters on a phone too, over a backdrop, the screen's width less 8px a side", () => {
     // It was a bottom sheet; it is anchored to the button at every width now
     // (AnchoredPopover), so no rule pins it to the bottom of the screen.

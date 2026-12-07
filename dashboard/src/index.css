@@ -19181,12 +19181,18 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   .cand-page.cand-page--candidates > .cand-tabs::-webkit-scrollbar { display: none; }
   .cand-page.cand-page--candidates > .cand-tabs > .cand-tabs__btn { padding: 0 6px; }
 
-  /* Search full width, then Filters · Sort · Active · More in one row. */
+  /* Search full width, then Filters · Sort · Active · More in one row.
+     Sort takes what the other three leave, and its longest option ("Amount
+     paid", 83px at 14px) was cut off on a phone: 60px of room at 375, 75px at
+     390. 2px off each gap and inner padding, and the select's chevron padding
+     brought to the chevron (it ends 19px from the edge), give it 26px back
+     without dropping anything from the row. */
   .cand-page.cand-page--candidates > .cand-bar.cand-bar {
-    grid-template-columns: auto minmax(0, 1fr) auto 44px; justify-content: stretch; gap: 8px; margin: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto 44px; justify-content: stretch; gap: 8px 6px; margin: 0;
   }
-  .cand-page .cand-bar .cand-bar__filters { padding: 0 12px; gap: 6px; }
-  .cand-page .cand-bar .cand-bar__actions > .cand-btn { padding: 0 10px; justify-content: center; }
+  .cand-page .cand-bar .cand-bar__filters { padding: 0 10px; gap: 4px; }
+  .cand-page .cand-bar .cand-bar__sort > select.cand-input { padding: 0 24px 0 10px; }
+  .cand-page .cand-bar .cand-bar__actions > .cand-btn { padding: 0 8px; gap: 4px; justify-content: center; }
   .cand-bar__more { width: 44px; }
 
   /* Cards. */
