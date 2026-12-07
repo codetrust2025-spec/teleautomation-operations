@@ -118,6 +118,7 @@ function respond(url) {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/')
   vi.stubGlobal('fetch', vi.fn(async (url) => respond(url)))
 })
 afterEach(() => {
@@ -142,6 +143,19 @@ async function open(label) {
   const link = within(nav).getAllByRole('button').find(b => b.textContent.trim().startsWith(label))
   await act(async () => { fireEvent.click(link) })
 }
+
+it('restores a dashboard deep link and follows browser navigation', async () => {
+  window.history.replaceState(null, '', '/#view=attendance')
+  await openShell()
+  expect(screen.getByRole('heading', { name: 'Attendance', level: 1 })).toBeInTheDocument()
+  await open('Candidates')
+  expect(window.location.hash).toBe('#view=candidates')
+  await act(async () => {
+    window.history.replaceState(null, '', '/#view=slot-booking')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  expect(screen.getByRole('heading', { name: 'Daily Ops', level: 1 })).toBeInTheDocument()
+})
 
 describe('each page is named once, by the shell header', () => {
   for (const page of PAGES) {

@@ -1847,6 +1847,9 @@
   grid-template-columns: minmax(240px, 2fr) repeat(4, minmax(130px, 1fr));
   gap: 8px;
 }
+.mail-sort { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.mail-sort select { max-width: 100%; }
+.mail-filters > .ui-filter-disclosure[open] { grid-column: 1 / -1; }
 .mail-filters input,
 .mail-filters select,
 .mail-detail input,

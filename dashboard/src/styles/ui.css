@@ -220,7 +220,7 @@
   margin-block: var(--space-2);
 }
 .ui-table-pagination > span { margin-inline-end: auto; }
-@media (min-width: 761px) {
+@media (min-width: 600px) {
   .ui-table-wrap--sticky { max-block-size: 65vh; overflow: auto; }
   .ui-table-wrap--sticky thead th {
     position: sticky;
