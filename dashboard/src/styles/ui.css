@@ -229,3 +229,16 @@
     background: var(--ui-card);
   }
 }
+
+.ui-table-columns { margin-block-end: var(--space-2); }
+.ui-table-columns > summary { list-style: none; }
+.ui-table-columns > summary::-webkit-details-marker { display: none; }
+.ui-table-columns > ul { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
+.ui-table-columns > ul > li, .ui-table-columns__actions, .ui-table-columns li > label {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2);
+}
+.ui-table-columns > ul > li { justify-content: space-between; }
+.ui-table-columns__actions > input { width: 5rem; }
+@media (min-width: 600px) {
+  .ui-table--configurable th { min-width: var(--table-column-width, auto); }
+}

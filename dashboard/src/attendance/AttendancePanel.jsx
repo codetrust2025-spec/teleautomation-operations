@@ -218,7 +218,7 @@ export function AttendancePanel() {
         title="Your verified attendance"
         description={eligibility ? `${formatDate(eligibility.period_start)} – ${formatDate(eligibility.period_end)}` : 'Current evaluation period'}
       >
-        <DataTable pageSizes={ATTENDANCE_PAGE_SIZES} pageLabel="Verified attendance" stickyHeader columns={recordColumns} rows={attendance.data?.records || []} rowKey={row => row.attendance_date} empty="No verified attendance in this period." />
+        <DataTable pageSizes={ATTENDANCE_PAGE_SIZES} tableId="attendance.verified" pageLabel="Verified attendance" stickyHeader columns={recordColumns} rows={attendance.data?.records || []} rowKey={row => row.attendance_date} empty="No verified attendance in this period." />
       </Card>}
 
       {isAdmin && <>
@@ -236,7 +236,7 @@ export function AttendancePanel() {
           <DataTable
             rows={overview}
             pageSizes={ATTENDANCE_PAGE_SIZES}
-            pageLabel="Users attendance"
+            tableId="attendance.users" pageLabel="Users attendance"
             stickyHeader
             rowKey={row => `shutdown:${row.account_id}`}
             empty="No active handler accounts found."
@@ -257,7 +257,7 @@ export function AttendancePanel() {
           <DataTable
             rows={overview}
             pageSizes={ATTENDANCE_PAGE_SIZES}
-            pageLabel="Users attendance"
+            tableId="attendance.users" pageLabel="Users attendance"
             stickyHeader
             rowKey={row => row.account_id}
             empty="No active handler accounts found."
@@ -278,7 +278,7 @@ export function AttendancePanel() {
           description={selectedHistory.eligibility ? `${formatDate(selectedHistory.eligibility.period_start)} – ${formatDate(selectedHistory.eligibility.period_end)}` : 'Attendance history'}
           actions={<Button variant="ghost" onClick={() => setSelectedHistory(null)}>Close</Button>}
         >
-          <DataTable key={selectedHistory.profile.account_id || selectedHistory.profile.display_name} pageSizes={ATTENDANCE_PAGE_SIZES} pageLabel="Attendance history" stickyHeader columns={recordColumns} rows={selectedHistory.records} rowKey={row => row.attendance_date} loading={historyLoading} loadingText="Loading attendance history…" empty="No verified attendance records." />
+          <DataTable key={selectedHistory.profile.account_id || selectedHistory.profile.display_name} pageSizes={ATTENDANCE_PAGE_SIZES} tableId="attendance.history" pageLabel="Attendance history" stickyHeader columns={recordColumns} rows={selectedHistory.records} rowKey={row => row.attendance_date} loading={historyLoading} loadingText="Loading attendance history…" empty="No verified attendance records." />
         </Card>}
 
         <Card title="Public holidays">

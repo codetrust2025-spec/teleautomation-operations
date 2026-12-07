@@ -1,3 +1,4 @@
+import { useChoicePreference } from '../hooks/useOperatorPreference.js'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { API } from '../config.js'
 import { formatIstDate, formatIstDateTime, formatIstTime } from '../utils/istTime.js'
@@ -86,7 +87,7 @@ function Rows({ headings, rows, empty = 'No records returned by this API.', page
 export function AiControlsDashboard({ request = aiControlsRequest }) {
   const auth = useAuth()
   const { confirm } = useConfirm()
-  const [tab, setTab] = useState(TABS[0][0])
+  const [tab, setTab] = useChoicePreference('ai-controls.tab', TABS[0][0], TABS.map(([name]) => name))
   const [data, setData] = useState({})
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(true)

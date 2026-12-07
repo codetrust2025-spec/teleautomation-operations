@@ -20,6 +20,7 @@ import { useGmailExpiredCount } from './notifications/gmailExpired.js'
 import { useConfirmedSlotCount } from './notifications/slotBooking.js'
 import { useAuth } from './context/AuthContext.jsx'
 import { Icon } from './components/ui/Icon.jsx'
+import { OperatorPreferenceScope } from './hooks/useOperatorPreference.js'
 
 // The Operations features currently shipped. Daily Briefing, Mail Audit, Payment
 // Reconciliation, BGV Register, Handler Kit and Settings were decommissioned;
@@ -355,6 +356,7 @@ function OperationsShell({ view, onNavigate }) {
           </div>
         </header>
 
+        <OperatorPreferenceScope.Provider value={auth.accountId ? `${auth.role}:${auth.accountId}` : null}>
         <main className={`desktop-body business-body${BODY_CLASS[view] || ''}`}>
           {view === 'candidates' && <CandidatesPanel />}
           {view === 'daily-ops' && <DailyOpsPanel />}
@@ -367,6 +369,7 @@ function OperationsShell({ view, onNavigate }) {
           {view === 'mail-interview' && <MailCategoryPage key="interview" category="interview" />}
           {view === 'data-room' && <DataRoomPanel />}
         </main>
+        </OperatorPreferenceScope.Provider>
       </div>
 
       <ChangePasswordModal

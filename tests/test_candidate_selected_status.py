@@ -196,3 +196,32 @@ def test_the_mark_is_the_candidates_whatever_the_period(store):
     summary = cs.interview_global_summary("2026-10-01", "2026-10-31")
     names = {c["name"]: c["selected"] for c in summary["booking_overview"]["by_candidate"]}
     assert names == {"Asha Fakename": True}
+
+
+def test_mailbox_picker_uses_the_same_scoped_candidates_without_financial_fields(store, monkeypatch):
+    from core import dashboard_access
+
+    calls = []
+
+    def scope(request, reference):
+        calls.append(reference)
+        return None
+
+    monkeypatch.setattr(dashboard_access, "handler_reference_scope", scope)
+
+    def get(view):
+        return asyncio.run(route.candidates_list(
+            request=None, stage=None, task=None, search=None, month=None, pending_only=False,
+            reference=None, service_type=None, ai_filter=None, view=view,
+        ))
+
+    full = get(None)
+    picker = get("mailbox-picker")
+    assert calls == [None, None]
+    assert picker["count"] == full["count"]
+    assert [row["id"] for row in picker["candidates"]] == [row["id"] for row in full["candidates"]]
+    assert all(
+        row.keys() <= {"id", "name", "phone", "technology", "stage", "service_type",
+                       "email", "email_address", "gmail_address", "candidate_email"}
+        for row in picker["candidates"]
+    )

@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { Button } from './Button.jsx'
+import { useTableColumns } from './TableColumns.jsx'
+import { useChoicePreference } from '../../hooks/useOperatorPreference.js'
 
 /**
  * A table that scrolls inside its card on tablets and, on phones, turns each
@@ -12,28 +14,31 @@ import { Button } from './Button.jsx'
  *   rows, rowKey(row), empty: text when there are no rows,
  *   cards: false keeps a real table on phones (wide data people compare across)
  */
-export function DataTable({ columns, rows, rowKey, empty = 'Nothing to show.', loading = false, loadingText = 'Loading…', cards = true, caption, pageSizes, pageLabel = 'Records', stickyHeader = false, className = '', ...props }) {
+export function DataTable({ columns, rows, rowKey, empty = 'Nothing to show.', loading = false, loadingText = 'Loading…', cards = true, caption, pageSizes, pageLabel = 'Records', tableId, stickyHeader = false, className = '', ...props }) {
   const list = rows || []
   const [page, setPage] = useState(0)
-  const [pageSize, setPageSize] = useState(() => pageSizes?.[0])
+  const [storedPageSize, setPageSize] = useChoicePreference(`table.${tableId || pageLabel}.page-size`, pageSizes?.[0], pageSizes || [])
+  const pageSize = pageSizes?.includes(storedPageSize) ? storedPageSize : pageSizes?.[0]
+  const layout = useTableColumns(tableId, columns)
   const pageCount = pageSize ? Math.max(1, Math.ceil(list.length / pageSize)) : 1
   const currentPage = Math.min(page, pageCount - 1)
   const start = pageSize ? currentPage * pageSize : 0
   const visible = pageSize ? list.slice(start, start + pageSize) : list
   return (
     <div className={['ui-table-wrap', stickyHeader && 'ui-table-wrap--sticky', className].filter(Boolean).join(' ')} {...props}>
-      <table className={['ui-table', cards ? 'ui-table--cards' : ''].filter(Boolean).join(' ')}>
+      {layout.controls}
+      <table className={['ui-table', cards ? 'ui-table--cards' : '', tableId ? 'ui-table--configurable' : ''].filter(Boolean).join(' ')}>
         {caption && <caption className="ui-field__label--hidden">{caption}</caption>}
         <thead>
-          <tr>{columns.map(column => <th key={column.key} scope="col" className={column.numeric ? 'ui-table__num' : undefined}>{column.header}</th>)}</tr>
+          <tr>{layout.visible.map(column => <th key={column.key} scope="col" style={layout.widthStyle(column.key)} className={column.numeric ? 'ui-table__num' : undefined}>{column.header}</th>)}</tr>
         </thead>
         <tbody>
           {(loading || list.length === 0) && (
-            <tr className="ui-table__empty"><td colSpan={columns.length}>{loading ? loadingText : empty}</td></tr>
+            <tr className="ui-table__empty"><td colSpan={layout.visible.length}>{loading ? loadingText : empty}</td></tr>
           )}
           {!loading && visible.map((row, index) => (
             <tr key={rowKey ? rowKey(row) : start + index}>
-              {columns.map(column => (
+              {layout.visible.map(column => (
                 <td
                   key={column.key}
                   data-label={column.header}

@@ -946,6 +946,9 @@
 .mcp--selection .mcp-view__option:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
 .mcp--selection .mcp-view__option--active { border-color: #3b82f6; background: rgba(59, 130, 246, .18); color: #dbeafe; }
 
+.mcp-filters .ui-filter-disclosure { align-self: center; }
+.mcp-filters .ui-filter-disclosure[open] { grid-row: 2; }
+
 /* Selection Related on a phone, compact (owner, 29 Nov 2026): the counters
    lose their icon squares, the search shares its row with a Filters button
    that opens company, status, Download and sound, and the All Mails / By
@@ -962,6 +965,7 @@
   .mcp--selection .mcp-filters { display: flex; flex-wrap: wrap; gap: 10px 8px; }
   .mcp--selection .mcp-filters .mcp-search { flex: 1 1 calc(100% - 130px); min-width: 0; order: 1; }
   .mcp--selection .mcp-filters .mcp-more { flex: none; order: 2; }
+  .mcp--selection .mcp-filters .mcp-select--sort { order: 2; flex: none; }
   .mcp--selection .mcp-filters .mcp-select { flex: 1 1 calc(50% - 4px); min-width: 0; order: 3; }
   /* Reset Filters, with its words, on a row of its own under company and
      status: beside them it would cut "All Companies" short. */

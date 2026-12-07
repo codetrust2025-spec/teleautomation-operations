@@ -4365,7 +4365,7 @@ def list_notification_groups(
     """
     filters = dict(filters or {})
     group = str(filters.get("classification_group") or "").strip().lower()
-    clause, params, _order = category_filter_sql(filters)
+    clause, params, order = category_filter_sql(filters)
     key = _employer_key_sql()
     page = max(1, min(int(limit), 100))
     skip = max(0, int(offset))
@@ -4404,13 +4404,13 @@ def list_notification_groups(
             sql = f"""{ctes}, grp AS ({grouped}),
                 cand AS (SELECT candidate_id, max(latest_at) AS cand_latest FROM grp GROUP BY candidate_id),
                 pg AS (SELECT candidate_id, cand_latest, count(*) OVER () AS cand_total FROM cand
-                        ORDER BY cand_latest DESC NULLS LAST, candidate_id LIMIT %s OFFSET %s)
+                        ORDER BY cand_latest {order} NULLS LAST, candidate_id LIMIT %s OFFSET %s)
                 SELECT g.*, pg.cand_total FROM grp g JOIN pg USING (candidate_id)
-                 ORDER BY pg.cand_latest DESC NULLS LAST, g.candidate_id, g.latest_at DESC NULLS LAST, g.company_key"""
+                 ORDER BY pg.cand_latest {order} NULLS LAST, g.candidate_id, g.latest_at DESC NULLS LAST, g.company_key"""
         else:
             sql = f"""{ctes}
                 {grouped}
-                 ORDER BY latest_at DESC NULLS LAST, h.person_id, h.company_key
+                 ORDER BY latest_at {order} NULLS LAST, h.person_id, h.company_key
                  LIMIT %s OFFSET %s"""
         cur.execute(sql, alias_params + params + [page, skip])
         rows = _rows(cur)
@@ -4693,7 +4693,7 @@ def _resolved_company_shadow(cur) -> tuple[str, list[Any]]:
 
 
 def list_category_emails(*, filters: dict[str, Any] | None = None, limit: int = 20, offset: int = 0) -> dict[str, Any]:
-    """One row per alert, newest first, for the Interview Related page's email cards.
+    """One row per alert, ordered by mail time, for the Interview Related page's email cards.
 
     The same filters as `list_notification_groups` (category, tab, search,
     status, and the company by its employer key, aliases included), so the
@@ -4710,7 +4710,7 @@ def list_category_emails(*, filters: dict[str, Any] | None = None, limit: int = 
     skip = max(0, int(offset))
     with get_connection() as conn, conn.cursor() as cur:
         ctes, head_params, names = _category_head(cur)
-        clause, params, _order = category_filter_sql(filters)
+        clause, params, order = category_filter_sql(filters)
         key = _employer_key_sql()
         head = f"WITH {ctes}"
         cur.execute(f"{head} SELECT count(*) FROM mail_monitoring_notifications WHERE {clause}", head_params + params)
@@ -4718,7 +4718,7 @@ def list_category_emails(*, filters: dict[str, Any] | None = None, limit: int = 
         cur.execute(
             f"""{head} SELECT mail_monitoring_notifications.*, {key} AS company_key, {_member_key_sql()} AS member_key
                   FROM mail_monitoring_notifications WHERE {clause}
-                 ORDER BY COALESCE(email_received_at, created_at) DESC, id
+                 ORDER BY COALESCE(email_received_at, created_at) {order}, id
                  LIMIT %s OFFSET %s""",
             head_params + params + [page, skip],
         )

@@ -1,17 +1,18 @@
+import { OperatorPreferenceScope, useChoicePreference } from '../hooks/useOperatorPreference.js'
 import { FilterDisclosure } from '../components/ui/FilterDisclosure.jsx'
 import { formatIstTime } from '../utils/istTime.js'
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { API } from '../config.js'
 import { STATUS_TABS } from './interviewStatuses.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { InterviewRoster } from './InterviewRoster.jsx'
-import { ROSTER_SORT_OPTIONS, readRosterSort, rosterSortLabel, saveRosterSort } from './rosterSort.js'
+import { DEFAULT_ROSTER_SORT, ROSTER_SORT_OPTIONS, readRosterSort, rosterSortLabel, saveRosterSort } from './rosterSort.js'
 import { DateCalendarPicker } from './DateCalendarPicker.jsx'
 import { DailyOpsFilterMenu, toFilterList } from './DailyOpsFilterMenu.jsx'
 import { appendFilterValues, sameValues } from './filterParams.js'
 import { ALL_BOOKING_TYPES, ROUND_FILTER_OPTIONS, ProfileRoundFilter, channelFor } from './ProfileRoundFilter.jsx'
 import { FeedbackStatusFilter } from './FeedbackStatusFilter.jsx'
-import { addDaysIso, isValidIsoDay, resolveCalendarPreset, todayIso } from './calendarDates.js'
+import { CALENDAR_PRESETS, addDaysIso, isValidIsoDay, resolveCalendarPreset, todayIso } from './calendarDates.js'
 import { Icon } from '../components/ui/Icon.jsx'
 import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
@@ -105,7 +106,7 @@ export function DailyOpsPanel({
   // After preset selection: show interviews for the preset range.
   // Clearing the date or preset returns to all upcoming interviews.
   const [selectedDate, setSelectedDate] = useState('')
-  const [selectedPreset, setSelectedPreset] = useState('')
+  const [selectedPreset, setSelectedPreset] = useChoicePreference('daily-ops.date-preset', '', ['', ...CALENDAR_PRESETS.map(preset => preset.id)])
   // Each Filters field holds a list: values inside one field are
   // alternatives (Level HR or L2), different fields must all match.
   const [attendeeFilter, setAttendeeFilter] = useState([])
@@ -123,12 +124,16 @@ export function DailyOpsPanel({
   const changeFeedbackFilter = next => setFeedbackFilter(prev => (sameValues(prev, next) ? prev : next))
   // Phones (iPhone request, 16 Nov): Status is a section of Profile + Round, not a button of its own.
   const phone = useMediaQuery(PHONE_QUERY)
-  const [statusFilter, setStatusFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useChoicePreference('daily-ops.status', '', STATUS_TABS.map(tab => tab.filterValue))
   // Sort By is a view preference, kept across reloads in this browser. Reset
   // Filters leaves it alone (6 Dec: one shared reset on every page, which keeps
   // view preferences; until then Reset also put the sort back, owner 25 Nov).
-  const [sortOrder, setSortOrder] = useState(readRosterSort)
-  const changeSortOrder = value => { setSortOrder(value); saveRosterSort(value) }
+  const preferenceAccount = useContext(OperatorPreferenceScope)
+  const [sortOrder, setSortOrder] = useChoicePreference('daily-ops.sort', preferenceAccount ? DEFAULT_ROSTER_SORT : readRosterSort(), ROSTER_SORT_OPTIONS.map(option => option.value))
+  const changeSortOrder = value => {
+    setSortOrder(value)
+    if (!preferenceAccount) saveRosterSort(value)
+  }
   const [globalStats, setGlobalStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [updatedAt, setUpdatedAt] = useState(null)

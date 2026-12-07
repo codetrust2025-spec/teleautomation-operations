@@ -20204,6 +20204,12 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 .dr-db-actions .dr-copy-btn + .dr-copy-btn { margin-left: 6px; }
 
 
+@media (max-width: 760px) {
+  .cand-page .cand-table--configurable tbody td[data-label]::before {
+    content: attr(data-label);
+  }
+}
+
 /* ── Edit Candidate, compact (Oct 2026) ───────────────────────────────────────
    One resume bar (Upload | saved file + View), fields two to a row, a one-line
    payment summary and one compact row per payment proof with a View button.

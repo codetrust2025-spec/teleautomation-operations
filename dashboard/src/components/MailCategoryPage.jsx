@@ -1,3 +1,7 @@
+import { useRequestSearch } from "../hooks/useRequestSearch.js";
+import { FilterDisclosure } from "./ui/FilterDisclosure.jsx";
+import { OperatorPreferenceScope, useChoicePreference } from "../hooks/useOperatorPreference.js";
+import { useContext } from "react";
 import { handleTabListKeys } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
@@ -556,16 +560,19 @@ function SoundControls({ category }) {
 
 export function MailCategoryPage({ category }) {
   const page = MAIL_CATEGORY_PAGES[category];
-  const [tile, setTile] = useState("all");
+  const preferenceAccount = useContext(OperatorPreferenceScope);
+  const [tile, setTile] = useChoicePreference(`mail-category.${category}.tab`, "all", CATEGORY_TILES.map(entry => entry.id));
   const [search, setSearch] = useState("");
+  const { query: searchQuery, pending: searchPending } = useRequestSearch(search.trim());
+  const [sort, setSort] = useChoicePreference(`mail-category.${category}.sort`, "newest", ["newest", "oldest"]);
   const [companyKey, setCompanyKey] = useState("");
   const [status, setStatus] = useState("");
   const [offset, setOffset] = useState(0);
   // Interview Related lists every email on its own; Selection keeps its groups
   // unless the reader picks All Mails.
-  const [selectionView, setSelectionView] = useState(storedSelectionView);
+  const [selectionView, setSelectionView] = useChoicePreference("mail-category.selection.view", preferenceAccount ? SELECTION_VIEWS[0].id : storedSelectionView(), SELECTION_VIEWS.map(entry => entry.id));
   const perEmail = category === "interview" || (category === "selection" && selectionView === "mails");
-  const [interviewPageSize, setInterviewPageSize] = useState(storedInterviewPageSize);
+  const [interviewPageSize, setInterviewPageSize] = useChoicePreference("mail-category.interview.page-size", preferenceAccount ? INTERVIEW_PAGE_SIZES[0] : storedInterviewPageSize(), INTERVIEW_PAGE_SIZES);
   const limit = perEmail ? interviewPageSize : PAGE_SIZE;
   const [data, setData] = useState({ groups: [], emails: [], total: 0, companies: [] });
   const [counts, setCounts] = useState({});
@@ -581,20 +588,21 @@ export function MailCategoryPage({ category }) {
   const [contents, setContents] = useState({});
   const [downloading, setDownloading] = useState(null);
   const version = useRef(0);
+  const listRequest = useRef(null);
   const statuses = useMemo(
     () => (CLASSIFICATION_GROUPS.find((group) => group.value === category)?.classifications || []),
     [category],
   );
   const filterParams = useMemo(() => ({
-    classification_group: category, search: search.trim(), classification: status,
-  }), [category, search, status]);
+    classification_group: category, search: searchQuery, classification: status,
+  }), [category, searchQuery, status]);
   const tileParams = (id) => (CATEGORY_TILES.find((t) => t.id === id) || CATEGORY_TILES[2]).params;
   // What a card's history is filtered by besides its category and company:
   // the tab, search and status, as the card's counts are (6 Dec 2026). A
   // history kept from other filters is not shown; it is asked for again.
   const historyFilters = useMemo(() => ({
-    search: search.trim(), classification: status, ...(CATEGORY_TILES.find((t) => t.id === tile) || CATEGORY_TILES[2]).params,
-  }), [search, status, tile]);
+    search: searchQuery, classification: status, ...(CATEGORY_TILES.find((t) => t.id === tile) || CATEGORY_TILES[2]).params,
+  }), [searchQuery, status, tile]);
   const historySig = query(historyFilters);
 
   const loadHistory = useCallback(async (group) => {
@@ -620,6 +628,10 @@ export function MailCategoryPage({ category }) {
 
   const load = useCallback(async ({ silent = false } = {}) => {
     const current = ++version.current;
+    listRequest.current?.abort();
+    if (searchPending) return;
+    const controller = new AbortController();
+    listRequest.current = controller;
     if (!silent) setLoading(true);
     try {
       const base = filterParams;
@@ -627,14 +639,14 @@ export function MailCategoryPage({ category }) {
         perEmail
           // The company options come with the emails: they include companies
           // resolved from an alert's evidence, so those can be filtered too.
-          ? request(`/api/mail-monitoring/emails?${query({ ...base, company_key: companyKey, ...tileParams(tile), limit, offset })}`)
+          ? request(`/api/mail-monitoring/emails?${query({ ...base, company_key: companyKey, ...tileParams(tile), sort, limit, offset })}`, { signal: controller.signal })
             .then((emails) => ({ emails: emails.emails || [], total: emails.total, companies: emails.companies || [] }))
-          : request(`/api/mail-monitoring/groups?${query({ ...base, company_key: companyKey, ...tileParams(tile), limit, offset, group_by: "candidate" })}`),
+          : request(`/api/mail-monitoring/groups?${query({ ...base, company_key: companyKey, ...tileParams(tile), sort, limit, offset, group_by: "candidate" })}`, { signal: controller.signal }),
         fetchMailSummary(),
         // Every tile under the page's search, status and company, counted as
         // the list and the download select (6 Dec 2026: the counters and the
         // download ignored the company, so "Hitachi" listed 15 and said 71).
-        request(`/api/mail-monitoring/category-counts?${query({ ...base, company_key: companyKey })}`),
+        request(`/api/mail-monitoring/category-counts?${query({ ...base, company_key: companyKey })}`, { signal: controller.signal }),
       ]);
       if (current !== version.current) return;
       setData({ groups: groups.groups || [], emails: groups.emails || [], total: Number(groups.total) || 0, companies: groups.companies || [] });
@@ -655,9 +667,15 @@ export function MailCategoryPage({ category }) {
       // dimmed under its loader for good (24 Nov).
       if (current === version.current) setLoading(false);
     }
-  }, [filterParams, companyKey, tile, offset, limit, perEmail, category]);
+  }, [filterParams, companyKey, tile, offset, limit, perEmail, category, sort, searchPending]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    return () => {
+      version.current += 1;
+      listRequest.current?.abort();
+    };
+  }, [load]);
   // An open card whose history was read under other filters reads it again.
   useEffect(() => {
     for (const group of data.groups) {
@@ -756,7 +774,7 @@ export function MailCategoryPage({ category }) {
     try {
       // The page's own rows (`view=category`): its category, tab, search,
       // status and company, so the file holds what the counter says.
-      const params = query({ format, ...filterParams, company_key: companyKey, ...tileParams(tile), view: "category", sort: "newest" });
+      const params = query({ format, ...filterParams, company_key: companyKey, ...tileParams(tile), view: "category", sort });
       await downloadMailExport(params, format);
     } catch {
       setExportError("Could not download mail alerts. Try downloading again.");
@@ -790,6 +808,22 @@ export function MailCategoryPage({ category }) {
     { value: tile, initial: "all", set: setTile },
     { value: offset, initial: 0, set: setOffset, pagination: true },
   ]);
+  const filterFields = <>
+      <label className="mcp-select"><Glyph name="building" size={20} />
+        <select aria-label="Company filter" value={companyKey} onChange={reset(setCompanyKey)}>
+          <option value="">All Companies</option>
+          {data.companies.map((row) => <option key={row.key} value={row.key}>{row.name}</option>)}
+        </select>
+        <Glyph name="chevron" size={18} />
+      </label>
+      <label className="mcp-select"><Glyph name="tag" size={20} />
+        <select aria-label="Status filter" value={status} onChange={reset(setStatus)}>
+          <option value="">All Status</option>
+          {statuses.map((value) => <option key={value} value={value}>{displayLabel(value)}</option>)}
+        </select>
+        <Glyph name="chevron" size={18} />
+      </label>
+  </>;
   return <section className={`mcp mcp--${category}${phone && !toolsOpen ? " mcp--tools-closed" : ""}`}>
     <div className="mcp-tiles" role="tablist" onKeyDown={handleTabListKeys} aria-label={`${page.title} tabs`}>
       {CATEGORY_TILES.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tile === t.id} tabIndex={(tile === t.id) ? 0 : -1}
@@ -811,17 +845,11 @@ export function MailCategoryPage({ category }) {
         onClick={() => setToolsOpen((value) => !value)}>
         <Glyph name="tag" size={18} />Filters{activeFilters ? <b className="mcp-more__count">{activeFilters}</b> : null}<Glyph name="chevron" size={16} />
       </button>}
-      <label className="mcp-select"><Glyph name="building" size={20} />
-        <select aria-label="Company filter" value={companyKey} onChange={reset(setCompanyKey)}>
-          <option value="">All Companies</option>
-          {data.companies.map((row) => <option key={row.key} value={row.key}>{row.name}</option>)}
-        </select>
-        <Glyph name="chevron" size={18} />
-      </label>
-      <label className="mcp-select"><Glyph name="tag" size={20} />
-        <select aria-label="Status filter" value={status} onChange={reset(setStatus)}>
-          <option value="">All Status</option>
-          {statuses.map((value) => <option key={value} value={value}>{displayLabel(value)}</option>)}
+      {phone ? filterFields : <FilterDisclosure count={activeFilters}>{filterFields}</FilterDisclosure>}
+      <label className="mcp-select mcp-select--sort">
+        <select aria-label="Sort" value={sort} onChange={reset(setSort)}>
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
         </select>
         <Glyph name="chevron" size={18} />
       </label>
@@ -832,7 +860,7 @@ export function MailCategoryPage({ category }) {
     <div className="mcp-tools">
       <button type="button" className="mcp-icon-btn" onClick={() => load()} disabled={loading}>Refresh</button>
       {updatedAt && <small title="Last updated in IST">Updated {formatIstTime(updatedAt, { second: undefined })}</small>}
-      <DownloadMenu count={emailCount} downloading={downloading} waiting={loading} onDownload={download} />
+      <DownloadMenu count={emailCount} downloading={downloading} waiting={loading || searchPending} onDownload={download} />
       <SoundControls category={category} />
     </div>
 
@@ -841,7 +869,7 @@ export function MailCategoryPage({ category }) {
       {category === "selection" && <div className="mcp-view" role="tablist" onKeyDown={handleTabListKeys} aria-label="Show alerts">
       {SELECTION_VIEWS.map((view) => <button key={view.id} type="button" role="tab" aria-selected={selectionView === view.id} tabIndex={(selectionView === view.id) ? 0 : -1}
         className={`mcp-view__option${selectionView === view.id ? " mcp-view__option--active" : ""}`}
-        onClick={() => { if (view.id === selectionView) return; setData((value) => ({ ...value, groups: [], emails: [], total: 0 })); setOffset(0); setSelectionView(view.id); storeSelectionView(view.id); }}>
+        onClick={() => { if (view.id === selectionView) return; setData((value) => ({ ...value, groups: [], emails: [], total: 0 })); setOffset(0); setSelectionView(view.id); if (!preferenceAccount) storeSelectionView(view.id); }}>
         <Glyph name={view.id === "mails" ? "mail" : "layers"} size={17} />{view.label}
       </button>)}
     </div>}
@@ -874,7 +902,7 @@ export function MailCategoryPage({ category }) {
       <button type="button" disabled={offset + limit >= data.total} onClick={() => setOffset((value) => value + limit)}>Next</button>
       {perEmail && <label className="mcp-pages__size">Per page
         <select value={interviewPageSize} aria-label="Emails per page"
-          onChange={(event) => { const value = Number(event.target.value); setInterviewPageSize(value); storeInterviewPageSize(value); setOffset(0); }}>
+          onChange={(event) => { const value = Number(event.target.value); setInterviewPageSize(value); if (!preferenceAccount) storeInterviewPageSize(value); setOffset(0); }}>
           {INTERVIEW_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
         </select>
       </label>}

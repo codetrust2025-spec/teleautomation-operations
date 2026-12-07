@@ -1,3 +1,4 @@
+import { useChoicePreference } from '../hooks/useOperatorPreference.js'
 import { FilterDisclosure } from "./ui/FilterDisclosure.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useConfirm } from '../context/ConfirmContext.jsx'
@@ -129,8 +130,8 @@ export function DataRoomPanel() {
   const [credsError, setCredsError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [typeFilter, setTypeFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useChoicePreference('data-room.opportunities.status', '', ['', ...Object.keys(STATUS_LABELS)])
+  const [typeFilter, setTypeFilter] = useChoicePreference('data-room.opportunities.type', '', ['', ...Object.keys(TYPE_LABELS)])
   const [search, setSearch] = useState('')
   // Reset Filters (shared) on Opportunities: search, status and type back to all.
   const partnerReset = useFilterReset([
@@ -143,7 +144,7 @@ export function DataRoomPanel() {
   const [mutationError, setMutationError] = useState('')
   const closeEditor = useCallback(() => { setEditor(null); setMutationError('') }, [])
   const editorDialogRef = useDialogA11y(Boolean(editor), closeEditor)
-  const [activeTab, setActiveTab] = useState(() => isAdmin ? 'access' : 'partners')
+  const [activeTab, setActiveTab] = useChoicePreference('data-room.tab', isAdmin ? 'access' : 'partners', DATA_ROOM_TABS.filter(tab => !tab.adminOnly || isAdmin).map(tab => tab.id))
 
   const visibleTabs = useMemo(
     () => DATA_ROOM_TABS.filter(tab => (isAdmin || !tab.adminOnly) && (!tab.ownerOnly || role === 'admin')),

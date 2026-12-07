@@ -1,3 +1,5 @@
+import { useTableColumns } from "../components/ui/TableColumns.jsx";
+import { useChoicePreference } from "../hooks/useOperatorPreference.js";
 import { handleTabListKeys } from "../components/ui/Tabs.jsx";
 import { istDayIso } from "../utils/istTime.js";
 /**
@@ -6321,11 +6323,24 @@ function pR(e) {
 function mR() {
   return istDayIso().slice(0, 7);
 }
+const CANDIDATE_COLUMNS = [
+  { key: "name", header: "Name", primary: true },
+  { key: "service", header: "Service type" },
+  { key: "tech", header: "Technology" },
+  { key: "stage", header: "Stage" },
+  { key: "pay", header: "Payment" },
+  { key: "date", header: "Dates" },
+  { key: "phone", header: "Phone" },
+  { key: "ref", header: "Reference" },
+  { key: "resume", header: "Resume" },
+];
+
 function CandidatesPanelImpl() {
-  const { role: e, reference: t, enabled: r, accountId } = wu();
+  const { role: e, reference: t, enabled: r } = wu();
   // Handlers can see their own earnings, never the payout board for everyone.
   const n = e === "handler";
   const a = !r || e === "admin";
+  const tableColumns = useTableColumns("candidates.roster", CANDIDATE_COLUMNS.filter(column => a || column.key !== "ref"));
   const [i, l] = w.useState([]);
   const [c, o] = w.useState(null);
   const [u, d] = w.useState(null);
@@ -6333,8 +6348,8 @@ function CandidatesPanelImpl() {
   const [x, v] = w.useState("");
   const [g, p] = w.useState("all");
   const [m, _] = w.useState(() => mR());
-  const [y, k] = w.useState(false);
-  const [service, setService] = w.useState("all");
+  const [y, k] = useChoicePreference("candidates.pending-only", false, [false, true]);
+  const [service, setService] = useChoicePreference("candidates.service", "all", ["all", "profile_service", "round_wise"]);
   const [T, S] = w.useState("all");
   const [E, b] = w.useState("");
   const [A, O] = w.useState("");
@@ -6343,24 +6358,10 @@ function CandidatesPanelImpl() {
   const [J, G] = w.useState(false);
   const [ce, ee] = w.useState(false);
   const [B, Z] = w.useState(null);
-  const [candTab, setCandTab] = w.useState("candidates");
+  const [candTab, setCandTab] = useChoicePreference("candidates.tab", "candidates", ["candidates", "overview", "performers", "pending"]);
   const [P, j] = w.useState(null);
   const [ro, setRo] = w.useState(false);
-  const sortPreferenceKey = accountId ? `operations.candidates.sort.${accountId}` : '';
-  const [sortBy, setSortBy] = w.useState("newest");
-  w.useEffect(() => {
-    try {
-      const saved = sortPreferenceKey ? window.localStorage.getItem(sortPreferenceKey) : null;
-      setSortBy(["newest", "oldest", "name", "balance", "paid"].includes(saved) ? saved : "newest");
-    } catch {
-      setSortBy("newest");
-    }
-  }, [sortPreferenceKey]);
-  const changeCandidateSort = value => {
-    setSortBy(value);
-    if (!sortPreferenceKey) return;
-    try { window.localStorage.setItem(sortPreferenceKey, value); } catch { /* storage can be disabled */ }
-  };
+  const [sortBy, changeCandidateSort] = useChoicePreference("candidates.sort", "newest", ["newest", "oldest", "name", "balance", "paid"]);
   const [showExpenditure, setShowExpenditure] = w.useState(false);
   const [showPlacementFees, setShowPlacementFees] = w.useState(false);
   const { confirm: U } = nc();
@@ -7150,32 +7151,25 @@ function CandidatesPanelImpl() {
       )}
       {candTab === "candidates" && (
         <div className="cand-table-wrap">
-          <table className="cand-table">
+          {tableColumns.controls}
+          <table className="cand-table ui-table--configurable cand-table--configurable">
             <thead>
               <tr>
-                <th className="cand-th--name">
-                  Name
-                </th>
-                <th className="cand-th--service">Service type</th>
-                <th className="cand-th--tech">Technology</th>
-                <th className="cand-th--stage">Stage</th>
-                <th className="cand-th--pay">Payment</th>
-                <th className="cand-th--date">Dates</th>
-                <th className="cand-th--phone">Phone</th>
-                {a && <th className="cand-th--ref">Reference</th>}
-                <th className="cand-th--resume">Resume</th>
+                {tableColumns.visible.map(column => (
+                  <th key={column.key} scope="col" className={`cand-th--${column.key}`} style={tableColumns.widthStyle(column.key)}>{column.header}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {f && i.length === 0 ? (
                 <tr>
-                  <td colSpan={a ? 9 : 8} className="cand-table-empty">
+                  <td colSpan={tableColumns.visible.length} className="cand-table-empty">
                     Loading…
                   </td>
                 </tr>
               ) : i.length === 0 ? (
                 <tr>
-                  <td colSpan={a ? 9 : 8} className="cand-table-empty">
+                  <td colSpan={tableColumns.visible.length} className="cand-table-empty">
                     No candidates match these filters.{" "}
                     <button type="button" className="cand-link" onClick={q}>
                       Add one
@@ -7187,13 +7181,8 @@ function CandidatesPanelImpl() {
                 sortedRows
                   .map((ge) => {
                     const Ge = fR(ge.stage);
-                    return (
-                      <tr
-                        className={`cand-row ${ROW_EDIT_CLASS}${ge.needs_followup ? ` cand-row--pending cand-row--due-${Number(ge.payment) > 0 ? "partial" : "unpaid"}` : ""}`}
-                        {...candidateRowProps(ge, ge.name)}
-                        key={ge.id}
-                        data-cid={ge.id}
-                      >
+                    const cells = {
+                      name: () => (
                         <td className="cand-cell-name">
                           <span className="cand-name">{ge.name}</span>
                           <CandidateSelectedBadge row={ge} />
@@ -7225,6 +7214,8 @@ function CandidatesPanelImpl() {
                             </span>
                           )}
                         </td>
+                      ),
+                      service: () => (
                         <td className="cand-cell-service">
                           {ge.service_type === "round_wise" ? (
                             <span className="cand-channel-tag cand-channel-tag--roundwise">
@@ -7236,6 +7227,8 @@ function CandidatesPanelImpl() {
                             </span>
                           )}
                         </td>
+                      ),
+                      tech: () => (
                         <td className="cand-cell-tech">
                           {ge.technology || "—"}
                           {/* Shown only where the Service type column folds away. */}
@@ -7245,6 +7238,8 @@ function CandidatesPanelImpl() {
                             {ge.service_type === "round_wise" ? "Round-wise" : "Profile-wise"}
                           </span>
                         </td>
+                      ),
+                      stage: () => (
                         <td className="cand-cell-stage">
                           {isSelectedCandidate(ge) ? (
                             <SelectedBadge className="ta-selected-badge--stage" />
@@ -7254,9 +7249,13 @@ function CandidatesPanelImpl() {
                             </span>
                           )}
                         </td>
+                      ),
+                      pay: () => (
                         <td className="cand-cell-pay">
                           <_Component27 row={ge} />
                         </td>
+                      ),
+                      date: () => (
                         <td className="cand-cell-mono cand-cell-date">
                           <CandidateRecordDate row={ge} />
                           {interviewLabel(ge) && (
@@ -7266,20 +7265,37 @@ function CandidatesPanelImpl() {
                             </span>
                           )}
                         </td>
+                      ),
+                      phone: () => (
                         <td
                           className="cand-cell-mono cand-cell-phone"
                           onClick={(Ze) => Ze.stopPropagation()}
                         >
                           <_Component23 phone={ge.phone} />
                         </td>
-                        {a && (
-                          <td className="cand-cell-ref">
+                      ),
+                      ref: () => (
+                        <td className="cand-cell-ref">
                             {ge.reference || "—"}
                           </td>
-                        )}
+                          ),
+                      resume: () => (
                         <td className="cand-cell-resume">
                           <ResumeSummary candidate={ge} />
                         </td>
+                      ),
+                    };
+                    return (
+                      <tr
+                        className={`cand-row ${ROW_EDIT_CLASS}${ge.needs_followup ? ` cand-row--pending cand-row--due-${Number(ge.payment) > 0 ? "partial" : "unpaid"}` : ""}`}
+                        {...candidateRowProps(ge, ge.name)}
+                        key={ge.id}
+                        data-cid={ge.id}
+                      >
+                        {tableColumns.visible.map(column => React.cloneElement(cells[column.key](), {
+                          key: column.key,
+                          'data-label': column.header,
+                        }))}
                       </tr>
                     );
                   })

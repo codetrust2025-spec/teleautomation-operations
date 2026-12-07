@@ -183,7 +183,7 @@ describe('styles/ui.css and styles/tokens.css', () => {
   it('only reads tokens that are defined', () => {
     const defined = new Set([...`${TOKENS}\n${INDEX}`.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]))
     const used = new Set([...UI_CSS.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))
-    const local = new Set(['--ui-grid-cols', '--ui-form-cols'])
+    const local = new Set(['--ui-grid-cols', '--ui-form-cols', '--table-column-width'])
     expect([...used].filter((name) => !defined.has(name) && !local.has(name))).toEqual([])
   })
 

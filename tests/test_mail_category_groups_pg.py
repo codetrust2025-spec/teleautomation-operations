@@ -286,3 +286,14 @@ def test_by_candidate_pages_candidates_and_keeps_all_their_companies(mails):
     # Without it, the page unit is still the group.
     plain = store.list_notification_groups(filters={"classification_group": "selection"})
     assert plain["total"] == 3
+
+
+def test_sort_applies_before_pagination_on_category_lists(mails):
+    filters = {"classification_group": "selection", "sort": "oldest"}
+    for group_by_candidate in (False, True):
+        first = store.list_notification_groups(filters=filters, by_candidate=group_by_candidate, limit=1)
+        second = store.list_notification_groups(filters=filters, by_candidate=group_by_candidate, limit=1, offset=1)
+        assert [row["candidate_id"] for row in first["groups"] + second["groups"]] == ["gopal", "ashok"]
+    first = store.list_category_emails(filters=filters, limit=1)
+    second = store.list_category_emails(filters=filters, limit=1, offset=1)
+    assert [row["id"] for row in first["emails"] + second["emails"]] == ["v-join", "v-offer"]

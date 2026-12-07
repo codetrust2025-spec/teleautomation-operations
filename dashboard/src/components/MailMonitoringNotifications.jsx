@@ -1,3 +1,5 @@
+import { useRequestSearch } from "../hooks/useRequestSearch.js";
+import { useChoicePreference, useOperatorPreference } from "../hooks/useOperatorPreference.js";
 import { FilterDisclosure } from "./ui/FilterDisclosure.jsx";
 import { handleTabListKeys } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -514,26 +516,29 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   const [downloading, setDownloading] = useState(null);
   const [emailCount, setEmailCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(20);
-  const [sort, setSort] = useState("newest");
+  const [page, setPage] = useOperatorPreference(`mail.${category || "all"}.page`, 0, value => Number.isSafeInteger(value) && value >= 0);
+  const [pageSize, setPageSize] = useChoicePreference(`mail.${category || "all"}.page-size`, 20, [10, 20, 50]);
+  const [sort, setSort] = useChoicePreference(`mail.${category || "all"}.sort`, "newest", ["newest", "oldest"]);
   const [actionError, setActionError] = useState("");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const { query: searchQuery, pending: searchPending } = useRequestSearch(filters.search);
+  const requestFilters = useMemo(() => ({ ...filters, search: searchQuery }), [filters, searchQuery]);
   // The main page opens on Unread Invitations, the actionable alerts. A
   // category page opens on All Alerts: Selection Related held 27 alerts, all
   // read, and opened on an empty Unread tab under a count of 27 (12 Nov 2026).
-  const [activeTab, setActiveTab] = useState(category ? "all" : "unread");
+  const [activeTab, setActiveTab] = useChoicePreference(`mail.${category || "all"}.tab`, category ? "all" : "unread", MAIL_TABS.map(tab => tab.id));
   // Candidates that actually have alerts. Fetched once; the filter matches on
   // candidate_id, so the options have to be ids this table really holds.
   const [candidates, setCandidates] = useState([]);
   const [candidateQuery, setCandidateQuery] = useState("");
   const loadVersion = useRef(0);
+  const listRequest = useRef(null);
   const pendingRenders = useRef(new Map());
   // Merge user-supplied filters with the active tab's owned filter values.
   // Tab-owned keys (read, priority) are overridden by the tab; all others
   // pass through unchanged so candidate / alert-type / search / booking-result
   // keep working inside any tab.
-  const effectiveFilters = useMemo(() => filtersForTab(filters, activeTab, category), [filters, activeTab, category]);
+  const effectiveFilters = useMemo(() => filtersForTab(requestFilters, activeTab, category), [requestFilters, activeTab, category]);
   const filtersActive = personFiltersActive(category ? { ...filters, classificationGroup: "" } : filters);
   const query = useMemo(() => {
     const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize), sort });
@@ -550,10 +555,10 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   const countQueries = useMemo(() => (filtersActive || category
     ? MAIL_TABS.map((tab) => {
       const params = new URLSearchParams({ limit: "1", offset: "0", sort: "newest" });
-      for (const [key, value] of filterParams(filtersForTab(filters, tab.id, category))) params.set(key, value);
+      for (const [key, value] of filterParams(filtersForTab(requestFilters, tab.id, category))) params.set(key, value);
       return [tab.id, params.toString()];
     })
-    : []), [filters, filtersActive, category]);
+    : []), [requestFilters, filtersActive, category]);
   const [filteredCounts, setFilteredCounts] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [updatedAt, setUpdatedAt] = useState(null);
@@ -561,10 +566,14 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!silent) foreground.current = true;
     const version = ++loadVersion.current;
+    listRequest.current?.abort();
+    if (searchPending) return;
+    const controller = new AbortController();
+    listRequest.current = controller;
     if (!silent) setLoading(true);
     try {
       const [list, counts] = await Promise.all([
-        request(`/api/mail-monitoring/notifications?${query}`),
+        request(`/api/mail-monitoring/notifications?${query}`, { signal: controller.signal }),
         fetchMailSummary(),
       ]);
       if (version !== loadVersion.current) return;
@@ -572,10 +581,11 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
       if (!tabCounts && countQueries.length) {
         // A frontend served during a rolling release can still use the old API.
         const totals = await Promise.all(countQueries.map(([, tabQuery]) =>
-          request(`/api/mail-monitoring/notifications?${tabQuery}`)));
+          request(`/api/mail-monitoring/notifications?${tabQuery}`, { signal: controller.signal })));
         tabCounts = Object.fromEntries(countQueries.map(([id], index) => [id, Number(totals[index]?.total || 0)]));
       }
       if (version !== loadVersion.current) return;
+      if (page > 0 && page * pageSize >= (list.total || 0)) { setPage(0); return; }
       setItems(list.notifications || []);setTotal(list.total || 0);setEmailCount(list.email_count ?? list.total ?? 0);setSummary(counts.summary || {});
       setFilteredCounts(tabCounts);
       setLoadError("");
@@ -595,14 +605,20 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         foreground.current = false;
         setLoading(false);
       } }
-  }, [query, countQueries]);
+  }, [query, countQueries, page, pageSize, setPage, searchPending]);
   const streamStatus = useMailLive((event) => {
     if (["notification_created", "notification_updated"].includes(event?.event) && event?.notification_id) {
       pendingRenders.current.set(String(event.notification_id), event);
     }
     if (["notification_created","notification_updated","important_mail_detected","mail_retry_pending","connected"].includes(event?.event)) load({ silent:true });
   });
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    return () => {
+      loadVersion.current += 1;
+      listRequest.current?.abort();
+    };
+  }, [load]);
   useEffect(() => {
     for (const [notificationId, event] of pendingRenders.current) {
       const visible = items.some((item) => String(item.id) === notificationId);
@@ -803,7 +819,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         );
       })}
     </nav>
-    <header className="mail-monitoring-page__head"><div className="mail-monitoring-page__actions"><div className="mail-download-group"><button type="button" className="mail-download-btn" disabled={!emailCount || downloading !== null || loading} onClick={() => downloadMails("xlsx")}>{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button><button type="button" className="mail-download-btn mail-download-btn--json" disabled={!emailCount || downloading !== null || loading} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button></div>{/* Clear all empties every category, so it stays on the main page only. */}{!category && <button type="button" className="mail-clear-all" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}<span role="status" aria-label="Mail connection" className={`mail-live${streamStatus === "Live" ? " mail-live--live" : ""}`}>{streamStatus}</span>{category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}</div></header>
+    <header className="mail-monitoring-page__head"><div className="mail-monitoring-page__actions"><div className="mail-download-group"><button type="button" className="mail-download-btn" disabled={!emailCount || downloading !== null || loading || searchPending} onClick={() => downloadMails("xlsx")}>{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button><button type="button" className="mail-download-btn mail-download-btn--json" disabled={!emailCount || downloading !== null || loading || searchPending} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button></div>{/* Clear all empties every category, so it stays on the main page only. */}{!category && <button type="button" className="mail-clear-all" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}<span role="status" aria-label="Mail connection" className={`mail-live${streamStatus === "Live" ? " mail-live--live" : ""}`}>{streamStatus}</span>{category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}</div></header>
     </div>
     <div className="mail-filters mail-filters--compact">
       <input aria-label="Search notifications" placeholder="Search candidate, email, company or subject" value={filters.search} onChange={set("search")} />

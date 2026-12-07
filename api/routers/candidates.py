@@ -32,6 +32,7 @@ async def candidates_list(
     reference: str | None = Query(default=None),
     service_type: str | None = Query(default=None),
     ai_filter: str | None = Query(default=None),
+    view: str | None = Query(default=None),
 ):
     from core.dashboard_access import handler_reference_scope
     from features import candidate_store
@@ -47,6 +48,12 @@ async def candidates_list(
         from core.recruitment_mail_store import candidate_filter_ids
         allowed = candidate_filter_ids(ai_filter)
         rows = [row for row in rows if str(row.get("id")) in allowed]
+    if view == "mailbox-picker":
+        fields = (
+            "id", "name", "phone", "technology", "stage", "service_type",
+            "email", "email_address", "gmail_address", "candidate_email",
+        )
+        rows = [{field: row[field] for field in fields if field in row} for row in rows]
     return {"status": "ok", "candidates": rows, "count": len(rows)}
 @router.get("/candidates/stats")
 async def candidates_stats(

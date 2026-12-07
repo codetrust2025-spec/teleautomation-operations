@@ -1,3 +1,4 @@
+import { useChoicePreference, useOperatorPreference } from '../hooks/useOperatorPreference.js'
 import { FilterDisclosure } from "../components/ui/FilterDisclosure.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -290,7 +291,10 @@ function BarList({ items, active, onPick, colorFor, label, disabledReason }) {
 /* ── Candidates ───────────────────────────────────────────────────────── */
 
 function CandidateTable({ rows, limit, selected, onPick, onInterviews, label, emptyText }) {
-  const [sort, setSort] = useState({ key: 'count', dir: 'desc' })
+  const [sort, setSort] = useOperatorPreference(
+    'bookings-analytics.candidate-sort', { key: 'count', dir: 'desc' },
+    value => !!value && ['name', 'count', 'attended'].includes(value.key) && ['asc', 'desc'].includes(value.dir),
+  )
   const shown = useMemo(() => {
     const sorted = [...rows].sort((a, b) => {
       const cmp = sort.key === 'name'
@@ -519,15 +523,19 @@ function InterviewsView({ range, filters, initialStatus, period, onClose }) {
 /* ── The page ─────────────────────────────────────────────────────────── */
 
 export function BookingsAnalyticsPanel() {
-  const [presetId, setPresetId] = useState(DEFAULT_PRESET)
-  const [customRange, setCustomRange] = useState(null)
+  const [presetId, setPresetId] = useChoicePreference('bookings-analytics.period', DEFAULT_PRESET, [...RANGE_PRESETS.map(preset => preset.id), 'custom'])
+  const [customRange, setCustomRange] = useOperatorPreference(
+    'bookings-analytics.custom-days', null,
+    value => value === null || (typeof value?.from === 'string' && typeof value?.to === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value.from) && /^\d{4}-\d{2}-\d{2}$/.test(value.to) && value.from <= value.to),
+  )
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [data, setData] = useState({ summary: null, previous: null, techFacet: null, levelFacet: null })
   const [status, setStatus] = useState({ loading: true, refreshing: false, error: '', updatedAt: '' })
   const [search, setSearch] = useState('')
   const [view, setView] = useState(null)
 
-  const range = useMemo(() => (presetId === 'custom' ? customRange : presetRange(presetId)), [presetId, customRange])
+  const range = useMemo(() => (presetId === 'custom' && customRange ? customRange : presetRange(presetId === 'custom' ? DEFAULT_PRESET : presetId)), [presetId, customRange])
   const comparison = useMemo(() => comparisonFor(presetId, range), [presetId, range])
   const requestRef = useRef(0)
 
