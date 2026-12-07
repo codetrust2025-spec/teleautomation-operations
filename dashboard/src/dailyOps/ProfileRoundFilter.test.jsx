@@ -335,9 +335,11 @@ describe('on Daily Ops', () => {
     expect(screen.getByRole('button', { name: /^(Refresh|Updating)$/ })).toBeInTheDocument()
   })
 
-  it('sits right after the date, then Status, then Filters, and Today stays beside Filters', async () => {
+  it('keeps date, profile, status and Today together inside the filters disclosure', async () => {
     await renderPanel()
-    const order = [...document.querySelector('.ops-roster-controls__filters').children]
+    const disclosure = document.querySelector('.ops-roster-controls__filters > .ui-filter-disclosure')
+    expect(disclosure.querySelector('summary')).toHaveTextContent('Filters and sort')
+    const order = [...disclosure.querySelector('.ui-filter-disclosure__fields').children]
       .map(el => el.classList.contains('ops-profile-round-filter') ? 'profile-round'
         : el.classList.contains('ops-feedback-filter') ? 'status' : el.className.split(' ')[0])
     const at = name => order.indexOf(name)

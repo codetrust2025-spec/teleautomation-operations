@@ -391,15 +391,24 @@ describe("booking result filter", () => {
   const lastList = () => listRequests.filter((p) => p.get("limit") !== "1").at(-1);
   const bookingFilter = () => screen.getByRole("combobox", { name: "Booking result filter" });
 
-  it("sits last in the filter row with the three labels", async () => {
+  it("groups booking, candidate and alert type controls under Filters", async () => {
     renderNotifications();
     await screen.findByText("Rahul Kumar");
     const row = bookingFilter().closest(".mail-filters");
-    const controls = [...row.querySelectorAll("input, select")].map((control) => control.getAttribute("aria-label"));
-    expect(controls).toEqual(["Search notifications", "Candidate filter", "Alert type filter", "Booking result filter"]);
+    const controls = [...row.querySelectorAll(".ui-filter-disclosure input, .ui-filter-disclosure select")].map((control) => control.getAttribute("aria-label"));
+    expect(controls).toEqual(["Candidate filter", "Alert type filter", "Booking result filter"]);
+    expect(within(row).getByRole("combobox", { name: "Sort" })).toHaveValue("newest");
     expect([...bookingFilter().options].map((option) => option.textContent))
       .toEqual(["All booking results", "Successfully booked", "Blocked"]);
     expect(BOOKING_RESULTS.map((result) => result.value)).toEqual(["booked", "blocked"]);
+  });
+
+  it("requests the selected server sort order", async () => {
+    renderNotifications();
+    await screen.findByText("Rahul Kumar");
+    fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), { target: { value: "oldest" } });
+    await waitFor(() => expect(lastList().get("sort")).toBe("oldest"));
+    expect(lastList().get("offset")).toBe("0");
   });
 
   it("asks the server for booked or blocked alerts, and for everything again", async () => {
