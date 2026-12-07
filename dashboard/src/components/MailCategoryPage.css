@@ -90,6 +90,8 @@
 
 /* Search, company, status and Reset Filters in one row. */
 .mcp-filters { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; }
+.mcp-filters .ui-filter-disclosure { align-self: center; }
+.mcp-filters .ui-filter-disclosure[open] { grid-row: 2; }
 .mcp-search,
 .mcp-select {
   position: relative;
@@ -739,9 +741,6 @@
   font-weight: 600;
   box-shadow: none;
 }
-
-.mcp-filters .ui-filter-disclosure { align-self: center; }
-.mcp-filters .ui-filter-disclosure[open] { grid-row: 2; }
 
 /* Selection Related on an iPhone, matched to the approved mockup (owner,
    16 Nov 2026; an iPhone 430pt wide). Phones only and Selection only: desktop
