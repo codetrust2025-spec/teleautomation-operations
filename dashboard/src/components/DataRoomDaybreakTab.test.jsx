@@ -63,6 +63,16 @@ describe('DataRoomDaybreakTab', () => {
     expect(document.querySelector('input[type="password"]')).toBeNull()
   })
 
+  it('offers a retry when the account snapshot is unavailable', async () => {
+    mockFetch({})
+    render(<DataRoomDaybreakTab />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the Daybreak account summary.')
+    mockFetch(VIEW)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Asha Rao')).toBeVisible()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('delivers nothing until every enrolled worker key is approved', async () => {
     render(<DataRoomDaybreakTab />)
     const ravi = (await screen.findByText('Ravi Kumar')).closest('tr')

@@ -104,7 +104,13 @@ export function DataRoomDaybreakTab() {
 
   const load = useCallback(async () => {
     try {
-      setView(await call('/data-room/daybreak'))
+      const snapshot = await call('/data-room/daybreak')
+      if (snapshot?.status !== 'ok' || !Array.isArray(snapshot.accounts) ||
+          !Array.isArray(snapshot.workers) || !Array.isArray(snapshot.daybreak_only) ||
+          !snapshot.counts || !snapshot.reconciliation) {
+        throw new Error('Could not load the Daybreak account summary.')
+      }
+      setView(snapshot)
       setError('')
     } catch (err) {
       setError(err.message)
@@ -197,14 +203,21 @@ export function DataRoomDaybreakTab() {
     if (ok) await act(() => call(`/data-room/daybreak/workers/${encodeURIComponent(worker.key_id)}/revoke`, { method: 'POST' }), `${worker.name}'s approval revoked.`)
   }
 
-  if (!view) return error ? <p className="dr-error" role="alert">{error}</p> : <p className="dr-muted">Loading Daybreak sync…</p>
+  if (!view) return error ? (
+    <div className="dr-error" role="alert">
+      {error}{' '}
+      <button type="button" className="cand-btn" onClick={load}>Retry</button>
+    </div>
+  ) : <p className="dr-muted" role="status">Loading Daybreak sync…</p>
 
   const deliverable = row => row.synced && row.attention_codes.every(code => REDELIVERABLE.has(code))
   const selectable = rows.filter(deliverable)
   const rec = view.reconciliation
   return (
     <section className="dr-db" aria-label="Daybreak sync">
-      {error && <p className="dr-error" role="alert">{error}</p>}
+      {error && <div className="dr-error" role="alert">{error}{' '}
+        <button type="button" className="cand-btn" onClick={load}>Refresh Daybreak</button>
+      </div>}
       {notice && <p className="dr-db-notice" role="status">{notice}</p>}
 
       <div className="dr-db-counts">
