@@ -45,6 +45,16 @@ class BookingValidationError(ValueError):
         return self.message
 
 
+class BareTimeZoneError(BookingValidationError):
+    """A time the mail writes with no zone, so it is not booked as IST on a guess.
+
+    Raised as AMBIGUOUS_TIMEZONE like any unsettled zone. It is its own class
+    because a bare time can still be recognised as an interview already booked
+    -- a HirePro reminder repeats "11:00AM" with no zone -- so the executor
+    refuses it only where it would write a new time (`_execute_auto_booking`).
+    """
+
+
 def _threshold(name: str, default: float) -> float:
     raw = float(os.getenv(name, str(default)))
     return max(0.0, min(1.0, raw / 100 if raw > 1 else raw))
@@ -115,12 +125,51 @@ def validate_timezone(value: str):
     name = str(value or "").strip()
     if not name:
         raise BookingValidationError("MISSING_TIMEZONE", "Interview timezone is required for automatic booking.")
-    zone = interview_timezones.resolve(name)
-    if zone is None:
+    reading = interview_timezones.read_zone(name)
+    if reading.problem == interview_timezones.AMBIGUOUS:
+        raise BookingValidationError("AMBIGUOUS_TIMEZONE", f"Interview timezone is ambiguous: {reading.detail}.")
+    if not reading.resolved:
         raise BookingValidationError(
             "INVALID_TIMEZONE", "Interview timezone is not a recognisable timezone.",
         )
-    return zone
+    return reading.zone
+
+
+def _source_zone(
+    raw_zone: Any, *, source_text: str | None, day: date, time: str, sender_zone=None,
+):
+    """The zone the schedule is written in, checked against the mail's own words.
+
+    Without `source_text` (a calendar invitation, a deterministic parse, a
+    direct call) this is `validate_timezone` on the stated zone. With it -- a
+    model read the schedule out of that text -- the zone written beside the
+    time decides (`interview_timezones.reconcile`): a model that labelled a
+    "7am (UTC)" interview Asia/Kolkata is overruled, and a time written with no
+    zone is not taken on the model's word unless the operator's sender policy
+    says that sender writes India time. Anything unsettled stops the booking
+    with a reason a person can act on.
+    """
+    zones = interview_timezones
+    validate_timezone(str(raw_zone or ""))
+    if not source_text:
+        return zones.read_zone(raw_zone)
+    reading = zones.reconcile(raw_zone, source_text, day=day, time=time)
+    if reading.resolved:
+        return reading
+    if reading.problem == zones.MISSING:
+        policy = sender_zone if sender_zone is not None else zones._missing()
+        stated = zones.read_zone(raw_zone)
+        if policy.resolved and stated.resolved and zones._canonical(policy) == zones._canonical(stated):
+            return policy
+        raise BareTimeZoneError(
+            "AMBIGUOUS_TIMEZONE",
+            "The email gives the interview time without a time zone, so it was not assumed to be IST.",
+        )
+    if reading.problem == zones.AMBIGUOUS:
+        raise BookingValidationError("AMBIGUOUS_TIMEZONE", f"Interview timezone is ambiguous: {reading.detail}.")
+    if reading.problem == zones.CONFLICT:
+        raise BookingValidationError("TIMEZONE_CONFLICT", f"Interview timezone is unclear: {reading.detail}.")
+    raise BookingValidationError("INVALID_TIMEZONE", "Interview timezone is not a recognisable timezone.")
 
 
 # An invitation that reaches us minutes before the interview is still worth
@@ -148,14 +197,45 @@ def _still_bookable_after_it_started(
 
 def normalized_schedule(
     result: dict[str, Any], *, now: datetime | None = None, arrived_at: datetime | None = None,
+    source_text: str | None = None, sender_zone=None, origin: str = "email",
+    evidence_out: dict[str, Any] | None = None,
 ) -> dict[str, str]:
+    """The booking schedule in IST: date, time, time_end, and the source zone.
+
+    `evidence_out`, when given, receives the conversion evidence
+    (`schedule_with_evidence`) for the booking to keep.
+    """
+    schedule, evidence = schedule_with_evidence(
+        result, now=now, arrived_at=arrived_at, source_text=source_text, sender_zone=sender_zone,
+        origin=origin,
+    )
+    if evidence_out is not None:
+        evidence_out.update(evidence)
+    return schedule
+
+
+def schedule_with_evidence(
+    result: dict[str, Any], *, now: datetime | None = None, arrived_at: datetime | None = None,
+    source_text: str | None = None, sender_zone=None, origin: str = "email",
+) -> tuple[dict[str, str], dict[str, Any]]:
+    """`normalized_schedule`, plus the evidence kept beside the booking.
+
+    The conversion is `services.interview_timezones.convert_to_ist`, the one
+    every interview time goes through. The evidence is the source's own date,
+    clock, zone and words next to the IST values (`interview_time_evidence` on
+    the slot), so a booking can always be checked against what the mail said.
+    """
     interview = result.get("interview") or {}
     try:
         day = date.fromisoformat(str(interview.get("date") or ""))
     except ValueError as exc:
         raise BookingValidationError("INVALID_DATE", "Interview date is missing or is not ISO YYYY-MM-DD.") from exc
     source_time = parse_interview_time(str(interview.get("time") or ""))
-    source_zone = validate_timezone(str(interview.get("timezone") or ""))
+    zone_reading = _source_zone(
+        interview.get("timezone"), source_text=source_text, day=day, time=source_time,
+        sender_zone=sender_zone,
+    )
+    source_zone = zone_reading.zone
     source_dt = datetime.combine(day, datetime.strptime(source_time, "%H:%M").time(), source_zone)
     current = now or datetime.now(source_zone)
     if current.tzinfo is None:
@@ -164,13 +244,13 @@ def normalized_schedule(
             and not _still_bookable_after_it_started(
                 source_dt, current.astimezone(source_zone), arrived_at)):
         raise BookingValidationError("PAST_INTERVIEW", "Interview date and time must be in the future.")
-    local = source_dt.astimezone(ZoneInfo("Asia/Kolkata"))
     # Preserve the schedule supplied by the invitation. Trusted RFC 5545
     # calendar invitations expose ``duration_minutes`` and model results may
     # expose an explicit ``end_time``. Previously both were discarded and a
     # fixed 30-minute slot was manufactured.
     raw_end_time = str(interview.get("end_time") or "").strip()
     raw_duration = interview.get("duration_minutes")
+    end_clock: str | None = None
     if raw_end_time:
         end_clock = parse_interview_time(raw_end_time)
         source_end = datetime.combine(
@@ -199,20 +279,36 @@ def normalized_schedule(
         )
         source_end = source_dt + timedelta(minutes=default_minutes)
 
-    end = source_end.astimezone(ZoneInfo("Asia/Kolkata"))
-    if end.date() != local.date():
+    # The one conversion every interview time goes through. The IST date is
+    # the date the converted start falls on, so a late-evening UTC interview is
+    # booked on the next India day.
+    conversion = interview_timezones.convert_to_ist(
+        day, source_time, end_clock, zone=zone_reading,
+        duration_minutes=None if end_clock else int((source_end - source_dt).total_seconds() // 60),
+    )
+    if not conversion.ok:
+        raise BookingValidationError("INVALID_TIMEZONE", "Interview time could not be converted to IST.")
+    if conversion.ist_end_date != conversion.ist_date:
         raise BookingValidationError(
             "CROSS_DAY_INTERVIEW",
             "Interview start and end must fall on the same India calendar date.",
         )
-    return {
-        "date": local.date().isoformat(), "time": local.strftime("%H:%M"),
-        "time_end": end.strftime("%H:%M"),
+    schedule = {
+        "date": conversion.ist_date, "time": conversion.ist_start,
+        "time_end": conversion.ist_end,
         # Booking values are canonical IST; the zone the sender wrote is kept
         # beside them so an audit can still see what was converted from.
         "timezone": interview_timezones.OPERATIONS_TIMEZONE,
         "source_timezone": interview_timezones.label(source_zone),
     }
+    words = interview_timezones.quote(source_text, at=source_time) if source_text else ""
+    evidence = conversion.evidence(
+        source_text=words or " ".join(
+            str(part) for part in (interview.get("date"), interview.get("time"), interview.get("timezone")) if part
+        ),
+        origin=origin,
+    )
+    return schedule, evidence
 
 
 def historical_booking_disposition(
@@ -702,6 +798,46 @@ def _link_replaced_slots(candidate: dict[str, Any], *, booking: dict[str, Any],
             candidate_store.mark_slot_superseded(row_id, by_booking_id=new_id)
         except Exception:
             logger.exception("Could not link booking %s to the slot it replaced", new_id)
+
+
+def _schedule_source_text(result: dict[str, Any], message: dict[str, Any]) -> str | None:
+    """The words a model read the schedule from, to check its zone against.
+
+    Only a model's reading is checked: a calendar invitation's zone is its own
+    TZID, and the structured parse already read the zone deterministically.
+    """
+    if result.get("classification_source") in {"ICALENDAR_VERIFIED", "STRUCTURED_EMAIL_VERIFIED"}:
+        return None
+    parts = [str(message.get(key) or "") for key in ("subject", "body_text", "body") if message.get(key)]
+    # The model reads extracted attachment text too (a PDF invitation), so the
+    # time it reports may be written there rather than in the body.
+    parts += [
+        str(item.get("text") or "") for item in (message.get("attachments") or [])
+        if isinstance(item, dict) and item.get("text")
+    ]
+    text = "\n".join(parts).strip()
+    return text or None
+
+
+def _schedule_origin(result: dict[str, Any]) -> str:
+    source = str(result.get("classification_source") or "")
+    return {"ICALENDAR_VERIFIED": "calendar", "STRUCTURED_EMAIL_VERIFIED": "email_structured"}.get(source, "email")
+
+
+def _record_time_evidence(booking: dict[str, Any], evidence: dict[str, Any] | None) -> dict[str, Any]:
+    """Keep the invite's own time and zone beside the IST booking.
+
+    Advisory: the booking is already stored and verified, so a failure here is
+    logged and never undoes it.
+    """
+    if not evidence or not booking or not booking.get("id"):
+        return booking
+    try:
+        stamped = candidate_store.record_interview_time_evidence(str(booking["id"]), evidence)
+    except Exception:
+        logger.exception("Could not record the interview time evidence for booking %s", booking.get("id"))
+        return booking
+    return booking if stamped is None else {**booking, "interview_time_evidence": evidence}
 
 
 def _booking_metadata(result: dict[str, Any], message: dict[str, Any], schedule: dict[str, str] | None) -> dict[str, str]:
@@ -1439,9 +1575,28 @@ def _execute_auto_booking(
         mailbox_email = str(mailbox.get("email_address") or "").strip().lower()
         if result_email and mailbox_email and result_email != mailbox_email:
             raise BookingValidationError("CANDIDATE_MAPPING_FAILED", "The AI candidate email does not match the authorized mailbox.")
-        schedule = None if classification == "interview_cancelled" else normalized_schedule(
-            result, arrived_at=interview_lifecycle._sent_at(message.get("sent_at")),
-        )
+        time_evidence: dict[str, Any] = {}
+        # A time written with no zone: refused before anything new is written
+        # at it, but still matched against what is already booked first.
+        bare_time: BareTimeZoneError | None = None
+        if classification == "interview_cancelled":
+            schedule = None
+        else:
+            try:
+                schedule = normalized_schedule(
+                    result, arrived_at=interview_lifecycle._sent_at(message.get("sent_at")),
+                    source_text=_schedule_source_text(result, message),
+                    sender_zone=interview_timezones.sender_default_zone(message.get("sender_email")),
+                    origin=_schedule_origin(result), evidence_out=time_evidence,
+                )
+            except BareTimeZoneError as exc:
+                # Read as the model's zone only to recognise a booking that
+                # already stands -- a reminder of it, a resend. Never written.
+                bare_time = exc
+                schedule = normalized_schedule(
+                    result, arrived_at=interview_lifecycle._sent_at(message.get("sent_at")),
+                    origin=_schedule_origin(result),
+                )
         if classification != "interview_cancelled":
             _payment_check(candidate, schedule); payment_status = "PASSED"
         slots = _confirmed_slots(candidate)
@@ -1563,6 +1718,12 @@ def _execute_auto_booking(
                         payment_status="PASSED", duplicate_status="DUPLICATE",
                         booking_id=str(twin["id"]),
                     )
+                if bare_time is not None:
+                    # Not a booking that already stands, so this would write a
+                    # new slot at a zone nobody wrote. The schedule was only
+                    # provisional; the alert must not show it as read.
+                    schedule = None
+                    raise bare_time
                 # The database's word on the same question, asked before any
                 # write: a key another standing booking holds stops this one.
                 claim_keys = booking_claim_keys(
@@ -1616,6 +1777,10 @@ def _execute_auto_booking(
         elif booking is None and classification == "interview_rescheduled":
             target = _resolve_existing_slot(slots, result=result, message=message, classification=classification)
             previous = dict(target)
+            if bare_time is not None:
+                # Moving a booking to a time with no zone written is a guess too.
+                schedule = None
+                raise bare_time
             try:
                 booking = _persisted(lambda: candidate_store.update_interview_slot(
                     candidate_id=str(target["id"]), date=schedule["date"], time=schedule["time"],
@@ -1654,6 +1819,7 @@ def _execute_auto_booking(
             )
         if booking_status in _PERSISTED_BOOKING_STATUSES:
             booking = _confirm_slot_still_stored(booking, schedule)
+            booking = _record_time_evidence(booking, time_evidence)
         interview_lifecycle.mark_applied(
             lifecycle_claim,
             booking_id=str(booking.get("id") or ""),

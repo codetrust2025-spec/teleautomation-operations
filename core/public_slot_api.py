@@ -123,6 +123,7 @@ def _log_invite_extraction_trace(
         "Invite booking trace phase=extract outcome=%s trace_id=%s image_sha256=%s "
         "raw_date=%r raw_start=%r raw_end=%r normalized_date=%r "
         "normalized_start=%r normalized_end=%r normalized_time_24h=%r "
+        "source_start=%r source_end=%r source_tz=%r tz_written=%r tz_status=%r tz_problem=%r "
         "model=%s node=%s safe=%s method=%s",
         outcome,
         trace_id,
@@ -134,6 +135,12 @@ def _log_invite_extraction_trace(
         _invite_trace_value(result.get("start_time")),
         _invite_trace_value(result.get("end_time")),
         _invite_trace_value(result.get("time")),
+        _invite_trace_value(result.get("source_start_time")),
+        _invite_trace_value(result.get("source_end_time")),
+        _invite_trace_value(result.get("source_timezone")),
+        _invite_trace_value(result.get("timezone_written")),
+        _invite_trace_value(result.get("timezone_status")),
+        _invite_trace_value(result.get("timezone_problem")),
         _invite_trace_value(result.get("primary_model")),
         _invite_trace_value(
             result.get("inference_node_id") or result.get("inference_node_label")
@@ -143,6 +150,68 @@ def _log_invite_extraction_trace(
             result.get("extraction_method") or result.get("extraction_source")
         ),
     )
+
+
+def _booking_time_evidence(
+    *,
+    day: str,
+    start: str,
+    end: str,
+    source_date: str,
+    source_time: str,
+    source_time_end: str,
+    source_timezone: str,
+    source_text: str,
+    reader_status: str,
+    confirmed_ist: bool,
+) -> dict[str, Any] | None:
+    """What the invite said about the time, kept beside the booked IST slot.
+
+    The form sends the invite's own date, clock and zone as the reader found
+    them (`apply_ist_conversion`). The conversion is worked out again here with
+    the shared `services.interview_timezones`, never taken from the page, and
+    compared with what was actually booked: a booking whose IST time is not the
+    invite's time converted -- the clock typed over, or a bare time confirmed as
+    IST by a person -- says so, so Daily Ops and an audit can see it.
+
+    None when the reader found no time: a slot typed by hand has no invite
+    clock to keep.
+    """
+    from services import interview_timezones as zones
+
+    if not (str(source_date or "").strip() and str(source_time or "").strip()):
+        return None
+    zone_text = str(source_timezone or "").strip()[:60]
+    reading = zones.read_zone(zone_text, context=str(source_text or ""))
+    conversion = zones.convert_to_ist(
+        source_date.strip(), source_time.strip(), source_time_end.strip() or None, zone=reading,
+    )
+    evidence = conversion.evidence(source_text=source_text, origin="booking_form")
+    booked_start = zones.parse_clock_minutes(start)
+    booked_end = zones.parse_clock_minutes(end) if str(end or "").strip() else None
+    booked = {
+        "booked_date": str(day or "").strip(),
+        "booked_start": f"{booked_start // 60:02d}:{booked_start % 60:02d}" if booked_start is not None else "",
+        "booked_end": f"{booked_end // 60:02d}:{booked_end % 60:02d}" if booked_end is not None else "",
+    }
+    if conversion.ok:
+        expected = (conversion.ist_date, conversion.ist_start)
+        matches = (booked["booked_date"], booked["booked_start"]) == expected and (
+            not booked["booked_end"] or not conversion.ist_end or booked["booked_end"] == conversion.ist_end
+        )
+    elif confirmed_ist:
+        # A bare time a person confirmed is IST: booked as the invite's clock.
+        evidence["status"] = "confirmed_ist"
+        matches = (booked["booked_date"], booked["booked_start"]) == (conversion.source_date, conversion.source_start)
+    else:
+        matches = None
+    evidence.update(
+        booked,
+        booked_matches_conversion=matches,
+        confirmed_ist=bool(confirmed_ist),
+        reader_status=" ".join(str(reader_status or "").split())[:20],
+    )
+    return evidence
 
 
 def _json_error(message: str, status: int = 400, **extra: Any) -> JSONResponse:
@@ -1017,6 +1086,15 @@ def install_public_slot_routes(app) -> None:
         invite_display_date: str = Form(default=""),
         invite_display_time: str = Form(default=""),
         invite_extracted_start_time: str = Form(default=""),
+        # The invite's own time, as the reader found it, before conversion to
+        # IST -- kept beside the booking (`_booking_time_evidence`).
+        source_date: str = Form(default=""),
+        source_time: str = Form(default=""),
+        source_time_end: str = Form(default=""),
+        source_timezone: str = Form(default=""),
+        source_text: str = Form(default=""),
+        timezone_status: str = Form(default=""),
+        timezone_confirmed_ist: str = Form(default=""),
         file: UploadFile | None = File(default=None),
     ):
         trace_id = _invite_trace_id(invite_trace_id)
@@ -1181,7 +1259,8 @@ def install_public_slot_routes(app) -> None:
         logger.warning(
             "Invite booking trace phase=confirm_received trace_id=%s image_sha256=%s "
             "extracted_start=%r displayed_date=%r displayed_time=%r "
-            "submitted_date=%r submitted_time=%r submitted_end=%r",
+            "submitted_date=%r submitted_time=%r submitted_end=%r "
+            "source_date=%r source_time=%r source_end=%r source_tz=%r tz_status=%r tz_confirmed_ist=%r",
             trace_id,
             image_sha256,
             _invite_trace_value(invite_extracted_start_time),
@@ -1190,6 +1269,22 @@ def install_public_slot_routes(app) -> None:
             _invite_trace_value(day),
             _invite_trace_value(slot_time),
             _invite_trace_value(slot_end),
+            _invite_trace_value(source_date),
+            _invite_trace_value(source_time),
+            _invite_trace_value(source_time_end),
+            _invite_trace_value(source_timezone),
+            _invite_trace_value(timezone_status),
+            _invite_trace_value(timezone_confirmed_ist),
+        )
+        time_evidence = _booking_time_evidence(
+            day=day, start=slot_time, end=slot_end,
+            source_date=source_date if isinstance(source_date, str) else "",
+            source_time=source_time if isinstance(source_time, str) else "",
+            source_time_end=source_time_end if isinstance(source_time_end, str) else "",
+            source_timezone=source_timezone if isinstance(source_timezone, str) else "",
+            source_text=source_text if isinstance(source_text, str) else "",
+            reader_status=timezone_status if isinstance(timezone_status, str) else "",
+            confirmed_ist=str(timezone_confirmed_ist or "").strip().lower() in {"1", "true", "yes"},
         )
         booking_key = hashlib.sha256(
             "|".join(
@@ -1321,6 +1416,7 @@ def install_public_slot_routes(app) -> None:
                         interview_platform=normalized_platform,
                         interview_meeting_link=normalized_link,
                         interview_timezone=normalized_timezone,
+                        interview_time_evidence=time_evidence,
                         phone=normalized_phone, service_type=normalized_service_type,
                         notes=notes, source="submit-slot form",
                         payment_proof_id=normalized_proof_id or None,

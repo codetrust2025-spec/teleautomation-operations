@@ -183,6 +183,7 @@ Rules:
 - technology should be the job role or tech stack (Java, React JS, Data Engineer, Sr Data Reliability Engineer, etc.)
 - Do NOT put meeting platform names in technology field.
 - timezone_written is the time zone exactly as the invite writes it (for example IST, GMT+5:30, EST). If no time zone is written, keep it empty. Never assume one.
+- Copy the time zone written next to the interview time, for example "(UTC)" in "7am - 7:30am (UTC)". Never convert a time to another zone: start_time and end_time are the clock the invite shows.
 - company is the organisation the interview is for (the hiring company or end client, for example Capgemini, Infosys or Wipro), written as the invite names it.
   Look for a Company, Client, Organisation or Customer label, a role "at X", a subject such as "Interview with X", "X Interview Confirmation" or "X | Java | L1", or the sender's signature.
   Return only the name, never a sentence.
@@ -359,10 +360,36 @@ def _normalize_supported_timezone(value: str) -> str:
     return ""
 
 
+def _zone_of(candidate: dict[str, Any]):
+    """The zone a reading says the invite is in, through the shared reader.
+
+    OCR's own detection (`_zone_written`, or `timezone` when OCR found it
+    written) comes first, then what the model says the invite writes, and only
+    then the model's `timezone` field -- which the prompt seeds with
+    Asia/Kolkata, so on its own it proves nothing.
+    """
+    from services import interview_timezones
+
+    written = str(candidate.get("_zone_written") or candidate.get("timezone_written") or "").strip()
+    if not written:
+        written = str(candidate.get("timezone") or "").strip()
+    return interview_timezones.read_zone(written)
+
+
 def _timezone_agrees(first: dict[str, Any], second: dict[str, Any]) -> bool:
-    first_timezone = _normalize_supported_timezone(str(first.get("timezone") or ""))
-    second_timezone = _normalize_supported_timezone(str(second.get("timezone") or ""))
-    return bool(first_timezone and first_timezone == second_timezone)
+    """Both readings name the same zone -- any zone, not only IST.
+
+    The agreement used to be on IST alone, so an invite written in UTC could
+    never be read automatically; it can now, and is converted to IST once, at
+    the end (`apply_ist_conversion`).
+    """
+    from services import interview_timezones
+
+    first_zone, second_zone = _zone_of(first), _zone_of(second)
+    return bool(
+        first_zone.resolved and second_zone.resolved
+        and interview_timezones._canonical(first_zone) == interview_timezones._canonical(second_zone)
+    )
 
 
 # ── Ollama API calls ────────────────────────────────────────────────────────
@@ -930,7 +957,7 @@ def _labeled_ocr_failure_reason(candidate: dict[str, Any] | None) -> str:
         return "OCR did not contain an explicit supported interview date with a year."
     if not candidate.get("_explicit_start") or not candidate.get("start_time"):
         return "OCR did not contain an explicit supported interview start time."
-    if not candidate.get("_timezone_explicit") or candidate.get("timezone") != "Asia/Kolkata":
+    if not candidate.get("_timezone_explicit") or not _zone_of(candidate).resolved:
         return "OCR timezone was missing, ambiguous, or unsupported."
     return ""
 
@@ -956,13 +983,101 @@ def extract_interview_invite_with_ollama(
         # dual-source cross-check that would demand its corroboration is not
         # applied. Requiring OCR to confirm what OCR is forbidden to read
         # blocked every booking outright.
-        return _extract_with_ai_only(
+        result = _extract_with_ai_only(
             image_data, mode=mode, ollama_only=_ollama_only_test_mode()
         )
+    else:
+        result = _extract_with_ocr_and_ai(image_data, mime_type, mode=mode)
+        result.setdefault("processing_mode", mode)
+        result.setdefault("ocr_used", True)
+    # Every reading leaves here in IST, converted exactly once. Everything above
+    # compares and validates the invite's own clock, in the invite's own zone.
+    return apply_ist_conversion(result)
 
-    result = _extract_with_ocr_and_ai(image_data, mime_type, mode=mode)
-    result.setdefault("processing_mode", mode)
-    result.setdefault("ocr_used", True)
+
+def _written_zone(result: dict[str, Any]) -> str:
+    """The zone label the invite writes, as found by OCR or read by the model."""
+    found = str(result.get("_zone_written") or "").strip()
+    if found:
+        return found
+    written = str(result.get("timezone_written") or "").strip()
+    if written:
+        return written
+    if result.get("_timezone_explicit"):
+        return str(result.get("timezone") or "").strip()
+    return ""
+
+
+def apply_ist_conversion(result: dict[str, Any]) -> dict[str, Any]:
+    """Convert a reading's date and times to IST, keeping the invite's own.
+
+    The booking form fills "Interview date & time (IST)" with `start_time`
+    and `end_time`, so they must be IST. A TCS invite read "Tue Dec 8, 2026
+    7am - 7:30am (UTC)" and the form was filled with 07:00 - 07:30: the reader
+    returned the invite's clock and nothing converted it. It is 12:30 PM -
+    1:00 PM IST.
+
+    The zone comes from what the invite writes (`services.interview_timezones`).
+    A time with no zone written, or with one that names more than one zone
+    (CST, BST...), is not guessed: the reading stops being one the form fills
+    on its own, and says why. When the zone was the only thing missing,
+    `timezone_confirmable` lets a person confirm the invite is in IST.
+
+    Idempotent: a reading that already carries `time_evidence` was converted
+    and is returned as it is, so nothing is ever converted twice.
+    """
+    from services import interview_timezones as zones
+
+    if not isinstance(result, dict) or result.get("time_evidence"):
+        return result
+    day = str(result.get("interview_date") or "").strip()
+    start = str(result.get("start_time") or "").strip()
+    if not day or not validate_12h_time_format(start):
+        result.setdefault("timezone_status", "")
+        return result
+    end = str(result.get("end_time") or "").strip()
+    written = _written_zone(result)
+    context = " ".join(str(result.get(key) or "") for key in ("raw_detected_text", "company", "meeting_platform"))
+    conversion = zones.convert_to_ist(
+        day, start, end if validate_12h_time_format(end) else None,
+        zone=zones.read_zone(written, context=context),
+    )
+    was_safe = bool(result.get("auto_booking_safe"))
+    result["source_interview_date"] = conversion.source_date
+    result["source_start_time"] = zones.clock_12h(conversion.source_start)
+    result["source_end_time"] = zones.clock_12h(conversion.source_end) if conversion.source_end else ""
+    result["source_timezone"] = conversion.zone.label if conversion.zone.resolved else ""
+    result["timezone_written"] = written
+    result["timezone_status"] = conversion.status
+    result["timezone_problem"] = conversion.problem
+    result["timezone_note"] = conversion.explanation()
+    result["timezone_confirmable"] = False
+    # What the invite showed, as read: "8 Dec 2026, 7:00 AM – 7:30 AM UTC".
+    result["time_evidence"] = conversion.evidence(
+        source_text=conversion.source_text_label(), origin="screenshot",
+    )
+    if conversion.ok:
+        result["interview_date"] = conversion.ist_date
+        result["start_time"] = zones.clock_12h(conversion.ist_start)
+        crosses_midnight = bool(conversion.ist_end) and conversion.ist_end_date != conversion.ist_date
+        result["end_time"] = "" if crosses_midnight or not conversion.ist_end else zones.clock_12h(conversion.ist_end)
+        if crosses_midnight:
+            result.setdefault("warnings", []).append(
+                f"In IST this interview ends after midnight ({conversion.ist_text_label()}). Enter the end time."
+            )
+        result["timezone"] = zones.OPERATIONS_TIMEZONE
+    else:
+        result["timezone"] = ""
+        result["auto_booking_safe"] = False
+        result["manual_fields_required"] = True
+        result["timezone_confirmable"] = was_safe and conversion.problem == zones.MISSING
+        if was_safe:
+            result["failure_stage"] = "timezone"
+            result["failure_reason"] = conversion.explanation()
+        result["warnings"] = [conversion.explanation(), *(result.get("warnings") or [])]
+    result["date"] = result.get("interview_date") or ""
+    result["time"] = normalize_time_to_24h(str(result.get("start_time") or ""))
+    result["time_end"] = normalize_time_to_24h(str(result.get("end_time") or ""))
     return result
 
 
@@ -1193,6 +1308,14 @@ def _extract_with_ocr_and_ai(
     timezone_agrees = bool(
         ocr_candidate and _timezone_agrees(ocr_candidate, extracted)
     )
+    # The zone the conversion uses is the one OCR found written, unless the
+    # model read a different one off the image; the model's seeded `timezone`
+    # never decides it.
+    if ocr_candidate and ocr_candidate.get("_timezone_explicit"):
+        ocr_zone = _zone_of(ocr_candidate)
+        model_written = str(extracted.get("timezone_written") or "").strip()
+        if ocr_zone.resolved and (not model_written or _timezone_agrees(ocr_candidate, {"timezone_written": model_written})):
+            extracted["_zone_written"] = str(ocr_candidate.get("timezone") or "")
     if date_time_agree and timezone_agrees:
         extracted["auto_booking_safe"] = True
         extracted["manual_fields_required"] = False

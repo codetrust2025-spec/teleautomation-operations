@@ -91,7 +91,10 @@ function to24h(val) {
  * less is shown as read but left for the candidate to enter. The end time is
  * filled only alongside a confident date and start (the reader already drops
  * an end time it could not confirm). Every time here is IST: the reader
- * refuses an invite whose time zone it cannot confirm as IST.
+ * converts an invite written in another zone ("7am - 7:30am (UTC)" arrives as
+ * 12:30 PM - 1:00 PM, with `timezone_note` saying so), and an invite whose zone
+ * it cannot settle -- none written, or CST -- is not confident, so nothing is
+ * filled from it (services/interview_timezones.py).
  */
 export function inviteSlotConfident(ext) {
   if (!ext) return false
@@ -784,6 +787,9 @@ export function SubmitSlotPage() {
   const [manualTime, setManualTime] = useState('')
   // End time (IST) -- optional, and booked only as filled in here.
   const [manualEnd, setManualEnd] = useState('')
+  // True once a person has said an invite time written with no zone is IST.
+  // Sent with the booking, so the record says who decided the zone.
+  const [timezoneConfirmedIst, setTimezoneConfirmedIst] = useState(false)
   // What the invite reader returned, shown back before confirmation: each
   // field's read value and whether the date and times were read confidently.
   const [interviewRound, setInterviewRound] = useState('')
@@ -915,6 +921,23 @@ export function SubmitSlotPage() {
   // Read confidently: the date and times were filled from the invite. The
   // fallback reader (no AI result) is never confident.
   const inviteConfident = Boolean(aiExtraction) && inviteSlotConfident(aiExtraction)
+  // The invite was in another zone and the fields hold its IST time: say what
+  // the invite itself showed ("7:00 AM – 7:30 AM UTC, which is 12:30 PM – ...").
+  const timezoneNote = aiExtraction?.timezone_status === 'converted' ? (aiExtraction.timezone_note || '') : ''
+  // The invite's time was read clearly but no zone is written. It is not
+  // assumed to be IST; a person who knows it is can say so in one tap.
+  const inviteSourceRange = aiExtraction?.source_start_time
+    ? [aiExtraction.source_start_time, aiExtraction.source_end_time].filter(Boolean).join(' – ')
+    : ''
+  const timezoneConfirmable = Boolean(
+    aiExtraction?.timezone_confirmable && aiExtraction?.source_interview_date && inviteSourceRange,
+  ) && !timezoneConfirmedIst
+  function confirmInviteTimeIsIst() {
+    setManualDate(fixPastYear(aiExtraction.source_interview_date))
+    setManualTime(normalizeTo12h(aiExtraction.source_start_time))
+    setManualEnd(normalizeTo12h(aiExtraction.source_end_time || ''))
+    setTimezoneConfirmedIst(true)
+  }
   const endBeforeStart = (() => {
     const start = to24h(normalizeTo12h(manualTime))
     const end = to24h(normalizeTo12h(manualEnd))
@@ -1065,7 +1088,7 @@ export function SubmitSlotPage() {
   const resetBookForm = useCallback(() => {
     setName(''); setRoundWisePhone(''); setServiceType('profile_service'); setShowServiceDrop(false)
     setSlotFile(null); setSlotPreview(''); setParsedSlot(null)
-    setManualDate(''); setManualTime(''); setManualEnd('')
+    setManualDate(''); setManualTime(''); setManualEnd(''); setTimezoneConfirmedIst(false)
     setInterviewRound(''); setTechnology(''); setCompany('')
     companyTypedRef.current = false
     setNameFromInvite(false); setInviteNameHint(''); nameTypedRef.current = false
@@ -1117,7 +1140,7 @@ export function SubmitSlotPage() {
 
   async function parseScreenshot(file) {
     if (!file) { setParsedSlot(null); setAiExtraction(null); setAiBlocked(''); return }
-    setParsing(true); setError(''); setSuccess(''); setAiExtraction(null); setAiBlocked('')
+    setParsing(true); setError(''); setSuccess(''); setAiExtraction(null); setAiBlocked(''); setTimezoneConfirmedIst(false)
     // Named before it is sent, so the node reading it can be followed while
     // the upload is still in flight.
     const run = beginInviteAnalysis()
@@ -1230,7 +1253,7 @@ export function SubmitSlotPage() {
 
   async function onSlotFileChange(file) {
     if (slotPreview) URL.revokeObjectURL(slotPreview)
-    setSlotFile(file || null); setParsedSlot(null); setManualDate(''); setManualTime(''); setManualEnd(''); setSuccess(''); setAiExtraction(null); setAiBlocked(''); setUserEditedFields({})
+    setSlotFile(file || null); setParsedSlot(null); setManualDate(''); setManualTime(''); setManualEnd(''); setTimezoneConfirmedIst(false); setSuccess(''); setAiExtraction(null); setAiBlocked(''); setUserEditedFields({})
     setInviteNameHint('')   // a name already in the box stays: a payment may already be filed under it
     setInviteReadName(''); setInviteNameChecked(false)
     applyInviteCompany('')
@@ -1415,6 +1438,17 @@ export function SubmitSlotPage() {
       if (serviceType === 'round_wise') fd.append('phone', roundWisePhone.trim())
       fd.append('candidate_id', selected?.id || '')
       if (paymentProofIds.length) fd.append('payment_proof_ids', paymentProofIds.join(','))
+      // The invite's own time and zone, before conversion, kept beside the
+      // booking; the server works the conversion out again itself.
+      if (aiExtraction?.source_interview_date && aiExtraction?.source_start_time) {
+        fd.append('source_date', aiExtraction.source_interview_date)
+        fd.append('source_time', aiExtraction.source_start_time)
+        if (aiExtraction.source_end_time) fd.append('source_time_end', aiExtraction.source_end_time)
+        if (aiExtraction.source_timezone) fd.append('source_timezone', aiExtraction.source_timezone)
+        if (aiExtraction.time_evidence?.source_text) fd.append('source_text', aiExtraction.time_evidence.source_text)
+        if (aiExtraction.timezone_status) fd.append('timezone_status', aiExtraction.timezone_status)
+        if (timezoneConfirmedIst) fd.append('timezone_confirmed_ist', 'true')
+      }
       // Confirmation must be idempotent: a retry or double submit has to resolve
       // to the same booking rather than creating a second one.
       fd.append(
@@ -1722,8 +1756,9 @@ export function SubmitSlotPage() {
                 )}
                 {/* Only what needs doing: what the reader could not settle, and a
                     date or time that cannot be booked. */}
-                {showSlotFields && (aiExtraction?.warnings?.length > 0 || (!inviteConfident && !bookingSlot) || isPastDate || endBeforeStart) && (
+                {showSlotFields && (aiExtraction?.warnings?.length > 0 || (!inviteConfident && !bookingSlot) || isPastDate || endBeforeStart || timezoneNote || timezoneConfirmable) && (
                   <div className="sbs-slot-hints">
+                    {timezoneNote && <span className="sbs-hint sbs-hint--timezone">{timezoneNote}</span>}
                     {!inviteConfident && !bookingSlot && (
                       <span className="sbs-hint sbs-hint--warn">
                         {parsedSlot?.date || parsedSlot?.time
@@ -1732,6 +1767,13 @@ export function SubmitSlotPage() {
                       </span>
                     )}
                     {aiExtraction?.warnings?.map((w, i) => <span key={i} className="sbs-hint sbs-hint--warn">{w}</span>)}
+                    {timezoneConfirmable && (
+                      <span className="sbs-hint">
+                        <button type="button" className="sbs-link-btn" onClick={e => { e.preventDefault(); confirmInviteTimeIsIst() }} disabled={busy || parsing}>
+                          {`The invite is in IST: use ${inviteSourceRange}`}
+                        </button>
+                      </span>
+                    )}
                     {isPastDate && <span className="sbs-hint sbs-hint--warn">Interview date is in the past. Please select today or a future date.</span>}
                     {endBeforeStart && <span className="sbs-hint sbs-hint--warn">End time is before the start time. Check it.</span>}
                   </div>

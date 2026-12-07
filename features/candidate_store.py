@@ -7134,10 +7134,13 @@ def import_confirmed_interview_slot(**kwargs) -> tuple[dict, str]:
     invite (or typed) are stamped in the same write, on the same terms.
     """
     company = normalise_interview_company(kwargs.pop("interview_company", ""))
+    time_evidence = kwargs.pop("interview_time_evidence", None)
     details = {
         "interview_platform": normalise_interview_detail(kwargs.pop("interview_platform", "")),
         "interview_meeting_link": normalise_meeting_link(kwargs.pop("interview_meeting_link", ""))[0],
         "interview_timezone": normalise_interview_detail(kwargs.pop("interview_timezone", ""), 40),
+        # The invite's own time and zone beside the IST booking (P0, 7 Dec 2026).
+        "interview_time_evidence": dict(time_evidence) if isinstance(time_evidence, dict) and time_evidence else None,
     }
     grant = find_re_service_grant(
         name=_clean_str(kwargs.get("name") or ""),
@@ -7155,6 +7158,21 @@ def import_confirmed_interview_slot(**kwargs) -> tuple[dict, str]:
     if stamp and isinstance(row, dict) and row.get("id"):
         row = _patch_row_fields(str(row["id"]), stamp) or row
     return row, action
+
+
+def record_interview_time_evidence(cid: str, evidence: dict) -> dict | None:
+    """Keep the invite's own time and zone beside a booked slot.
+
+    `evidence` is `IstConversion.evidence()` from `services.interview_timezones`:
+    the source's date, clock, zone and words, and the IST values they became.
+    It is stored as `interview_time_evidence` so Daily Ops can show what the
+    invite said, and an audit can recompute the conversion. A targeted patch,
+    for the same reason the Re-Service stamp is one: a whole-store write here
+    would carry a pre-booking snapshot back over the slot just booked.
+    """
+    if not isinstance(evidence, dict) or not evidence:
+        return None
+    return _patch_row_fields(_clean_str(cid), {"interview_time_evidence": dict(evidence)})
 
 
 def _mark_re_service_booking(cid: str, *, grant_row_id: str) -> dict | None:

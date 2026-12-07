@@ -206,6 +206,7 @@ class TestThroughTheWholeReader:
         monkeypatch.setattr(invite_extract, "_is_ollama_available", lambda: True)
         reply = {
             "interview_date": UPCOMING, "start_time": "10:30 AM", "end_time": "11:15 AM",
+            "timezone_written": "IST",
             "interview_round": "L1", "confidence_score": 91, "missing_fields": [], "warnings": [],
             "looks_like_interview_invite": True, "is_payment_screenshot": False, **fields,
         }

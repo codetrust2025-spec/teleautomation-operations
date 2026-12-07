@@ -101,6 +101,10 @@ button.ops-status-badge:focus-visible{outline:2px solid rgba(96,165,250,.7);outl
 .ops-interview-attendance-status{min-width:130px;flex:0 0 auto}
 .ops-interview-attendance-remark{flex:1 1 160px;min-width:140px}
 .ops-interview-time{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:#fbbf24}
+/* The invite's own zone beside an IST time (InviteTimeMark): "UTC" when the
+   invite was converted, amber-red when the booked time is not the invite's. */
+.ops-invite-zone{display:inline-block;margin-left:5px;padding:0 4px;border-radius:4px;font-size:10px;line-height:15px;font-weight:600;vertical-align:middle;color:#93c5fd;background:rgba(59,130,246,0.14);cursor:help}
+.ops-invite-zone--warn{color:#fca5a5;background:rgba(248,113,113,0.16)}
 .ops-interview-date{font-variant-numeric:tabular-nums;white-space:nowrap;color:#cbd5e1;font-weight:600}
 .ops-interview-phone{display:block;font-size:12px;color:#94a3b8;margin-top:2px}
 /* Name + number, grouped for the phone card. `display:contents` means the

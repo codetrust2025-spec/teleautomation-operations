@@ -60,6 +60,8 @@ _INTERNAL_TO_REASON = {
     "INVALID_DURATION": MISSING_DATE_TIME,
     "MISSING_TIMEZONE": MISSING_DATE_TIME,
     "INVALID_TIMEZONE": MISSING_DATE_TIME,
+    "AMBIGUOUS_TIMEZONE": MISSING_DATE_TIME,
+    "TIMEZONE_CONFLICT": MISSING_DATE_TIME,
     "CROSS_DAY_INTERVIEW": MISSING_DATE_TIME,
     "MEDIUM_CONFIDENCE_INCOMPLETE": MISSING_DATE_TIME,
     "INCOMPLETE_SCHEDULE": MISSING_DATE_TIME,
@@ -230,6 +232,17 @@ _BY_INTERNAL_CODE: dict[str, tuple[str, str]] = {
     "INVALID_TIMEZONE": (
         "We didn't recognise the time zone in the email, so {result}.",
         _RETRY_THEN_MANUAL,
+    ),
+    # Not retried: re-reading the same email finds the same words. Converting
+    # a time whose zone is not settled is a guess, and a wrong guess books the
+    # candidate hours out (P0, 7 Dec 2026), so a person decides.
+    "AMBIGUOUS_TIMEZONE": (
+        "The email doesn't say clearly which time zone the interview time is in, so {result}.",
+        "Check the time zone in the email, then {manual}.",
+    ),
+    "TIMEZONE_CONFLICT": (
+        "The email gives the interview time in more than one time zone, so {result}.",
+        "Check the time in the email, then {manual}.",
     ),
     "CROSS_DAY_INTERVIEW": (
         "The interview starts and ends on different days, so {result}.",

@@ -86,6 +86,53 @@ export const RETIRED_INTERVIEW_ROUNDS = ['L3']
 // books career consultations and BGV verification calls too. They are kept,
 // and have no interview round, so they are never "Needs Review".
 export const NON_INTERVIEW_BOOKING_TYPES = ['Career Consultation', 'BGV Verification']
+/**
+ * What the invite itself said about the time, beside a booking kept in IST
+ * (`interview_time_evidence`, services/interview_timezones.py). Only worth a
+ * mark when it adds something: the invite was in another zone, a person
+ * confirmed a time written with no zone as IST, or what was booked is not the
+ * invite's time in IST. An IST invite booked as read shows nothing.
+ */
+export function inviteTimeEvidence(row) {
+  const ev = row?.interview_time_evidence
+  if (!ev || typeof ev !== 'object') return null
+  const converted = ev.status === 'converted'
+  const confirmed = ev.status === 'confirmed_ist'
+  const mismatch = ev.booked_matches_conversion === false
+  if (!converted && !confirmed && !mismatch) return null
+  const written = String(ev.source_timezone_written || '').replace(/[()]/g, '').trim()
+  const labelled = String(ev.source_timezone || '').trim()
+  const zone = [written, labelled].find(z => z && z.length <= 10) || (written || labelled ? 'TZ' : '')
+  const clocks = [ev.source_start, ev.source_end].filter(Boolean).map(formatClockTime).join(' – ')
+  const day = ev.source_date && ev.source_date !== row.date ? `${formatDayLabel(ev.source_date)}, ` : ''
+  const invite = clocks ? `${day}${clocks}${written || labelled ? ` ${written || labelled}` : ''}` : ''
+  const ist = [ev.ist_start, ev.ist_end].filter(Boolean).map(formatClockTime).join(' – ')
+  let title = ''
+  if (mismatch) {
+    title = converted && ist
+      ? `The invite says ${invite}, which is ${ist} IST. The booked time is different: check it.`
+      : `The invite says ${invite}. The booked time is different: check it.`
+  } else if (converted) {
+    title = `The invite says ${invite}. Shown here in IST.`
+  } else {
+    title = `The invite says ${invite} with no time zone. It was confirmed as IST when booked.`
+  }
+  return { text: mismatch ? 'Check' : (confirmed ? 'IST ✓' : zone), title, mismatch }
+}
+
+export function InviteTimeMark({ row }) {
+  const mark = inviteTimeEvidence(row)
+  if (!mark) return null
+  return (
+    <span
+      className={`ops-invite-zone${mark.mismatch ? ' ops-invite-zone--warn' : ''}`}
+      title={mark.title}
+      role="img"
+      aria-label={mark.title}
+    >{mark.text}</span>
+  )
+}
+
 export function isNonInterviewBooking(row) {
   return NON_INTERVIEW_BOOKING_TYPES.includes(String(row?.booking_type || '').trim())
 }
@@ -933,6 +980,7 @@ export function InterviewRoster({
                   </td>
                   <td data-label="Time" className="ops-interview-time">
                     {[row.time, row.time_end].filter(Boolean).map(formatClockTime).join(' – ') || '—'}
+                    <InviteTimeMark row={row} />
                   </td>
                   <td data-label="Candidate">
                     {/* Name and number are one thing to read, so they are one

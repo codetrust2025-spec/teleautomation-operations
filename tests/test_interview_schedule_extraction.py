@@ -128,7 +128,7 @@ class TestTheTimezoneMustBeARealZone:
 
     @pytest.mark.parametrize("raw,expected", [
         ("EST", "America/New_York"), ("EDT", "America/New_York"),
-        ("CST", "America/Chicago"), ("CDT", "America/Chicago"),
+        ("CDT", "America/Chicago"),
         ("MST", "America/Denver"), ("PST", "America/Los_Angeles"),
         ("PDT", "America/Los_Angeles"),
     ])
@@ -137,6 +137,12 @@ class TestTheTimezoneMustBeARealZone:
         July interview written as EST would be booked an hour out. Resolving to
         the place lets the interview date decide the offset."""
         assert norm_zone(raw) == expected
+
+    @pytest.mark.parametrize("raw", ["CST", "BST", "AST"])
+    def test_an_abbreviation_that_names_several_zones_is_refused_not_guessed(self, raw):
+        """CST is US Central, China and Cuba -- fourteen hours apart. It used to
+        be read as Chicago; it now goes to a person (P0, 7 Dec 2026)."""
+        assert norm_zone(raw) == ""
 
     @pytest.mark.parametrize("raw,expected", [
         ("+05:30", "UTC+05:30"), ("-08:00", "UTC-08:00"), ("+0530", "UTC+05:30"),

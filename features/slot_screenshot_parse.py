@@ -631,16 +631,20 @@ def _parse_platform_from_blob(blob: str) -> str:
 
 
 def _parse_timezone_from_blob(blob: str) -> str:
-    text = blob or ""
-    if re.search(r"\bAsia/Kolkata\b", text, re.IGNORECASE):
-        return "Asia/Kolkata"
-    if re.search(r"\bIndia\s+Standard\s+Time\b", text, re.IGNORECASE):
-        return "Asia/Kolkata"
-    if re.search(r"\bIST\b", text, re.IGNORECASE):
-        return "Asia/Kolkata"
-    if re.search(r"\b(?:GMT|UTC)\s*\+\s*0?5\s*:\s*30\b", text, re.IGNORECASE):
-        return "Asia/Kolkata"
-    return ""
+    """The zone the invite text writes, as a canonical label, or "".
+
+    Read through `services.interview_timezones`, like every interview time:
+    IST and its spellings are Asia/Kolkata as before, and UTC, GMT+05:30, EST,
+    "Coordinated Universal Time"... are recognised too, so the reading can be
+    converted to IST rather than refused. An ambiguous label (CST) or two
+    different zones give "", which is what sends the invite to a person.
+    """
+    from services import interview_timezones
+
+    reading = interview_timezones.zone_mentioned(blob or "")
+    if not reading.resolved:
+        return ""
+    return interview_timezones.OPERATIONS_TIMEZONE if reading.is_ist else reading.label
 
 
 def _has_explicit_date_with_year(blob: str) -> bool:

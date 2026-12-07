@@ -7,12 +7,11 @@ less remains on the semantic AI/manual-review path.
 from __future__ import annotations
 
 import re
-import os
 from datetime import datetime, timedelta, timezone
 from email.utils import parseaddr
 from typing import Any
 from urllib.parse import unquote
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfoNotFoundError
 
 
 _INTERVIEW_RE = re.compile(r"\b(interview|technical round|managerial round|hr round)\b", re.I)
@@ -83,11 +82,32 @@ def _decode(value: str) -> str:
             .replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\"))
 
 
+def _split_unquoted(text: str, separator: str, limit: int = -1) -> list[str]:
+    """Split on `separator` outside double quotes (RFC 5545 quoted parameters)."""
+    parts: list[str] = []
+    current: list[str] = []
+    quoted = False
+    for char in text:
+        if char == '"':
+            quoted = not quoted
+        if char == separator and not quoted and (limit < 0 or len(parts) < limit):
+            parts.append("".join(current))
+            current = []
+            continue
+        current.append(char)
+    parts.append("".join(current))
+    return parts
+
+
 def _property(line: str) -> tuple[str, dict[str, str], str] | None:
-    if ":" not in line:
+    # A parameter value holding ":" or ";" is quoted -- Outlook writes
+    # TZID="(UTC+05:30) Chennai, Kolkata, Mumbai, New Delhi" -- so the name and
+    # value split at the first colon outside quotes, not the first colon.
+    split = _split_unquoted(line, ":", 1)
+    if len(split) < 2:
         return None
-    left, value = line.split(":", 1)
-    pieces = left.split(";")
+    left, value = split
+    pieces = _split_unquoted(left, ";")
     params: dict[str, str] = {}
     for item in pieces[1:]:
         if "=" in item:
@@ -117,10 +137,20 @@ def _parse_datetime(value: str, params: dict[str, str]) -> tuple[datetime | None
             parsed = datetime.strptime(raw, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
             return parsed, "UTC"
         if not tzid:
+            # A floating time: no zone at all. Never assumed to be IST.
             return None, None
-        zone = ZoneInfo(_WINDOWS_TZ.get(tzid, tzid))
-        parsed = datetime.strptime(raw, "%Y%m%dT%H%M%S").replace(tzinfo=zone)
-        return parsed, zone.key
+        # The shared reader (`services.interview_timezones`) knows IANA names,
+        # the Windows ids Outlook writes ("India Standard Time") and its display
+        # names ("(UTC+05:30) Chennai, Kolkata, Mumbai, New Delhi"). A TZID it
+        # cannot settle -- an ambiguous or unknown one -- gives no start, which
+        # keeps the invitation off the trusted calendar path.
+        from services import interview_timezones
+
+        reading = interview_timezones.read_zone(_WINDOWS_TZ.get(tzid, tzid))
+        if not reading.resolved:
+            return None, None
+        parsed = datetime.strptime(raw, "%Y%m%dT%H%M%S").replace(tzinfo=reading.zone)
+        return parsed, reading.label
     except (ValueError, ZoneInfoNotFoundError):
         return None, None
 
@@ -457,19 +487,28 @@ def _clock(hour: str, minute: str | None, meridiem: str) -> tuple[int, int]:
     return value, int(minute or 0)
 
 
-def _timezone_policy(sender_domain: str, text: str) -> tuple[str | None, str | None]:
-    explicit = re.search(r"\b(IST|UTC|GMT)\b", text, re.I)
-    if explicit:
-        label = explicit.group(1).upper()
-        return ({"IST": "Asia/Kolkata", "UTC": "UTC", "GMT": "UTC"}[label], "EXPLICIT")
-    default = str(os.getenv("AI_INTERVIEW_DEFAULT_TIMEZONE") or "").strip()
-    domains = {item.strip().lower() for item in str(os.getenv("AI_INTERVIEW_DEFAULT_TIMEZONE_DOMAINS") or "").split(",") if item.strip()}
-    aligned = any(sender_domain == item or sender_domain.endswith("." + item) for item in domains)
-    if default and aligned:
-        try:
-            return ZoneInfo(default).key, "DOMAIN_POLICY"
-        except ZoneInfoNotFoundError:
-            return None, None
+def _timezone_policy(sender_domain: str, text: str, at: Any = None) -> tuple[str | None, str | None]:
+    """The zone of the invitation's time, through `services.interview_timezones`.
+
+    The zone written beside the time comes first ("7am - 7:30am (UTC)"), then
+    the one zone the text writes for its times. It used to be the first of
+    IST/UTC/GMT anywhere in the text, so "GMT+05:30" was read as UTC and
+    "Coordinated Universal Time" fell through to the sender policy. Only when
+    nothing is written does the operator's sender policy apply; an ambiguous
+    or conflicting zone gives none, so the mail is not trusted here.
+    """
+    from services import interview_timezones as zones
+
+    reading = zones.find_zone(text, at=at) if at is not None else zones.find_zone(text)
+    if reading.problem == zones.NOT_FOUND:
+        reading = zones.find_zone(text)
+    if reading.resolved:
+        return reading.label, "EXPLICIT"
+    if reading.problem != zones.MISSING:
+        return None, None
+    policy = zones.sender_default_zone(sender_domain)
+    if policy.resolved:
+        return policy.label, "DOMAIN_POLICY"
     return None, None
 
 
@@ -496,14 +535,23 @@ def _plain_text_interview_result(decoded: dict[str, Any]) -> dict[str, Any] | No
     day = _plain_date(text, reference)
     time_match = re.search(r"\b(0?[1-9]|1[0-2])(?::([0-5]\d))?\s*(AM|PM)\b", text, re.I)
     time_24_match = re.search(r"\b([01]?\d|2[0-3]):([0-5]\d)\s*(?:IST|UTC|GMT)\b", text, re.I)
-    timezone_name, timezone_source = _timezone_policy(_domain(sender), text)
-    if not (invitation and meeting_links and day and (time_match or time_24_match) and timezone_name):
-        return None
     if time_match:
         hour, minute = _clock(*time_match.groups())
-    else:
+    elif time_24_match:
         hour, minute = (int(time_24_match.group(1)), int(time_24_match.group(2)))
-    zone = ZoneInfo(timezone_name)
+    else:
+        hour, minute = None, None
+    timezone_name, timezone_source = _timezone_policy(
+        _domain(sender), text, at=(hour * 60 + minute) if hour is not None else None,
+    )
+    if not (invitation and meeting_links and day and hour is not None and timezone_name):
+        return None
+    from services import interview_timezones
+
+    # A written offset ("UTC+05:30") is a label ZoneInfo cannot open.
+    zone = interview_timezones.resolve(timezone_name)
+    if zone is None:
+        return None
     start = day.replace(hour=hour, minute=minute, tzinfo=zone)
     schedule_state = "PAST" if start <= datetime.now(zone) else "FUTURE"
     company_name = "Tata Consultancy Services" if _domain(sender) == "tcs.com" else None

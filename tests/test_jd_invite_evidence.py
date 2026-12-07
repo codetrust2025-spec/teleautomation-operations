@@ -59,8 +59,7 @@ def test_standalone_ads_and_unsupported_invites_are_not_bookable(subject, body):
     assert context['interview_event'] != 'INTERVIEW_CONFIRMED'
 
 
-@pytest.mark.parametrize('html_only', [False, True])
-def test_exact_shape_reaches_real_automatic_persistence_path(monkeypatch, html_only):
+def _process_invite(monkeypatch, html_only):
     """Only network responses and storage are fake; processing/gates are real."""
     monkeypatch.setenv('AI_INTERVIEW_AUTO_BOOKING_ENABLED', 'true')
     candidate, audits = install_store_fakes(monkeypatch)
@@ -91,6 +90,28 @@ def test_exact_shape_reaches_real_automatic_persistence_path(monkeypatch, html_o
                'sender_email': 'recruiter@example.com', 'recipient_email': 'candidate@test.invalid',
                'message_direction': 'INBOUND', 'sent_at': '2026-09-11T06:38:07Z'}
     event = agent.process_message({'id': 'mb1', 'candidate_id': 'c1', 'email_address': 'candidate@test.invalid'}, message, [])
+    return event, writes, audits
+
+
+@pytest.mark.parametrize('html_only', [False, True])
+def test_a_bare_time_is_not_booked_as_ist_on_the_models_word(monkeypatch, html_only):
+    """"at 3:30pm" says no zone. The model's Asia/Kolkata is a guess, and a
+    guessed zone is how a 7:00 UTC interview was booked at 7:00 IST."""
+    monkeypatch.delenv('AI_INTERVIEW_DEFAULT_TIMEZONE', raising=False)
+    monkeypatch.delenv('AI_INTERVIEW_DEFAULT_TIMEZONE_DOMAINS', raising=False)
+    event, writes, audits = _process_invite(monkeypatch, html_only)
+    assert event['auto_booking']['failure_code'] == 'AMBIGUOUS_TIMEZONE'
+    assert event['auto_booking']['block_reason']['reason_code'] == 'MISSING_DATE_TIME'
+    assert writes == []
+    assert audits[-1]['auto_booked'] is False
+
+
+@pytest.mark.parametrize('html_only', [False, True])
+def test_exact_shape_reaches_real_automatic_persistence_path(monkeypatch, html_only):
+    """A sender the operator has said writes India time books its bare times as IST."""
+    monkeypatch.setenv('AI_INTERVIEW_DEFAULT_TIMEZONE', 'Asia/Kolkata')
+    monkeypatch.setenv('AI_INTERVIEW_DEFAULT_TIMEZONE_DOMAINS', 'example.com')
+    event, writes, audits = _process_invite(monkeypatch, html_only)
     assert event and event['auto_booking']['automation_state'] == 'AUTO_BOOKED'
     assert len(writes) == 1
     assert (writes[0]['date'], writes[0]['time'], writes[0]['time_end']) == ('2026-09-16', '15:30', '16:00')
