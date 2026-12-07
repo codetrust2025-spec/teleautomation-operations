@@ -24,6 +24,14 @@ Confirmed evidence joins two companies into one process:
               naming no employer, or a vendor's, needs no such wording;
   domain   -- a mail filed under one company was sent from the other's own
               domain;
+  same day -- a mail of one names the other and schedules its call on the
+              day of the other's own interview with the person: a staffing
+              company's "Test Call - <role> - Brillio" at 11:00 and Brillio's
+              interview at 12:00 (live, 7 Dec 2026). The named company is the
+              employer and the other the recruitment agency, unless that
+              one issues the offer: then it is the payroll employer and the
+              named company its client. The same mention on another day only
+              asks a person;
   reviewed -- a person confirmed the relationship in AI Mail Review.
 
 "Names" and "domain" join a company to what its mail names only when all of
@@ -66,7 +74,10 @@ person's name -- the rule `clean_company_name` applies -- is a company not
 identified that gives and takes no evidence: it stays on its own.
 
 Roles come from what the mails state: "Client: TCS", "deployed at TCS", "for
-our client TCS" make TCS the client; "Payroll: VHS", "on the rolls of VHS",
+our client TCS" make TCS the client, and so does a company's own mail that
+speaks of "the client" and names one other company ("onboarded once your
+selection is confirmed by client ... TCS BA ID": the payroll employer never
+wrote "client: TCS", live 7 Dec 2026); "Payroll: VHS", "on the rolls of VHS",
 "offer you employment in VHS" make VHS the payroll employer; a company that
 speaks of "our client" and issues no offer is a recruitment agency; a vendor
 name, or mail that all comes from vendor domains, makes a background-check
@@ -145,6 +156,8 @@ class Mail:
     thread: str = ""
     at: datetime | None = None
     classification: str = ""
+    interview_on: str = ""      # the day the interview or call it schedules takes place (ISO), "" when none
+    interview_time: str = ""    # its time as stated ("11:00"), for the evidence shown
 
 
 @dataclass(frozen=True)
@@ -322,6 +335,11 @@ _AGENCY_SPEECH = re.compile(
 _AGENCY_NAME = re.compile(r"\b(?:consult\w*|staffing|recruit\w*|placement\w*|manpower|talent|search|hr\s+solutions)\b", re.I)
 _OFFER_ISSUED = re.compile(
     r"\b(?:offer\s+of\s+employment|offer\s+letter|appointment\s+letter|pleased\s+to\s+offer|letter\s+of\s+intent)\b", re.I)
+# "The client" spoken of without its name: "confirmed by client", "the client
+# project", "client location". Who it is comes from the one company the mail names.
+_THE_CLIENT = re.compile(
+    r"\b(?:(?:by|the|to|at|with)\s+(?:the\s+)?client\b(?!\s+(?:name|company)\b)"
+    r"|client\s+(?:project|location|site|office|place|side|interview|round|selection|confirmation|onboarding))", re.I)
 
 
 # ---------------------------------------------------------------- the grouping
@@ -490,14 +508,31 @@ def group_person(mails: Iterable[Mail], decisions: Iterable[Decision] = (), *,
                     if any(p.search(text) for p in patterns):
                         roles[other][role].append(key)
                         stated.append(role)
+                # A company's own mail that speaks of "the client" and names one
+                # other company: that company is the client ("onboarded once
+                # your selection is confirmed by client ... TCS BA ID", live).
+                if (not stated and len(named) == 1 and not company.attach_only
+                        and _THE_CLIENT.search(text) and not _AGENCY_SPEECH.search(text)):
+                    roles[other][ROLE_CLIENT].append(key)
+                    stated.append(ROLE_CLIENT)
                 who = company.name or f"A mail with no company (\u201c{_short(mail.subject)}\u201d)"
                 # Between two named companies a mention merges only when the
                 # mail states the tie ("Client: TCS", "deployed at", "interview
                 # with"): a company is mentioned for many reasons. A mail that
                 # names no employer, or a vendor's, belongs where it points.
                 related = bool(stated) or any(p.search(text) for p in _relation_patterns(written))
+                # Or when the call it schedules falls on the day of the named
+                # company's own interview: an agency's call for a role at the
+                # company, ahead of the company's interview.
+                paired = None if related or company.attach_only else _same_day(mail, companies[other])
                 if stated:
                     detail = f"{who} names {companies[other].name} as {' and '.join(r.lower() for r in stated)}"
+                elif paired:
+                    related = True
+                    roles[other][ROLE_EMPLOYER].append(key)
+                    detail = (f"{who} names {companies[other].name} in “{_short(mail.subject)}”, "
+                              f"scheduled {_when(mail)}, the day of {companies[other].name}'s own interview "
+                              f"({_when(paired)})")
                 elif related or company.attach_only:
                     detail = f"{who} names {companies[other].name}"
                 else:
@@ -551,6 +586,18 @@ def group_person(mails: Iterable[Mail], decisions: Iterable[Decision] = (), *,
 def _short(subject: str) -> str:
     subject = " ".join(str(subject or "").split())
     return subject if len(subject) <= 60 else subject[:57] + "..."
+
+
+def _same_day(mail: Mail, company: _Company) -> Mail | None:
+    """A mail of `company` scheduling an interview on the day `mail` schedules its own, or None."""
+    if not mail.interview_on:
+        return None
+    return next((m for m in sorted(company.mails, key=lambda m: (_stamp(m.at), m.id))
+                 if m.interview_on == mail.interview_on), None)
+
+
+def _when(mail: Mail) -> str:
+    return f"{_day(mail.interview_on)}{' at ' + mail.interview_time if mail.interview_time else ''}"
 
 
 def _day(iso: str) -> str:
@@ -782,9 +829,24 @@ def _roles(companies, keys: list[str], stated) -> dict[str, str]:
             role[k] = ROLE_PAYROLL
         elif said.get(ROLE_CLIENT) and not said.get(ROLE_PAYROLL):
             role[k] = ROLE_CLIENT
-    clients = [k for k in named if role.get(k) == ROLE_CLIENT]
     issued = [k for k in named if k not in role
               and any(_OFFER_ISSUED.search(f"{m.subject}\n{m.body}") for m in companies[k].mails)]
+    # A company another one's call was scheduled for (`_same_day`): the role is
+    # at it. It employs, and the company that arranged the call is a
+    # recruitment agency -- unless that company issues the offer, which makes
+    # it the payroll employer and the company its client.
+    for k in named:
+        speakers = [s for s in stated.get(k, {}).get(ROLE_EMPLOYER, []) if s in inside and s != k]
+        if k in role or not speakers:
+            continue
+        if any(s in issued for s in speakers):
+            role[k] = ROLE_CLIENT
+            continue
+        role[k] = ROLE_EMPLOYER
+        for s in speakers:
+            role.setdefault(s, ROLE_AGENCY)
+    issued = [k for k in issued if k not in role]
+    clients = [k for k in named if role.get(k) == ROLE_CLIENT]
     for k in named:
         if k in role:
             continue

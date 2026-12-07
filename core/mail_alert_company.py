@@ -39,7 +39,7 @@ import re
 from collections import Counter, defaultdict
 from typing import Any, Iterable
 
-from features.ollama_invite_extract import clean_company_name
+from features.ollama_invite_extract import _MEETING_TITLE, _TITLE_SEPARATOR, clean_company_name
 
 # Background-verification vendors run checks for many employers: a BGV
 # invitation from digiverifier.com is not an offer from "Digiverifier"
@@ -201,6 +201,45 @@ def name_matches_domain(name: str, domain: str) -> bool:
 
 def _clean(value: str, people: tuple[str, ...]) -> str:
     return clean_company_name((value or "").strip(" .,'’-"), people=people)
+
+
+def names_the_person(company: str, person: str) -> bool:
+    """A stored company that is only the candidate's own name: "Gangadhar Nagarale"
+    stored as the company of his own interview mail by an earlier AI reading.
+
+    The rule `clean_company_name` applies to new readings (words of the
+    person's name only, or the whole multi-word name), here asked of a stored
+    one: a name it refuses for this person and accepts otherwise. A company
+    that merely starts like the name survives ("Ravitech" for "Ravi Kumar").
+    """
+    return bool(person and clean_company_name(company) and not clean_company_name(company, people=(person,)))
+
+
+# The words a job title ends in: what is left once a company read off its
+# opening is taken away must still be a job ("Power Apps Tester").
+_JOB_TITLE_WORD = re.compile(
+    r"\b(?:developer|engineer|tester|testing|consultant|analyst|administrator|admin|architect|lead|manager"
+    r"|specialist|programmer|designer|scientist|dba|associate|executive|trainee|intern|sme|expert)s?\b", re.I)
+
+
+def names_the_role(company: str, role: str) -> bool:
+    """A company that is only the opening of the mail's own job title: "Microsoft" read off
+    "Microsoft Power Apps Tester", a role at another company (live, 7 Dec 2026: two interview
+    reminders filed under "Microsoft" for a Cloudangles interview on the same booking).
+
+    The title must read as one: no subject separators or meeting words ("Capgemini Group -
+    Interview confirmation" is a subject stored as the role, and Capgemini its company), and
+    what follows the company must end in a job ("Power Apps Tester"). Such a company is a
+    question for the mail's other evidence, never an answer on its own: it is replaced only
+    when that evidence proves another company (`recruitment_mail_store.resolved_alert_companies`).
+    """
+    role = " ".join(str(role or "").split())
+    if not company or not role or _TITLE_SEPARATOR.search(role) or _MEETING_TITLE.search(role):
+        return False
+    name, title = company_key(company), company_key(role)
+    if not name or not title.startswith(name + " "):
+        return False
+    return bool(_JOB_TITLE_WORD.search(title[len(name) + 1:]))
 
 
 def stated_companies(text: str, patterns: Iterable[re.Pattern], people: tuple[str, ...]) -> list[str]:

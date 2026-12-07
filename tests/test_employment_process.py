@@ -287,3 +287,96 @@ def test_a_label_never_prints_a_role_without_a_name():
     grouping = group_person([*live_shape(), check], people=["Ravi Kumar"])
     assert grouping.process_of("~pf") == nw and grouping.members["~pf"].role == ROLE_BGV
     assert grouping.label(nw) == f"Payroll employer: {PAYROLL} · Client: CCS"
+
+
+# ---------------------------------------------------------------- an agency's call on the day of the company's interview
+
+def call(mail_id, key, name, *, on, time, sender, subject, body="Microsoft Teams meeting. Join the meeting now."):
+    return Mail(id=mail_id, key=key, name=name, sender=sender, subject=subject, body=body, thread="th-" + mail_id,
+                at=T0, classification="interview_confirmed", interview_on=on, interview_time=time)
+
+
+def agency_and_company(agency_on="2026-11-27"):
+    """Live, 7 Dec 2026, invented names: a staffing company's "Test Call - <role> - <company>" an hour before
+    the named company's own interview with the candidate, both online, neither saying more."""
+    return [
+        call("g1", "mobilux it systems", "Mobilux IT Systems Pvt Ltd", on=agency_on, time="11:00",
+             sender="sampath@mobiluxit.example", subject="Test Call - ServiceNow AI developer - Brightlane - 9000000000"),
+        call("b1", "brightlane", "Brightlane", on="2026-11-27", time="12:00",
+             sender="tejas@brightlane.example", subject="Interview with Brightlane"),
+    ]
+
+
+def test_an_agency_call_naming_a_company_on_the_day_of_its_interview_is_one_process():
+    grouping = group_person(agency_and_company())
+    process = grouping.processes[grouping.process_of("brightlane")]
+    assert process.members == ["brightlane", "mobilux it systems"]
+    assert grouping.process_of("mobilux it systems") == "brightlane"
+    assert {k: grouping.members[k].role for k in process.members} == {
+        "brightlane": ROLE_EMPLOYER, "mobilux it systems": ROLE_AGENCY}
+    assert grouping.label("brightlane") == "Employer: Brightlane · Recruitment agency: Mobilux IT Systems Pvt Ltd"
+    (evidence,) = process.evidence
+    assert evidence.startswith("Mobilux IT Systems Pvt Ltd names Brightlane in “Test Call - ServiceNow AI "
+                               "developer - Brightlane")
+    assert evidence.endswith("”, scheduled 27 November 2026 at 11:00, the day of Brightlane's own interview "
+                             "(27 November 2026 at 12:00)")
+    assert not process.association_of
+
+
+def test_the_same_mention_on_another_day_waits_for_a_person():
+    grouping = group_person(agency_and_company(agency_on="2026-11-20"))
+    assert grouping.process_of("mobilux it systems") != grouping.process_of("brightlane")
+    small = grouping.processes[grouping.process_of("brightlane")]
+    assert small.association_of == "mobilux it systems"
+    assert small.association_evidence == [
+        "Mobilux IT Systems Pvt Ltd mentions Brightlane without stating how they are related"]
+
+
+def test_two_interviews_on_one_day_that_do_not_name_each_other_stay_apart():
+    mails = agency_and_company()
+    mails[0] = call("g1", "mobilux it systems", "Mobilux IT Systems Pvt Ltd", on="2026-11-27", time="11:00",
+                    sender="sampath@mobiluxit.example", subject="Test Call - ServiceNow AI developer - 9000000000")
+    grouping = group_person(mails)
+    assert grouping.process_of("mobilux it systems") != grouping.process_of("brightlane")
+    assert not any(p.association_of for p in grouping.processes.values())
+
+
+def test_an_agency_that_issues_the_offer_is_the_payroll_employer_and_the_company_its_client():
+    mails = agency_and_company() + [
+        mail("g2", "mobilux it systems", "Mobilux IT Systems Pvt Ltd", days=5, sender="hr@mobiluxit.example",
+             subject="Offer letter", body="We are pleased to offer you employment with Mobilux IT Systems."),
+    ]
+    grouping = group_person(mails)
+    roles = {k: grouping.members[k].role for k in grouping.processes[grouping.process_of("brightlane")].members}
+    assert roles == {"brightlane": ROLE_CLIENT, "mobilux it systems": ROLE_PAYROLL}
+
+
+def test_the_client_a_payroll_employer_speaks_of_without_naming_it_is_the_one_company_its_mail_names():
+    """Live, 7 Dec 2026: the payroll employer never wrote "client: TCS". Its conditional offer said "You will be
+    onboarded once your selection is confirmed by client. Actual DOJ will be confirmed upon generation of TCS BA
+    ID", and the process read "Employer: VHS · Related company: TCS"."""
+    hr = "hr@northwindpro.example"
+    nw = "northwind professional services"
+    mails = [
+        mail("n1", nw, PAYROLL, days=0, sender=hr, subject="Northwind Professional_ Conditional Offer of Employment",
+             body="Dear Ravi, we are pleased to offer you employment. Note: You will be onboarded once your "
+                  "selection is confirmed by client. Actual DOJ will be confirmed upon generation of CCS BA ID."),
+        mail("n2", nw, PAYROLL, days=3, sender=hr, kind="joining_confirmed", subject="Induction details",
+             body="Please carry a photograph for the CCS id card."),
+        mail("c1", "ccs", "CCS", days=4, sender="coordinator@northwindpro.example", kind="joining_confirmed",
+             subject="3370591 RAVI KUMAR", body="CCS Employee ID 3370591. Please find the login guide attached."),
+    ]
+    grouping = group_person(mails)
+    assert grouping.label(grouping.process_of(nw)) == f"Payroll employer: {PAYROLL} · Client: CCS"
+
+
+def test_the_client_spoken_of_beside_two_named_companies_is_neither():
+    mails = [
+        mail("n1", "northwind", "Northwind", sender="hr@northwind.example", subject="Offer of employment",
+             body="Selection is confirmed by client. You have interviews at CCS and at Adatum too."),
+        mail("c1", "ccs", "CCS", days=1, sender="hr@ccs.example", kind="interview_confirmed", subject="CCS interview"),
+        mail("a1", "adatum", "Adatum", days=2, sender="hr@adatum.example", kind="interview_confirmed",
+             subject="Adatum interview"),
+    ]
+    grouping = group_person(mails)
+    assert len({grouping.process_of(k) for k in ("northwind", "ccs", "adatum")}) == 3

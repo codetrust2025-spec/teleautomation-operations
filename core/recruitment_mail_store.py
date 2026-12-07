@@ -3977,7 +3977,8 @@ def employment_process_index(cur, resolved=None, *, refresh: bool = False) -> Pr
                    CASE WHEN {raw} = '' THEN {_conversation_key_sql(table)} ELSE {raw} END AS raw_key,
                    {_member_key_sql()} AS member_key, btrim(COALESCE(company_name, '')),
                    sender_email, sender_name, email_subject, gmail_thread_id,
-                   COALESCE(email_received_at, created_at), classification, candidate_name, candidate_email
+                   COALESCE(email_received_at, created_at), classification, candidate_name, candidate_email,
+                   COALESCE(interview_date::text, ''), btrim(COALESCE(interview_time, ''))
               FROM mail_monitoring_notifications WHERE {visible}
              ORDER BY COALESCE(email_received_at, created_at), id""",
         shadow_params + alias_params + visible_params,
@@ -4019,7 +4020,7 @@ def employment_process_index(cur, resolved=None, *, refresh: bool = False) -> Pr
         mails = [
             Mail(id=str(r[0]), key=str(r[3]), name=names.get(str(r[3])) or r[4] or "", sender=r[5] or "",
                  sender_name=r[6] or "", subject=r[7] or "", body=bodies.get(str(r[0]), ""), thread=r[8] or "",
-                 at=r[9], classification=r[10] or "")
+                 at=r[9], classification=r[10] or "", interview_on=r[13] or "", interview_time=r[14] or "")
             for r in by_person[person]
         ]
         # The person's own names: a company stored under one is no company (`group_person`).
@@ -4526,10 +4527,25 @@ def resolved_alert_companies(cur, *, refresh: bool = False) -> dict[str, tuple[s
     its booking, its Gmail thread, the employer's own sender domain, or a
     company its subject or body states and the data corroborates. Alerts with
     no such evidence are absent. Nothing is written; cached for a minute.
+
+    An alert whose stored company is only the candidate's own name
+    (`names_the_person`: an AI reading stored "Gangadhar Nagarale" as the
+    company of his own interview mail, 7 Dec 2026) is read as stored without
+    one: resolved from its evidence, or ("", "candidate name") -- no company --
+    so it never stands as a company card named after the candidate. Nor is
+    such a name evidence for any other alert. The stored row keeps its name.
+
+    An alert whose stored company is only the opening of its own job title
+    (`names_the_role`: "Microsoft" read off "Microsoft Power Apps Tester", two
+    reminders of a Cloudangles interview, 7 Dec 2026) is asked of its evidence
+    too, and takes the company that evidence proves -- its booking records
+    Cloudangles -- only when that is another company. Evidence proving nothing
+    else leaves the stored name standing. A booking's company that is itself
+    only the opening of the job title proves nothing.
     """
     import time
 
-    from core.mail_alert_company import Evidence, resolve
+    from core.mail_alert_company import Evidence, company_key, names_the_person, names_the_role, resolve
     from services.recruitment_mail_agent import clean_email
 
     now = time.monotonic()
@@ -4540,32 +4556,65 @@ def resolved_alert_companies(cur, *, refresh: bool = False) -> dict[str, tuple[s
     # Only companies the alerts themselves named are evidence: one this
     # resolver stored (company_source set) never proves another.
     stored_only = " AND company_source IS NULL" if "company_source" in _notification_columns(cur) else ""
-    cur.execute("SELECT sender_email, company_name FROM mail_monitoring_notifications"
+    cur.execute("SELECT sender_email, company_name, candidate_name FROM mail_monitoring_notifications"
                 f" WHERE btrim(COALESCE(company_name, '')) <> ''{stored_only}")
-    evidence = Evidence(cur.fetchall(), bookings.values())
+    evidence = Evidence([(sender, company) for sender, company, person in cur.fetchall()
+                         if not names_the_person(company, person or "")], bookings.values())
     cur.execute(
         f"""SELECT n.id, n.candidate_name, n.sender_email, n.sender_name, n.email_subject, n.booking_id,
                    ARRAY(SELECT btrim(s.company_name) FROM mail_monitoring_notifications s
                           WHERE s.gmail_thread_id = n.gmail_thread_id AND s.id <> n.id
                             AND COALESCE(n.gmail_thread_id, '') <> '' AND btrim(COALESCE(s.company_name, '')) <> ''),
-                   COALESCE(NULLIF(m.body_text, ''), m.html_body_text, '')
+                   COALESCE(NULLIF(m.body_text, ''), m.html_body_text, ''), btrim(COALESCE(n.company_name, '')),
+                   COALESCE(n.job_role, '')
               FROM mail_monitoring_notifications n
               LEFT JOIN mailbox_messages m ON m.provider_message_id = n.gmail_message_id AND m.candidate_id = n.candidate_id
-             WHERE {_visibility_for("n")} AND btrim(COALESCE(n.company_name, '')) = ''""",
+             WHERE {_visibility_for("n")} AND (btrim(COALESCE(n.company_name, '')) = ''
+                   OR {_may_name_the_person_sql("n")} OR {_may_name_the_role_sql("n")})""",
         list(_visibility_params()),
     )
     value: dict[str, tuple[str, str]] = {}
-    for alert_id, name, sender, sender_name, subject, booking_id, thread, body in cur.fetchall():
+    for alert_id, name, sender, sender_name, subject, booking_id, thread, body, stored, role in cur.fetchall():
+        # The SQL only narrows; the rules themselves are `names_the_person` and `names_the_role`.
+        person = bool(stored) and names_the_person(stored, name or "")
+        if stored and not person and not names_the_role(stored, role or ""):
+            continue
+        booking = bookings.get(str(booking_id or ""), "")
         company, source = resolve(
             {"candidate_name": name, "sender_email": sender, "sender_name": sender_name, "email_subject": subject},
             evidence,
-            booking_company=bookings.get(str(booking_id or ""), ""), thread_companies=thread or [],
+            booking_company="" if names_the_role(booking, role or "") else booking, thread_companies=thread or [],
             body=clean_email(body or ""),
         )
+        if stored and not person and (not company or company_key(company) == company_key(stored)):
+            continue  # the job title's opening, but nothing proves another company: it stands
         if company:
             value[str(alert_id)] = (company, source)
+        elif person:
+            value[str(alert_id)] = ("", "candidate name")
     _resolved_cache.update(at=now, value=value)
     return value
+
+
+def _words_sql(prefix: str, column: str) -> str:
+    return f"btrim(regexp_replace(lower(COALESCE({prefix}.{column}, '')), '[^a-z0-9]+', ' ', 'g'))"
+
+
+def _may_name_the_person_sql(prefix: str) -> str:
+    """Stored companies that may be the candidate's own name: the first word of
+    the company is a word of the name, or the name is in the company. A wider
+    net than `names_the_person`, which decides; it keeps the rows read small."""
+    company, person = _words_sql(prefix, "company_name"), _words_sql(prefix, "candidate_name")
+    return (f"({person} <> '' AND {company} <> '' AND"
+            f" (position(' ' || split_part({company}, ' ', 1) || ' ' in ' ' || {person} || ' ') > 0"
+            f" OR position(' ' || {person} || ' ' in ' ' || {company} || ' ') > 0))")
+
+
+def _may_name_the_role_sql(prefix: str) -> str:
+    """Stored companies that may be only the opening of the alert's job title:
+    the job title begins with the company's first word. `names_the_role` decides."""
+    company, role = _words_sql(prefix, "company_name"), _words_sql(prefix, "job_role")
+    return f"({company} <> '' AND position(split_part({company}, ' ', 1) || ' ' in {role}) = 1)"
 
 
 # Per schema: one process may read schemas of different shapes (a migration
@@ -4591,7 +4640,9 @@ def _resolved_company_shadow(cur) -> tuple[str, list[Any]]:
     """CTEs that read `mail_monitoring_notifications` with each alert's company resolved.
 
     A CTE of the table's own name whose company_name is the stored one or,
-    when empty, the one its evidence proves (`resolved_alert_companies`), so
+    when empty -- or only the candidate's own name, or only the opening of the
+    job title with another company proven -- the one its evidence proves, else
+    none (`resolved_alert_companies`), so
     every filter and grouping after it sees one company per alert. Selection
     Related groups read through it too (16 Nov 2026): before, a VHS offer
     whose company sat only on its thread sibling, its RE: reply and a BGV mail
@@ -4603,7 +4654,7 @@ def _resolved_company_shadow(cur) -> tuple[str, list[Any]]:
     cur.execute("SELECT quote_ident(current_schema())")
     table = f"{cur.fetchone()[0]}.mail_monitoring_notifications"
     select = ", ".join(
-        "COALESCE(NULLIF(btrim(t.company_name), ''), r.company) AS company_name" if column == "company_name"
+        "COALESCE(r.company, NULLIF(btrim(t.company_name), '')) AS company_name" if column == "company_name"
         else f"t.{column}" for column in columns if column != "company_source"
     )
     # A company the backfill stored keeps the source it recorded.

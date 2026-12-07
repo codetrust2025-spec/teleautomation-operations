@@ -175,3 +175,26 @@ def test_a_background_check_vendor_is_never_the_employer():
     # The employer's own evidence still names the employer.
     assert resolve(alert("RE: Offer", "p@vhspro.net"), ev,
                    thread_companies=["VHS Professional Services Pvt Ltd"]) == ("VHS Professional Services Pvt Ltd", "thread")
+
+
+def test_a_company_that_is_only_the_opening_of_the_job_title():
+    from core.mail_alert_company import names_the_role
+    # The technology a job title opens with, read as the company (live, 7 Dec 2026).
+    assert names_the_role("Litware", "Litware Power Apps Tester")
+    assert names_the_role("Litware Corporation", "Litware Power Apps Developer")
+    # A subject stored as the role names its company first; a title without a job is no title.
+    assert not names_the_role("Contoso Group", "Contoso Group – Invitation to Apply for the role of Tester")
+    assert not names_the_role("Contoso", "Contoso - Interview confirmation - Role: Tester")
+    assert not names_the_role("Contoso", "Interview with Contoso")
+    assert not names_the_role("Contoso", "Contoso")
+    assert not names_the_role("Contoso", "Contoso Cloud")
+    assert not names_the_role("", "Litware Power Apps Tester")
+
+
+def test_a_stored_company_that_is_only_the_persons_name():
+    from core.mail_alert_company import names_the_person
+    assert names_the_person("Ravi Kumar", "Ravi Kumar")
+    assert names_the_person("RAVI", "Ravi Kumar")
+    assert not names_the_person("Ravitech", "Ravi Kumar")
+    assert not names_the_person("Contoso", "Ravi Kumar")
+    assert not names_the_person("Ravi Kumar", "")

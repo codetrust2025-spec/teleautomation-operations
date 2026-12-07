@@ -260,6 +260,8 @@ def test_the_live_shape_through_the_store_a_vendor_mail_and_the_persons_own_name
          "Hi, screening call with Ravi Kumar at 3 PM.", -59),
         ("a1", "interview_confirmed", "Adatum", "hr@adatum.example", "Invitation: Interview with Ravi Kumar",
          "Interview with Ravi Kumar for the developer role.", -40),
+        ("p3", "interview_confirmed", "Ravi Kumar", "hr@adatum.example", "Second round - Ravi Kumar",
+         "Hi Ravi Kumar, your second round is confirmed.", -38),
     ]
     for alert_id, kind, company, sender, subject, body, days in extra:
         put(ravi, alert_id, candidate="ravi", classification=kind, company=company, sender=sender,
@@ -276,10 +278,130 @@ def test_the_live_shape_through_the_store_a_vendor_mail_and_the_persons_own_name
     http = client(monkeypatch)
     pending = http.get("/api/mail-monitoring/relationships").json()["pending"]
     assert [(p["company_key"], p["process_key"]) for p in pending] == [("contoso electronics", NW)]
-    # The interviews stored under the candidate's name stay on their own, joined to nothing.
+    # The interviews stored under the candidate's name are mail with no company, or the company their own
+    # evidence proves (p3 came from Adatum's own domain) -- never a company card named after the candidate.
     interviews = {g["company_key"]: g for g in store.list_notification_groups(
         filters={"classification_group": "interview"}, by_candidate=True)["groups"] if g["candidate_id"] == "ravi"}
-    assert interviews["ravi kumar"]["total"] == 2
-    assert not (interviews["ravi kumar"].get("process") or {}).get("association")
-    assert not (interviews["adatum"].get("process") or {}).get("association")
+    assert not [g for g in interviews.values() if "ravi" in (g.get("company_name") or "").lower()]
+    assert interviews["adatum"]["total"] == 2
+    assert sorted(g["total"] for k, g in interviews.items() if k.startswith("~")) == [1, 1]
+    assert not [g for g in interviews.values() if (g.get("process") or {}).get("association")]
+    emails = {r["id"]: r for r in store.list_category_emails(
+        filters={"classification_group": "interview", "search": "Ravi"}, limit=50)["emails"]}
+    assert (emails["p1"]["company_name"] or "", emails["p1"]["company_source"]) == ("", "candidate name")
+    assert (emails["p3"]["company_name"], emails["p3"]["company_source"]) == ("Adatum", "sender")
+    # The counter, the list and the download hold the same mail, with the company the page shows.
+    page = "classification_group=interview&search=Ravi&view=category"
+    records = {r["notification_id"]: r for r in json.loads(
+        http.get(f"/api/mail-monitoring/export?format=json&{page}").content)["records"]}
+    assert set(records) == set(emails) == {"p1", "p2", "p3", "a1"}
+    assert store.category_counts({"classification_group": "interview", "search": "Ravi"})["all"] == 4
+    assert (records["p1"]["company"] or "", records["p3"]["company"]) == ("", "Adatum")
     assert stored(ravi) == before
+
+
+def interview(connect, alert_id, *, candidate, company, sender, subject, body, days, role=None, booking=None,
+              on=None, at=None, kind="interview_confirmed"):
+    put(connect, alert_id, candidate=candidate, classification=kind, company=company, sender=sender,
+        subject=subject, body=body, days=days)
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute("""UPDATE mail_monitoring_notifications
+                          SET job_role = %s, booking_id = %s, interview_date = %s, interview_time = %s WHERE id = %s""",
+                    (role, booking, on, at, alert_id))
+
+
+def interview_cards(candidate):
+    return {g["company_key"]: g for g in store.list_notification_groups(
+        filters={"classification_group": "interview"}, by_candidate=True)["groups"] if g["candidate_id"] == candidate}
+
+
+def test_a_company_read_off_the_job_title_takes_the_company_its_booking_records(ledger, monkeypatch):
+    """Live, 7 Dec 2026, invented names: two reminders of a Cloudangles interview filed under "Microsoft" -- read off
+    the job title "Microsoft Power Apps Tester" -- on the booking that records Cloudangles. AI Mail Review asked
+    whether Cloudangles and Microsoft were one employment process; Microsoft was never a company in it."""
+    monkeypatch.setattr(store, "_booking_companies", lambda: {"bk-1": "Cloudvale", "bk-2": "Litware"})
+    title, relay = "Litware Power Apps Tester", "hire@talentrelay.example"
+    rows = [
+        ("i1", "Cloudvale", "[Interview Invitation] L1 Interview - Asha Kumar - Litware Power Apps Tester - Cloudvale",
+         "Interview Scheduled. Litware Power Apps Tester at Cloudvale. Hello Asha Kumar, you are shortlisted for the "
+         "L1 interview. Platform Microsoft Teams. From Cloudvale Recruiting Team.", 0, None, None, None),
+        ("i2", "Cloudvale", "[Interview Rescheduled] Your interview time has changed",
+         "Interview Rescheduled. Litware Power Apps Tester at Cloudvale. From Cloudvale Recruiting Team.",
+         1, "bk-1", "2026-12-02", "17:00"),
+        ("r1", "Litware", "Reminder: Your interview is in 2 hours – Litware Power Apps Tester",
+         "Hi Asha Kumar, a reminder that your interview for Litware Power Apps Tester is coming up.",
+         1, "bk-1", "2026-12-02", "16:00"),
+        ("r2", "Litware", "Reminder: Your interview is in 30 minutes – Litware Power Apps Tester",
+         "Hi Asha Kumar, a reminder that your interview for Litware Power Apps Tester is coming up.",
+         1, "bk-1", "2026-12-02", "16:00"),
+    ]
+    for alert_id, company, subject, body, days, booking, on, at in rows:
+        interview(ledger, alert_id, candidate="asha", company=company, sender=relay, subject=subject, body=body,
+                  days=days, role=title, booking=booking, on=on, at=at)
+    # Nothing proves another company for these: the stored name stands.
+    interview(ledger, "k1", candidate="kiran", company="Litware", sender=relay, subject="Reminder: Litware Power Apps "
+              "Tester", body="Your interview for Litware Power Apps Tester.", days=1, role=title)
+    interview(ledger, "k2", candidate="kiran", company="Litware", sender=relay, subject="Reminder: your interview",
+              body="Your interview.", days=1, role=title, booking="bk-2")
+    before = stored(ledger)
+    http = client(monkeypatch)
+    assert [p for p in http.get("/api/mail-monitoring/relationships").json()["pending"]
+            if p["candidate_name"] == "Asha Kumar"] == []
+    cards = interview_cards("asha")
+    assert set(cards) == {"cloudvale"} and cards["cloudvale"]["total"] == 4
+    emails = {r["id"]: r for r in store.list_category_emails(
+        filters={"classification_group": "interview", "search": "Asha"}, limit=50)["emails"]}
+    assert {k: (r["company_name"], r["company_source"]) for k, r in emails.items()} == {
+        "i1": ("Cloudvale", None), "i2": ("Cloudvale", None),
+        "r1": ("Cloudvale", "booking"), "r2": ("Cloudvale", "booking")}
+    page = "classification_group=interview&search=Asha&view=category"
+    records = json.loads(http.get(f"/api/mail-monitoring/export?format=json&{page}").content)["records"]
+    assert sorted((r["notification_id"], r["company"]) for r in records) == [
+        ("i1", "Cloudvale"), ("i2", "Cloudvale"), ("r1", "Cloudvale"), ("r2", "Cloudvale")]
+    assert store.category_counts({"classification_group": "interview", "search": "Asha"})["all"] == 4
+    assert {k: g["total"] for k, g in interview_cards("kiran").items()} == {"litware": 2}
+    assert stored(ledger) == before
+
+
+def test_an_agency_call_on_the_day_of_the_companys_own_interview_is_one_process(ledger, monkeypatch):
+    """Live, 7 Dec 2026, invented names: Mobilution IT Systems' "Test Call - Service now AI developer - Brillio" at
+    11:00 and Brillio's own interview at 12:00 the same day waited in AI Mail Review as "mentions Brillio without
+    stating how they are related". On another day the same mention still waits for a person."""
+    teams = "Microsoft Teams meeting. Join the meeting now. Meeting ID: 000 000 000"
+    interview(ledger, "g1", candidate="dev", company="Mobilux IT Systems Pvt Ltd", sender="sampath@mobiluxit.example",
+              subject="Test Call - ServiceNow AI developer - Brightlane - 9000000000", body=teams, days=25,
+              on="2026-11-27", at="11:00")
+    interview(ledger, "b1", candidate="dev", company="Brightlane", sender="tejas@brightlane.example",
+              subject="Interview with Brightlane", body=teams + " Brightlane confidential.", days=24,
+              on="2026-11-27", at="12:00")
+    interview(ledger, "h1", candidate="hari", company="Mobilux IT Systems Pvt Ltd", sender="sampath@mobiluxit.example",
+              subject="Test Call - ServiceNow developer - Brightlane - 9000000001", body=teams, days=20,
+              on="2026-11-20", at="11:00")
+    interview(ledger, "h2", candidate="hari", company="Brightlane", sender="tejas@brightlane.example",
+              subject="Interview with Brightlane", body=teams, days=24, on="2026-11-27", at="12:00")
+    before = stored(ledger)
+    http = client(monkeypatch)
+    pending = http.get("/api/mail-monitoring/relationships").json()["pending"]
+    assert [(p["candidate_name"], p["company_name"], p["process_name"]) for p in pending] == [
+        ("Hari Kumar", "Brightlane", "Mobilux IT Systems Pvt Ltd")]
+    card = interview_cards("dev")
+    assert set(card) == {"brightlane"} and card["brightlane"]["total"] == 2
+    process = card["brightlane"]["process"]
+    assert process["label"] == "Employer: Brightlane · Recruitment agency: Mobilux IT Systems Pvt Ltd"
+    assert any("the day of Brightlane's own interview" in e for e in process["evidence"])
+    records = {r["notification_id"]: r for r in json.loads(http.get(
+        "/api/mail-monitoring/export?format=json&classification_group=interview&search=Dev%20Kumar&view=category").content)["records"]}
+    assert set(records) == {"g1", "b1"}
+    assert records["g1"]["employment_process"]["role"] == "Recruitment agency"
+    assert records["b1"]["employment_process"]["relationship"] == "Confirmed process"
+    assert store.category_counts({"classification_group": "interview", "company_key": "brightlane",
+                                  "search": "Dev Kumar"})["all"] == 2
+    # The ledger records the grouping with its evidence, and the audit log each new member.
+    assert store.sync_employment_processes()["recorded"] >= 2
+    with ledger() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT member_key, role, relation FROM employment_process_members
+                        WHERE process_key = 'brightlane' ORDER BY member_key""")
+        assert cur.fetchall() == [("brightlane", "Employer", "member"), ("mobilux it systems", "Recruitment agency", "member")]
+        cur.execute("SELECT count(*) FROM recruitment_audit_log WHERE action = 'EMPLOYMENT_PROCESS_MEMBER_RECORDED'")
+        assert cur.fetchone()[0] >= 2
+    assert stored(ledger) == before

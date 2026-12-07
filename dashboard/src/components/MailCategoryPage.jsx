@@ -443,6 +443,7 @@ const COMPANY_SOURCE = {
   "sender name": "from the sender's name",
   subject: "stated in the subject",
   "email body": "stated in the email",
+  "candidate name": "the company stored for this mail was the candidate's own name",
 };
 
 // Interview Related: one card per email, no grouping. Candidate, company,
