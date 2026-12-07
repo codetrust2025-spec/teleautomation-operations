@@ -522,7 +522,7 @@ def install_recruitment_mail_routes(app):
         confidence_min:float|None=None, confidence_max:float|None=None,
         date_from:date|None=None, date_to:date|None=None, sort:str='newest',
         group_by:str|None=None, booking_result:str|None=None,
-        limit:int=50, offset:int=0,
+        limit:int=50, offset:int=0, include_tab_counts:bool=False,
     ):
         _guard();require_fleet_admin(request)
         filters={
@@ -550,7 +550,10 @@ def install_recruitment_mail_routes(app):
             logging.getLogger(__name__).exception('Mail Alerts: employment processes unavailable')
         email_count = await asyncio.to_thread(store.count_notifications, filters) if grouped else total
         response.headers['Cache-Control']='no-store, max-age=0'
-        return {'status':'ok','notifications':rows,'total':total,'email_count':email_count,'grouped_by':'candidate' if grouped else None,'limit':min(max(limit,1),100),'offset':max(offset,0)}
+        result = {'status':'ok','notifications':rows,'total':total,'email_count':email_count,'grouped_by':'candidate' if grouped else None,'limit':min(max(limit,1),100),'offset':max(offset,0)}
+        if include_tab_counts:
+            result['tab_counts'] = await asyncio.to_thread(store.notification_tab_counts, filters)
+        return result
 
     @app.get('/api/mail-monitoring/groups')
     async def mail_notification_groups(

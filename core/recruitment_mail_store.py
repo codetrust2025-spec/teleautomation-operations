@@ -3368,6 +3368,31 @@ def count_notifications(filters: dict[str, Any] | None = None) -> int:
         return int(row[0]) if row else 0
 
 
+
+def notification_tab_counts(filters: dict[str, Any] | None = None) -> dict[str, int]:
+    """Count the Mail Alerts tabs under one filter snapshot."""
+    base = {key: value for key, value in (filters or {}).items() if key not in ("is_read", "priority")}
+    tabs = {
+        "unread": {"is_read": False},
+        "retry": {"priority": "retry_pending"},
+        "booking": {"priority": BOOKING_FAILED_PRIORITY},
+        "all": {},
+    }
+    if str(base.get("booking_result") or "").strip().lower() == "booked":
+        # Successful bookings already use roster reconciliation before counting.
+        return {name: list_notifications(filters={**base, **extra}, limit=1)[1] for name, extra in tabs.items()}
+
+    columns, params = [], []
+    for extra in tabs.values():
+        clause, clause_params, _ = notification_filter_sql({**base, **extra})
+        columns.append(f"count(*) FILTER (WHERE {clause})")
+        params.extend(clause_params)
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(f"SELECT {', '.join(columns)} FROM mail_monitoring_notifications", params)
+        row = cur.fetchone()
+    return {name: int(row[index] or 0) for index, name in enumerate(tabs)}
+
+
 def export_notifications(
     filters: dict[str, Any] | None = None, batch_size: int = 500, *, category_view: bool = False,
 ) -> list[dict[str, Any]]:

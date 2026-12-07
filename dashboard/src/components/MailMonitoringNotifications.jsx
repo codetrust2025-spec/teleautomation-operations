@@ -534,17 +534,18 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   // pass through unchanged so candidate / alert-type / search / booking-result
   // keep working inside any tab.
   const effectiveFilters = useMemo(() => filtersForTab(filters, activeTab, category), [filters, activeTab, category]);
+  const filtersActive = personFiltersActive(category ? { ...filters, classificationGroup: "" } : filters);
   const query = useMemo(() => {
     const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize), sort });
     for (const [key, value] of filterParams(effectiveFilters, { grouped: true })) params.set(key, value);
+    if (filtersActive || category) params.set("include_tab_counts", "true");
     return params.toString();
-  }, [effectiveFilters, page, pageSize, sort]);
+  }, [effectiveFilters, page, pageSize, sort, filtersActive, category]);
   // Search, candidate, alert type and booking result apply inside every tab,
   // so with any of them set the summary's totals are not what the tabs would
   // show: Unread said 7 above an empty table. Each tab is then counted with
   // the same request its table makes.
   // On a category page the alert type is the page's, not a filter the person set.
-  const filtersActive = personFiltersActive(category ? { ...filters, classificationGroup: "" } : filters);
   // A category page always counts its own tabs: the summary's totals span both.
   const countQueries = useMemo(() => (filtersActive || category
     ? MAIL_TABS.map((tab) => {
@@ -562,16 +563,21 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
     const version = ++loadVersion.current;
     if (!silent) setLoading(true);
     try {
-      const [list, counts, ...tabTotals] = await Promise.all([
+      const [list, counts] = await Promise.all([
         request(`/api/mail-monitoring/notifications?${query}`),
         fetchMailSummary(),
-        ...countQueries.map(([, tabQuery]) => request(`/api/mail-monitoring/notifications?${tabQuery}`)),
       ]);
       if (version !== loadVersion.current) return;
+      let tabCounts = list.tab_counts || null;
+      if (!tabCounts && countQueries.length) {
+        // A frontend served during a rolling release can still use the old API.
+        const totals = await Promise.all(countQueries.map(([, tabQuery]) =>
+          request(`/api/mail-monitoring/notifications?${tabQuery}`)));
+        tabCounts = Object.fromEntries(countQueries.map(([id], index) => [id, Number(totals[index]?.total || 0)]));
+      }
+      if (version !== loadVersion.current) return;
       setItems(list.notifications || []);setTotal(list.total || 0);setEmailCount(list.email_count ?? list.total ?? 0);setSummary(counts.summary || {});
-      setFilteredCounts(countQueries.length
-        ? Object.fromEntries(countQueries.map(([tabId], index) => [tabId, Number(tabTotals[index]?.total || 0)]))
-        : null);
+      setFilteredCounts(tabCounts);
       setLoadError("");
       setUpdatedAt(new Date());
       publishMailUnread(counts.summary?.unread);

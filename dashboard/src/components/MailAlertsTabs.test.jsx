@@ -36,15 +36,16 @@ function response(body) {
 let listRequests = [];
 let summaryRequests = [];
 
-function install(summaryOverride = {}) {
+function install(summaryOverride = {}, tabCounts = null) {
   listRequests = [];
   summaryRequests = [];
   vi.stubGlobal("WebSocket", FakeWebSocket);
   vi.stubGlobal("fetch", vi.fn((url) => {
     const path = String(url);
     if (path.includes("/notifications?")) {
-      listRequests.push(new URL(path, "http://test.invalid").searchParams);
-      return response({ notifications: [], total: 0 });
+      const params = new URL(path, "http://test.invalid").searchParams;
+      listRequests.push(params);
+      return response({ notifications: [], total: 0, tab_counts: params.has("include_tab_counts") ? tabCounts : null });
     }
     if (path.includes("/summary")) {
       summaryRequests.push(path);
@@ -79,6 +80,17 @@ describe("MAIL_TABS definition", () => {
     expect(MAIL_TABS.find((t) => t.id === "retry").filterValue).toBe("retry_pending");
     expect(MAIL_TABS.find((t) => t.id === "booking").filterValue).toBe("booking_failed");
   });
+});
+
+it("uses the counts from the filtered list without sending requests for each tab", async () => {
+  install({}, { unread: 2, retry: 3, booking: 4, all: 5 });
+  renderScreen();
+  await waitFor(() => expect(lastList()).toBeDefined());
+  fireEvent.change(screen.getByLabelText("Search notifications"), { target: { value: "example" } });
+  await waitFor(() => expect(screen.getByRole("tab", { name: /All Alerts/ })).toHaveTextContent("All Alerts5"));
+  expect(lastList().get("search")).toBe("example");
+  expect(lastList().get("include_tab_counts")).toBe("true");
+  expect(listRequests.filter(params => params.get("limit") === "1")).toHaveLength(0);
 });
 
 // ── Default state ─────────────────────────────────────────────────────────────

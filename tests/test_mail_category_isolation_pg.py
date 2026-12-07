@@ -197,3 +197,20 @@ def test_every_candidates_every_group_holds_its_own_category_only(everyone, grou
     assert sum(g["unread"] for g in unread_tab["groups"]) == sum(not v for v in expected.values())
     # Reading writes nothing.
     assert stored(everyone) == before
+
+
+@pytest.mark.parametrize("group", ["selection", "interview"])
+def test_main_alert_tab_counts_match_each_flat_filtered_list(pooja, group):
+    before = stored(pooja)
+    base = {"classification_group": group, "search": "discussion"}
+    tabs = {
+        "unread": {"is_read": False},
+        "retry": {"priority": "retry_pending"},
+        "booking": {"priority": store.BOOKING_FAILED_PRIORITY},
+        "all": {},
+    }
+    assert store.notification_tab_counts({**base, "is_read": True}) == {
+        name: store.list_notifications(filters={**base, **extra}, limit=1)[1]
+        for name, extra in tabs.items()
+    }
+    assert stored(pooja) == before

@@ -92,3 +92,21 @@ def test_the_servers_tiles_are_the_screens_tiles():
         screen[tile_id] = {k: (v == "true") if v in ("true", "false") else v
                            for k, v in re.findall(r'(\w+): "([^"]*)"', params)}
     assert screen == store.CATEGORY_TILE_FILTERS
+
+
+
+def test_flat_alert_list_can_return_all_tab_counts_in_one_response(monkeypatch):
+    asked = []
+    monkeypatch.setattr(store, "list_notifications", lambda **_kwargs: ([], 2))
+    monkeypatch.setattr(store, "annotate_employment_processes", lambda rows: rows)
+    monkeypatch.setattr(store, "notification_tab_counts",
+                        lambda filters: asked.append(filters) or {"unread": 2, "retry": 3, "booking": 4, "all": 9})
+    http = client(monkeypatch)
+    response = http.get("/api/mail-monitoring/notifications", params={
+        "search": "example", "classification_group": "selection",
+        "is_read": "false", "include_tab_counts": "true",
+    })
+    assert response.status_code == 200
+    assert response.json()["tab_counts"] == {"unread": 2, "retry": 3, "booking": 4, "all": 9}
+    assert asked[0]["search"] == "example" and asked[0]["classification_group"] == "selection"
+    assert "tab_counts" not in http.get("/api/mail-monitoring/notifications").json()
