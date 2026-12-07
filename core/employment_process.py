@@ -55,11 +55,25 @@ A shared sender address is never evidence: one recruiter writes for many
 employers, and fourteen interviews from one agency address are fourteen
 companies' (6 Dec 2026). A company's own domain is.
 
+The person is not a company. Alerts stored before the resolver rejected the
+candidate's own name carry it as their company (live, 7 Dec 2026: four
+interviews from four employers filed under "Gangadhar Nagarale"). Every mail
+names the person, so such a "company" was named by everyone: seven employers
+waited in AI Mail Review as "mentions Gangadhar Nagarale", and the payroll
+employer, naming both it and the client, pointed at two processes and joined
+neither. Given the person's names (`people`), a company that is only the
+person's name -- the rule `clean_company_name` applies -- is a company not
+identified that gives and takes no evidence: it stays on its own.
+
 Roles come from what the mails state: "Client: TCS", "deployed at TCS", "for
 our client TCS" make TCS the client; "Payroll: VHS", "on the rolls of VHS",
 "offer you employment in VHS" make VHS the payroll employer; a company that
 speaks of "our client" and issues no offer is a recruitment agency; a vendor
-domain or name makes a background-check vendor.
+name, or mail that all comes from vendor domains, makes a background-check
+vendor. One vendor mail filed under an employer (the vendor's DigiLocker
+request filed under the payroll employer, live 7 Dec 2026) does not: it had
+made the payroll employer a vendor that joins nothing, and shown its offers as
+background checks.
 
 Pure: no database. `core.recruitment_mail_store` gathers the mail and reads
 the result; the stored alerts are never rewritten.
@@ -75,6 +89,7 @@ from typing import Any, Iterable
 from core.mail_alert_company import (
     BGV_VENDOR_DOMAINS, company_key, is_bgv_vendor_name, is_platform_domain, name_matches_domain, sender_domain,
 )
+from features.ollama_invite_extract import clean_company_name
 
 # Selection-stage mail: an offer, a selection, joining, onboarding or a check.
 OFFER_STAGE = frozenset({
@@ -196,7 +211,7 @@ class Grouping:
         parts = []
         for key in process.members:
             member = self.members[key]
-            if member.role == ROLE_UNIDENTIFIED:
+            if member.role == ROLE_UNIDENTIFIED or not member.name:
                 continue
             parts.append(f"{member.role}: {member.name}" if process.merged else member.name)
         return " · ".join(parts)
@@ -320,10 +335,11 @@ class _Company:
         self.threads: set[str] = set()
         self.forms: list[tuple[str, re.Pattern]] = []   # (written form, pattern) for mentions
         self.brands: set[str] = set()
+        self.personal = False   # stored under the person's own name: no company at all
 
     @property
     def unidentified(self) -> bool:
-        return self.key.startswith("~")
+        return self.key.startswith("~") or self.personal
 
     @property
     def name(self) -> str:
@@ -333,8 +349,16 @@ class _Company:
 
     @property
     def bgv(self) -> bool:
-        return any(any(d == v or d.endswith("." + v) for v in BGV_VENDOR_DOMAINS) for d in self.sender_domains) \
-            or any(is_bgv_vendor_name(n) for n in self.names)
+        """A background-check vendor: by its name, or because all its mail (platforms aside) comes from vendors."""
+        if self.personal:
+            return False
+        if any(is_bgv_vendor_name(n) for n in self.names):
+            return True
+        def vendor(domain: str) -> bool:
+            return any(domain == v or domain.endswith("." + v) for v in BGV_VENDOR_DOMAINS)
+        # Mail platforms (a forward from the candidate's Gmail) say nothing; vendor domains count as vendors.
+        own = {d for d in self.sender_domains if vendor(d) or not is_platform_domain(d)}
+        return bool(own) and all(vendor(d) for d in own)
 
     @property
     def sender_domains(self) -> set[str]:
@@ -398,6 +422,14 @@ def _prepare(companies: dict[str, _Company]) -> None:
             company.forms.append((domain, re.compile(r"(?:@|//|www\.|\b)" + re.escape(domain) + r"\b", re.I)))
 
 
+def _is_person(names: Iterable[str], people: tuple[str, ...]) -> bool:
+    """Every stored name is only the person's own name: the resolver's rule (`clean_company_name`) refuses it
+    for the person, and for nothing else."""
+    names = [n for n in names if n]
+    return bool(names and people) and all(
+        clean_company_name(n) and not clean_company_name(n, people=people) for n in names)
+
+
 def _names(company: _Company, text: str) -> str:
     """The form `text` names `company` by, or ""."""
     for form, pattern in company.forms:
@@ -406,8 +438,14 @@ def _names(company: _Company, text: str) -> str:
     return ""
 
 
-def group_person(mails: Iterable[Mail], decisions: Iterable[Decision] = ()) -> Grouping:
-    """Group one person's mail into employment processes. See the module docstring."""
+def group_person(mails: Iterable[Mail], decisions: Iterable[Decision] = (), *,
+                 people: Iterable[str] = ()) -> Grouping:
+    """Group one person's mail into employment processes. See the module docstring.
+
+    `people`: the person's own names (the alerts' candidate names). A company
+    stored under one of them is no company and gives no evidence.
+    """
+    people = tuple(dict.fromkeys(" ".join(str(p).split()) for p in people if p and str(p).strip()))
     companies: dict[str, _Company] = {}
     for mail in mails:
         company = companies.setdefault(mail.key, _Company(mail.key))
@@ -416,6 +454,10 @@ def group_person(mails: Iterable[Mail], decisions: Iterable[Decision] = ()) -> G
             company.names[" ".join(mail.name.split())] += 1
         if mail.thread:
             company.threads.add(mail.thread)
+    for company in companies.values():
+        if not company.unidentified and _is_person(company.names, people):
+            company.personal = True
+            company.names.clear()
     for company in companies.values():
         for domain in company.sender_domains:
             if not is_platform_domain(domain) and any(name_matches_domain(n, domain) for n in company.names):
@@ -497,7 +539,12 @@ def group_person(mails: Iterable[Mail], decisions: Iterable[Decision] = ()) -> G
             a, b = sorted(pair)
             edges.append(Edge(a, b, "reviewed", "confirmed",
                               f"Confirmed in AI Mail Review{' by ' + decision.decided_by if decision.decided_by else ''}"))
-    edges = [e for e in edges if frozenset((e.a, e.b)) not in separated]
+    edges = [e for e in edges if frozenset((e.a, e.b)) not in separated
+             and not (companies[e.a].personal or companies[e.b].personal)]
+    roles = {k: v for k, v in roles.items() if not companies[k].personal}
+    for stated in roles.values():
+        for role in stated:
+            stated[role] = [k for k in stated[role] if not companies[k].personal]
     return _assemble(companies, edges, roles, separated)
 
 
@@ -659,7 +706,8 @@ def _associate(companies, edges, members, result, separated, bridge) -> None:
             found[small][large].append(detail)
     # A mail naming no company, arriving while exactly one process was at offer stage.
     for p, proc in result.items():
-        if len(proc.members) != 1 or not companies[proc.members[0]].unidentified or found.get(p):
+        if (len(proc.members) != 1 or not companies[proc.members[0]].unidentified or companies[proc.members[0]].personal
+                or found.get(p)):
             continue
         company = companies[proc.members[0]]
         at = min((m.at for m in company.mails if m.at), key=_stamp, default=None)

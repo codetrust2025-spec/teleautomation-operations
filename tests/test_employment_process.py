@@ -190,3 +190,100 @@ def test_joining_dates_are_read_from_the_joining_wording_only():
     assert stated_joining_dates("DOJ: 17/11/2026, reporting at 9 AM") == ["2026-11-17"]
     assert stated_joining_dates("Please join us on Monday, 1st December 2026") == ["2026-12-01"]
     assert stated_joining_dates("Interview on 12 Nov 2026 at 10 AM") == []
+
+
+# Production, 7 Dec 2026: the owner's candidate showed four cards -- the payroll
+# employer as a "Background verification" company, its client and the
+# company-less BGV form as unverified associations -- and AI Mail Review asked
+# about seven employers that "mention" the candidate. Two causes, each alone
+# enough to stop the merge: a vendor's DigiLocker request filed under the payroll
+# employer made it a vendor (attach-only, so its own client could not join it),
+# and four interviews stored under the candidate's own name made the person a
+# "company" every mail names. Invented names and domains, the live shape.
+
+def live_shape():
+    hr = "hr@northwindpro.example"
+    nw = "northwind professional services"
+    return [
+        mail("n1", nw, PAYROLL, days=0, sender=hr, kind="interview_confirmed",
+             subject="Virtual Technical Interview Scheduled_CCS", body="Hi Ravi Kumar, your interview is scheduled."),
+        mail("n2", nw, PAYROLL, days=5, sender=hr, subject="Northwind Professional_ Conditional Offer of Employment_Ravi Kumar",
+             body="Dear Ravi Kumar, we are pleased to offer you employment in Northwind Professional Services Pvt. Ltd."),
+        mail("n3", nw, PAYROLL, days=8, sender="bgv.request@securitas-india.com", kind="joining_confirmed",
+             subject="Education Verification - DigiLocker", body="Dear Ravi Kumar, please share your DigiLocker consent."),
+        mail("n4", nw, PAYROLL, days=10, sender=hr, subject="Northwind Professional_ Offer of Employment_Ravi Kumar",
+             body="Dear Ravi Kumar, please find your offer letter attached. You will be deployed at our client CCS."),
+        mail("n5", nw, PAYROLL, days=15, sender="kiran.t@northwindpro.example", kind="joining_confirmed",
+             subject="Induction details_17-Nov-2026", body="Hi Ravi Kumar, induction details are below."),
+        mail("c1", "ccs", "CCS", days=16, sender="kiran.t@northwindpro.example", kind="joining_confirmed",
+             subject="3370591\tRAVI KUMAR", body="Dear Ravi Kumar, your CCS employee number is 3370591."),
+        mail("u1", "~bgvform", "", days=12, sender=hr, kind="background_verification",
+             subject="BGV Form Completion and Required Documents Submission",
+             body="Hi Ravi Kumar, Northwind Professional Services needs your BGV form."),
+        # Stored under the candidate's own name: four employers' interviews.
+        mail("p1", "ravi kumar", "Ravi Kumar", days=-60, sender="talent@questgadgets.example", kind="interview_confirmed",
+             subject="L1 Interview-ServiceNow-RAVI KUMAR", body="Dear Ravi Kumar, your interview is confirmed."),
+        mail("p2", "ravi kumar", "Ravi Kumar", days=-59, sender="hr@ananta.example", kind="interview_confirmed",
+             subject="Ravi Kumar- Screening", body="Hi, screening call with Ravi Kumar at 3 PM."),
+        # Other employers interviewing the person.
+        mail("a1", "adatum", "Adatum", days=-40, sender="hr@adatum.example", kind="interview_confirmed",
+             subject="Invitation: Interview with Ravi Kumar", body="Interview with Ravi Kumar for the developer role."),
+        mail("l1", "litware", "Litware", days=-30, sender="hr@litware.example", kind="interview_cancelled",
+             subject="Interview canceled", body="The interview with Ravi Kumar is canceled."),
+        mail("t1", "contoso electronics", "Contoso Electronics", days=16, sender="talent@contosoelectronics.example",
+             kind="joining_confirmed", subject="Documents for onboarding", body="Dear Ravi Kumar, please send your documents."),
+    ]
+
+
+def test_the_live_shape_is_one_process_with_the_payroll_employer_its_client_and_its_bgv_form():
+    nw = "northwind professional services"
+    grouping = group_person(live_shape(), people=["Ravi Kumar"])
+    process = grouping.processes[nw]
+    assert set(process.members) == {nw, "ccs", "~bgvform"}
+    assert grouping.members[nw].role == ROLE_PAYROLL
+    assert grouping.members["ccs"].role == ROLE_CLIENT
+    assert grouping.label(nw) == f"Payroll employer: {PAYROLL} · Client: CCS"
+    # The person is no company: on its own, nameless, naming and named by nobody.
+    person = grouping.members["ravi kumar"]
+    assert (person.process, person.role, person.name) == ("ravi kumar", ROLE_UNIDENTIFIED, "")
+    assert not grouping.processes["ravi kumar"].association_of
+    # Nothing waits in AI Mail Review because it names the person.
+    waiting = {k: p.association_evidence for k, p in grouping.processes.items() if p.association_of}
+    assert all("Ravi Kumar" not in e for evidence in waiting.values() for e in evidence)
+    assert set(waiting) <= {"contoso electronics", "adatum", "litware"}
+    assert grouping.processes["adatum"].association_of != "ravi kumar"
+
+
+def test_one_vendor_mail_filed_under_an_employer_does_not_make_it_a_vendor():
+    nw = "northwind professional services"
+    # Even without the person's names, the payroll employer is the payroll employer and anchors its process.
+    grouping = group_person([m for m in live_shape() if not m.key.startswith("ravi")])
+    assert grouping.members[nw].role == ROLE_PAYROLL
+    assert grouping.process_of("ccs") == nw
+    # A company whose mail all comes from a vendor is a vendor, whatever it is called.
+    check = mail("v1", "verification desk", "Verification Desk", days=20, sender="noreply@securitas-india.com",
+                 kind="background_verification", subject="Address verification", body="Please confirm your address.")
+    assert group_person([*live_shape(), check], people=["Ravi Kumar"]).members["verification desk"].role == ROLE_BGV
+
+
+def test_a_company_is_the_person_only_when_its_name_is_the_persons():
+    nw = "northwind professional services"
+    # "Ravi Kumar" as a company of someone else's mail is a company; so is one merely starting like a name.
+    shape = [m for m in live_shape() if not m.key.startswith("ravi")]
+    lookalike = mail("i1", "ravitech", "Ravitech", days=1, sender="hr@ravitech.example", kind="interview_confirmed",
+                     subject="Interview with Ravitech", body="Your interview with Ravitech is confirmed.")
+    grouping = group_person([*shape, lookalike], people=["Ravi Kumar"])
+    assert grouping.members["ravitech"].name == "Ravitech" and grouping.members["ravitech"].role != ROLE_UNIDENTIFIED
+    assert grouping.process_of("ccs") == nw
+
+
+def test_a_label_never_prints_a_role_without_a_name():
+    nw = "northwind professional services"
+    # A vendor's check with no stored company, naming the payroll employer: it joins the process as its background
+    # check, and has no name to print (live, 7 Dec 2026: "Employer: ... · Background verification: ").
+    check = mail("v2", "~pf", "", days=17, sender="gopal@securitas-india.com", kind="background_verification",
+                 subject="Online PF passbook validation - Northwind Professional Services",
+                 body="Dear Ravi Kumar, Northwind Professional Services has requested your PF passbook validation.")
+    grouping = group_person([*live_shape(), check], people=["Ravi Kumar"])
+    assert grouping.process_of("~pf") == nw and grouping.members["~pf"].role == ROLE_BGV
+    assert grouping.label(nw) == f"Payroll employer: {PAYROLL} · Client: CCS"

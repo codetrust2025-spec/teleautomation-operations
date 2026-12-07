@@ -244,3 +244,42 @@ def test_the_ledger_records_the_history_once_and_audits_each_change(ravi):
     assert actions.count("EMPLOYMENT_PROCESS_MEMBER_RECORDED") == 4
     assert actions.count("EMPLOYMENT_PROCESS_MEMBER_CHANGED") == 1
     assert [r for r in stored(ravi) if r[0] != "t2"] == before
+
+
+def test_the_live_shape_through_the_store_a_vendor_mail_and_the_persons_own_name(ravi, monkeypatch):
+    """Production, 7 Dec 2026: a vendor's DigiLocker request filed under the payroll employer, and interviews stored
+    under the candidate's own name. The payroll employer showed as a background-check company that joined nothing,
+    its client and the company-less mail as unverified, and AI Mail Review asked about every employer that
+    interviewed the candidate ("mentions Ravi Kumar")."""
+    extra = [
+        ("n8", "document_verification", PAYROLL, "bgv.request@securitas-india.com", "Education Verification - DigiLocker",
+         "Dear Ravi Kumar, please share your DigiLocker consent.", 6),
+        ("p1", "interview_confirmed", "Ravi Kumar", "talent@questgadgets.example", "L1 Interview-ServiceNow-RAVI KUMAR",
+         "Dear Ravi Kumar, your interview is confirmed.", -60),
+        ("p2", "interview_confirmed", "Ravi Kumar", "hr@ananta.example", "Ravi Kumar- Screening",
+         "Hi, screening call with Ravi Kumar at 3 PM.", -59),
+        ("a1", "interview_confirmed", "Adatum", "hr@adatum.example", "Invitation: Interview with Ravi Kumar",
+         "Interview with Ravi Kumar for the developer role.", -40),
+    ]
+    for alert_id, kind, company, sender, subject, body, days in extra:
+        put(ravi, alert_id, candidate="ravi", classification=kind, company=company, sender=sender,
+            subject=subject, body=body, days=days)
+    before = stored(ravi)
+    job = ravis(selection_cards())[NW]
+    assert job["total"] == 10
+    assert job["process"]["label"] == f"Payroll employer: {PAYROLL} · Client: CCS"
+    assert {m["key"]: m["role"] for m in job["process"]["members"]}[NW] == "Payroll employer"
+    # The payroll employer's offers are offers, not background checks.
+    history = {r["id"]: r for r in store.list_group_emails("ravi", NW, classification_group="selection")}
+    assert history["n1"].get("verified_status") != "Background Verification"
+    # Only the namesake waits for a person; nobody is asked about the candidate's own name.
+    http = client(monkeypatch)
+    pending = http.get("/api/mail-monitoring/relationships").json()["pending"]
+    assert [(p["company_key"], p["process_key"]) for p in pending] == [("contoso electronics", NW)]
+    # The interviews stored under the candidate's name stay on their own, joined to nothing.
+    interviews = {g["company_key"]: g for g in store.list_notification_groups(
+        filters={"classification_group": "interview"}, by_candidate=True)["groups"] if g["candidate_id"] == "ravi"}
+    assert interviews["ravi kumar"]["total"] == 2
+    assert not (interviews["ravi kumar"].get("process") or {}).get("association")
+    assert not (interviews["adatum"].get("process") or {}).get("association")
+    assert stored(ravi) == before

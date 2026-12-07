@@ -344,6 +344,12 @@ export const companyKey = (item) => String(item?.company_name || "").trim().toLo
 // process with others (server: `employment_process`, 7 Dec 2026) is headed by
 // that process -- payroll employer, client and the mail around them as one
 // job -- and the candidate's count is of processes, not company names.
+// Whenever the server names a mail's process, merged or not, its key is the
+// section: the company as Selection and Interview Related resolve it, with
+// spelling variants ("Pvt Ltd", "Pvt. Ltd", "Private Limited-TCS") as one and
+// a mail with no stored company under the company its evidence names. Keyed
+// by the stored name instead, one job read as five processes here and two on
+// Selection Related (live, 7 Dec 2026).
 export function groupByCandidateAndCompany(items) {
   const candidates = new Map();
   for (const item of items) {
@@ -355,16 +361,17 @@ export function groupByCandidateAndCompany(items) {
       });
     }
     const candidate = candidates.get(candidateId);
-    const process = item.employment_process?.merged ? item.employment_process : null;
-    const company = process ? `process:${process.key}` : companyKey(item);
+    const own = item.employment_process?.key ? item.employment_process : null;
+    const process = own?.merged ? own : null;
+    const company = own ? `process:${own.key}` : companyKey(item);
     if (!candidate.companies.has(company)) {
       candidate.companies.set(company, {
         key: `${candidate.key}::${company}`,
-        name: process ? (process.name || "Company not identified") : (String(item.company_name || "").trim() || "Company not identified"),
+        name: own ? (own.name || "Company not identified") : (String(item.company_name || "").trim() || "Company not identified"),
         label: process ? process.label : "",
         // A company the mail only suggests belongs to another process: shown
         // apart and counted as unverified, never as a process of its own.
-        association: process ? null : item.employment_process?.association || null,
+        association: process ? null : own?.association || null,
         items: [],
       });
     }

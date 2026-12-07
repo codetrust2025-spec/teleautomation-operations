@@ -4022,8 +4022,10 @@ def employment_process_index(cur, resolved=None, *, refresh: bool = False) -> Pr
                  at=r[9], classification=r[10] or "")
             for r in by_person[person]
         ]
+        # The person's own names: a company stored under one is no company (`group_person`).
+        own_names = sorted({" ".join(str(r[11]).split()) for r in by_person[person] if r[11] and str(r[11]).strip()})
         try:
-            persons[person] = group_person(mails, reviews.get(person, ()))
+            persons[person] = group_person(mails, reviews.get(person, ()), people=own_names)
         except Exception:  # one person's mail must never blank every screen
             logging.getLogger(__name__).exception("employment process: grouping failed for one person")
             failed.add(person)

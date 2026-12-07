@@ -188,6 +188,28 @@ describe("one employment process is one section", () => {
     ]);
   });
 
+  // Live, 7 Dec 2026: the payroll employer's mail stored under three spellings
+  // and two mails with no stored company that Selection Related files under it
+  // read as five processes here and two there. The server's key decides.
+  it("puts a company's spellings and the mail its evidence names under the server's key", () => {
+    const own = { key: "northwind professional services", name: "Northwind Professional Services Pvt Ltd", merged: false,
+      label: "Northwind Professional Services Pvt Ltd" };
+    const [ravi] = groupByCandidateAndCompany([
+      mail(RAVI, "Northwind Professional Services Pvt Ltd", "2026-11-08T10:00:00Z", { employment_process: own }),
+      mail(RAVI, "Northwind Professional Services Pvt. Ltd", "2026-11-07T10:00:00Z", { employment_process: own }),
+      mail(RAVI, "Northwind Professional Services Private Limited-CCS", "2026-11-06T10:00:00Z", { employment_process: own }),
+      mail(RAVI, "", "2026-11-05T10:00:00Z", { employment_process: own }),
+      // Two mails no company is known for, in two conversations: two sections, as on Selection Related.
+      mail(RAVI, "", "2026-11-04T10:00:00Z", { employment_process: { key: "~a1", name: "", merged: false, label: "" } }),
+      mail(RAVI, "", "2026-11-03T10:00:00Z", { employment_process: { key: "~b2", name: "", merged: false, label: "" } }),
+    ]);
+    expect(ravi.companies.map((c) => [c.name, c.label, c.items.length])).toEqual([
+      ["Northwind Professional Services Pvt Ltd", "", 4],
+      ["Company not identified", "", 1],
+      ["Company not identified", "", 1],
+    ]);
+  });
+
   it("counts employment processes on the candidate's heading, the namesake as unverified", async () => {
     install(rows, 1);
     renderScreen();
