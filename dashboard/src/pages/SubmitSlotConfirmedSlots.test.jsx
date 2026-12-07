@@ -296,6 +296,19 @@ describe('candidate name capitalization and round badge presentation', () => {
     expect(screen.getByText('HR')).toBeTruthy()
   })
 
+  it('uses the IST day for Today and Tomorrow across UTC midnight', async () => {
+    const { formatDayHeader } = await import('./SubmitSlotPage.jsx')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-08T19:00:00Z'))
+      expect(formatDayHeader('2026-12-08')).toBe('Tue, 8 Dec 2026')
+      expect(formatDayHeader('2026-12-09')).toBe('Today · Wed, 9 Dec 2026')
+      expect(formatDayHeader('2026-12-10')).toBe('Tomorrow · Thu, 10 Dec 2026')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('formats date headers with 3-letter month abbreviations (SEP, OCT, etc.)', async () => {
     const { formatDayHeader } = await import('./SubmitSlotPage.jsx')
     const sepHeader = formatDayHeader('2026-09-24')

@@ -2,6 +2,8 @@ import { handleTabListKeys } from "../components/ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Spinner } from '../Loader.jsx'
 import { SubmitSlotFileDrop } from './SubmitSlotFileDrop.jsx'
+import { addDaysIso } from '../dailyOps/calendarDates.js'
+import { formatIstCalendarDay, istDayIso } from '../utils/istTime.js'
 import { bookingSourceMeta } from '../utils/bookingSource.js'
 import { interviewDayIso, sortInterviewsEarliestFirst } from '../utils/interviewChronology.js'
 import { Icon } from '../components/ui/Icon.jsx'
@@ -185,19 +187,13 @@ const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 
 export function formatDayHeader(iso) {
   if (!iso) return ''
-  try {
-    const d = new Date(`${iso}T12:00:00`)
-    const today = new Date()
-    const tomorrow = new Date(); tomorrow.setDate(today.getDate() + 1)
-    const weekday = SHORT_WEEKDAYS[d.getDay()]
-    const day = d.getDate()
-    const month = SHORT_MONTHS[d.getMonth()]
-    const year = d.getFullYear()
-    const dateStr = `${weekday}, ${day} ${month} ${year}`
-    if (d.toDateString() === today.toDateString()) return `Today · ${dateStr}`
-    if (d.toDateString() === tomorrow.toDateString()) return `Tomorrow · ${dateStr}`
-    return dateStr
-  } catch { return iso }
+  const date = new Date(`${iso}T12:00:00Z`)
+  if (Number.isNaN(date.getTime())) return iso
+  const dateStr = `${SHORT_WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()} ${SHORT_MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`
+  const today = istDayIso()
+  if (iso === today) return `Today · ${dateStr}`
+  if (iso === addDaysIso(today, 1)) return `Tomorrow · ${dateStr}`
+  return dateStr
 }
 
 /**
@@ -574,11 +570,7 @@ function ProfileCandidateDetails({ candidate }) {
 }
 
 function formatFriendlyShortDate(iso) {
-  if (!iso) return ''
-  try {
-    const d = new Date(`${iso}T12:00:00`)
-    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-  } catch { return iso }
+  return formatIstCalendarDay(iso, { year: undefined }) || iso || ''
 }
 
 /** Compact payment result row — single line: ✓ ₹2,000 | UTR xxxx | PhonePe | 18 Aug */

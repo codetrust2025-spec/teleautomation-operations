@@ -1,7 +1,7 @@
 import { useTableColumns } from "../components/ui/TableColumns.jsx";
 import { useChoicePreference } from "../hooks/useOperatorPreference.js";
 import { handleTabListKeys } from "../components/ui/Tabs.jsx";
-import { istDayIso } from "../utils/istTime.js";
+import { formatIstCalendarDay, istDayIso } from "../utils/istTime.js";
 /**
  * Candidates tracker UI — extracted from production teleautomation-app.jsx.
  * CSS: index.css (.cand-*). API: /candidates, /handler-expenses.
@@ -6286,17 +6286,9 @@ export function interviewLabel(row, long = false) {
   const day = String(row?.date || "").slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return "";
   if (!(row?.interview_round || row?.time || row?.slot_confirmed)) return "";
-  let label = day;
-  try {
-    label = new Date(`${day}T12:00:00`).toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      ...(long || day.slice(0, 4) !== String(new Date().getFullYear()) ? { year: "numeric" } : {}),
-      timeZone: "Asia/Kolkata",
-    });
-  } catch {
-    label = day;
-  }
+  const label = formatIstCalendarDay(day, {
+    year: long || day.slice(0, 4) !== istDayIso().slice(0, 4) ? "numeric" : undefined,
+  }) || day;
   const round = String(row?.interview_round || "").trim();
   const time = long && row?.time ? ` at ${row.time}` : "";
   return `${round ? `${round} · ` : ""}${label}${time}`;

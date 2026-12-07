@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { API } from '../config.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useConfirm } from '../context/ConfirmContext.jsx'
-import { formatClockTime } from '../utils/istTime.js'
+import { formatClockTime, formatIstCalendarDay } from '../utils/istTime.js'
 import { bookingSourceMeta as sharedBookingSourceMeta } from '../utils/bookingSource.js'
 import { addDaysIso, todayIso } from './calendarDates.js'
 import { ALL_TIME_RANGE } from './dateRangePresets.js'
@@ -220,18 +220,11 @@ function tomorrowIso() {
  *  as if it put September above October (11 Oct). */
 export function formatDayLabel(iso) {
   if (!iso) return '—'
-  try {
-    const day = iso.slice(0, 10)
-    return new Date(`${day}T12:00:00`).toLocaleDateString('en-IN', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      ...(day.slice(0, 4) !== todayIso().slice(0, 4) ? { year: 'numeric' } : {}),
-      timeZone: 'Asia/Kolkata',
-    })
-  } catch {
-    return iso
-  }
+  const day = iso.slice(0, 10)
+  return formatIstCalendarDay(day, {
+    weekday: 'short',
+    year: day.slice(0, 4) !== todayIso().slice(0, 4) ? 'numeric' : undefined,
+  }) || iso
 }
 
 function resolvedStatus(row) {
