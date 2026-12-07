@@ -1,3 +1,4 @@
+import { spreadsheetText } from '../utils/spreadsheetText.js'
 /**
  * Bookings Analytics: the date ranges, comparisons and groupings the page
  * draws from the interview summary (`GET /candidates/interviews/global`).
@@ -209,7 +210,7 @@ export function latestFirst(rows) {
 }
 
 function csvCell(value) {
-  const text = String(value ?? '')
+  const text = spreadsheetText(value)
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 

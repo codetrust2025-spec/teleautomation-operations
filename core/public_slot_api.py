@@ -248,20 +248,23 @@ def _pending_proof_ids(*values: str) -> list[str]:
     return ordered
 
 
-#: Fields of a slot-picker row that never leave the building on a public route.
-_PUBLIC_PICKER_WITHHELD = frozenset({"phone", "email"})
+_PUBLIC_PICKER_FIELDS = ("id", "name", "technology", "service_type")
+_PUBLIC_PROFILE_PAYMENT_FIELDS = ("balance_due", "needs_payment_proof", "payment_blocked")
 
 # Confirmed slots as an anonymous visitor sees them: who, when, which round and
 # how it was booked -- not for which client or technology. Names were cut to
 # initials on 11 Oct; on 12 Oct the owner asked for full names for everyone,
 # signed in or not. A signed-in operator (the dashboard's badge, a handler on
 # the booking page) still gets the full list, client and technology included.
-_ANONYMOUS_BOOKED_WITHHELD = frozenset({"company", "technology"})
+_ANONYMOUS_BOOKED_FIELDS = (
+    "name", "date", "time", "time_end", "interview_round",
+    "interview_booking_source", "booking_type", "slot_phase",
+)
 
 
 def _anonymous_booked_view(snapshot: dict) -> dict:
     slots = [
-        {k: v for k, v in slot.items() if k not in _ANONYMOUS_BOOKED_WITHHELD}
+        {key: slot[key] for key in _ANONYMOUS_BOOKED_FIELDS if key in slot}
         for slot in snapshot.get("slots") or []
     ]
     return {**snapshot, "slots": slots, "details_withheld": True}
@@ -323,18 +326,29 @@ def install_public_slot_routes(app) -> None:
 
     @app.get("/public/slots/candidates")
     async def public_slot_candidates(channel: str | None = None):
-        # No contact details on an anonymous endpoint. This list used to carry
-        # every candidate's full phone number to anyone who asked; the page never
-        # reads it (a round-wise client types their own number, and a booking is
-        # made by candidate id).
         rows = [
-            {k: v for k, v in row.items() if k not in _PUBLIC_PICKER_WITHHELD}
+            {key: row[key] for key in _PUBLIC_PICKER_FIELDS if key in row}
             for row in await asyncio.to_thread(
-                cs.interview_slot_picker_rows, channel=channel or "profile"
+                cs.interview_slot_picker_rows, channel=channel or "profile",
+                include_payment_state=False,
             )
         ]
         return JSONResponse(
-            {"status": "ok", "candidates": rows, "count": len(rows)},
+            {"status": "ok", "candidates": rows, "count": len(rows), "payment_details": "per_selection"},
+            headers={"Cache-Control": "no-store, max-age=0"},
+        )
+
+    @app.get("/public/slots/profile-payment")
+    async def public_profile_payment(candidate_id: str, name: str):
+        row = await asyncio.to_thread(cs.eligible_profile_slot_candidate, name, candidate_id)
+        if not row:
+            return JSONResponse(
+                {"status": "error", "message": "The selected profile is unavailable."},
+                status_code=404,
+                headers={"Cache-Control": "no-store, max-age=0"},
+            )
+        return JSONResponse(
+            {"status": "ok", **{key: row[key] for key in _PUBLIC_PROFILE_PAYMENT_FIELDS}},
             headers={"Cache-Control": "no-store, max-age=0"},
         )
 

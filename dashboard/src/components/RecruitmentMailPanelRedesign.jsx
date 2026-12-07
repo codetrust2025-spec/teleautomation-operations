@@ -1692,9 +1692,7 @@ export default function RecruitmentMailPanelRedesign() {
       setMessage("");
       const [people, mailboxOverview] = await Promise.all([
         request("/candidates?limit=500"),
-        request("/api/candidate-mailboxes/overview").catch(() => ({
-          mailboxes: [],
-        })),
+        request("/api/candidate-mailboxes/overview"),
       ]);
       const candidateList = people.candidates || [];
       const candidatesById = new Map(
@@ -2187,7 +2185,7 @@ export default function RecruitmentMailPanelRedesign() {
           <OverlayLoader label="Loading candidate mailboxes…" />
         </div>
       )}
-      {message && <div className="sot-alert">{message}</div>}
+      {message && <div className="sot-alert" role="alert">{message}</div>}
       {notice && (
         <div className="sot-notice" role="status">
           <span aria-hidden="true">✓</span>

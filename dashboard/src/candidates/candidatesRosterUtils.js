@@ -1,4 +1,5 @@
 import { API } from '../config.js'
+import { spreadsheetText } from '../utils/spreadsheetText.js'
 
 const TECH_ALIASES = {
   'react js': 'React JS',
@@ -51,7 +52,7 @@ export function buildRosterCsv(rows) {
     if (ta !== tb) return ta.localeCompare(tb)
     return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' })
   })
-  const escape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const escape = (v) => `"${spreadsheetText(v).replace(/"/g, '""')}"`
   const lines = [['#', 'Name', 'Technology'].map(escape).join(',')]
   sorted.forEach((row, i) => {
     lines.push([

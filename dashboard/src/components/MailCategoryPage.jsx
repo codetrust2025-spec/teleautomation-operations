@@ -571,6 +571,7 @@ export function MailCategoryPage({ category }) {
   const [emailCount, setEmailCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [exportError, setExportError] = useState("");
   const [expanded, setExpanded] = useState(() => new Set());
   const [openCandidates, setOpenCandidates] = useState(() => new Set());
   const [histories, setHistories] = useState({});
@@ -748,6 +749,7 @@ export function MailCategoryPage({ category }) {
   const download = async (format) => {
     if (downloading) return;
     setDownloading(format);
+    setExportError("");
     try {
       // The page's own rows (`view=category`): its category, tab, search,
       // status and company, so the file holds what the counter says.
@@ -761,8 +763,8 @@ export function MailCategoryPage({ category }) {
         const link = Object.assign(window.document.createElement("a"), { href: url, download: match ? match[1] : `mail_alerts.${format}` });
         window.document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url);
       }
-    } catch (error) {
-      console.error("Export error:", error);
+    } catch {
+      setExportError("Could not download mail alerts. Try downloading again.");
     } finally {
       setDownloading(null);
     }
@@ -851,6 +853,7 @@ export function MailCategoryPage({ category }) {
 
     <div className={`mcp-list${loading ? " is-loading" : ""}`}>
       {loading && <OverlayLoader label="Loading alerts…" />}
+      {exportError && <p className="mcp-empty" role="alert">{exportError}</p>}
       {!loading && loadError && <div className="mcp-empty" role="alert"><strong>Mail alerts could not be loaded.</strong><span>{loadError}</span><button type="button" onClick={() => load()}>Retry</button></div>}
       {!loading && !loadError && !(perEmail ? emails : data.groups).length && <div className="mcp-empty">
         <strong>{filtered ? "No alerts match these filters." : tile === "unread" ? page.emptyUnread : tile === "retry" ? "No alerts are waiting for AI retry." : tile === "booking" ? "No automatic booking has failed." : page.emptyAll}</strong>

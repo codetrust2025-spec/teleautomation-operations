@@ -5572,6 +5572,8 @@ def roster_csv_rows(rows: list[dict]) -> str:
     import csv
     import io
 
+    from core.spreadsheet_text import spreadsheet_text
+
     sorted_rows = sorted(
         rows,
         key=lambda r: (
@@ -5589,8 +5591,8 @@ def roster_csv_rows(rows: list[dict]) -> str:
     for idx, row in enumerate(sorted_rows, start=1):
         writer.writerow([
             idx,
-            (row.get("name") or "").strip(),
-            canonical_technology(row.get("technology") or ""),
+            spreadsheet_text((row.get("name") or "").strip()),
+            spreadsheet_text(canonical_technology(row.get("technology") or "")),
         ])
     return buf.getvalue()
 
@@ -7822,6 +7824,7 @@ def interview_slot_picker_rows(
     reference: str | None = None,
     attendee_reference: str | None = None,
     channel: str | None = None,
+    include_payment_state: bool = True,
 ) -> list[dict]:
     """In-progress candidates for the slot dropdown — one entry per profile name."""
     rows = list_candidates(stage="in_progress", month="all", reference=reference)
@@ -7859,9 +7862,7 @@ def interview_slot_picker_rows(
     out: list[dict] = []
     for r in rows:
         canon = canonical_candidate_name((r.get("name") or "").strip())
-        due = merged_balance_due_for_name(canon)
-        lock = booking_payment_lock(canon, due=due)
-        out.append({
+        entry = {
             "id": r.get("id"),
             "name": canon,
             "technology": row_candidate_technology(r) or r.get("technology") or "",
@@ -7869,17 +7870,25 @@ def interview_slot_picker_rows(
             "date": r.get("date") or "",
             "time": r.get("time") or "",
             "service_type": r.get("service_type") or "",
-            "balance_due": due,
-            # A proof is needed only where the lock applies: a later slot with a
-            # balance. The first slot shows the balance as a reminder.
-            "needs_payment_proof": bool(lock["blocked"]),
-            "payment_blocked": bool(lock["blocked"]),
-            "first_slot": bool(lock["first_slot"]),
-            "payment_message": lock["message"] or lock["reminder"],
-        })
+        }
+        if include_payment_state:
+            entry.update(_slot_picker_payment_state(canon))
+        out.append(entry)
     out.sort(key=lambda r: (r.get("name") or "").lower())
     return out
 
+
+
+def _slot_picker_payment_state(name: str) -> dict:
+    due = merged_balance_due_for_name(name)
+    lock = booking_payment_lock(name, due=due)
+    return {
+        "balance_due": due,
+        "needs_payment_proof": bool(lock["blocked"]),
+        "payment_blocked": bool(lock["blocked"]),
+        "first_slot": bool(lock["first_slot"]),
+        "payment_message": lock["message"] or lock["reminder"],
+    }
 
 def eligible_profile_slot_candidate(name: str, candidate_id: str = "") -> dict | None:
     """The subscribed Profile Service candidate a public booking is for, or None.
@@ -7897,7 +7906,7 @@ def eligible_profile_slot_candidate(name: str, candidate_id: str = "") -> dict |
         return None
     entry = next(
         (
-            option for option in interview_slot_picker_rows(channel="profile")
+            option for option in interview_slot_picker_rows(channel="profile", include_payment_state=False)
             if _normalise_candidate_name_key(option.get("name") or "") == key
         ),
         None,
@@ -7909,7 +7918,7 @@ def eligible_profile_slot_candidate(name: str, candidate_id: str = "") -> dict |
         row = get_candidate(cid)
         if not row or _normalise_candidate_name_key(canonical_candidate_name(row.get("name") or "")) != key:
             return None
-    return entry
+    return {**entry, **_slot_picker_payment_state(entry["name"])}
 
 
 def interview_candidate_filter_options(

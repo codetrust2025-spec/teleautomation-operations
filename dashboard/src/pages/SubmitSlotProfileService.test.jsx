@@ -78,6 +78,46 @@ async function attachInvite() {
   await waitFor(() => expect(document.querySelector('.ai-node-progress')?.textContent || '').toMatch(/^✓/))
 }
 
+it('shows an explicit retry when confirmed slots could not be read', async () => {
+  let attempt = 0
+  vi.stubGlobal('fetch', vi.fn(async url => {
+    if (String(url).endsWith('/booked')) {
+      attempt += 1
+      if (attempt === 1) return { ok: false, json: async () => ({ status: 'error' }) }
+      return { ok: true, json: async () => ({ status: 'ok', slots: [] }) }
+    }
+    return { ok: true, json: async () => ({ status: 'ok', candidates: [] }) }
+  }))
+  render(<SubmitSlotPage />)
+  fireEvent.click(screen.getByRole('tab', { name: 'Confirmed slots' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load confirmed slots.')
+  expect(screen.queryByText('No confirmed slots yet.')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }))
+  expect(await screen.findByRole('button', { name: 'Book a slot' })).toBeVisible()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('fetches only the chosen profile’s payment state with a minimized picker response', async () => {
+  const fetchMock = vi.fn(async url => {
+    const target = String(url)
+    if (target.includes('/profile-payment?')) {
+      return { ok: true, json: async () => ({ status: 'ok', balance_due: 5000, needs_payment_proof: false, payment_blocked: false }) }
+    }
+    const body = target.endsWith('/booked')
+      ? { status: 'ok', slots: [] }
+      : { status: 'ok', candidates: [{ id: RAVI.id, name: RAVI.name, technology: RAVI.technology }], payment_details: 'per_selection' }
+    return { ok: true, json: async () => body }
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<SubmitSlotPage />)
+  const picker = await screen.findByRole('textbox', { name: 'Profile Service candidate' })
+  expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/profile-payment?'))).toBe(false)
+  fireEvent.focus(picker)
+  fireEvent.click(screen.getByRole('option', { name: RAVI.name }))
+  expect(await screen.findByText("₹5,000")).toBeInTheDocument()
+  expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/profile-payment?')).map(([url]) => new URL(url, 'https://test.invalid').searchParams.get('candidate_id'))).toEqual([RAVI.id])
+})
+
 describe('the client is chosen from the subscribed list', () => {
   it('lists the subscribed candidates, with their technology', async () => {
     await openPage()

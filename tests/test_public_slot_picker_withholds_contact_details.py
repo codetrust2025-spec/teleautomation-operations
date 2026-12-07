@@ -36,8 +36,19 @@ def test_no_phone_or_email_in_the_public_response(monkeypatch):
 
 def test_what_the_page_needs_is_still_there(monkeypatch):
     row = client(monkeypatch).get("/public/slots/candidates").json()["candidates"][0]
-    for needed in ("id", "name", "technology", "date", "time", "service_type", "balance_due", "needs_payment_proof", "payment_blocked"):
-        assert needed in row, needed
+    assert set(row) == {"id", "name", "technology", "service_type"}
+
+
+def test_payment_state_is_read_for_one_eligible_profile(monkeypatch):
+    def eligible(name, candidate_id):
+        return ROWS[0] if (name, candidate_id) == ("Probe Person", "c1") else None
+
+    monkeypatch.setattr(cs, "eligible_profile_slot_candidate", eligible)
+    browser = client(monkeypatch)
+    response = browser.get("/public/slots/profile-payment", params={"name": "Probe Person", "candidate_id": "c1"})
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "balance_due": 5000, "needs_payment_proof": True, "payment_blocked": False}
+    assert browser.get("/public/slots/profile-payment", params={"name": "Probe Person", "candidate_id": "wrong"}).status_code == 404
 
 
 def test_the_internal_picker_function_still_returns_the_full_row():

@@ -767,6 +767,11 @@ export function SubmitSlotPage() {
   const awaitingSlots = useMemo(() => sortInterviewsEarliestFirst(booked.filter(needsStatusUpdate)), [booked])
   const upcomingSlots = useMemo(() => sortInterviewsEarliestFirst(booked.filter(slot => !needsStatusUpdate(slot))), [booked])
   const [loading, setLoading] = useState(true)
+  const [readErrors, setReadErrors] = useState({})
+  const [hasBookedSnapshot, setHasBookedSnapshot] = useState(false)
+  const [perSelectionPayment, setPerSelectionPayment] = useState(false)
+  const [profilePayment, setProfilePayment] = useState(null)
+  const [profilePaymentRetry, retryProfilePayment] = useState(0)
   const [busy, setBusy] = useState(false)
   const [parsing, setParsing] = useState(false)
   const [error, setError] = useState('')
@@ -953,21 +958,49 @@ export function SubmitSlotPage() {
   // the payment step, because round-wise always owes the round tariff unless a
   // Re-Service grant waives it.
   const roundWise = serviceType === 'round_wise'
+  const profileId = roundWise || !perSelectionPayment ? '' : selected?.id || ''
+  const profileName = profileId ? selected.name : ''
+  const selectedPayment = profileId
+    ? (profilePayment?.id === profileId ? profilePayment : null)
+    : selected
+  const profilePaymentPending = Boolean(profileId && !selectedPayment?.data)
+  const paymentState = profileId ? selectedPayment?.data : selectedPayment
+
+  useEffect(() => {
+    if (!profileId) { setProfilePayment(null); return undefined }
+    setProfilePayment(null)
+    const controller = new AbortController()
+    const params = new URLSearchParams({ candidate_id: profileId, name: profileName })
+    async function readPayment() {
+      try {
+        const response = await fetch(`${API_BASE}/public/slots/profile-payment?${params}`, {
+          cache: 'no-store', signal: controller.signal,
+        })
+        const data = await response.json()
+        if (!response.ok || data.status !== 'ok' || typeof data.needs_payment_proof !== 'boolean') {
+          throw new Error('Could not check the booking payment status.')
+        }
+        if (!controller.signal.aborted) setProfilePayment({ id: profileId, data })
+      } catch {
+        if (!controller.signal.aborted) setProfilePayment({ id: profileId, error: true })
+      }
+    }
+    readPayment()
+    return () => controller.abort()
+  }, [profileId, profileName, profilePaymentRetry])
+
   const paymentRequired = roundWise
     ? (paymentRequirement?.payment_required ?? true)
-    : Boolean(selected?.needs_payment_proof)
-  // Profile service (11 Oct): the first interview may be booked with a balance
-  // pending, which is shown as a reminder; a later one only once the balance is
-  // cleared. The server decides which (payment_blocked / first_slot).
-  const profileBalance = roundWise ? 0 : Number(selected?.balance_due) || 0
-  const profileLocked = !roundWise && Boolean(selected?.payment_blocked ?? selected?.needs_payment_proof)
+    : Boolean(paymentState?.needs_payment_proof)
+  const profileBalance = roundWise ? 0 : Number(paymentState?.balance_due) || 0
+  const profileLocked = !roundWise && Boolean(paymentState?.payment_blocked ?? paymentState?.needs_payment_proof)
   const profileReminder = !roundWise && !profileLocked && profileBalance > 0
   const pendingText = `\u20b9${profileBalance.toLocaleString('en-IN')} payment pending.`
   const lockedText = `${pendingText} Clear the balance to book another interview slot.`
   // Never computed here — every figure comes from the backend.
   const paymentAmountDue = roundWise
     ? (paymentRequirement?.amount_due ?? paymentTotals?.amount_due ?? null)
-    : (selected?.balance_due || 0)
+    : profileBalance
   // Round-wise shows no price, minimum or pricing explanation: the amount is
   // agreed off this page. The backend still enforces its own floor through
   // payment_complete and /bookings/confirm; the page simply never repeats it.
@@ -1100,39 +1133,47 @@ export function SubmitSlotPage() {
     setMissingField(''); setError('')
   }, [resetPaymentProofs, resetInviteAnalysis])
 
-  // When the candidate list was last read (see refreshCandidates).
   const candidatesReadAt = useRef(0)
-  const refresh = useCallback(async () => {
-    setLoading(true)
-    try {
-      const [cRes, bRes] = await Promise.all([
-        fetch(`${API_BASE}/public/slots/candidates`, { cache: 'no-store' }),
-        fetch(`${API_BASE}/public/slots/booked`, { cache: 'no-store' }),
-      ])
-      const cData = await cRes.json()
-      const bData = await bRes.json()
-      if (cData.status === 'ok') { setCandidates(dedupeCandidates(cData.candidates || [])); candidatesReadAt.current = Date.now() }
-      if (bData.status === 'ok') {
-        setBooked(bData.slots || [])
-        setBookedDetailsWithheld(Boolean(bData.details_withheld))
-      }
-    } catch { setError('Could not load — check your connection.') }
-    finally { setLoading(false) }
-  }, [])
-
-  useEffect(() => { refresh() }, [refresh])
-
-  // Newly subscribed candidates appear without a reload: the list is read
-  // again whenever it is opened, at most every 20 seconds.
-  const refreshCandidates = useCallback(async () => {
-    if (Date.now() - candidatesReadAt.current < 20000) return
+  const refreshCandidates = useCallback(async ({ force = false } = {}) => {
+    if (!force && Date.now() - candidatesReadAt.current < 20000) return
     candidatesReadAt.current = Date.now()
     try {
-      const res = await fetch(`${API_BASE}/public/slots/candidates`, { cache: 'no-store' })
-      const data = await res.json()
-      if (data.status === 'ok') setCandidates(dedupeCandidates(data.candidates || []))
-    } catch { /* the list on screen stays; the booking is still checked */ }
+      const response = await fetch(`${API_BASE}/public/slots/candidates`, { cache: 'no-store' })
+      const data = await response.json()
+      if (response.ok === false || data.status !== 'ok' || !Array.isArray(data.candidates)) {
+        throw new Error('Could not load subscribed candidates.')
+      }
+      setCandidates(dedupeCandidates(data.candidates))
+      setPerSelectionPayment(data.payment_details === 'per_selection')
+      setReadErrors(errors => ({ ...errors, book: '' }))
+    } catch {
+      setReadErrors(errors => ({ ...errors, book: 'Could not load subscribed candidates.' }))
+    }
   }, [])
+
+  const refreshBooked = useCallback(async () => {
+    try {
+      const response = await fetch(`${API_BASE}/public/slots/booked`, { cache: 'no-store' })
+      const data = await response.json()
+      if (response.ok === false || data.status !== 'ok' || !Array.isArray(data.slots)) {
+        throw new Error('Could not load confirmed slots.')
+      }
+      setBooked(data.slots)
+      setBookedDetailsWithheld(Boolean(data.details_withheld))
+      setHasBookedSnapshot(true)
+      setReadErrors(errors => ({ ...errors, confirmed: '' }))
+    } catch {
+      setReadErrors(errors => ({ ...errors, confirmed: 'Could not load confirmed slots.' }))
+    }
+  }, [])
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    await Promise.all([refreshCandidates({ force: true }), refreshBooked()])
+    setLoading(false)
+  }, [refreshCandidates, refreshBooked])
+
+  useEffect(() => { refresh() }, [refresh])
   useEffect(() => () => {
     if (slotPreview) URL.revokeObjectURL(slotPreview)
     if (sessionPreview) URL.revokeObjectURL(sessionPreview)
@@ -1417,6 +1458,10 @@ export function SubmitSlotPage() {
       return
     }
     setMissingField('')
+    if (profilePaymentPending) {
+      setError('Wait for the selected profile’s payment status to load before confirming.')
+      return
+    }
     if (isPastDate) {
       setError('Interview date is in the past. Please select today or a future date.')
       return
@@ -1540,9 +1585,16 @@ export function SubmitSlotPage() {
           </button>
         </div>
 
+        {!loading && readErrors[tab] && (
+          <div className="sbs-body">
+            <p className="sbs-alert sbs-alert--error" role="alert">{readErrors[tab]}</p>
+            <button type="button" className="sbs-link-btn" onClick={refresh}>Retry loading</button>
+          </div>
+        )}
+
         {loading ? (
-          <div className="sbs-loading"><Spinner size={28} /></div>
-        ) : tab === 'confirmed' ? (
+          <div className="sbs-loading" role="status" aria-label="Loading booking data"><Spinner size={28} /></div>
+        ) : tab === 'confirmed' && !hasBookedSnapshot && readErrors.confirmed ? null : tab === 'confirmed' ? (
           /* ── Confirmed slots tab ─────────────────────────── */
           <div className="sbs-body">
             {/* An interview whose slot has ended with no outcome recorded in Daily
@@ -1784,6 +1836,13 @@ export function SubmitSlotPage() {
                   refused, or the sequence is asking for one. Otherwise this is
                   an ordinary field, and a verified payment gets the same green
                   result the invite does. */}
+              {profilePaymentPending && (selectedPayment?.error ? (
+                <div className="sbs-alert sbs-alert--error" role="alert">
+                  Could not check the booking payment status.{' '}
+                  <button type="button" className="sbs-link-btn" onClick={() => retryProfilePayment(value => value + 1)}>Retry</button>
+                </div>
+              ) : <p className="sbs-hint" role="status">Checking payment status…</p>)}
+
               {(paymentRequired || profileReminder) && (
                 <div className={`sbs-pay-card${paymentRejected.length || missingField === 'payment' ? ' sbs-pay-card--warn' : ''}`}>
                   <div ref={paymentRef} className="sbs-pay-head">

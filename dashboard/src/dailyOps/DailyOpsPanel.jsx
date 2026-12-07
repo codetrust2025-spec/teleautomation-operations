@@ -172,7 +172,9 @@ export function DailyOpsPanel({
   // Upcoming only when neither a specific date nor a preset is selected (or when upcoming preset is selected)
   const upcomingOnly = !selectedDate && (!selectedPreset || selectedPreset === 'upcoming')
 
+  const globalRequest = useRef(0)
   const loadGlobal = useCallback(async () => {
+    const revision = ++globalRequest.current
     setLoading(true)
     try {
       const today = todayIso()
@@ -203,12 +205,13 @@ export function DailyOpsPanel({
       }
       const data = await res.json()
       if (!res.ok || data.status !== 'ok') throw new Error(data.message || 'Failed to load global data')
+      if (revision !== globalRequest.current) return
       setGlobalStats(data)
       setError('')
     } catch (err) {
-      setError(err.message || 'Failed to load dashboard')
+      if (revision === globalRequest.current) setError(err.message || 'Failed to load dashboard')
     } finally {
-      setLoading(false)
+      if (revision === globalRequest.current) setLoading(false)
     }
   }, [selectedDate, selectedPreset, attendeeFilter, roundFilter, bookingChannel, candidateSearch, candidateFilter, upcomingOnly, summaryReload])
 
@@ -221,7 +224,10 @@ export function DailyOpsPanel({
     loadGlobal()
   }, [loadGlobal])
 
-  useEffect(() => { loadGlobal() }, [loadGlobal])
+  useEffect(() => {
+    loadGlobal()
+    return () => { globalRequest.current += 1 }
+  }, [loadGlobal])
 
   // The status tabs describe the rows on screen, so they read the roster's own
   // tally. globalStats is a summary over a whole date range and ignores the

@@ -108,11 +108,13 @@ def select_credentials(records: list[tuple[tuple[str, str], str, dict]], keys, t
 
 
 def to_csv(rows: list[dict]) -> bytes:
+    from core.spreadsheet_text import spreadsheet_text
+
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\r\n")
     writer.writerow([title for _, title in COLUMNS])
     for row in rows:
-        writer.writerow([row.get(key) or "" for key, _ in COLUMNS])
+        writer.writerow([spreadsheet_text(row.get(key) or "") for key, _ in COLUMNS])
     # The byte-order mark makes Excel read the file as UTF-8.
     return (chr(0xFEFF) + buffer.getvalue()).encode("utf-8")
 

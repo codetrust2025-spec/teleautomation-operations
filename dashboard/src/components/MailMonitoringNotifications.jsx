@@ -525,7 +525,9 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
     : []), [filters, filtersActive, category]);
   const [filteredCounts, setFilteredCounts] = useState(null);
   const [loadError, setLoadError] = useState("");
+  const foreground = useRef(false);
   const load = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) foreground.current = true;
     const version = ++loadVersion.current;
     if (!silent) setLoading(true);
     try {
@@ -546,12 +548,15 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
       // A failed read used to leave the table empty under "All caught up"
       // while the badge still said 7. Say it failed instead; a silent
       // refresh keeps the rows already on screen.
-      if (version === loadVersion.current && !silent) {
+      if (version === loadVersion.current && foreground.current) {
         setItems([]); setTotal(0);
         setLoadError(error?.message || "Mail alerts could not be loaded.");
       }
     }
-    finally { if (!silent && version === loadVersion.current) setLoading(false); }
+    finally { if (version === loadVersion.current) {
+        foreground.current = false;
+        setLoading(false);
+      } }
   }, [query, countQueries]);
   useMailLive((event) => {
     if (["notification_created", "notification_updated"].includes(event?.event) && event?.notification_id) {

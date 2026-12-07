@@ -108,11 +108,11 @@ export { formatCredentialBlock } from './dataRoomCredentialBlock.js'
 // Logins and Accounts were two tabs of credentials; since 20 Oct they are one
 // tab and one table, narrowed by an Account type filter (DataRoomAccountsTab).
 const DATA_ROOM_TABS = [
-  { id: 'access', label: 'Credentials', adminOnly: false },
+  { id: 'access', label: 'Credentials', adminOnly: true },
   { id: 'partners', label: 'Opportunities', adminOnly: false },
-  { id: 'prompts', label: 'Prompts', adminOnly: false },
-  { id: 'links', label: 'Key Links', adminOnly: false },
-  { id: 'offers', label: 'Offers', adminOnly: false },
+  { id: 'prompts', label: 'Prompts', adminOnly: true },
+  { id: 'links', label: 'Key Links', adminOnly: true },
+  { id: 'offers', label: 'Offers', adminOnly: true },
   // Where the Naukri accounts stand in Daybreak (28 Oct). Only the admin moves logins to another computer.
   { id: 'daybreak', label: 'Daybreak', adminOnly: true, ownerOnly: true },
 ]
@@ -125,6 +125,7 @@ export function DataRoomPanel() {
   const [stats, setStats] = useState(null)
   const [credentials, setCredentials] = useState(null)
   const [credsLoading, setCredsLoading] = useState(false)
+  const [credsError, setCredsError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -137,9 +138,11 @@ export function DataRoomPanel() {
     { value: typeFilter, initial: '', set: setTypeFilter },
   ])
   const [editor, setEditor] = useState(null)
-  const closeEditor = useCallback(() => setEditor(null), [])
+  const [saving, setSaving] = useState(false)
+  const [mutationError, setMutationError] = useState('')
+  const closeEditor = useCallback(() => { setEditor(null); setMutationError('') }, [])
   const editorDialogRef = useDialogA11y(Boolean(editor), closeEditor)
-  const [activeTab, setActiveTab] = useState('access')
+  const [activeTab, setActiveTab] = useState(() => isAdmin ? 'access' : 'partners')
 
   const visibleTabs = useMemo(
     () => DATA_ROOM_TABS.filter(tab => (isAdmin || !tab.adminOnly) && (!tab.ownerOnly || role === 'admin')),
@@ -186,18 +189,16 @@ export function DataRoomPanel() {
       return
     }
     setCredsLoading(true)
+    setCredsError('')
     try {
       const res = await fetch(`${API_BASE}/data-room/credentials`, { credentials: 'include' })
       const data = await res.json()
-      if (res.status === 403) {
-        setCredentials(null)
-        return
+      if (res.ok === false || data.status !== 'ok' || !data.credentials) {
+        throw new Error(data.detail || data.message || 'Could not load Data Room records.')
       }
-      if (data.status === 'ok') {
-        setCredentials(data.credentials || null)
-      }
-    } catch {
-      setCredentials(null)
+      setCredentials(data.credentials)
+    } catch (error) {
+      setCredsError(error.message || 'Could not load Data Room records.')
     } finally {
       setCredsLoading(false)
     }
@@ -212,10 +213,7 @@ export function DataRoomPanel() {
       if (typeFilter) q.set('opportunity_type', typeFilter)
       if (search.trim()) q.set('query', search.trim())
       const suffix = q.toString() ? `?${q}` : ''
-      const [partnersRes] = await Promise.all([
-        fetch(`${API_BASE}/data-room${suffix}`, { credentials: 'include' }),
-        loadCredentials(),
-      ])
+      const partnersRes = await fetch(`${API_BASE}/data-room${suffix}`, { credentials: 'include' })
       const data = await partnersRes.json()
       if (data.status !== 'ok') {
         throw new Error(data.message || 'Failed to load data room')
@@ -227,11 +225,10 @@ export function DataRoomPanel() {
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, typeFilter, search, loadCredentials])
+  }, [statusFilter, typeFilter, search])
 
-  useEffect(() => {
-    load()
-  }, [load])
+  useEffect(() => { load() }, [load])
+  useEffect(() => { loadCredentials() }, [loadCredentials])
 
   const openNew = () => setEditor({ mode: 'create', form: { ...EMPTY_FORM } })
 
@@ -260,31 +257,35 @@ export function DataRoomPanel() {
   }
 
   const saveEditor = async () => {
-    if (!editor) return
-    const body = { ...editor.form }
-    const url =
-      editor.mode === 'create'
-        ? `${API_BASE}/data-room`
-        : `${API_BASE}/data-room/${editor.id}`
-    const method = editor.mode === 'create' ? 'POST' : 'PATCH'
-    const res = await fetch(url, {
-      method,
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-    const data = await res.json()
-    if (data.status !== 'ok') {
-      setError(data.message || 'Save failed')
-      return
+    if (!editor || saving) return
+    setSaving(true)
+    setMutationError('')
+    try {
+      const creating = editor.mode === 'create'
+      const url = creating ? `${API_BASE}/data-room` : `${API_BASE}/data-room/${editor.id}`
+      const response = await fetch(url, {
+        method: creating ? 'POST' : 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editor.form),
+      })
+      const data = await response.json()
+      if (response.ok === false || data.status !== 'ok') {
+        throw new Error(data.detail || data.message || 'Save failed')
+      }
+      closeEditor()
+      load()
+    } catch (error) {
+      setMutationError(error.message || 'Save failed')
+    } finally {
+      setSaving(false)
     }
-    setEditor(null)
-    load()
   }
 
   const rowProps = useRowEdit(openEdit)
 
   const removeRow = async (row) => {
+    if (saving) return false
     const ok = await confirm({
       title: 'Remove opportunity?',
       message: `Delete "${row.name || row.summary || row.id}" from the data room?`,
@@ -292,12 +293,25 @@ export function DataRoomPanel() {
       variant: 'danger',
     })
     if (!ok) return false
-    await fetch(`${API_BASE}/data-room/${row.id}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    })
-    load()
-    return true
+    setSaving(true)
+    setMutationError('')
+    try {
+      const response = await fetch(`${API_BASE}/data-room/${row.id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      })
+      const data = await response.json()
+      if (response.ok === false || data.status !== 'ok') {
+        throw new Error(data.detail || data.message || 'Delete failed')
+      }
+      load()
+      return true
+    } catch (error) {
+      setMutationError(error.message || 'Delete failed')
+      return false
+    } finally {
+      setSaving(false)
+    }
   }
 
   const statCards = useMemo(() => {
@@ -331,11 +345,17 @@ export function DataRoomPanel() {
         ))}
       </nav>
 
-      {error && <p className="dr-error dr-page-error" role="alert">{error}</p>}
+      {error && <div className="dr-error dr-page-error" role="alert">{error}{' '}<button type="button" className="cand-btn" onClick={load}>Retry</button></div>}
 
       {/* Every credential in one table, each row by its own kind: the
           dashboard's logins (hashed, nothing to reveal) and the service
           accounts (encrypted, revealed one at a time on request). */}
+      {activeTab !== 'partners' && activeTab !== 'daybreak' && credsError && (
+        <div role="alert" className="dr-error">
+          {credsError}{' '}
+          <button type="button" className="cand-btn" onClick={loadCredentials}>Retry</button>
+        </div>
+      )}
       {activeTab === 'access' && (credentials ? (
         <DataRoomAccountsTab
           accounts={credentials.service_accounts || []}
@@ -428,7 +448,7 @@ export function DataRoomPanel() {
             </tr>
           </thead>
           <tbody>
-            {!loading && rows.length === 0 && (
+            {!loading && !error && rows.length === 0 && (
               <tr>
                 <td colSpan={7} className="dr-empty">
                   No opportunities yet. Partner DMs are captured automatically when Karthik detects vendor or support-provider threads.
@@ -476,7 +496,7 @@ export function DataRoomPanel() {
       )}
 
       {editor && (
-        <div className="dr-modal-backdrop" role="presentation" onClick={() => setEditor(null)}>
+        <div className="dr-modal-backdrop" role="presentation" onClick={closeEditor}>
           <div
             className="dr-modal cand-card"
             ref={editorDialogRef}
@@ -616,9 +636,10 @@ export function DataRoomPanel() {
               </label>
             </div>
             <div className="dr-modal-actions">
-              {editor.mode === 'edit' && editor.row && <button type="button" className="cand-btn cand-btn--ghost row-modal__delete" onClick={async () => { if (await removeRow(editor.row)) setEditor(null) }}>Delete</button>}
-              <button type="button" className="cand-btn" onClick={() => setEditor(null)}>Cancel</button>
-              <button type="button" className="cand-btn cand-btn--primary" onClick={saveEditor}>Save</button>
+              {editor.mode === 'edit' && editor.row && <button type="button" className="cand-btn cand-btn--ghost row-modal__delete" disabled={saving} onClick={async () => { if (await removeRow(editor.row)) closeEditor() }}>Delete</button>}
+              <button type="button" className="cand-btn" onClick={closeEditor}>Cancel</button>
+              {mutationError && <p className="dr-error" role="alert">{mutationError}</p>}
+              <button type="button" className="cand-btn cand-btn--primary" onClick={saveEditor} disabled={saving}>Save</button>
             </div>
           </div>
         </div>
