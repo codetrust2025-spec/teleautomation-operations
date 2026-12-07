@@ -17529,6 +17529,8 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   min-height: 0;
 }
 .sbs-link-btn:disabled { opacity: 0.5; cursor: default; }
+
+.sbs-candidate-suggestions { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; margin-block-start: 0.35rem; }
 /* The AI node status (components/AiNodeProgress) inside a result card takes a
  * line of its own, at the card's smaller size. */
 .sbs-detected-compact .ai-node-progress { width: 100%; font-size: 0.68rem; }
