@@ -74,7 +74,7 @@ const PAGES = [
     keeps: () => [
       screen.getByRole('tablist', { name: 'Mail alerts filter tabs' }),
       screen.getByRole('button', { name: 'Clear all notifications' }),
-      screen.getByText('Live'),
+      screen.getByRole('status', { name: 'Mail connection' }),
     ],
   },
   {

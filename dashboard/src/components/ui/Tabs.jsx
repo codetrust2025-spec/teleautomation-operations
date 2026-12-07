@@ -1,6 +1,19 @@
 import React from 'react'
 import { Icon } from './Icon.jsx'
 
+export function handleTabListKeys(event) {
+  const { key, target, currentTarget } = event
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key) || event.altKey || event.ctrlKey || event.metaKey) return
+  const tabs = [...currentTarget.querySelectorAll('button[role="tab"]:not(:disabled)')]
+  const index = tabs.indexOf(target)
+  if (index < 0) return
+  event.preventDefault()
+  const last = tabs.length - 1
+  const next = key === 'Home' ? 0 : key === 'End' ? last : key === 'ArrowRight' ? (index + 1) % tabs.length : (index + last) % tabs.length
+  tabs[next].focus()
+  tabs[next].click()
+}
+
 /**
  * Sections of one page, as a row of buttons on a rule. The current one is
  * underlined in the accent (the only "current item" use of blue); the panels

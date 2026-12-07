@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { istDayIso } from '../utils/istTime.js'
 import { API } from '../config.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useAttendance } from './AttendanceContext.jsx'
@@ -9,6 +10,8 @@ import { Alert, Badge, EmptyState } from '../components/ui/Feedback.jsx'
 import { Field, FormRow, Input } from '../components/ui/Field.jsx'
 import { List, ListRow } from '../components/ui/List.jsx'
 import { DataTable } from '../components/ui/DataTable.jsx'
+
+const ATTENDANCE_PAGE_SIZES = [10, 25, 50]
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
 
@@ -65,7 +68,7 @@ export function AttendancePanel() {
   const [adminError, setAdminError] = useState('')
   const [busy, setBusy] = useState(false)
   const isAdmin = auth.role === 'admin'
-  const month = attendance.data?.popup?.attendance_date?.slice(0, 7) || new Date().toISOString().slice(0, 7)
+  const month = attendance.data?.popup?.attendance_date?.slice(0, 7) || istDayIso().slice(0, 7)
   const [yearValue, monthValue] = month.split('-').map(Number)
 
   const loadAdmin = useCallback(async () => {
@@ -215,7 +218,7 @@ export function AttendancePanel() {
         title="Your verified attendance"
         description={eligibility ? `${formatDate(eligibility.period_start)} – ${formatDate(eligibility.period_end)}` : 'Current evaluation period'}
       >
-        <DataTable columns={recordColumns} rows={attendance.data?.records || []} rowKey={row => row.attendance_date} empty="No verified attendance in this period." />
+        <DataTable pageSizes={ATTENDANCE_PAGE_SIZES} pageLabel="Verified attendance" stickyHeader columns={recordColumns} rows={attendance.data?.records || []} rowKey={row => row.attendance_date} empty="No verified attendance in this period." />
       </Card>}
 
       {isAdmin && <>
@@ -232,6 +235,9 @@ export function AttendancePanel() {
           </List>
           <DataTable
             rows={overview}
+            pageSizes={ATTENDANCE_PAGE_SIZES}
+            pageLabel="Users attendance"
+            stickyHeader
             rowKey={row => `shutdown:${row.account_id}`}
             empty="No active handler accounts found."
             columns={[
@@ -250,6 +256,9 @@ export function AttendancePanel() {
           {adminError && <Alert>{adminError}</Alert>}
           <DataTable
             rows={overview}
+            pageSizes={ATTENDANCE_PAGE_SIZES}
+            pageLabel="Users attendance"
+            stickyHeader
             rowKey={row => row.account_id}
             empty="No active handler accounts found."
             columns={[
@@ -269,7 +278,7 @@ export function AttendancePanel() {
           description={selectedHistory.eligibility ? `${formatDate(selectedHistory.eligibility.period_start)} – ${formatDate(selectedHistory.eligibility.period_end)}` : 'Attendance history'}
           actions={<Button variant="ghost" onClick={() => setSelectedHistory(null)}>Close</Button>}
         >
-          <DataTable columns={recordColumns} rows={selectedHistory.records} rowKey={row => row.attendance_date} loading={historyLoading} loadingText="Loading attendance history…" empty="No verified attendance records." />
+          <DataTable key={selectedHistory.profile.account_id || selectedHistory.profile.display_name} pageSizes={ATTENDANCE_PAGE_SIZES} pageLabel="Attendance history" stickyHeader columns={recordColumns} rows={selectedHistory.records} rowKey={row => row.attendance_date} loading={historyLoading} loadingText="Loading attendance history…" empty="No verified attendance records." />
         </Card>}
 
         <Card title="Public holidays">

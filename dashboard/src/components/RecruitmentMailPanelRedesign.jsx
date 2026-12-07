@@ -1,5 +1,7 @@
+import { handleTabListKeys } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
+import { formatIstDate, formatIstTime, istDayIso, parseInstant } from "../utils/istTime.js";
 import { useConfirm } from "../context/ConfirmContext.jsx";
 import { mailboxUiStatus, reconnectWorklist } from "../utils/mailboxStatus.js";
 import { publishGmailExpired } from "../notifications/gmailExpired.js";
@@ -179,22 +181,14 @@ const describeAiStatus = (event) => {
   };
 };
 const formatTime = (value) => {
-  if (!value) return "Never";
-  const date = new Date(value);
-  const today = new Date();
-  const label =
-    date.toDateString() === today.toDateString()
-      ? "Today"
-      : date.toLocaleDateString();
-  return `${label}, ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  const date = parseInstant(value);
+  if (!date) return "Never";
+  const label = istDayIso(date) === istDayIso() ? "Today" : formatIstDate(date);
+  return `${label}, ${formatIstTime(date, { second: undefined })}`;
 };
 const formatEmailDate = (value) => {
-  if (!value) return "Never";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Never";
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  return `${day}-${month}-${date.getFullYear()}`;
+  const date = parseInstant(value);
+  return date ? istDayIso(date).split("-").reverse().join("-") : "Never";
 };
 const formatEmailBody = (value) => {
   let body = String(value || "")
@@ -1477,7 +1471,7 @@ function MonitoringOverview({
 }
 
 function InterviewWorkspace({ notifications, summary, onOpenMail }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDayIso();
   const upcoming = notifications.filter(
     (item) =>
       String(item.interview_date || "") >= today &&
@@ -1641,7 +1635,7 @@ function InterviewWorkspace({ notifications, summary, onOpenMail }) {
 }
 
 export default function RecruitmentMailPanelRedesign() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDayIso();
   const { confirm } = useConfirm();
   // This page is intentionally mailbox-only. Career review and interview
   // operations live in their dedicated pages.
@@ -2283,13 +2277,13 @@ export default function RecruitmentMailPanelRedesign() {
             <div className="sot-list-toolbar">
               <div
                 className="sot-mailbox-view-tabs"
-                role="tablist"
+                role="tablist" onKeyDown={handleTabListKeys}
                 aria-label="Mailbox list"
               >
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={mailboxListMode === "linked"}
+                  aria-selected={mailboxListMode === "linked"} tabIndex={(mailboxListMode === "linked") ? 0 : -1}
                   className={mailboxListMode === "linked" ? "active" : ""}
                   onClick={() => setMailboxListMode("linked")}
                 >
@@ -2298,7 +2292,7 @@ export default function RecruitmentMailPanelRedesign() {
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={mailboxListMode === "pending"}
+                  aria-selected={mailboxListMode === "pending"} tabIndex={(mailboxListMode === "pending") ? 0 : -1}
                   className={mailboxListMode === "pending" ? "active" : ""}
                   onClick={() => setMailboxListMode("pending")}
                 >
@@ -2307,7 +2301,7 @@ export default function RecruitmentMailPanelRedesign() {
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={mailboxListMode === "reconnect"}
+                  aria-selected={mailboxListMode === "reconnect"} tabIndex={(mailboxListMode === "reconnect") ? 0 : -1}
                   className={mailboxListMode === "reconnect" ? "active" : ""}
                   onClick={() => setMailboxListMode("reconnect")}
                 >

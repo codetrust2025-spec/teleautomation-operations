@@ -178,13 +178,13 @@ describe("the alerts table", () => {
 });
 
 describe("the controls", () => {
-  it("keep the tabs, Clear all and Live on one row, above search and the three filters", async () => {
+  it("keeps the tabs, Clear all and connection status above Search and Filters", async () => {
     renderScreen();
     await waitFor(() => expect(rows()).toHaveLength(20));
     const topbar = document.querySelector(".mail-topbar");
     expect(within(topbar).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Unread Invitations6", "AI Retry Pending17", "Booking Failed0", "All Alerts99+"]);
     expect(within(topbar).getByRole("button", { name: "Clear all notifications" })).toBeInTheDocument();
-    expect(within(topbar).getByText("Live")).toBeInTheDocument();
+    expect(within(topbar).getByRole("status", { name: "Mail connection" })).not.toHaveTextContent(/^Live$/);
     const filters = document.querySelector(".mail-filters");
     expect(topbar.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const name of ["Search notifications", "Candidate filter", "Alert type filter", "Booking result filter"]) {

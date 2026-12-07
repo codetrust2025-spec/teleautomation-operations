@@ -1,3 +1,4 @@
+import { handleTabListKeys } from "../components/ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Spinner } from '../Loader.jsx'
 import { SubmitSlotFileDrop } from './SubmitSlotFileDrop.jsx'
@@ -430,7 +431,7 @@ function SlotTechnologyPicker({ options, value, onChange, disabled }) {
         <div id="sbs-technology-options" className="sbs-picker__menu" role="listbox">
           {matches.length ? matches.map(t => (
             <button key={t} type="button" role="option"
-              aria-selected={t.toLocaleLowerCase() === query}
+              aria-selected={t.toLocaleLowerCase() === query} tabIndex={(t.toLocaleLowerCase() === query) ? 0 : -1}
               className="sbs-picker__option"
               onClick={() => { onChange(t); setOpen(false) }}>{t}</button>
           )) : <p className="sbs-picker__empty">No matches</p>}
@@ -538,7 +539,7 @@ function SubscribedCandidatePicker({ candidates, value, onChoose, onOpen, disabl
         <div ref={menuRef} id="sbs-candidate-options" className="sbs-picker__menu" role="listbox" aria-label="Subscribed Profile Service candidates" onMouseDown={keepFocus}>
           {matches.map((c, index) => (
             <button key={candidateNameKey(c.name)} id={`sbs-candidate-${candidateNameKey(c.name)}`} type="button" role="option"
-              aria-selected={c.name === value}
+              aria-selected={c.name === value} tabIndex={(c.name === value) ? 0 : -1}
               className={`sbs-picker__option sbs-profile-option${index === active ? ' is-active' : ''}${c.name === value ? ' is-selected' : ''}`}
               onMouseEnter={() => setActive(index)}
               onClick={() => choose(c)}>
@@ -1572,13 +1573,13 @@ export function SubmitSlotPage() {
           </div>
         </header>
 
-        <div className="sbs-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'book'}
+        <div className="sbs-tabs" role="tablist" aria-label="Slot booking" onKeyDown={handleTabListKeys}>
+          <button type="button" role="tab" id="slot-tab-book" aria-controls="slot-panel-book" aria-selected={tab === 'book'} tabIndex={(tab === 'book') ? 0 : -1}
             className={`sbs-tab${tab === 'book' ? ' sbs-tab--active' : ''}`}
             onClick={() => { setTab('book'); setError(''); setSuccess('') }}>
             Book slot
           </button>
-          <button type="button" role="tab" aria-selected={tab === 'confirmed'}
+          <button type="button" role="tab" id="slot-tab-confirmed" aria-controls="slot-panel-confirmed" aria-selected={tab === 'confirmed'} tabIndex={(tab === 'confirmed') ? 0 : -1}
             className={`sbs-tab${tab === 'confirmed' ? ' sbs-tab--active' : ''}`}
             onClick={() => { setTab('confirmed'); setError(''); setSuccess('') }}>
             Confirmed slots
@@ -1596,7 +1597,7 @@ export function SubmitSlotPage() {
           <div className="sbs-loading" role="status" aria-label="Loading booking data"><Spinner size={28} /></div>
         ) : tab === 'confirmed' && !hasBookedSnapshot && readErrors.confirmed ? null : tab === 'confirmed' ? (
           /* ── Confirmed slots tab ─────────────────────────── */
-          <div className="sbs-body">
+          <div className="sbs-body" role="tabpanel" id="slot-panel-confirmed" aria-labelledby="slot-tab-confirmed">
             {/* An interview whose slot has ended with no outcome recorded in Daily
                 Ops is not "upcoming": it waits for a status, at the top, until
                 one is recorded. Nothing is removed here -- only Daily Ops
@@ -1642,7 +1643,7 @@ export function SubmitSlotPage() {
           </div>
         ) : (
           /* ── Book slot tab — direct booking form only ─────── */
-          <div className="sbs-body">
+          <div className="sbs-body" role="tabpanel" id="slot-panel-book" aria-labelledby="slot-tab-book">
             {/* noValidate: the browser validated only the one control that
                   carried `required` -- Interview round -- so it jumped
                   there past three empty fields above it and said

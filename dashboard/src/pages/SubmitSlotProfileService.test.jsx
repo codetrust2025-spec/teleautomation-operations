@@ -97,6 +97,17 @@ it('shows an explicit retry when confirmed slots could not be read', async () =>
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
+it('moves focus and activates the next booking tab with Arrow Right', async () => {
+  await openPage()
+  const bookTab = screen.getByRole('tab', { name: 'Book slot' })
+  const confirmedTab = screen.getByRole('tab', { name: 'Confirmed slots' })
+  bookTab.focus()
+  fireEvent.keyDown(bookTab, { key: 'ArrowRight' })
+  expect(confirmedTab).toHaveFocus()
+  expect(confirmedTab).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('tabpanel', { name: 'Confirmed slots' })).toBeVisible()
+})
+
 it('fetches only the chosen profile’s payment state with a minimized picker response', async () => {
   const fetchMock = vi.fn(async url => {
     const target = String(url)

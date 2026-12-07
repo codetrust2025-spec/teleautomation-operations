@@ -1,11 +1,5 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import App from './App.jsx'
-import { AuthGate } from './components/AuthGate.jsx'
-import { SubmitSlotPage } from './pages/SubmitSlotPage.jsx'
-import { ConfirmProvider } from './context/ConfirmContext.jsx'
-import { AuthProvider } from './context/AuthContext.jsx'
-import { AttendanceProvider } from './attendance/AttendanceContext.jsx'
 import './index.css'
 import './businessShell.css'
 import './dailyOps.css'
@@ -17,9 +11,14 @@ import './styles/tokens.css'
 import './styles/ui.css'
 
 const submitSlot = window.location.pathname.replace(/\/+$/, '') === '/submit-slot'
+const Entry = submitSlot
+  ? React.lazy(() => import('./pages/SubmitSlotPage.jsx').then(module => ({ default: module.SubmitSlotPage })))
+  : React.lazy(() => import('./DashboardEntry.jsx'))
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    {submitSlot ? <SubmitSlotPage /> : <AuthProvider><ConfirmProvider><AuthGate><AttendanceProvider><App /></AttendanceProvider></AuthGate></ConfirmProvider></AuthProvider>}
+    <React.Suspense fallback={<p role="status">Loading Operations…</p>}>
+      <Entry />
+    </React.Suspense>
   </React.StrictMode>,
 )

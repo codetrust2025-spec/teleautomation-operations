@@ -1,3 +1,4 @@
+import { FilterDisclosure } from "./ui/FilterDisclosure.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { useDialogA11y } from '../hooks/useDialogA11y.js'
@@ -407,6 +408,7 @@ export function DataRoomPanel() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        <FilterDisclosure count={partnerReset.count}>
         <select
           className="cand-select"
           value={statusFilter}
@@ -430,6 +432,7 @@ export function DataRoomPanel() {
           ))}
         </select>
         <ResetFilters filters={partnerReset} className="cand-btn dr-reset" iconSize={14} />
+        </FilterDisclosure>
       </div>
 
       {loading && activeTab === 'partners' && <p className="dr-muted">Loading…</p>}

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { API } from '../config.js'
+import { formatIstDate, formatIstDateTime, formatIstTime } from '../utils/istTime.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { subscribeNodeActivity, subscribeMailStatus } from '../notifications/mailEventStream.js'
@@ -46,7 +47,10 @@ const toDate = value => {
   const date = new Date(typeof value === 'number' ? value * 1000 : value)
   return Number.isNaN(date.getTime()) ? null : date
 }
-const when = value => toDate(value)?.toLocaleString() || 'Not recorded'
+const when = value => {
+  const date = toDate(value)
+  return date ? formatIstDateTime(date) : 'Not recorded'
+}
 const text = value => value === true ? 'Enabled' : value === false ? 'Disabled' : value ?? 'Unavailable'
 const sameModel = (a, b) => !!a && !!b && a.replace(/:latest$/, '') === b.replace(/:latest$/, '')
 // Colour carries meaning only where the value has one: zero failures is good,
@@ -247,7 +251,7 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
           <Tile label="Gateway" value={gateway ? gateway.charAt(0).toUpperCase() + gateway.slice(1) : 'Unavailable'} detail={status?.configured_model ? `Configured model ${status.configured_model}` : 'Model unavailable'} tone={!gateway ? '' : gateway === 'healthy' ? 'good' : 'warn'} />
           <Tile label="AI nodes reachable" value={data.nodes ? `${reachable} / ${nodes.length}` : 'Unavailable'} tone={!data.nodes || !nodes.length ? '' : reachable === nodes.length ? 'good' : reachable ? 'warn' : 'bad'} />
           <Tile label="Mailboxes in ERROR" value={number(errorCount)} tone={failureTone(errorCount)} />
-          <Tile label="Last successful inference" value={lastSuccess ? lastSuccess.toLocaleTimeString() : 'Not recorded'} detail={lastSuccess ? lastSuccess.toLocaleDateString() : 'From gateway status'} tone={lastSuccess ? 'info' : ''} />
+          <Tile label="Last successful inference" value={lastSuccess ? formatIstTime(lastSuccess) : 'Not recorded'} detail={lastSuccess ? formatIstDate(lastSuccess) : 'From gateway status'} tone={lastSuccess ? 'info' : ''} />
         </div>
         <div className="ai-controls-test-actions">
           <Button disabled={busy} onClick={() => test('connection')}><Icon name="bolt" />Test Connection</Button>
@@ -290,7 +294,7 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
   </div>
 
   return <div className="ai-controls ui-page">
-    <div className="ai-controls-toolbar"><p>Operations AI Control Center</p><div><span>Last refreshed: {updated ? updated.toLocaleTimeString() : 'Not yet'}</span><Button disabled={loading} onClick={refresh}><Icon name="refresh" />{loading ? 'Refreshing…' : 'Refresh'}</Button></div></div>
+    <div className="ai-controls-toolbar"><p>Operations AI Control Center</p><div><span>Last refreshed: {updated ? formatIstTime(updated) : 'Not yet'}</span><Button disabled={loading} onClick={refresh}><Icon name="refresh" />{loading ? 'Refreshing…' : 'Refresh'}</Button></div></div>
     <Tabs label="AI Controls sections" className="ai-controls-tabs" tabs={TABS.map(([name, icon]) => ({ id: name, label: name, icon }))} value={tab} onChange={setTab} />
     {!!Object.keys(errors).length && <Alert className="ai-controls-errors">{Object.entries(errors).map(([key, message]) => <span key={key}>{key}: {message}</span>)}</Alert>}
     {notice && <Alert tone="info" className="ai-controls-notice">{notice}</Alert>}

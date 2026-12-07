@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { CandidatesPanel } from './components/CandidatesPanel.jsx'
 import { DailyOpsPanel } from './dailyOps/DailyOpsPanel.jsx'
 import { BookingsAnalyticsPanel } from './bookingsAnalytics/BookingsAnalyticsPanel.jsx'
@@ -15,6 +15,7 @@ import {
   usePendingWorksContextOptional,
 } from './dailyOps/PendingWorksProvider.jsx'
 import { useMailCategoryUnread, useMailUnreadCount } from './notifications/mailUnread.js'
+import { subscribeMailStatus } from './notifications/mailEventStream.js'
 import { useGmailExpiredCount } from './notifications/gmailExpired.js'
 import { useConfirmedSlotCount } from './notifications/slotBooking.js'
 import { useAuth } from './context/AuthContext.jsx'
@@ -48,13 +49,15 @@ const VIEWS = [
   { id: 'slot-booking', label: 'Slot Booking', icon: 'calendar-plus', external: '/submit-slot', badge: 'slots' },
 ]
 
-// The view the shell opens on. There is no routing or persistence behind the
-// sidebar - the id lives only in this state - so this one value is what login,
-// a refresh and the Operations root all land on.
 const DEFAULT_VIEW = 'daily-ops'
 
 // Every page the shell can show, submenu pages included.
 const ALL_VIEWS = VIEWS.flatMap(item => [item, ...(item.subviews || [])])
+function viewFromLocation() {
+  const requested = new URLSearchParams(window.location.hash.slice(1)).get('view')
+  return ALL_VIEWS.some(item => item.id === requested && !item.external) ? requested : DEFAULT_VIEW
+}
+
 const parentOf = id => VIEWS.find(item => item.subviews?.some(sub => sub.id === id))
 
 // Pages that lay the body out themselves rather than in the shell's padding.
@@ -78,6 +81,8 @@ function OperationsShell({ view, onNavigate }) {
   const [sidebarUserMenuOpen, setSidebarUserMenuOpen] = useState(false)
   const [headerUserMenuOpen, setHeaderUserMenuOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [mailStatus, setMailStatus] = useState('Offline')
+  useEffect(() => subscribeMailStatus(setMailStatus), [])
   // Changing your own password used to be reachable only through Handler Kit.
   // That page is decommissioned, so the control moved to the account menu it
   // always belonged in rather than disappearing with it.
@@ -233,7 +238,7 @@ function OperationsShell({ view, onNavigate }) {
         <div className="desktop-sidebar__footer">
           <div className="desktop-sidebar__status">
             <span className="desktop-sidebar__status-check" aria-hidden>✓</span>
-            Operations service online
+            {mailStatus === 'Live' ? 'Mail updates live' : `Mail updates: ${mailStatus.toLowerCase()}`}
           </div>
           <div className="desktop-sidebar__user-wrap" ref={sidebarUserMenuRef}>
             <button
@@ -303,10 +308,10 @@ function OperationsShell({ view, onNavigate }) {
             <h1 className="business-header__title">{activeView.label}</h1>
           </div>
           {/* The Selection / Interview pages carry their live state beside the title. */}
-          {parentOf(view)?.id === 'mail-notifications' && <span className="mail-live mail-live--live business-header__live">Live</span>}
+          {parentOf(view)?.id === 'mail-notifications' && <span className={`mail-live business-header__live${mailStatus === 'Live' ? ' mail-live--live' : ''}`}>{mailStatus}</span>}
           <div className="desktop-header__status-center business-header__status">
             <span className="desktop-header__status-pulse" aria-hidden />
-            <span className="desktop-header__status-text">Operations service connected</span>
+            <span className="desktop-header__status-text">{mailStatus === 'Live' ? 'Mail updates live' : `Mail updates: ${mailStatus.toLowerCase()}`}</span>
           </div>
           {/* A page's own header action (Candidates: + Add) is portalled in here. */}
           <div id="page-header-actions" className="business-header__page-actions" />
@@ -373,12 +378,30 @@ function OperationsShell({ view, onNavigate }) {
 }
 
 export default function App() {
-  const [view, setView] = useState(DEFAULT_VIEW)
+  const [view, setView] = useState(viewFromLocation)
+  const navigate = useCallback(next => {
+    if (next !== viewFromLocation()) {
+      const url = new URL(window.location.href)
+      url.hash = next === DEFAULT_VIEW ? '' : `view=${next}`
+      window.history.pushState(null, '', url)
+    }
+    setView(next)
+  }, [])
+
+  useEffect(() => {
+    const followLocation = () => setView(viewFromLocation())
+    window.addEventListener('popstate', followLocation)
+    window.addEventListener('hashchange', followLocation)
+    return () => {
+      window.removeEventListener('popstate', followLocation)
+      window.removeEventListener('hashchange', followLocation)
+    }
+  }, [])
 
   return (
     <PendingWorksProvider mainView={view}>
       <GlobalNotificationSounds />
-      <OperationsShell view={view} onNavigate={setView} />
+      <OperationsShell view={view} onNavigate={navigate} />
     </PendingWorksProvider>
   )
 }

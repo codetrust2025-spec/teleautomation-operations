@@ -1,3 +1,4 @@
+import { handleTabListKeys } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
 import {
@@ -8,14 +9,14 @@ import { isInterviewBellMuted, setInterviewBellMuted, subscribeInterviewBell, te
 import { unlockNotificationSound } from "../utils/notificationSound.js";
 import { fetchMailSummary, publishMailCategoryUnread, publishMailUnread } from "../notifications/mailUnread.js";
 import { OverlayLoader } from "../Loader.jsx";
-import { formatIstDateTime } from "../utils/istTime.js";
+import { formatIstDateTime, formatIstTime } from "../utils/istTime.js";
 import { OriginalEmail } from "./OriginalEmail.jsx";
 import { useMediaQuery } from "../utils/useMediaQuery.js";
 import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
 import "./MailCategoryPage.css";
 import {
   CLASSIFICATION_GROUPS, MAIL_CATEGORY_PAGES, displayLabel, mailAlertCategory,
-  mailStatusTone, request, useMailLive,
+  downloadMailExport, mailStatusTone, request, useMailLive,
 } from "./MailMonitoringNotifications.jsx";
 
 /**
@@ -571,6 +572,7 @@ export function MailCategoryPage({ category }) {
   const [emailCount, setEmailCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [updatedAt, setUpdatedAt] = useState(null);
   const [exportError, setExportError] = useState("");
   const [expanded, setExpanded] = useState(() => new Set());
   const [openCandidates, setOpenCandidates] = useState(() => new Set());
@@ -639,6 +641,7 @@ export function MailCategoryPage({ category }) {
       setCounts(Object.fromEntries(CATEGORY_TILES.map((t) => [t.id, Number(tileCounts?.counts?.[t.id]) || 0])));
       setEmailCount(Number(tileCounts?.counts?.[tile]) || 0);
       setLoadError("");
+      setUpdatedAt(new Date());
       publishMailUnread(summary.summary?.unread);
       publishMailCategoryUnread(summary.summary);
     } catch (error) {
@@ -754,15 +757,7 @@ export function MailCategoryPage({ category }) {
       // The page's own rows (`view=category`): its category, tab, search,
       // status and company, so the file holds what the counter says.
       const params = query({ format, ...filterParams, company_key: companyKey, ...tileParams(tile), view: "category", sort: "newest" });
-      const response = await fetch(`${API}/api/mail-monitoring/export?${params}`, { credentials: "include" });
-      if (!response.ok) throw new Error("Export failed");
-      const blob = await response.blob();
-      const match = (response.headers.get("Content-Disposition") || "").match(/filename="?([^"]+)"?/);
-      if (typeof window !== "undefined" && window.URL?.createObjectURL) {
-        const url = window.URL.createObjectURL(blob);
-        const link = Object.assign(window.document.createElement("a"), { href: url, download: match ? match[1] : `mail_alerts.${format}` });
-        window.document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url);
-      }
+      await downloadMailExport(params, format);
     } catch {
       setExportError("Could not download mail alerts. Try downloading again.");
     } finally {
@@ -796,8 +791,8 @@ export function MailCategoryPage({ category }) {
     { value: offset, initial: 0, set: setOffset, pagination: true },
   ]);
   return <section className={`mcp mcp--${category}${phone && !toolsOpen ? " mcp--tools-closed" : ""}`}>
-    <div className="mcp-tiles" role="tablist" aria-label={`${page.title} tabs`}>
-      {CATEGORY_TILES.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tile === t.id}
+    <div className="mcp-tiles" role="tablist" onKeyDown={handleTabListKeys} aria-label={`${page.title} tabs`}>
+      {CATEGORY_TILES.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tile === t.id} tabIndex={(tile === t.id) ? 0 : -1}
         title={t.id === "retry" ? `${CATEGORY_NAME[category]} alerts waiting for AI retry` : `${t.label} ${CATEGORY_NAME[category]} alerts`}
         className={`mcp-tile mcp-tile--${t.id}${tile === t.id ? " mcp-tile--active" : ""}`}
         onClick={() => { setTile(t.id); setOffset(0); }}>
@@ -835,14 +830,16 @@ export function MailCategoryPage({ category }) {
     </div>
 
     <div className="mcp-tools">
+      <button type="button" className="mcp-icon-btn" onClick={() => load()} disabled={loading}>Refresh</button>
+      {updatedAt && <small title="Last updated in IST">Updated {formatIstTime(updatedAt, { second: undefined })}</small>}
       <DownloadMenu count={emailCount} downloading={downloading} waiting={loading} onDownload={download} />
       <SoundControls category={category} />
     </div>
 
     <div className="mcp-results">
       <h2><Glyph name="mail" size={24} />{CATEGORY_NAME[category]} Alerts</h2>
-      {category === "selection" && <div className="mcp-view" role="tablist" aria-label="Show alerts">
-      {SELECTION_VIEWS.map((view) => <button key={view.id} type="button" role="tab" aria-selected={selectionView === view.id}
+      {category === "selection" && <div className="mcp-view" role="tablist" onKeyDown={handleTabListKeys} aria-label="Show alerts">
+      {SELECTION_VIEWS.map((view) => <button key={view.id} type="button" role="tab" aria-selected={selectionView === view.id} tabIndex={(selectionView === view.id) ? 0 : -1}
         className={`mcp-view__option${selectionView === view.id ? " mcp-view__option--active" : ""}`}
         onClick={() => { if (view.id === selectionView) return; setData((value) => ({ ...value, groups: [], emails: [], total: 0 })); setOffset(0); setSelectionView(view.id); storeSelectionView(view.id); }}>
         <Glyph name={view.id === "mails" ? "mail" : "layers"} size={17} />{view.label}

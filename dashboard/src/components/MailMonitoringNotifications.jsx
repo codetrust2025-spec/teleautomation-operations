@@ -1,3 +1,5 @@
+import { FilterDisclosure } from "./ui/FilterDisclosure.jsx";
+import { handleTabListKeys } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
 import { subscribeMailEvents, subscribeMailStatus, traceMailAlert } from "../notifications/mailEventStream.js";
@@ -211,6 +213,31 @@ export async function request(path, options = {}) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.detail || "Request failed");
   return body;
+}
+
+export async function downloadMailExport(params, format) {
+  const response = await fetch(`${API}/api/mail-monitoring/export?${params}`, { credentials: "include" });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || "Could not download mail alerts.");
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") || "";
+  const match = disposition.match(/filename="?([^"]+)"?/);
+  if (typeof window === "undefined" || !window.URL?.createObjectURL) return;
+
+  const url = window.URL.createObjectURL(blob);
+  const link = Object.assign(document.createElement("a"), {
+    href: url,
+    download: match ? match[1] : `mail_alerts.${format}`,
+  });
+  document.body.appendChild(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 0);
+  }
 }
 
 function navigate(view, detail = {}) {
@@ -488,6 +515,9 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   const [emailCount, setEmailCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
+  const [sort, setSort] = useState("newest");
+  const [actionError, setActionError] = useState("");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   // The main page opens on Unread Invitations, the actionable alerts. A
   // category page opens on All Alerts: Selection Related held 27 alerts, all
@@ -505,10 +535,10 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   // keep working inside any tab.
   const effectiveFilters = useMemo(() => filtersForTab(filters, activeTab, category), [filters, activeTab, category]);
   const query = useMemo(() => {
-    const params = new URLSearchParams({ limit: "20", offset: String(page * 20), sort: "newest" });
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize), sort });
     for (const [key, value] of filterParams(effectiveFilters, { grouped: true })) params.set(key, value);
     return params.toString();
-  }, [effectiveFilters, page]);
+  }, [effectiveFilters, page, pageSize, sort]);
   // Search, candidate, alert type and booking result apply inside every tab,
   // so with any of them set the summary's totals are not what the tabs would
   // show: Unread said 7 above an empty table. Each tab is then counted with
@@ -525,6 +555,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
     : []), [filters, filtersActive, category]);
   const [filteredCounts, setFilteredCounts] = useState(null);
   const [loadError, setLoadError] = useState("");
+  const [updatedAt, setUpdatedAt] = useState(null);
   const foreground = useRef(false);
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!silent) foreground.current = true;
@@ -542,6 +573,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         ? Object.fromEntries(countQueries.map(([tabId], index) => [tabId, Number(tabTotals[index]?.total || 0)]))
         : null);
       setLoadError("");
+      setUpdatedAt(new Date());
       publishMailUnread(counts.summary?.unread);
       publishMailCategoryUnread(counts.summary);
     } catch (error) {
@@ -558,7 +590,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         setLoading(false);
       } }
   }, [query, countQueries]);
-  useMailLive((event) => {
+  const streamStatus = useMailLive((event) => {
     if (["notification_created", "notification_updated"].includes(event?.event) && event?.notification_id) {
       pendingRenders.current.set(String(event.notification_id), event);
     }
@@ -594,8 +626,11 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   // type, booking result and the tab back to how the page opens, on page one.
   // The alert sound and bell settings are not filters and stay.
   const filterReset = useFilterReset([
-    { value: filters, initial: EMPTY_FILTERS, set: setFilters, isActive: () => filtersActive },
-    { value: candidateQuery, initial: "", set: setCandidateQuery },
+    ...["search", "candidateId", "classificationGroup", "bookingResult"].map(key => ({
+      value: filters[key], initial: EMPTY_FILTERS[key],
+      set: value => setFilters(current => ({ ...current, [key]: value })),
+    })),
+    { value: candidateQuery, initial: "", set: setCandidateQuery, isActive: () => false },
     { value: activeTab, initial: category ? "all" : "unread", set: setActiveTab },
     { value: page, initial: 0, set: setPage, pagination: true },
   ]);
@@ -665,6 +700,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   const downloadMails = async (format = "xlsx") => {
     if (downloading) return;
     setDownloading(format);
+    setActionError("");
     try {
       const params = new URLSearchParams({ format });
       for (const [key, value] of Object.entries({
@@ -674,33 +710,13 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         booking_result: effectiveFilters.bookingResult,
         priority: effectiveFilters.priority,
         is_read: effectiveFilters.read,
-        sort: "newest",
+        sort,
       })) {
         if (value !== "" && value !== null && value !== undefined) params.set(key, String(value));
       }
-      const response = await fetch(`${API}/api/mail-monitoring/export?${params.toString()}`, {
-        credentials: "include",
-      });
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({}));
-        throw new Error(err.detail || "Export failed");
-      }
-      const blob = await response.blob();
-      const disposition = response.headers.get("Content-Disposition") || "";
-      const match = disposition.match(/filename="?([^"]+)"?/);
-      const filename = match ? match[1] : `mail_alerts.${format}`;
-      if (typeof window !== "undefined" && window.URL && window.document) {
-        const url = window.URL.createObjectURL(blob);
-        const a = window.document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        window.document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
-      }
-    } catch (err) {
-      console.error("Export error:", err);
+      await downloadMailExport(params, format);
+    } catch (error) {
+      setActionError(error.message || "Could not download mail alerts.");
     } finally {
       setDownloading(null);
     }
@@ -758,7 +774,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
     {/* The tabs and the page's two controls share one row: the page is named
         once, in the shell header, so the controls needed no row of their own. */}
     <div className="mail-topbar">
-    <nav className="mail-tabs" role="tablist" aria-label={categoryPage ? `${categoryPage.title} tabs` : "Mail alerts filter tabs"}>
+    <nav className="mail-tabs" role="tablist" onKeyDown={handleTabListKeys} aria-label={categoryPage ? `${categoryPage.title} tabs` : "Mail alerts filter tabs"}>
       {MAIL_TABS.map((tab) => {
         const count = tabCounts[tab.id] ?? 0;
         const isActive = activeTab === tab.id;
@@ -770,7 +786,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
             key={tab.id}
             type="button"
             role="tab"
-            aria-selected={isActive}
+            aria-selected={isActive} tabIndex={(isActive) ? 0 : -1}
             title={filteredNote}
             className={`mail-tab${isActive ? " mail-tab--active" : ""}`}
             onClick={() => switchTab(tab.id)}
@@ -781,10 +797,17 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         );
       })}
     </nav>
-    <header className="mail-monitoring-page__head"><div className="mail-monitoring-page__actions"><div className="mail-download-group"><button type="button" className="mail-download-btn" disabled={!emailCount || downloading !== null || loading} onClick={() => downloadMails("xlsx")}>{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button><button type="button" className="mail-download-btn mail-download-btn--json" disabled={!emailCount || downloading !== null || loading} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button></div>{/* Clear all empties every category, so it stays on the main page only. */}{!category && <button type="button" className="mail-clear-all" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}<span className="mail-live mail-live--live">Live</span>{category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}</div></header>
+    <header className="mail-monitoring-page__head"><div className="mail-monitoring-page__actions"><div className="mail-download-group"><button type="button" className="mail-download-btn" disabled={!emailCount || downloading !== null || loading} onClick={() => downloadMails("xlsx")}>{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button><button type="button" className="mail-download-btn mail-download-btn--json" disabled={!emailCount || downloading !== null || loading} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button></div>{/* Clear all empties every category, so it stays on the main page only. */}{!category && <button type="button" className="mail-clear-all" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}<span role="status" aria-label="Mail connection" className={`mail-live${streamStatus === "Live" ? " mail-live--live" : ""}`}>{streamStatus}</span>{category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}</div></header>
     </div>
     <div className="mail-filters mail-filters--compact">
       <input aria-label="Search notifications" placeholder="Search candidate, email, company or subject" value={filters.search} onChange={set("search")} />
+      <label className="mail-sort">Sort{' '}
+        <select value={sort} onChange={event => { setSort(event.target.value); setPage(0); }}>
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+      </label>
+      <FilterDisclosure count={filterReset.count}>
       {/* Beyond this many options a native select is unusable, so switch to a
           datalist, which gives substring type-ahead while staying a plain
           input the existing control styling already covers. */}
@@ -822,6 +845,12 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         {BOOKING_RESULTS.map((result) => <option value={result.value} key={result.value}>{result.label}</option>)}
       </select>
       <ResetFilters filters={filterReset} className="mail-reset" />
+      </FilterDisclosure>
+    </div>
+    {actionError && <p className="mail-empty-state" role="alert">{actionError}</p>}
+    <div className="ui-toolbar">
+      {updatedAt && <small title="Last updated in IST">Updated {formatIstTime(updatedAt, { second: undefined })}</small>}
+      <button type="button" className="ui-btn ui-btn--sm" onClick={() => load()} disabled={loading}>Refresh</button>
     </div>
     <div ref={wrapRef} className={`mail-table-wrap${loading ? " is-loading" : ""}`}>{loading && <OverlayLoader label="Loading notifications…" />}<table className="mail-table mail-table--grouped"><thead><tr><th className="mail-col mail-col--candidate">Candidate</th><th className="mail-col mail-col--company">Company</th><th className="mail-col mail-col--status">Detected status</th><th className="mail-col mail-col--subject">Email subject</th><th className="mail-col mail-col--confidence">Confidence</th><th className="mail-col mail-col--received">Mail received</th><th className="mail-col mail-col--detected">Tool detected</th><th className="mail-col mail-col--automation">Automation</th><th className="mail-col mail-col--actions">Action</th></tr></thead>
       {/* One <tbody> per candidate; inside it one heading per company, then
@@ -878,7 +907,19 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         </div>
       </td></tr></tbody>}
     </table></div>
-    {total > 20 && <footer className="mail-pagination"><span>{total} candidates · {mailsLabel(emailCount)}</span><button disabled={page===0} onClick={() => setPage((value) => value-1)}>Previous</button><span>Page {page+1}</span><button disabled={(page+1)*20>=total} onClick={() => setPage((value) => value+1)}>Next</button></footer>}
+    {total > 0 && <footer className="mail-pagination">
+      <span>{total} candidates · {mailsLabel(emailCount)}</span>
+      <label>Candidates per page{' '}
+        <select value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(0); }}>
+          {[10, 20, 50].map(size => <option key={size} value={size}>{size}</option>)}
+        </select>
+      </label>
+      {total > pageSize && <>
+        <button disabled={page === 0} onClick={() => setPage(value => value - 1)}>Previous</button>
+        <span aria-label={`Page ${page + 1} of ${Math.ceil(total / pageSize)}`}>Page {page + 1}</span>
+        <button disabled={(page + 1) * pageSize >= total} onClick={() => setPage(value => value + 1)}>Next</button>
+      </>}
+    </footer>}
     {selected && <NotificationDetail item={selected} onClose={() => setSelected(null)} />}
   </section>;
 }

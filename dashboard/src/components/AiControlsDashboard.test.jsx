@@ -190,7 +190,7 @@ describe('AI Controls: two tabs', () => {
     expect(within(health).getByText('Configured model qwen2.5:7b')).toBeInTheDocument()
     expect(within(health).getByText('3 / 3')).toBeInTheDocument()
     expect(within(health).getByText('1', { selector: 'strong' })).toBeInTheDocument()
-    expect(within(health).getByText(new Date('2026-10-29T05:27:51Z').toLocaleTimeString())).toBeInTheDocument()
+    expect(within(health).getByText(/10:57:51\s*am/i)).toBeInTheDocument()
     expect(within(health).getByText('42')).toBeInTheDocument()
     const queues = screen.getByRole('heading', { name: 'Queue Statistics' }).closest('section')
     expect(within(queues).getByText('5,800').closest('article')).toHaveClass('is-bad')

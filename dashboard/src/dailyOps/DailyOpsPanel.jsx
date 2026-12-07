@@ -1,3 +1,5 @@
+import { FilterDisclosure } from '../components/ui/FilterDisclosure.jsx'
+import { formatIstTime } from '../utils/istTime.js'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { API } from '../config.js'
 import { STATUS_TABS } from './interviewStatuses.js'
@@ -129,6 +131,7 @@ export function DailyOpsPanel({
   const changeSortOrder = value => { setSortOrder(value); saveRosterSort(value) }
   const [globalStats, setGlobalStats] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [updatedAt, setUpdatedAt] = useState(null)
   const [error, setError] = useState('')
   const [rosterCounts, setRosterCounts] = useState(null)
   const [refreshNonce, setRefreshNonce] = useState(0)
@@ -207,6 +210,7 @@ export function DailyOpsPanel({
       if (!res.ok || data.status !== 'ok') throw new Error(data.message || 'Failed to load global data')
       if (revision !== globalRequest.current) return
       setGlobalStats(data)
+      setUpdatedAt(new Date())
       setError('')
     } catch (err) {
       if (revision === globalRequest.current) setError(err.message || 'Failed to load dashboard')
@@ -311,68 +315,70 @@ export function DailyOpsPanel({
             />
           </label>
 
-          <div className="ops-roster-control ops-roster-control--date">
-            <DateCalendarPicker
-              value={selectedDate}
-              preset={selectedPreset}
-              onSelectDate={applyExactDate}
-              onSelectPreset={applyPreset}
+          <FilterDisclosure count={filterReset.count} label="Filters and sort">
+            <div className="ops-roster-control ops-roster-control--date">
+              <DateCalendarPicker
+                value={selectedDate}
+                preset={selectedPreset}
+                onSelectDate={applyExactDate}
+                onSelectPreset={applyPreset}
+              />
+            </div>
+
+            {/* Profile + Round (owner's mockup, 15 Nov): booking type --
+                Profile-wise and/or Round-wise, at least one -- and any interview
+                rounds, applied on every click. Technology is no longer offered. */}
+            <ProfileRoundFilter
+              bookingTypes={bookingTypeFilter}
+              rounds={roundFilter}
+              roundOptions={ROUNDS}
+              onChange={({ bookingTypes, round }) => {
+                setBookingTypeFilter(prev => (sameValues(prev, bookingTypes) ? prev : bookingTypes))
+                setRoundFilter(prev => (sameValues(prev, round) ? prev : round))
+              }}
+              status={phone ? { selected: feedbackFilter, counts: feedbackCounts, onChange: changeFeedbackFilter } : null}
             />
-          </div>
 
-          {/* Profile + Round (owner's mockup, 15 Nov): booking type --
-              Profile-wise and/or Round-wise, at least one -- and any interview
-              rounds, applied on every click. Technology is no longer offered. */}
-          <ProfileRoundFilter
-            bookingTypes={bookingTypeFilter}
-            rounds={roundFilter}
-            roundOptions={ROUNDS}
-            onChange={({ bookingTypes, round }) => {
-              setBookingTypeFilter(prev => (sameValues(prev, bookingTypes) ? prev : bookingTypes))
-              setRoundFilter(prev => (sameValues(prev, round) ? prev : round))
-            }}
-            status={phone ? { selected: feedbackFilter, counts: feedbackCounts, onChange: changeFeedbackFilter } : null}
-          />
+            {/* Status (owner's mockup, 15 Nov): the feedback the Status column
+                shows, several at once, with counts; applied on every click.
+                On a phone it is a section of Profile + Round instead (16 Nov). */}
+            {!phone && (
+              <FeedbackStatusFilter
+                selected={feedbackFilter}
+                counts={feedbackCounts}
+                onChange={changeFeedbackFilter}
+              />
+            )}
 
-          {/* Status (owner's mockup, 15 Nov): the feedback the Status column
-              shows, several at once, with counts; applied on every click.
-              On a phone it is a section of Profile + Round instead (16 Nov). */}
-          {!phone && (
-            <FeedbackStatusFilter
-              selected={feedbackFilter}
-              counts={feedbackCounts}
-              onChange={changeFeedbackFilter}
+            <DailyOpsFilterMenu
+              candidateFilter={candidateFilter}
+              attendeeFilter={attendeeFilter}
+              sortOrder={sortOrder}
+              candidateOptions={candidateOptions}
+              attendeeOptions={ATTENDEES}
+              onApply={({ candidate, attendee, sort }) => {
+                // A field whose values did not change keeps its list, so Apply
+                // with only a new sort order does not reload from the server.
+                const keep = next => prev => (sameValues(prev, next) ? prev : next)
+                const candidates = toFilterList(candidate)
+                setCandidateFilter(keep(candidates))
+                if (candidates.length) setCandidateSearch('')
+                setAttendeeFilter(keep(toFilterList(attendee)))
+                if (sort) changeSortOrder(sort)
+              }}
             />
-          )}
 
-          <DailyOpsFilterMenu
-            candidateFilter={candidateFilter}
-            attendeeFilter={attendeeFilter}
-            sortOrder={sortOrder}
-            candidateOptions={candidateOptions}
-            attendeeOptions={ATTENDEES}
-            onApply={({ candidate, attendee, sort }) => {
-              // A field whose values did not change keeps its list, so Apply
-              // with only a new sort order does not reload from the server.
-              const keep = next => prev => (sameValues(prev, next) ? prev : next)
-              const candidates = toFilterList(candidate)
-              setCandidateFilter(keep(candidates))
-              if (candidates.length) setCandidateSearch('')
-              setAttendeeFilter(keep(toFilterList(attendee)))
-              if (sort) changeSortOrder(sort)
-            }}
-          />
-
-          <button
-            type="button"
-            className={`ops-roster-today${todayActive ? ' ops-roster-today--active' : ''}`}
-            onClick={toggleToday}
-            aria-pressed={todayActive}
-            title={todayActive ? 'Showing today only (IST). Click again for all upcoming interviews' : 'Show only interviews scheduled today (IST)'}
-          >
-            <Icon name="calendar" size={14} strokeWidth={2.1} />
-            <span>Today</span>
-          </button>
+            <button
+              type="button"
+              className={`ops-roster-today${todayActive ? ' ops-roster-today--active' : ''}`}
+              onClick={toggleToday}
+              aria-pressed={todayActive}
+              title={todayActive ? 'Showing today only (IST). Click again for all upcoming interviews' : 'Show only interviews scheduled today (IST)'}
+            >
+              <Icon name="calendar" size={14} strokeWidth={2.1} />
+              <span>Today</span>
+            </button>
+          </FilterDisclosure>
 
           <div className="ops-roster-controls__actions">
             <ResetFilters
@@ -391,6 +397,7 @@ export function DailyOpsPanel({
               <span aria-hidden="true"><Icon name="refresh" size={14} strokeWidth={2.1} /></span>
               {loading ? 'Updating' : 'Refresh'}
             </button>
+            {updatedAt && <small title="Last summary update in IST">Updated {formatIstTime(updatedAt, { second: undefined })}</small>}
           </div>
         </div>
       </div>

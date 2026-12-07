@@ -1,3 +1,5 @@
+import { handleTabListKeys } from "../components/ui/Tabs.jsx";
+import { istDayIso } from "../utils/istTime.js";
 /**
  * Candidates tracker UI — extracted from production teleautomation-app.jsx.
  * CSS: index.css (.cand-*). API: /candidates, /handler-expenses.
@@ -2348,7 +2350,7 @@ function G8() {
     payment: "",
     expected_payment: String(Cu),
     follow_up: "",
-    date: new Date().toISOString().slice(0, 10),
+    date: istDayIso(),
     closure_date: "",
     time: "",
     expenses: "",
@@ -4686,13 +4688,13 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
           <span className="cand-earn-summary-spacer" />
           <div
             className="cand-earn-viewtoggle"
-            role="tablist"
+            role="tablist" onKeyDown={handleTabListKeys}
             aria-label="View as"
           >
             <button
               type="button"
               role="tab"
-              aria-selected={a === "table"}
+              aria-selected={a === "table"} tabIndex={(a === "table") ? 0 : -1}
               className={`cand-earn-viewtoggle-btn${a === "table" ? " is-active" : ""}`}
               onClick={() => i("table")}
             >
@@ -4701,7 +4703,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
             <button
               type="button"
               role="tab"
-              aria-selected={a === "chart"}
+              aria-selected={a === "chart"} tabIndex={(a === "chart") ? 0 : -1}
               className={`cand-earn-viewtoggle-btn${a === "chart" ? " is-active" : ""}`}
               onClick={() => i("chart")}
             >
@@ -5581,7 +5583,7 @@ function _Component30({ handler: e, onClose: t, onChanged: r }) {
     amount: "",
     category: "commission",
     note: "",
-    date: new Date().toISOString().slice(0, 10),
+    date: istDayIso(),
   }));
   const [y, k] = w.useState(false);
   const T = w.useCallback(async () => {
@@ -5632,7 +5634,7 @@ function _Component30({ handler: e, onClose: t, onChanged: r }) {
       amount: "",
       category: "commission",
       note: "",
-      date: new Date().toISOString().slice(0, 10),
+      date: istDayIso(),
     });
   }
   function E(G) {
@@ -5642,7 +5644,7 @@ function _Component30({ handler: e, onClose: t, onChanged: r }) {
       amount: String(G.amount || ""),
       category: G.category || "other",
       note: G.note || "",
-      date: G.date || new Date().toISOString().slice(0, 10),
+      date: G.date || istDayIso(),
     });
   }
   async function b(G) {
@@ -6317,11 +6319,10 @@ function pR(e) {
   }
 }
 function mR() {
-  const e = new Date();
-  return `${e.getUTCFullYear()}-${String(e.getUTCMonth() + 1).padStart(2, "0")}`;
+  return istDayIso().slice(0, 7);
 }
 function CandidatesPanelImpl() {
-  const { role: e, reference: t, enabled: r } = wu();
+  const { role: e, reference: t, enabled: r, accountId } = wu();
   // Handlers can see their own earnings, never the payout board for everyone.
   const n = e === "handler";
   const a = !r || e === "admin";
@@ -6345,7 +6346,21 @@ function CandidatesPanelImpl() {
   const [candTab, setCandTab] = w.useState("candidates");
   const [P, j] = w.useState(null);
   const [ro, setRo] = w.useState(false);
+  const sortPreferenceKey = accountId ? `operations.candidates.sort.${accountId}` : '';
   const [sortBy, setSortBy] = w.useState("newest");
+  w.useEffect(() => {
+    try {
+      const saved = sortPreferenceKey ? window.localStorage.getItem(sortPreferenceKey) : null;
+      setSortBy(["newest", "oldest", "name", "balance", "paid"].includes(saved) ? saved : "newest");
+    } catch {
+      setSortBy("newest");
+    }
+  }, [sortPreferenceKey]);
+  const changeCandidateSort = value => {
+    setSortBy(value);
+    if (!sortPreferenceKey) return;
+    try { window.localStorage.setItem(sortPreferenceKey, value); } catch { /* storage can be disabled */ }
+  };
   const [showExpenditure, setShowExpenditure] = w.useState(false);
   const [showPlacementFees, setShowPlacementFees] = w.useState(false);
   const { confirm: U } = nc();
@@ -6972,13 +6987,13 @@ function CandidatesPanelImpl() {
       {/* No page title here: the shell header already names the page. */}
       <nav
         className="cand-tabs"
-        role="tablist"
+        role="tablist" onKeyDown={handleTabListKeys}
         aria-label="Candidates sections"
       >
         <button
           type="button"
           role="tab"
-          aria-selected={candTab === "overview"}
+          aria-selected={candTab === "overview"} tabIndex={(candTab === "overview") ? 0 : -1}
           className={`cand-tabs__btn${candTab === "overview" ? " cand-tabs__btn--active" : ""}`}
           onClick={() => setCandTab("overview")}
         >
@@ -6987,7 +7002,7 @@ function CandidatesPanelImpl() {
         <button
           type="button"
           role="tab"
-          aria-selected={candTab === "candidates"}
+          aria-selected={candTab === "candidates"} tabIndex={(candTab === "candidates") ? 0 : -1}
           className={`cand-tabs__btn${candTab === "candidates" ? " cand-tabs__btn--active" : ""}`}
           onClick={() => setCandTab("candidates")}
         >
@@ -6996,7 +7011,7 @@ function CandidatesPanelImpl() {
         <button
           type="button"
           role="tab"
-          aria-selected={candTab === "performers"}
+          aria-selected={candTab === "performers"} tabIndex={(candTab === "performers") ? 0 : -1}
           className={`cand-tabs__btn${candTab === "performers" ? " cand-tabs__btn--active" : ""}`}
           onClick={() => setCandTab("performers")}
         >
@@ -7005,7 +7020,7 @@ function CandidatesPanelImpl() {
         <button
           type="button"
           role="tab"
-          aria-selected={candTab === "pending"}
+          aria-selected={candTab === "pending"} tabIndex={(candTab === "pending") ? 0 : -1}
           className={`cand-tabs__btn${candTab === "pending" ? " cand-tabs__btn--active" : ""}`}
           onClick={() => setCandTab("pending")}
         >
@@ -7021,7 +7036,7 @@ function CandidatesPanelImpl() {
         defaults={defaultFilters}
         onApply={applyFilters}
         sort={sortBy}
-        onSort={setSortBy}
+        onSort={changeCandidateSort}
         monthOptions={Le.map((ge) => ({ value: ge.value, label: ge.label.replace(" · this month", "") }))}
         stageOptions={dR}
         referenceOptions={st}

@@ -1,4 +1,5 @@
-import React from 'react'
+import React, { useState } from 'react'
+import { Button } from './Button.jsx'
 
 /**
  * A table that scrolls inside its card on tablets and, on phones, turns each
@@ -11,10 +12,16 @@ import React from 'react'
  *   rows, rowKey(row), empty: text when there are no rows,
  *   cards: false keeps a real table on phones (wide data people compare across)
  */
-export function DataTable({ columns, rows, rowKey, empty = 'Nothing to show.', loading = false, loadingText = 'Loading…', cards = true, caption, className = '', ...props }) {
+export function DataTable({ columns, rows, rowKey, empty = 'Nothing to show.', loading = false, loadingText = 'Loading…', cards = true, caption, pageSizes, pageLabel = 'Records', stickyHeader = false, className = '', ...props }) {
   const list = rows || []
+  const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(() => pageSizes?.[0])
+  const pageCount = pageSize ? Math.max(1, Math.ceil(list.length / pageSize)) : 1
+  const currentPage = Math.min(page, pageCount - 1)
+  const start = pageSize ? currentPage * pageSize : 0
+  const visible = pageSize ? list.slice(start, start + pageSize) : list
   return (
-    <div className={['ui-table-wrap', className].filter(Boolean).join(' ')} {...props}>
+    <div className={['ui-table-wrap', stickyHeader && 'ui-table-wrap--sticky', className].filter(Boolean).join(' ')} {...props}>
       <table className={['ui-table', cards ? 'ui-table--cards' : ''].filter(Boolean).join(' ')}>
         {caption && <caption className="ui-field__label--hidden">{caption}</caption>}
         <thead>
@@ -24,8 +31,8 @@ export function DataTable({ columns, rows, rowKey, empty = 'Nothing to show.', l
           {(loading || list.length === 0) && (
             <tr className="ui-table__empty"><td colSpan={columns.length}>{loading ? loadingText : empty}</td></tr>
           )}
-          {!loading && list.map((row, index) => (
-            <tr key={rowKey ? rowKey(row) : index}>
+          {!loading && visible.map((row, index) => (
+            <tr key={rowKey ? rowKey(row) : start + index}>
               {columns.map(column => (
                 <td
                   key={column.key}
@@ -40,6 +47,18 @@ export function DataTable({ columns, rows, rowKey, empty = 'Nothing to show.', l
           ))}
         </tbody>
       </table>
+      {pageSizes && !loading && list.length > 0 && (
+        <nav className="ui-table-pagination" aria-label={`${pageLabel} pagination`}>
+          <span aria-live="polite">{start + 1}–{start + visible.length} of {list.length}</span>
+          <label>Per page{' '}
+            <select value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(0) }}>
+              {pageSizes.map(size => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+          <Button size="sm" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</Button>
+          <Button size="sm" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</Button>
+        </nav>
+      )}
     </div>
   )
 }

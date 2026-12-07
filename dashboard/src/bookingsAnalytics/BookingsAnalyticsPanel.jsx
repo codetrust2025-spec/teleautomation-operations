@@ -1,3 +1,4 @@
+import { FilterDisclosure } from "../components/ui/FilterDisclosure.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { API } from '../config.js'
@@ -605,7 +606,9 @@ export function BookingsAnalyticsPanel() {
   const filterReset = useFilterReset([
     { value: presetId, initial: DEFAULT_PRESET, set: setPresetId },
     { value: customRange, initial: null, set: setCustomRange, isActive: () => false },
-    { value: filters, initial: EMPTY_FILTERS, set: setFilters },
+    ...Object.keys(EMPTY_FILTERS).map(key => ({
+      value: filters[key], initial: EMPTY_FILTERS[key], set: value => setFilter(key, value),
+    })),
     { value: search, initial: '', set: setSearch },
   ])
   const period = formatRange(range)
@@ -632,11 +635,13 @@ export function BookingsAnalyticsPanel() {
   return (
     <div className="ba-page">
       <div className="ba-toolbar" role="group" aria-label="Bookings filters">
+        <FilterDisclosure count={filterReset.count}>
         <DateRangeControl presetId={presetId} range={range} onPreset={id => setPresetId(id)} onCustom={next => { setCustomRange(next); setPresetId('custom') }} />
         <FilterSelect icon="user" label="Candidate" value={filters.candidate} options={candidateOptions} onChange={value => setFilter('candidate', value)} />
         <FilterSelect icon="code" label="Technology" value={filters.technology} options={technologyOptions} onChange={value => setFilter('technology', value)} />
         <FilterSelect icon="filter" label="Interview level" value={filters.round} options={levelOptions} onChange={value => setFilter('round', value)} />
         <ResetFilters filters={filterReset} showCount className="ba-reset" />
+        </FilterDisclosure>
         <div className="ba-toolbar__end">
           <span className="ba-updated" aria-live="polite">{status.refreshing ? 'Updating…' : status.updatedAt ? `Updated ${status.updatedAt}` : ''}</span>
           <Button onClick={() => openInterviews()} disabled={!total}>
