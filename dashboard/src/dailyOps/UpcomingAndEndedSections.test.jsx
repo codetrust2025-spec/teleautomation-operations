@@ -1,16 +1,12 @@
 /**
- * Upcoming shows what is still to come, and nothing else.
+ * Upcoming is two sections (8 Dec 2026): "Upcoming interviews" and
+ * "Ended — awaiting status update".
  *
- * It used to carry a second table underneath it — "Awaiting outcome" — holding
- * pending interviews whose time had passed, reaching 30 days back. That made
- * two places to chase an outcome from, and the older ones were in neither: the
- * section could only ever show the last 30 days. All unresolved is that list
- * now, at any age, so the section is gone and a sitting whose end time has
- * passed simply leaves Upcoming.
- *
- * The server stopped sending `awaiting_interviews` in the same change, but a
- * payload that still carries some must not put that table back, so the test
- * below hands the panel exactly that.
+ * Before, a sitting whose end time passed with no outcome simply left
+ * Upcoming and could only be found under a separate "All unresolved" filter,
+ * so interviews that had happened went missing from the page operators work
+ * from. Now it moves to the ended section, at any age, and leaves it only when
+ * its attendance or outcome is recorded.
  */
 import React from 'react'
 import { readFileSync } from 'node:fs'
@@ -93,47 +89,45 @@ afterEach(() => {
 })
 
 describe('Upcoming', () => {
-  it('lists what is still to come and nothing that is past', async () => {
+  it('shows what is still to come and what has ended without a status, in separate sections', async () => {
     await renderPanel()
 
     expect(await screen.findByText('Asha Rao')).toBeInTheDocument()
-    expect(screen.queryByText('Vikram Devi')).toBeNull()
+    expect(await screen.findByText('Vikram Devi')).toBeInTheDocument()
+    const upcoming = document.querySelector('.ops-roster-section--upcoming')
+    const ended = document.querySelector('.ops-roster-section--ended')
+    expect(upcoming).not.toBeNull()
+    expect(ended).not.toBeNull()
+    expect(upcoming.textContent).toContain('Upcoming interviews')
+    expect(upcoming.textContent).toContain('Asha Rao')
+    expect(upcoming.textContent).not.toContain('Vikram Devi')
+    expect(ended.textContent).toContain('Ended — awaiting status update')
+    expect(ended.textContent).toContain('Vikram Devi')
+    expect(ended.textContent).not.toContain('Asha Rao')
   })
 
-  it('has no Awaiting outcome section, even when the payload offers one', async () => {
+  it('counts both sections in Pending, the number the sidebar badge counts', async () => {
     await renderPanel()
-    await waitFor(() => expect(screen.getByText('Asha Rao')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Vikram Devi')).toBeInTheDocument())
 
-    expect(screen.queryByText('Awaiting outcome')).toBeNull()
-    expect(document.querySelector('.ops-awaiting-outcome-section')).toBeNull()
-    expect(document.querySelectorAll('table')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /^Pending/ }).textContent).toBe('Pending2')
   })
 
-  it('counts only the rows it shows', async () => {
+  it('asks for the ended rows in the Upcoming request', async () => {
     await renderPanel()
-    await waitFor(() => expect(screen.getByText('Asha Rao')).toBeInTheDocument())
-
-    // 1, not 2: the awaiting row used to be added to the Pending total.
-    expect(screen.getByRole('button', { name: /^Pending/ }).textContent).toBe('Pending1')
+    await waitFor(() => expect(screen.getByText('Vikram Devi')).toBeInTheDocument())
+    const roster = calls.find(url => url.pathname.endsWith('/interviews/monitor'))
+    expect(roster.searchParams.get('upcoming_only')).toBe('true')
   })
 })
 
-describe('the section is gone from the component, not hidden', () => {
-  it('leaves no second table, badge or awaiting state behind', () => {
-    for (const trace of ['ops-awaiting-outcome-section', 'ops-awaiting-badge', 'Awaiting outcome',
-                         'awaitingRows', 'awaiting_interviews', 'ops-interview-row--awaiting']) {
-      expect(roster, `${trace} is still in the roster`).not.toContain(trace)
-    }
-  })
-
-  it('publishes the pending count it displays', () => {
+describe('the roster and the sidebar badge agree', () => {
+  it('publishes its pending total only from the unfiltered Upcoming view', () => {
     expect(roster).toMatch(/const totalPending = countStatusRows\(visible, resolvedStatus\)\.pending_count/)
-    expect(roster).toContain('publishPendingWorkChanged(totalPending)')
+    expect(roster).toContain('if (upcomingOnly && !unresolvedOnly && !narrowedRef.current) publishPendingWorkChanged(totalPending)')
   })
 
-  it('leaves the sidebar badge reading its own 30-day window', () => {
-    // Untouched by this change: the badge asks interview_upcoming, which still
-    // knows both phases.
+  it('leaves the sidebar badge reading the same 30-day horizon as Upcoming', () => {
     expect(provider).toMatch(/usePendingInterviewsQuery\(\{\s*enabled: authReady,\s*deferMs: 8000,\s*days: 30,\s*\}\)/)
   })
 })

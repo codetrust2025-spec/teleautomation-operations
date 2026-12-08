@@ -17104,6 +17104,8 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   flex-direction: column; align-items: flex-end; justify-content: center; gap: 0.2rem;
   text-align: right;
 }
+/* No employer in the evidence (8 Dec 2026): said, not left blank. */
+.sbs-slot-card__company--none { opacity: .65; font-style: italic; }
 .sbs-slot-card__company {
   display: block; max-width: 100%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -20616,3 +20618,4 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 .cand-modal--compact .cand-modal-footer:has(.row-modal__delete) { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.35fr); gap: 8px; }
 .cand-modal--compact .cand-modal-footer:has(.row-modal__delete) .cand-btn { width: 100%; min-width: 0; margin: 0; white-space: nowrap; }
 .cand-modal--compact .cand-modal-footer:has(.row-modal__delete) .row-modal__delete { width: auto; padding-left: 12px; padding-right: 12px; }
+

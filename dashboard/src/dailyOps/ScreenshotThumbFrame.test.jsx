@@ -132,7 +132,7 @@ describe('Company', () => {
   it('is "—" when none was stored, never taken from an email, a note or the role', async () => {
     await renderPanel()
     const cell = screen.getByText('None Person').closest('tr').querySelector('td[data-label="Company"]')
-    expect(cell.querySelector('.ops-interview-company__none').textContent).toBe('—')
+    expect(cell.querySelector('.ops-interview-company__none').textContent).toBe('Company not specified')
     expect(cell.querySelector('.ops-interview-company__name')).toBeNull()
     expect(cell.textContent).not.toMatch(/infosys|wipro/i)
   })

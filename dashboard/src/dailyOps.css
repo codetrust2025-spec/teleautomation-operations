@@ -1734,6 +1734,17 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-roster-empty{display:flex;flex-direction:column;gap:3px;padding:22px 0}
 .ops-roster-empty strong{color:#cbd5e1;font-size:14px;font-weight:650}
 .ops-roster-empty span{color:#64748b;font-size:11px}
+/* Upcoming's two sections (8 Dec 2026): still to come, and ended with no status recorded. */
+.ops-roster-section-head th{padding:12px 12px 6px;text-transform:none;letter-spacing:0;font-size:12px;color:#cbd5e1;font-weight:650;background:rgba(255,255,255,.02)}
+.ops-roster-section-count{display:inline-block;margin-left:8px;min-width:18px;padding:0 6px;border-radius:9px;background:rgba(148,163,184,.18);color:#e2e8f0;font-size:11px;text-align:center}
+.ops-roster-section-hint{display:block;margin-top:2px;color:#64748b;font-size:11px;font-weight:500}
+.ops-roster-section--ended .ops-roster-section-head th{color:#fbbf24}
+.ops-roster-section--ended .ops-roster-section-count{background:rgba(251,191,36,.18);color:#fde68a}
+.ops-roster-section-empty td{color:#64748b;font-size:12px;padding:10px 12px}
+@media (max-width:767px){
+  .ops-roster-section-head,.ops-roster-section-empty{display:block}
+  .ops-roster-section-head th,.ops-roster-section-empty td{display:block;border:0}
+}
 
 @media(min-width:1101px){
   .ops-roster-control--date{min-width:0;max-width:none}

@@ -11,6 +11,7 @@ import { Alert, Badge } from '../components/ui/Feedback.jsx'
 import { DarkSelect } from '../dailyOps/DarkSelect.jsx'
 import { INTERVIEW_STATUSES } from '../dailyOps/interviewStatuses.js'
 import { formatDayLabel } from '../dailyOps/InterviewRoster.jsx'
+import { companyName } from '../dailyOps/companyName.js'
 import { formatClockTime } from '../utils/istTime.js'
 import { SelectedBadge, CandidateSelectedBadge } from '../candidates/SelectedBadge.jsx'
 import { SELECTED_LABEL, isSelectedCandidate } from '../candidates/candidateOutcome.js'
@@ -504,9 +505,9 @@ function InterviewsView({ range, filters, initialStatus, period, onClose }) {
                   <td data-label="Date">{formatDayLabel(row.date)}</td>
                   <td data-label="Time">{[row.time, row.time_end].filter(Boolean).map(formatClockTime).join(' – ') || '—'}</td>
                   <td data-label="Candidate" className="ba-table__strong">{row.name || '—'}<CandidateSelectedBadge row={row} /></td>
-                  <td data-label="Level">{row.interview_round || (row.booking_type && row.booking_type !== 'Interview' ? row.booking_type : 'Needs Review')}</td>
+                  <td data-label="Level">{row.interview_round || (row.booking_type && row.booking_type !== 'Interview' ? row.booking_type : 'Round not specified')}</td>
                   <td data-label="Technology">{row.technology_resolved || row.technology || 'Unspecified'}</td>
-                  <td data-label="Company">{row.interview_company || '—'}</td>
+                  <td data-label="Company">{companyName(row.interview_company, [row.name, row.interview_attendee]) || 'Company not specified'}</td>
                   <td data-label="Attendee">{row.interview_attendee_resolved || row.interview_attendee || '—'}</td>
                   <td data-label="Status"><span className={`ba-badge ba-tone--${STATUS_TONE[entry.value]}`}>{entry.label}</span></td>
                 </tr>

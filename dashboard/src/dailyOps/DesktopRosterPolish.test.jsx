@@ -119,18 +119,19 @@ describe('company', () => {
     expect(company.textContent).not.toContain('Senior Test Engineer')
   })
 
-  it('shows a compact dash when no company was recorded, still named for a reader', async () => {
+  it('says "Company not specified" when the evidence names no employer (8 Dec 2026), never guesses', async () => {
     await renderPanel()
     const none = cellOf('Vikram Devi', 'Company').querySelector('.ops-interview-company__none')
-    expect(cellOf('Vikram Devi', 'Company').textContent).toBe('—')
-    expect(none.getAttribute('aria-label')).toBe('No company recorded')
-    expect(none.getAttribute('title')).toBe('No company recorded for this interview')
+    expect(cellOf('Vikram Devi', 'Company').textContent).toBe('Company not specified')
+    expect(none.getAttribute('aria-label')).toBe('Company not specified')
+    expect(none.textContent).toBe('Company not specified')
+    expect(none.getAttribute('title')).toMatch(/do not name the employer/)
   })
 
-  it('shows only the dash when just the role was recorded: a role is not a company', async () => {
+  it('says "Company not specified" when just the role was recorded: a role is not a company', async () => {
     await renderPanel()
     const company = cellOf('Meera Iyer', 'Company')
-    expect(company.textContent).toBe('—')
+    expect(company.textContent).toBe('Company not specified')
     expect(company.querySelector('.ops-interview-company__role')).toBeNull()
   })
 

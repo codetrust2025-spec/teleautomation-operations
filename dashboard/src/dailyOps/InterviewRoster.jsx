@@ -77,6 +77,14 @@ function CardIcon({ name }) {
 
 export const ROUND_MISSING_MESSAGE = 'Interview round is missing. Update the round before changing the status.'
 export const RESUME_MISSING_MESSAGE = 'Resume is missing. Upload the resume before changing the status.'
+export const UPCOMING_SECTION_TITLE = 'Upcoming interviews'
+export const ENDED_SECTION_TITLE = 'Ended — awaiting status update'
+export const ENDED_AWAITING_STATUS = 'awaiting_status'
+/** A pending sitting whose time has passed (the server's `slot_phase`). */
+export function isEndedAwaitingStatus(row) {
+  return row?.slot_phase === ENDED_AWAITING_STATUS
+}
+
 export const INTERVIEW_ROUNDS = ['L1', 'L2', 'HR', 'Final', 'Screening', 'Assessment']
 /** Rounds no longer offered (owner, 24 Nov): L3. An interview that already
  *  says L3 still shows it, and keeps it when saved; nothing new is set to it. */
@@ -150,16 +158,18 @@ export function NotAnInterview({ row }) {
   )
 }
 
-// A booking whose evidence names no round is "Needs Review" (23 Nov): the
+// A booking whose evidence names no round is "Round not specified" (8 Dec
+// 2026; "Needs Review" from 23 Nov): the
 // invite, mail alert and screenshot were read and none of them states one, so
 // a person has to set it. The old label read as if nobody had looked.
-export const ROUND_NEEDS_REVIEW = 'Needs Review'
+export const ROUND_NEEDS_REVIEW = 'Round not specified'
+export const COMPANY_NOT_SPECIFIED = 'Company not specified'
 
-/** The "Needs Review" marker, with what the evidence check found on hover. */
+/** The "Round not specified" marker, with what the evidence check found on hover. */
 export function RoundNeedsReview({ row }) {
   const reason = String(row?.interview_round_evidence?.reason || '').trim()
   const title = reason
-    ? `Round needs review: ${reason}. Open the row to set the round.`
+    ? `Round not specified: ${reason}. Open the row to set the round.`
     : "No round is stated in this booking's evidence. Open the row to set the round."
   return <span className="ops-round-missing ops-round-needs-review" title={title}>{ROUND_NEEDS_REVIEW}</span>
 }
@@ -568,8 +578,14 @@ export function InterviewRoster({
     ].join('|')
     if (announcement === lastAnnounced.current) return
     lastAnnounced.current = announcement
-    if (unresolvedOnly) publishPendingWorkChanged()
-    else publishPendingWorkChanged(totalPending)
+    // The badge counts every pending interview: the next 30 days plus every
+    // ended one with no outcome. Only the unfiltered Upcoming view (its two
+    // sections together) is that same set. A single day, a period, the
+    // unresolved list or any filter is a different set, and handing its total
+    // to the badge made the sidebar say "2" while 9 were pending; those views
+    // ask the badge to re-read its own instead.
+    if (upcomingOnly && !unresolvedOnly && !narrowedRef.current) publishPendingWorkChanged(totalPending)
+    else publishPendingWorkChanged()
   }, [unresolvedOnly, upcomingOnly, pendingOnlyView])
 
   // Each filter is a list (several values = any of them); a plain string from
@@ -583,6 +599,13 @@ export function InterviewRoster({
   const effectiveRound = useFilterList(isDashboard ? dashboardRoundFilter : '')
   const effectiveTechnology = useFilterList(isDashboard ? dashboardTechnologyFilter : '')
   const effectiveFeedback = useFilterList(isDashboard ? dashboardFeedbackFilter : '')
+  // Any filter that narrows what the server sends (the Status tabs and the
+  // feedback filter work on loaded rows and do not count here).
+  const narrowedRef = useRef(false)
+  narrowedRef.current = Boolean(
+    effectiveAttendee.length || effectiveCandidate.length || effectiveSearch.trim() || effectiveChannel
+    || effectiveRound.length || effectiveTechnology.length,
+  )
 
   // The Status filter works on the rows already loaded, so a tick applies at
   // once with no request. `rows` stays the whole loaded set (saves update it);
@@ -640,7 +663,18 @@ export function InterviewRoster({
       if (!res.ok || data.status !== 'ok') {
         throw new Error(data.message || data.detail || `Failed to load roster (${res.status})`)
       }
-      applyRoster(data.interviews || [])
+      // Upcoming carries a second list (8 Dec 2026): sittings whose time has
+      // passed with no outcome recorded, at any age. They stay on screen, in
+      // their own section, until an outcome is recorded.
+      const ended = upcomingOnly && !unresolvedOnly
+        ? (data.awaiting_interviews || []).map(row => ({ ...row, slot_phase: ENDED_AWAITING_STATUS }))
+        : []
+      const seen = new Set()
+      applyRoster([...(data.interviews || []), ...ended].filter(row => {
+        if (seen.has(row.id)) return false
+        seen.add(row.id)
+        return true
+      }))
       setError('')
     } catch (err) {
       if (!silent) {
@@ -849,6 +883,20 @@ export function InterviewRoster({
   // desktop table alike. The attendee filter still narrows the roster.
   const showAttendeeColumn = false
 
+  // Upcoming is two sections (8 Dec 2026): what is still to come, and what
+  // has ended with no attendance or outcome recorded. Every other view is one.
+  const statusRows = shownRows.filter(row => matchesStatusFilter(resolvedStatus(row), dashboardStatusFilter))
+  const columnCount = 9 + (showAttendeeColumn ? 1 : 0)
+  const rosterSections = upcomingOnly && !unresolvedOnly
+    ? [
+        { key: 'upcoming', title: UPCOMING_SECTION_TITLE, empty: 'No upcoming interviews',
+          rows: statusRows.filter(row => !isEndedAwaitingStatus(row)) },
+        { key: 'ended', title: ENDED_SECTION_TITLE, empty: 'Every ended interview has its status recorded.',
+          hint: 'The interview time has passed and no attendance or outcome is recorded. Open a row to record it.',
+          rows: statusRows.filter(isEndedAwaitingStatus) },
+      ]
+    : [{ key: 'all', title: '', rows: statusRows }]
+
   const scopeHint = handlerView
     ? `${reference} — your interview roster`
     : effectiveAttendee.length
@@ -951,8 +999,21 @@ export function InterviewRoster({
               <th>Status</th>
             </tr>
           </thead>
-          <tbody>
-            {sortRosterRows(shownRows.filter(row => matchesStatusFilter(resolvedStatus(row), dashboardStatusFilter)), dashboardSortOrder).map(row => {
+          {rosterSections.map(section => (
+          <tbody key={section.key} className={section.title ? `ops-roster-section ops-roster-section--${section.key}` : undefined}>
+            {section.title && (
+              <tr className="ops-roster-section-head">
+                <th colSpan={columnCount} scope="colgroup">
+                  <span className="ops-roster-section-title">{section.title}</span>
+                  <span className="ops-roster-section-count">{section.rows.length}</span>
+                  {section.hint && <span className="ops-roster-section-hint">{section.hint}</span>}
+                </th>
+              </tr>
+            )}
+            {section.title && section.rows.length === 0 && (
+              <tr className="ops-roster-section-empty"><td colSpan={columnCount}>{section.empty}</td></tr>
+            )}
+            {sortRosterRows(section.rows, dashboardSortOrder).map(row => {
               const status = resolvedStatus(row)
               const bookingSource = bookingSourceMeta(row)
               return (
@@ -1043,7 +1104,7 @@ export function InterviewRoster({
                             the candidate's name and the job title. */}
                         {companyOf(row)
                           ? <span className="ops-interview-company__name" title={companyOf(row)}>{companyOf(row)}</span>
-                          : <span className="ops-interview-company__none" title="No company recorded for this interview" aria-label="No company recorded">—</span>}
+                          : <span className="ops-interview-company__none" title="The interview's original email and invite do not name the employer. Open the row to set it." aria-label={COMPANY_NOT_SPECIFIED}>{COMPANY_NOT_SPECIFIED}</span>}
                       </td>
                       <td data-label="Technology"><CardIcon name="layers" />{row.technology || '—'}</td>
                       <td data-label="Round"><CardIcon name="list" />{knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : isNonInterviewBooking(row) ? <NotAnInterview row={row} /> : <RoundNeedsReview row={row} />)}</td>
@@ -1072,6 +1133,7 @@ export function InterviewRoster({
                   )
                 })}
               </tbody>
+          ))}
             </table>
           </div>
         </div>

@@ -377,3 +377,47 @@ def _resolve(row: dict[str, Any], evidence: Evidence, *, booking_company: str = 
     if name:
         return name, "sender name"
     return "", ""
+
+
+# -- the employer a booking records (8 Dec 2026) -----------------------------
+#
+# A booking used to store whatever company the model read, and nothing when it
+# read none, so Daily Ops showed a blank for interviews whose mail plainly
+# named the employer. A booking now records, in this order:
+#
+# 1. the client an agency states it writes for ("on behalf of Infosys", "our
+#    client: Infosys") -- the employer, not the agency writing;
+# 2. the model's reading, when it can be a company and is not a background-
+#    check vendor (an interview platform, placeholder or the candidate's own
+#    name never passes `clean_company_name`);
+# 3. what `resolve` proves from the mail itself: a forwarded employer sender,
+#    or a name the subject or body states that a domain the mail carries
+#    corroborates ("Interview with Brillio" from @brillio.com).
+#
+# Otherwise nothing: Daily Ops shows "Company not specified". Never a guess.
+
+_CLIENT_PATTERNS = (
+    re.compile(r"\bon behalf of\s+(?:our\s+(?:client|customer)\s*,?\s*)?(?P<c>[A-Z][\w&.,'’ ]{1,60}?)(?=[,.;\n]|\s+(?:for|we|is|to|and)\b)"),
+    re.compile(r"\b(?i:our)\s+(?i:client|customer)\s*(?:,|:|-)?\s*(?P<c>[A-Z][\w&.'’ ]{1,60}?)(?=[,.;\n(]|\s+(?:for|is|has|who|and|to|in)\b)"),
+    re.compile(r"\b(?i:client(?:\s+name)?)\s*:\s*(?P<c>[A-Z][\w&.'’ ]{1,60}?)\s*(?=$|[\n,;|(])", re.M),
+)
+
+
+def booking_company(result: dict[str, Any], message: dict[str, Any]) -> tuple[str, str]:
+    """(company, source) a new booking records, from its own mail, or ("", "")."""
+    people = tuple(p for p in (str((result.get("candidate") or {}).get("name") or "").strip(),) if p)
+    subject = str(message.get("subject") or "")
+    body = str(message.get("body_text") or message.get("body") or message.get("html_body_text") or "")
+    clients = {company_key(n): n for n in stated_companies(f"{subject}\n{body}", _CLIENT_PATTERNS, people)
+               if not is_bgv_vendor_name(n)}
+    if len(clients) == 1:
+        return next(iter(clients.values())), "stated client"
+    read = clean_company_name(result.get("company"), people=people)
+    if read and not is_bgv_vendor_name(read):
+        return read, "invite"
+    company, source = resolve(
+        {"candidate_name": people[0] if people else "", "sender_email": message.get("sender_email"),
+         "sender_name": message.get("sender_name"), "email_subject": subject},
+        Evidence([]), body=body,
+    )
+    return (company, source) if company else ("", "")
