@@ -131,3 +131,42 @@ def test_a_blocked_invitation_reads_plainly_in_mail_alerts():
 ])
 def test_invitation_purpose_reads_only_the_original_words(sources, status):
     assert evidence.invitation_purpose(sources)["status"] == status
+
+
+def test_the_8_dec_onboarding_invite_replayed_is_not_booked(bookable):
+    """The production false positive of 8 Dec 2026, replayed (candidate anonymised).
+
+    An employer's HR sent a 10-minute Teams `invite.ics` titled "Welcome To
+    Hitachi HR Connect - <candidate>" whose body booked time "on your first day
+    to enable smooth onboarding". No model judged it: the trusted-calendar path
+    (ICALENDAR_VERIFIED, `rfc5545-authenticated`) labels any authenticated
+    invite naming the candidate as an attendee `interview_confirmed`, and it
+    was auto-booked at 12:45-12:55 IST. Its own words never say interview.
+    """
+    audits, written = bookable
+    value = result()
+    value.update({
+        "classification_source": "ICALENDAR_VERIFIED", "calendar_validation_status": "TRUSTED",
+        "validation_status": "VALIDATED", "ai_validation_status": "NOT_REQUIRED", "confidence": 0.99,
+        "company": {"name": None, "domain": "hitachidigital.example"},
+        "job": {"title": "Welcome To Hitachi HR Connect - Asha Rao"},
+        "calendar": {"method": "REQUEST", "summary": "Welcome To Hitachi HR Connect - Asha Rao", "sequence": 0},
+        "evidence": [{"text": "Welcome To Hitachi HR Connect - Asha Rao — 2099-07-20T15:00:00+05:30",
+                      "source": "ATTACHMENT", "meaning": "INTERVIEW_CONFIRMED"}],
+        "summary": "Trusted calendar invite: Welcome To Hitachi HR Connect - Asha Rao",
+    })
+    value["interview"]["round"] = None
+    outcome = booking.execute_auto_booking(
+        mailbox={"id": "mb1", "candidate_id": "c1", "email_address": "candidate@test.invalid"},
+        message={"provider_message_id": "gm1", "provider_thread_id": "gt1",
+                 "subject": "Welcome To Hitachi HR Connect - Asha Rao",
+                 "sender_email": "hr@hitachidigital.example",
+                 "body": "Hi Asha, Scheduling time to connect with you on your first day to enable smooth "
+                         "onboarding and also help should you have any queries. Look forward to welcoming you aboard!"},
+        event={"mailbox_message_id": "mm1", "notification": {"id": "n1", "email_analysis_id": "ma1"}},
+        result=value, correlation_id="corr1",
+    )
+    assert written == []
+    assert outcome["failure_code"] == "NOT_AN_INTERVIEW_INVITATION"
+    assert "onboarding" in outcome["message"]
+    assert audits[-1]["auto_booked"] is False
