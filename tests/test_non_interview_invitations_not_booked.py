@@ -170,3 +170,28 @@ def test_the_8_dec_onboarding_invite_replayed_is_not_booked(bookable):
     assert outcome["failure_code"] == "NOT_AN_INTERVIEW_INVITATION"
     assert "onboarding" in outcome["message"]
     assert audits[-1]["auto_booked"] is False
+
+
+@pytest.mark.parametrize(("subject", "body", "purpose"), [
+    # Production, 3 Sep 2026: booked and marked attended as an L1 interview.
+    ("TRIAL CALL", "This is just a trial call before the interview to check the audio and video connections.",
+     "a trial or test call"),
+    # Production, 27 Nov 2026: an agency's test call ahead of a Brillio interview.
+    ("Test Call - Service now AI developer - Brillio", "Please join the call.", "a trial or test call"),
+    # Production, 3 Dec 2026: booked as an HR round.
+    ("Asha - Offer Acceptance Guidance", "Please join. Microsoft Teams meeting", "an offer discussion"),
+])
+def test_calls_around_an_interview_are_not_the_interview(bookable, subject, body, purpose):
+    _audits, written = bookable
+    outcome = _execute(_ai_reading(subject), subject=subject, body=body)
+    assert written == []
+    assert outcome["failure_code"] == "NOT_AN_INTERVIEW_INVITATION"
+    assert purpose in outcome["message"]
+
+
+def test_an_employment_verification_call_is_a_bgv_booking_not_an_interview():
+    """Production, 18 Nov 2026: a background-check vendor's "Online PF passbook
+    validation ... Previous Employment Verification" call was booked as an HR
+    round. It is a BGV call, which the owner books as one (23 Nov 2026)."""
+    title = "Online PF passbook validation -VHSPSPL-TCSBA-05-11-2026-42-Asha Rao-Previous Employment Verification 1"
+    assert evidence.non_interview_type_from_title(title)[0] == evidence.BGV_VERIFICATION

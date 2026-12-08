@@ -184,7 +184,10 @@ NON_INTERVIEW_BOOKING_TYPES = (CAREER_CONSULTATION, BGV_VERIFICATION)
 
 _NON_INTERVIEW_TITLES = (
     (re.compile(r"\bcareer\s+consultation\b", re.I), CAREER_CONSULTATION),
-    (re.compile(r"\bBGV\b|\bbackground\s+verification\b", re.I), BGV_VERIFICATION),
+    # "Previous Employment Verification", "Online PF passbook validation" (a
+    # background-check vendor's call, 18 Nov 2026) are BGV calls too.
+    (re.compile(r"\bBGV\b|\bbackground\s+verification\b|\bemployment\s+verification\b|\bPF\s+passbook\b", re.I),
+     BGV_VERIFICATION),
 )
 _INTERVIEW_WORD = re.compile(r"\binterview", re.I)
 
@@ -245,6 +248,15 @@ _NON_INTERVIEW_PURPOSES = (
     ("laptop or asset collection", re.compile(
         r"\blaptop\b|\basset\s+(?:collection|handover|hand[\s-]over|allocation|pick[\s-]?up|return)\b"
         r"|\b(?:id|access)\s+card\b", re.I)),
+    # "This is just a trial call before the interview to check the audio and
+    # video connections" (3 Sep 2026): the call before an interview is not one.
+    ("a trial or test call", re.compile(
+        r"\b(?:trial|test|mock|dry[\s-]?run)\s+(?:call|meeting|session)\b"
+        r"|\b(?:audio|video|connectivity|connection|system)\s+(?:and\s+(?:audio|video)\s+)?(?:check|test)\b", re.I)),
+    # "Offer Acceptance Guidance" (3 Dec 2026): after the offer, not an interview.
+    ("an offer discussion", re.compile(
+        r"\boffer\s+(?:acceptance|discussion|roll[\s-]?out|release|negotiation|guidance)\b"
+        r"|\b(?:salary|compensation|ctc)\s+(?:discussion|negotiation)\b", re.I)),
     ("an internal meeting", re.compile(
         r"\btown\s*hall\b|\ball[\s-]hands\b|\bstand[\s-]?up\b|\bsprint\s+(?:planning|review|retro)"
         r"|\bknowledge\s+transfer\b|\bKT\s+session\b|\btraining\s+session\b|\bwebinar\b|\bworkshop\b"
