@@ -1801,57 +1801,6 @@
   text-align: center;
   color: var(--muted, #94a3b8);
 }
-
-/* The shell header names the page, so the page carries no title of its own:
-   it opens on its controls, close under that header. */
-.mail-monitoring-page {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 0 24px 24px;
-  max-width: 1600px;
-  margin: 0 auto;
-  color: var(--text-color, inherit);
-}
-.mail-monitoring-page__head {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-.mail-summary {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(120px, 1fr));
-  gap: 10px;
-}
-.mail-summary button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding: 16px;
-  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.18));
-  border-radius: 12px;
-  background: var(--panel-bg, rgba(15, 23, 42, 0.6));
-  color: inherit;
-  cursor: pointer;
-}
-.mail-summary strong {
-  font-size: 24px;
-}
-.mail-summary span {
-  font-size: 12px;
-  color: var(--muted, #94a3b8);
-}
-.mail-filters {
-  display: grid;
-  grid-template-columns: minmax(240px, 2fr) repeat(4, minmax(130px, 1fr));
-  gap: 8px;
-}
-.mail-sort { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.mail-sort select { max-width: 100%; }
-.mail-filters > .ui-filter-disclosure[open] { grid-column: 1 / -1; }
-.mail-filters input,
-.mail-filters select,
 .mail-detail input,
 .mail-detail select,
 .mail-detail textarea {
@@ -1862,96 +1811,6 @@
   background: var(--input-bg, rgba(15, 23, 42, 0.72));
   color: inherit;
 }
-.mail-table-wrap {
-  overflow: auto;
-  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.18));
-  border-radius: 12px;
-  background: var(--panel-bg, rgba(15, 23, 42, 0.55));
-}
-.mail-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12.5px;
-  table-layout: fixed;
-}
-.mail-table th,
-.mail-table td {
-  padding: 10px 12px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-  text-align: left;
-  vertical-align: middle;
-}
-.mail-table th {
-  position: sticky;
-  top: 0;
-  background: var(--panel-bg, #111827);
-  color: var(--muted, #94a3b8);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-.mail-table tr.is-unread {
-  background: rgba(124, 58, 237, 0.07);
-}
-.mail-table td small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted, #94a3b8);
-  font-size: 11px;
-}
-.mail-table td:last-child {
-  white-space: nowrap;
-}
-.mail-table td button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 3px 0 0;
-  padding: 4px 8px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 6px;
-  background: rgba(148, 163, 184, 0.08);
-  color: #cbd5e1;
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 550;
-  line-height: 1.2;
-  transition: all 0.12s ease;
-}
-.mail-table td button:hover {
-  background: rgba(139, 92, 246, 0.2);
-  border-color: rgba(139, 92, 246, 0.45);
-  color: #c4b5fd;
-}
-.mail-priority {
-  display: inline-flex;
-  border-radius: 999px;
-  padding: 4px 8px;
-  background: rgba(59, 130, 246, 0.12);
-  color: #60a5fa;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.mail-priority--high {
-  background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
-}
-.mail-priority--medium {
-  background: rgba(245, 158, 11, 0.12);
-  color: #fbbf24;
-}
-.mail-priority--review_required {
-  background: rgba(168, 85, 247, 0.12);
-  color: #c084fc;
-}
-.mail-pagination {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 10px;
-}
-.mail-pagination button,
 .mail-detail footer button {
   padding: 8px 11px;
   border: 1px solid var(--border-color, rgba(148, 163, 184, 0.22));
@@ -1959,10 +1818,6 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-}
-.mail-pagination button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .mail-detail-backdrop {
@@ -2062,15 +1917,6 @@
 }
 
 @media (max-width: 900px) {
-  .mail-monitoring-page {
-    padding: 0 14px 14px;
-  }
-  .mail-summary {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .mail-filters {
-    grid-template-columns: 1fr 1fr;
-  }
   .mail-detail dl {
     grid-template-columns: 1fr;
   }
@@ -2171,67 +2017,11 @@
   background: var(--sot-blue, #3284ff);
 }
 
-.mail-clear-all {
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 8px;
-  padding: 6px 12px;
-  background: rgba(148, 163, 184, 0.10);
-  color: #cbd5e1;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 120ms, border-color 120ms, color 120ms;
-}
-.mail-clear-all:hover:not(:disabled) {
-  border-color: rgba(248, 113, 113, 0.45);
-  background: rgba(248, 113, 113, 0.12);
-  color: #fca5a5;
-}
-.mail-clear-all:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Mail download button group */
-.mail-download-group {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.mail-download-btn {
-  border: 1px solid rgba(100, 210, 140, 0.30);
-  border-radius: 8px;
-  padding: 6px 12px;
-  background: rgba(100, 210, 140, 0.10);
-  color: #86efac;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 120ms, border-color 120ms, color 120ms;
-}
-.mail-download-btn:hover:not(:disabled) {
-  border-color: rgba(100, 210, 140, 0.55);
-  background: rgba(100, 210, 140, 0.20);
-}
-.mail-download-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.mail-download-btn--json {
-  border-radius: 0 8px 8px 0;
-  padding: 6px 8px;
-  border-left-width: 0;
-}
-.mail-download-btn:first-child {
-  border-radius: 8px 0 0 8px;
-}
-
-/* `.mail-filters select` and `.mail-detail select` set `background:` — the
+/* `.mail-detail select` sets `background:` — the
    shorthand, which resets background-image to none. With the base rule's
-   `appearance: none` removing the native arrow, these selects would be left
+   `appearance: none` removing the native arrow, the select would be left
    with no dropdown indicator at all, which is worse than the native one they
    started with. Give them the chevron back explicitly. */
-.mail-filters select,
 .mail-detail select {
   appearance: none;
   padding-right: 30px;
@@ -2239,159 +2029,6 @@
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 12px;
-}
-
-/* The monitoring header lays out the clear button beside the live pill. With
-   no rule they sat flush against each other, which is what "misaligned
-   notification controls" looked like. */
-.mail-monitoring-page__actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 10px;
-}
-
-/* ── Mail Alerts: compact tab strip ─────────────────────────────────────────
-   Three clickable tabs that replace the old summary cards. Each tab shows a
-   live count badge and highlights when active with a blue underline accent
-   that matches the existing dark-navy design language. */
-.mail-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 2px;
-  padding: 4px;
-  background: var(--panel-bg, rgba(15, 23, 42, 0.6));
-  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.18));
-  border-radius: 12px;
-}
-.mail-tab {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 auto;
-  justify-content: center;
-  padding: 10px 16px;
-  border: none;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--muted, #94a3b8);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
-  transition: background 0.15s, color 0.15s;
-  white-space: nowrap;
-}
-.mail-tab:hover:not(.mail-tab--active) {
-  background: rgba(148, 163, 184, 0.08);
-  color: #e2e8f0;
-}
-.mail-tab--active {
-  background: rgba(59, 130, 246, 0.15);
-  color: #e2e8f0;
-  box-shadow: inset 0 -2px 0 #3b82f6;
-  font-weight: 600;
-}
-.mail-tab__label {
-  white-space: nowrap;
-}
-.mail-tab__count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
-  background: rgba(59, 130, 246, 0.25);
-  color: #93c5fd;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-}
-.mail-tab--active .mail-tab__count {
-  background: #3b82f6;
-  color: #fff;
-}
-.mail-tab__count--zero {
-  background: rgba(148, 163, 184, 0.15);
-  color: var(--muted, #94a3b8);
-}
-/* ─────────────────────────────────────────────────────────────────────────── */
-
-/* `--compact` variants of grids whose base sets a fixed column count. The
-   monitoring page renders three summary cards and two filters into grids
-   declared for five and five, so without these the children were stretched
-   across empty columns — the misalignment, rather than anything being
-   unstyled. */
-.mail-summary--compact {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-}
-.mail-summary--compact button {
-  padding: 10px 14px;
-  border-radius: 10px;
-}
-.mail-summary--compact strong {
-  font-size: 20px;
-  line-height: 1.2;
-}
-.mail-summary--compact span {
-  font-size: 11.5px;
-}
-/* Search, candidate, alert type, booking result. Declared for the four
-   controls the screen actually renders: a template one short leaves the last
-   control wrapping onto a row of its own, which is what the two-column
-   version did to the third. */
-.mail-filters--compact {
-  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(150px, 1fr)) auto;
-}
-/* Reset Filters (the shared button) at the end of the row, as tall as the
-   fields. Below 1441px its words would take a dropdown's room ("All booking
-   results" needs its 115px), so it is its icon there, still named Reset Filters. */
-.mail-filters .mail-reset { min-height: 38px; border-radius: 8px; }
-@media (max-width: 1440px) {
-  .mail-filters .mail-reset { width: 40px; padding: 0; }
-  .mail-filters .mail-reset .ui-reset-filters__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
-/* Four across needs the width to keep every label whole. Beside the 232px
-   sidebar the row is the viewport less 324px: at 1025px a dropdown gets
-   about 135px, 95px of it for text, and "All booking results" needs 115px;
-   at 1024px and below index.css raises every select to 16px, and it needs
-   160px. Two by two keeps each label whole until the phone layout below
-   stacks them. */
-@media (max-width: 1180px) {
-  .mail-filters--compact {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  }
-  /* Reset ends the first row; the dropdowns keep the two columns. */
-  .mail-filters--compact > .mail-reset { grid-column: 3; grid-row: 1; }
-}
-/* Beside the sidebar the search needs the room Reset takes: the first column
-   is the wider, which the dropdowns under it can spare ("All booking results"
-   needs 160px; the second column still has 230px at 902px). */
-@media (min-width: 901px) and (max-width: 1180px) {
-  .mail-filters--compact {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr) auto;
-  }
-}
-/* Narrow viewports stack them instead, since three controls across a phone
-   leaves each too small to read its own label. */
-@media (max-width: 900px) {
-  .mail-filters--compact {
-    grid-template-columns: 1fr auto;
-  }
-  /* The search shares its row with Reset; each dropdown has a full row of its own. */
-  .mail-filters--compact > :not(.mail-reset) { grid-column: 1 / -1; }
-  .mail-filters--compact > :first-child { grid-column: 1; }
-  .mail-filters--compact > .mail-reset { grid-column: 2; grid-row: 1; }
-}
-/* Beside the sidebar, from about 900px to 1024px, the search box is narrower
-   than its placeholder at the 16px index.css sets there, and the text was cut
-   off mid-letter. End it with an ellipsis instead. The placeholder takes the
-   rule as well as the input, since browsers do not all pass it down. */
-.mail-filters input,
-.mail-filters input::placeholder {
-  text-overflow: ellipsis;
 }
 
 .mail-live--live {
@@ -2676,193 +2313,6 @@
   color: #cbd5e1;
 }
 
-/* The row accent is the scanning cue: category only, never outcome, so a
-   column of rows reads as two families at a glance. Kept to a 3px edge rather
-   than a tinted row, which would fight the unread highlight. */
-.mail-notification-row--interview td:first-child {
-  box-shadow: inset 3px 0 0 rgba(56, 189, 248, 0.55);
-}
-.mail-notification-row--selection td:first-child {
-  box-shadow: inset 3px 0 0 rgba(167, 139, 250, 0.6);
-}
-
-/* Mail Alerts is grouped Candidate -> Company -> Mail: one <tbody> per
-   candidate, whose first row is the parent, then a heading per company. The parent must not inherit `.mail-table th`'s
-   sticky positioning - every group heading would then pile up under the column
-   headings instead of staying with its own mails. */
-.mail-group + .mail-group {
-  border-top: 1px solid rgba(148, 163, 184, 0.22);
-}
-.mail-group__head th {
-  position: static;
-  padding: 14px 12px 10px;
-  background: rgba(124, 58, 237, 0.09);
-  color: var(--text, #e2e8f0);
-  font-size: 13px;
-  text-transform: none;
-  letter-spacing: 0;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-}
-.mail-group__head strong {
-  font-size: 13px;
-  font-weight: 700;
-}
-.mail-group__head small {
-  display: inline;
-  margin-left: 8px;
-  color: var(--muted, #94a3b8);
-  font-weight: 400;
-}
-.mail-company__head th {
-  position: static;
-  padding: 8px 12px 6px 34px;
-  background: rgba(148, 163, 184, 0.06);
-  color: var(--text, #e2e8f0);
-  font-size: 12.5px;
-  font-weight: 600;
-  text-transform: none;
-  letter-spacing: 0;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-}
-.mail-company__name {
-  color: #c7d2fe;
-}
-/* An employment process's companies and roles beside its name (7 Dec 2026). */
-.mail-company__process {
-  margin-left: 10px;
-  color: var(--muted, #94a3b8);
-  font-size: 11.5px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-/* A company the mail only suggests is part of another process (7 Dec 2026). */
-.mail-company__unverified {
-  margin-left: 10px;
-  padding: 1px 8px;
-  border: 1px dashed rgb(255 166 43 / 55%);
-  border-radius: 999px;
-  color: #ffc46b;
-  font-size: 11px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.mail-company__count {
-  margin-left: 10px;
-  color: var(--muted, #94a3b8);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-.mail-group__count {
-  float: right;
-  color: var(--muted, #94a3b8);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-/* The candidate name lives on the parent, so the row's first cell carries only
-   the rail that ties it back to that parent. Kept as a real cell so the column
-   widths stay aligned with the flat view. */
-.mail-table--grouped .mail-row__nested {
-  width: 34px;
-  padding-right: 0;
-}
-.mail-row__thread {
-  display: block;
-  width: 12px;
-  height: 12px;
-  margin-left: 8px;
-  border-left: 1px solid rgba(148, 163, 184, 0.35);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.35);
-  border-bottom-left-radius: 4px;
-}
-
-/* Option text colour is honoured by Chrome on Windows and ignored elsewhere,
-   so this is a hint rather than the differentiation itself - the badges and
-   row accents carry that. */
-.mail-filters select option[value="interview"] { color: #7dd3fc; }
-.mail-filters select option[value="selection"] { color: #c4b5fd; }
-
-/* ── Mail Alerts, readable (20 Oct, second pass) ───────────────────────────────
-   The compact pass before this one filled the screen and packed the table:
-   four unread alerts sat in a 718px box, the text was 12.5px in 7px of
-   padding, and a mail time ("16 Oct 2026, 10:33 am", about 150px) ran into the
-   next column, which was 118px. This pass puts reading first:
-   - The table is as tall as its rows. Only once it reaches the bottom of the
-     screen does it scroll, inside its box, with its header held.
-   - 13.5px text in 12px x 14px cells, and every time is its date over its
-     time of day.
-   - 1500px and wider: a table whose columns hold their content -- all nine
-     from 1800px; between 1500 and 1800px Confidence and Tool detected step
-     aside (both are in the alert itself). Under 1500px a table could only
-     squeeze or scroll, so each alert is a two-line row instead.
-   - Status and automation badges wrap rather than being cut; the subject has
-     two lines; actions are 36px, 44px under a finger.
-   Phones keep their cards (the 640px block below), at reading size too. */
-
-/* Tabs and the page's two controls on one row; on a narrow screen the
-   controls wrap above the tabs, still on the right. */
-.mail-topbar {
-  display: flex;
-  flex-wrap: wrap-reverse;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px 10px;
-}
-.mail-topbar .mail-tabs { flex: 1 1 520px; min-width: 0; }
-.mail-table-wrap { position: relative; overscroll-behavior: contain; scroll-behavior: smooth; }
-
-/* Badges: the status and what automatic booking did, in the same tones and
-   at the same size; a long one wraps onto a second line instead of being cut. */
-.mail-table .mail-status,
-.mail-automation {
-  max-width: 100%;
-  padding: 3px 10px;
-  border-radius: 12px;
-  font-size: 12px;
-  line-height: 1.35;
-  white-space: normal;
-  vertical-align: middle;
-}
-.mail-automation {
-  display: inline-block;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.1);
-  color: #cbd5e1;
-  font-weight: 600;
-}
-.mail-automation--success { border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.12); color: #86efac; }
-.mail-automation--info { border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.12); color: #7dd3fc; }
-.mail-automation--warning { border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.12); color: #fbbf24; }
-.mail-automation--danger { border-color: rgba(248, 113, 113, 0.38); background: rgba(248, 113, 113, 0.12); color: #fca5a5; }
-
-/* A time: its date, and its time of day beneath it. */
-.mail-when { display: inline-flex; flex-direction: column; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.35; }
-.mail-when__date { color: #e2e8f0; }
-.mail-when__time { color: #94a3b8; font-size: 12px; }
-
-/* Open, Mark as read / unread, Dismiss: square icon buttons, each named. */
-.mail-table .mail-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  margin: 0 0 0 6px;
-  padding: 0;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  border-radius: 8px;
-  background: rgba(148, 163, 184, 0.08);
-  color: #cbd5e1;
-  vertical-align: middle;
-}
-.mail-table .mail-action:first-child { margin-left: 0; }
-.mail-table .mail-action--dismiss:hover { border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); color: #fca5a5; }
-.mail-table .mail-action:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
-
 /* Nothing to show: say why, and offer the way back when filters did it. */
 .mail-empty-state {
   display: flex;
@@ -2874,130 +2324,6 @@
 }
 .mail-empty-state strong { color: #e2e8f0; font-size: 15px; font-weight: 650; }
 .mail-empty-state span { max-width: 460px; color: #94a3b8; font-size: 13.5px; line-height: 1.45; }
-/* Under .mail-table, or the table's own `td button` rule shrinks it to 23px. */
-.mail-table .mail-empty-state__clear {
-  min-height: 38px;
-  margin-top: 4px;
-  padding: 8px 16px;
-  border: 1px solid rgba(139, 92, 246, 0.45);
-  border-radius: 8px;
-  background: rgba(139, 92, 246, 0.14);
-  color: #ddd6fe;
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.mail-table .mail-empty-state__clear:hover { background: rgba(139, 92, 246, 0.24); }
-.mail-table .mail-empty-state__clear:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
-
-/* From 641px: the page at most the frame's height and the table as tall as
-   its rows -- a page of four alerts is a short table, not a tall empty box.
-   The bounds are 640.02px and 1499.98px rather than 641 and 1499, so a zoomed
-   page between two whole pixels still gets one of the layouts. */
-@media (min-width: 640.02px) {
-  .mail-monitoring-page {
-    box-sizing: border-box;
-    max-height: max(100%, 560px);
-    max-width: none;
-    padding: 0;
-    gap: 12px;
-  }
-  .mail-table-wrap { flex: 0 1 auto; min-height: 0; }
-  .mail-table { font-size: 13.5px; }
-  .mail-table th,
-  .mail-table td { padding: 12px 14px; line-height: 1.35; }
-  .mail-table th { z-index: 2; padding-top: 10px; padding-bottom: 10px; font-size: 11px; }
-  .mail-table td small { margin-top: 3px; font-size: 12px; }
-  .mail-table .mail-cell--candidate strong { font-size: 14px; font-weight: 650; }
-}
-
-/* 1500px and wider: a table whose columns hold their content. */
-@media (min-width: 1500px) {
-  .mail-table { table-layout: fixed; width: 100%; }
-  .mail-table .mail-col--candidate { width: 190px; }
-  .mail-table .mail-col--company { width: 160px; }
-  .mail-table .mail-col--status { width: 236px; }
-  .mail-table .mail-col--subject { width: auto; }
-  .mail-table .mail-col--confidence { width: 104px; text-align: center; }
-  .mail-table .mail-col--received,
-  .mail-table .mail-col--detected { width: 128px; }
-  .mail-table .mail-col--automation { width: 156px; }
-  .mail-table .mail-col--actions { width: 148px; text-align: right; }
-  .mail-table .mail-cell--candidate strong,
-  .mail-table .mail-cell--candidate small,
-  .mail-table .mail-cell--company .mail-cell__text,
-  .mail-table .mail-cell--company small {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .mail-table .mail-cell__subject {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-  }
-  .mail-table .mail-cell--confidence { text-align: center; font-variant-numeric: tabular-nums; }
-  .mail-table .mail-cell--actions { text-align: right; white-space: nowrap; }
-  .mail-table .mail-status__reason { margin-top: 4px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-}
-@media (min-width: 1500px) and (max-width: 1799.98px) {
-  .mail-table .mail-col--confidence,
-  .mail-table .mail-cell--confidence,
-  .mail-table .mail-col--detected,
-  .mail-table .mail-cell--detected { display: none; }
-}
-@media (min-width: 1500px) and (pointer: coarse) {
-  .mail-table .mail-col--actions { width: 172px; }
-}
-
-/* 641 to 1500px: each alert two lines of one grid -- candidate, subject,
-   received; company, status, automation -- with its actions at the end of
-   both. No sideways scroll, nothing squeezed. */
-@media (min-width: 640.02px) and (max-width: 1499.98px) {
-  .mail-table,
-  .mail-table tbody,
-  .mail-table tbody > tr.mail-group__head,
-  .mail-table .mail-group__head th,
-  .mail-table tbody > tr.mail-company__head,
-  .mail-table .mail-company__head th,
-  .mail-table tr.mail-empty-row,
-  .mail-table tr.mail-empty-row td { display: block; }
-  .mail-table thead { display: none; }
-  .mail-table tr.mail-notification-row {
-    display: grid;
-    grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr) auto auto;
-    grid-template-areas:
-      "candidate subject received actions"
-      "company status automation actions";
-    align-items: center;
-    gap: 6px 20px;
-    padding: 12px 16px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-  }
-  .mail-table tr.mail-notification-row > td { display: block; min-width: 0; padding: 0; border: 0; }
-  .mail-table tr.mail-notification-row > .mail-cell--candidate { grid-area: candidate; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mail-table tr.mail-notification-row > .mail-cell--candidate small { display: none; }
-  .mail-table tr.mail-notification-row > .mail-cell--candidate.mail-row__nested { display: none; }
-  .mail-table tr.mail-notification-row > .mail-cell--company { grid-area: company; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #94a3b8; font-size: 12.5px; }
-  .mail-table tr.mail-notification-row > .mail-cell--company small { display: inline; margin: 0 0 0 6px; }
-  .mail-table tr.mail-notification-row > .mail-cell--subject { grid-area: subject; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mail-table tr.mail-notification-row > .mail-cell--status { grid-area: status; min-width: 0; }
-  .mail-table tr.mail-notification-row > .mail-cell--status .mail-status__reason { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-  .mail-table tr.mail-notification-row > .mail-cell--received { grid-area: received; justify-self: end; }
-  .mail-table tr.mail-notification-row > .mail-cell--received .mail-when { flex-direction: row; gap: 6px; color: #cbd5e1; font-size: 12.5px; }
-  .mail-table tr.mail-notification-row > .mail-cell--automation { grid-area: automation; justify-self: end; }
-  .mail-table tr.mail-notification-row > .mail-cell--actions { grid-area: actions; display: flex; align-items: center; }
-  .mail-table tr.mail-notification-row > .mail-cell--confidence,
-  .mail-table tr.mail-notification-row > .mail-cell--detected { display: none; }
-}
-/* Under a finger every action is a 44px target. */
-@media (pointer: coarse) {
-  .mail-table .mail-action { width: 44px; height: 44px; }
-  .mail-table .mail-empty-state__clear { min-height: 44px; }
-}
 
 /* ── Compact Gmail operations layout ──────────────────────────────────────
    Header, AI nodes and the four metric cards took roughly half the viewport
@@ -3332,121 +2658,6 @@
   height: 18px;
   margin-right: 10px;
   background: var(--sot-border, #21344d);
-}
-
-/* -- Mail Alerts on an iPhone (390-430px) ------------------------------------
-   Phone only: tablet and desktop keep the table and every rule above.
-   - Header: the title beside its actions; the eyebrow and the one-line
-     description go, since the top bar already names the page.
-   - The three counters sit in one row instead of three stacked cards.
-   - Filters: search on its own row, the selects two by two. They keep the
-     16px index.css sets below 1024px: under 16px, iOS Safari zooms the page
-     into a field when it is tapped.
-   - Alerts: one card per alert instead of a nine-column table that had to be
-     scrolled sideways. Candidate and received time, company, status (and why
-     a booking was blocked), the subject, the automation outcome, and Open /
-     Read / Dismiss. Confidence and "tool detected" stay one tap away, in the
-     alert itself. */
-@media (max-width: 640px) {
-  .mail-monitoring-page { gap: 10px; padding: 0 10px 16px; }
-  /* Header: no title (the shell header has it), so one short row -- a small
-     Clear all beside the Live badge, on the right as on a desktop. */
-  .mail-monitoring-page__actions { gap: 8px; }
-  .mail-monitoring-page__actions .mail-clear-all {
-    min-height: 26px;
-    padding: 3px 9px;
-    border-radius: 7px;
-    font-size: 11px;
-  }
-
-  .mail-monitoring-page__actions .mail-download-btn {
-    min-height: 26px;
-    padding: 3px 9px;
-    border-radius: 7px;
-    font-size: 11px;
-  }
-  .mail-monitoring-page__actions .mail-download-btn--json {
-    border-radius: 0 7px 7px 0;
-  }
-  .mail-monitoring-page__actions .mail-download-btn:first-child {
-    border-radius: 7px 0 0 7px;
-  }
-
-  .mail-summary--compact { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .mail-summary--compact button { min-width: 0; padding: 8px 10px; gap: 1px; border-radius: 10px; }
-  .mail-summary--compact strong { font-size: 18px; line-height: 1.2; }
-  .mail-summary--compact span { font-size: 11px; line-height: 1.2; }
-
-  /* Five tabs in two columns: Unread | Retry, Selection | Interview, then All
-     Alerts across. A long label wraps inside its tab rather than past it. */
-  .mail-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; border-radius: 10px; }
-  .mail-tab { min-width: 0; justify-content: flex-start; padding: 10px 12px; font-size: 13px; text-align: left; }
-  .mail-tab:last-child { grid-column: 1 / -1; }
-  .mail-tab__label { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
-  .mail-tab__count { flex: none; margin-left: auto; }
-
-  .mail-filters--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .mail-filters--compact > input:first-child,
-  .mail-filters--compact > :last-child { grid-column: 1 / -1; }
-  .mail-filters--compact input,
-  .mail-filters--compact select { padding: 7px 10px; }
-
-  .mail-table-wrap { overflow: visible; border: 0; border-radius: 0; background: transparent; }
-  .mail-table,
-  .mail-table tbody,
-  .mail-table tbody > tr { display: block; }
-  .mail-table thead { display: none; }
-  .mail-table tr.mail-notification-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "candidate received"
-      "company company"
-      "status status"
-      "subject subject"
-      "automation actions";
-    gap: 6px 12px;
-    margin: 0 0 10px;
-    padding: 14px;
-    border: 1px solid var(--border-color, rgba(148, 163, 184, 0.18));
-    border-radius: 10px;
-    background: var(--panel-bg, rgba(15, 23, 42, 0.55));
-  }
-  .mail-table tr.mail-notification-row.is-unread { background: rgba(124, 58, 237, 0.09); border-color: rgba(139, 92, 246, 0.32); }
-  /* The category accent runs down the whole card, not just its first cell. */
-  .mail-table tr.mail-notification-row--interview { box-shadow: inset 3px 0 0 rgba(56, 189, 248, 0.55); }
-  .mail-table tr.mail-notification-row--selection { box-shadow: inset 3px 0 0 rgba(167, 139, 250, 0.6); }
-  .mail-table tr.mail-notification-row > td { display: block; min-width: 0; padding: 0; border: 0; box-shadow: none; }
-  .mail-table tr.mail-notification-row > .mail-cell--candidate { grid-area: candidate; font-size: 15px; }
-  .mail-table tr.mail-notification-row > .mail-cell--candidate small { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
-  .mail-table tr.mail-notification-row > .mail-cell--received { grid-area: received; justify-self: end; white-space: nowrap; font-size: 12.5px; color: var(--muted, #94a3b8); }
-  .mail-table tr.mail-notification-row > .mail-cell--received .mail-when { align-items: flex-end; }
-  .mail-table tr.mail-notification-row > .mail-cell--company { grid-area: company; font-size: 13.5px; overflow-wrap: anywhere; }
-  .mail-table tr.mail-notification-row > .mail-cell--company small { display: inline; margin: 0 0 0 6px; }
-  .mail-table tr.mail-notification-row > .mail-cell--status { grid-area: status; }
-  .mail-table tr.mail-notification-row > .mail-cell--subject {
-    grid-area: subject;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-    font-size: 14px;
-    line-height: 1.4;
-    color: #cbd5e1;
-  }
-  .mail-table tr.mail-notification-row > .mail-cell--confidence,
-  .mail-table tr.mail-notification-row > .mail-cell--detected { display: none; }
-  .mail-table tr.mail-notification-row > .mail-cell--automation { grid-area: automation; align-self: center; font-size: 11px; color: var(--muted, #94a3b8); }
-  .mail-table tr.mail-notification-row > .mail-cell--actions { grid-area: actions; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-  .mail-table tr.mail-notification-row > .mail-cell--actions .mail-action { width: 44px; height: 44px; margin: 0; }
-  /* Grouped by candidate: the name is on the group heading already. */
-  .mail-table tr.mail-notification-row > .mail-cell--candidate.mail-row__nested { display: none; }
-  .mail-table .mail-group__head th { display: block; padding: 8px 2px 6px; }
-  .mail-table tbody > tr.mail-company__head { display: block; }
-  .mail-table .mail-company__head th { display: block; padding: 6px 2px 4px 12px; }
-  .mail-table td.mail-empty { display: block; padding: 16px 4px; }
-  .mail-pagination { flex-wrap: wrap; gap: 6px; }
 }
 
 /* -- AI Mail Review (Candidate Mailboxes) on an iPhone (375-430px) -----------
@@ -3868,9 +3079,6 @@
   background: var(--red, #ef4444);
   color: #fff;
 }
-.mail-monitoring-page__actions .selection-alarm__controls {
-  margin-left: auto;
-}
 @keyframes selection-alarm-pulse {
   50% { box-shadow: var(--shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.35)), 0 0 0 10px rgba(34, 197, 94, 0.12); }
 }
@@ -3896,61 +3104,455 @@
   .mail-category-intro { margin-bottom: 8px; padding: 7px 10px; font-size: 12.5px; }
 }
 
-/* Mail Alerts on a phone, all three pages (12 Nov 2026). The actions row could
-   neither wrap nor shrink, so at 390px Download, JSON, Live and the alarm
-   volume ran off the left edge; the candidate heading floated its count into
-   the email beside it; and on Selection / Interview Related, with no alert
-   type filter, the candidate filter sat half-width beside an empty cell. */
 @media (max-width: 640px) {
-  .mail-topbar { flex-direction: column-reverse; flex-wrap: nowrap; align-items: stretch; gap: 8px; }
-  .mail-topbar .mail-tabs { flex: none; }
-  .mail-topbar .mail-monitoring-page__head { width: 100%; min-width: 0; }
-  .mail-monitoring-page__actions {
-    flex-wrap: wrap;
-    flex-shrink: 1;
-    min-width: 0;
-    justify-content: flex-start;
-    row-gap: 8px;
-  }
-  .mail-monitoring-page__actions .mail-live { margin-left: auto; }
-  /* The sound controls take a row of their own, slider stretching between
-     the label and the buttons. The visible "Alarm volume" text goes; the
-     slider keeps its accessible name. */
-  .mail-monitoring-page__actions .selection-alarm__controls {
-    flex: 1 1 100%;
-    flex-wrap: nowrap;
-    min-width: 0;
-    margin-left: 0;
-    gap: 6px;
-  }
-  .mail-monitoring-page__actions .selection-alarm__volume { flex: 1 1 auto; min-width: 0; }
-  .mail-monitoring-page__actions .selection-alarm__volume > span:first-child {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-  }
-  .mail-monitoring-page__actions .selection-alarm__volume input { flex: 1 1 auto; width: auto; min-width: 60px; }
-  .mail-monitoring-page__actions .selection-alarm__btn { flex: none; min-height: 34px; padding: 5px 10px; font-size: 12.5px; }
-  .mail-monitoring-page__actions .interview-bell__label { flex: 1 1 auto; }
-
-  .mail-monitoring-page--selection .mail-filters--compact,
-  .mail-monitoring-page--interview .mail-filters--compact { grid-template-columns: minmax(0, 1fr); }
-
-  .mail-table .mail-group__head th { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-  .mail-group__head strong { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-  .mail-group__count { float: none; flex: none; order: 2; }
-  .mail-group__head small {
-    order: 3; flex: 1 1 100%; min-width: 0; margin-left: 0;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
   .mail-category-intro { margin: 0; }
-  /* The empty message inherited the table cell's nowrap and ran off both edges. */
-  .mail-table td.mail-empty,
-  .mail-table .mail-empty-state span,
-  .mail-table .mail-empty-state strong { white-space: normal; overflow-wrap: anywhere; }
 }
-/* A tablet: the actions row (Download, Live, the alarm controls) was wider
-   than the screen at 768px and started off its left edge. Let it wrap,
-   still on the right; the desktop layout above 1023px is unchanged. */
-@media (min-width: 641px) and (max-width: 1023px) {
-  .mail-topbar .mail-monitoring-page__head { flex: 1 1 100%; min-width: 0; }
-  .mail-monitoring-page__actions { flex-wrap: wrap; flex-shrink: 1; min-width: 0; justify-content: flex-end; row-gap: 8px; }
+
+/* ── Mail Alerts (8 Dec 2026, the approved mockup) ───────────────────────────
+   Tabs in one bordered strip; search, Filter, Sort and Refresh on one row;
+   one table of mails -- Candidate, Company, Status, Email Subject, Received
+   (IST), Confidence, Action -- with its pager in the same panel. The shell
+   header names the page and says whether mail updates are live, so the page
+   repeats neither. Downloads, Clear all and the alarm sound sit in the Filter
+   panel; mark read / unread and dismiss in the alert itself. */
+.mail-alerts {
+  --ma-border: rgba(148, 163, 184, 0.2);
+  --ma-line: rgba(148, 163, 184, 0.12);
+  --ma-control: rgba(13, 20, 33, 0.7);
+  --ma-panel: rgba(15, 23, 42, 0.45);
+  --ma-text: #e2e8f0;
+  --ma-strong: #f8fafc;
+  --ma-muted: #94a3b8;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1600px;
+  margin: 0 auto;
+  color: var(--ma-text);
+  font-family: var(--font-ui);
+}
+
+/* Tabs: one strip, the current tab raised and underlined in the accent. */
+.mail-alerts__tabbar { padding-bottom: 12px; border-bottom: 1px solid var(--ma-line); }
+.mail-alerts__tabs {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--ma-border);
+  border-radius: 10px;
+  background: var(--ma-panel);
+}
+.mail-alerts__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 30px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ma-text);
+  font: 500 16px/1.2 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mail-alerts__tab:hover:not(.mail-alerts__tab--active) { background: rgba(148, 163, 184, 0.06); }
+.mail-alerts__tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.mail-alerts__tab--active {
+  border-color: rgba(59, 130, 246, 0.45);
+  background: rgba(59, 130, 246, 0.12);
+  box-shadow: inset 0 -2px 0 #3b82f6;
+  color: var(--ma-strong);
+}
+.mail-alerts__tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mail-alerts__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.3);
+  color: #e0ecff;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mail-alerts__count--zero { background: rgba(148, 163, 184, 0.28); color: var(--ma-text); }
+
+/* Search, Filter | Sort, Refresh. */
+.mail-alerts__toolbar { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.mail-alerts__search { position: relative; display: flex; flex: 0 1 646px; min-width: 0; }
+.mail-alerts__search > svg { position: absolute; top: 50%; left: 14px; color: var(--ma-muted); transform: translateY(-50%); pointer-events: none; }
+.mail-alerts .mail-alerts__search > input:not([type='checkbox']):not([type='radio']):not([type='range']) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px 0 42px;
+  border: 1px solid var(--ma-border);
+  border-radius: 8px;
+  background: var(--ma-control);
+  color: var(--ma-strong);
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+.mail-alerts__search > input::placeholder { color: var(--ma-muted); text-overflow: ellipsis; }
+.mail-alerts__search > input:focus-visible { outline: none; border-color: rgba(96, 165, 250, 0.7); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2); }
+.mail-alerts__filter { flex: none; }
+.mail-alerts__filter .ui-filter-disclosure[open] { flex: none; }
+.mail-alerts__filter .ui-filter-disclosure__summary {
+  min-height: 46px;
+  gap: 8px;
+  padding: 0 16px;
+  border-color: var(--ma-border);
+  border-radius: 8px;
+  background: var(--ma-control);
+  color: var(--ma-strong);
+  font-size: 16px;
+}
+.mail-alerts__filter .ui-filter-disclosure__summary > span { color: var(--accent-text); font-size: 12.5px; }
+.mail-alerts__filter .ui-filter-disclosure__summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: -4px 0 0 2px;
+  border-right: 1.75px solid currentColor;
+  border-bottom: 1.75px solid currentColor;
+  transform: rotate(45deg);
+}
+.mail-alerts__filter .ui-filter-disclosure[open] .ui-filter-disclosure__summary::after { margin-top: 3px; transform: rotate(225deg); }
+/* The panel opens over the list rather than pushing it down. */
+.mail-alerts__filter .ui-filter-disclosure__fields {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  gap: 8px;
+  width: 300px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--ma-border);
+  border-radius: 10px;
+  background: #111827;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+.mail-alerts__filter .ui-filter-disclosure__fields > input,
+.mail-alerts__filter .ui-filter-disclosure__fields > select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--ma-border);
+  border-radius: 8px;
+  background-color: var(--ma-control);
+  color: var(--ma-strong);
+  font-size: 14px;
+}
+.mail-alerts__reset { min-height: 38px; border-radius: 8px; }
+.mail-alerts__more { display: grid; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--ma-line); }
+.mail-alerts__downloads { display: flex; gap: 8px; }
+.mail-alerts__downloads .mail-alerts__btn:first-child { flex: 1 1 auto; }
+.mail-alerts__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--ma-border);
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--ma-text);
+  font: 600 13px/1 var(--font-ui);
+  cursor: pointer;
+}
+.mail-alerts__btn:hover:not(:disabled) { background: rgba(148, 163, 184, 0.16); }
+.mail-alerts__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.mail-alerts__btn--danger { border-color: rgba(248, 113, 113, 0.38); color: #fca5a5; }
+.mail-alerts__more .selection-alarm__controls { display: flex; }
+.mail-alerts__more .selection-alarm__volume { flex: 1 1 100%; }
+.mail-alerts__more .selection-alarm__volume input { flex: 1 1 auto; width: auto; min-width: 0; }
+.mail-alerts__more .selection-alarm__btn { flex: 1 1 0; min-height: 36px; font-size: 13px; }
+.mail-alerts__toolbar-end { display: flex; flex: none; align-items: center; gap: 18px; margin-left: auto; }
+.mail-alerts__sort {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 0 0 14px;
+  border: 1px solid var(--ma-border);
+  border-radius: 8px;
+  background: var(--ma-control);
+  color: var(--ma-text);
+  font-size: 16px;
+  white-space: nowrap;
+}
+.mail-alerts__sort > svg { position: absolute; right: 12px; color: var(--ma-strong); pointer-events: none; }
+.mail-alerts .mail-alerts__sort > select:not([type='checkbox']) {
+  min-height: 44px;
+  padding: 0 40px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--ma-strong);
+  font: 600 16px var(--font-ui);
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.mail-alerts__sort > select:focus-visible { outline: none; }
+.mail-alerts__sort:focus-within { border-color: rgba(96, 165, 250, 0.7); }
+.mail-alerts__sort option { background: #111827; }
+.mail-alerts__refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--ma-border);
+  border-radius: 8px;
+  background: var(--ma-control);
+  color: var(--ma-strong);
+  font: 600 16px/1 var(--font-ui);
+  cursor: pointer;
+}
+.mail-alerts__refresh:hover:not(:disabled) { background: rgba(148, 163, 184, 0.1); }
+.mail-alerts__refresh:disabled { opacity: 0.6; cursor: progress; }
+.mail-alerts__refresh:focus-visible,
+.mail-alerts__filter .ui-filter-disclosure__summary:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.mail-alerts__error { margin: 0; padding: 10px 14px; border: 1px solid rgba(248, 113, 113, 0.38); border-radius: 8px; background: rgba(248, 113, 113, 0.1); color: #fca5a5; font-size: 14px; }
+
+/* The panel: the table, then its pager. A short list still opens a full
+   panel; a long one scrolls inside it under a fixed header. */
+.mail-alerts__panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid var(--ma-border);
+  border-radius: 10px;
+  background: var(--ma-panel);
+}
+.mail-alerts__table-wrap { position: relative; min-height: 460px; max-height: calc(100dvh - 340px); overflow: auto; overscroll-behavior: contain; }
+.mail-alerts__table { width: 100%; max-width: none; border-collapse: collapse; table-layout: fixed; font-size: 16px; }
+.mail-alerts__table th,
+.mail-alerts__table td {
+  padding: 0 20px;
+  border-bottom: 1px solid var(--ma-line);
+  text-align: left;
+  vertical-align: middle;
+}
+.mail-alerts__table th {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 54px;
+  background: #111a2b;
+  color: #93b4f5;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mail-alerts__col--candidate { width: 13%; }
+.mail-alerts__col--company { width: 13%; }
+.mail-alerts__col--status { width: 18%; }
+.mail-alerts__col--subject { width: auto; }
+.mail-alerts__col--received { width: 15.5%; }
+.mail-alerts__table .mail-alerts__col--confidence { width: 8.5%; text-align: center; }
+.mail-alerts__table .mail-alerts__col--action { width: 6%; text-align: center; }
+.mail-alerts__row { cursor: pointer; }
+.mail-alerts__row:hover { background: rgba(148, 163, 184, 0.05); }
+.mail-alerts__row:focus-visible { outline: 2px solid rgba(96, 165, 250, 0.85); outline-offset: -2px; }
+.mail-alerts__row.is-unread { background: rgba(59, 130, 246, 0.05); }
+.mail-alerts__cell {
+  height: 48px;
+  overflow: hidden;
+  color: var(--ma-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.mail-alerts__cell--candidate { color: var(--ma-strong); font-weight: 700; }
+.mail-alerts__cell--received,
+.mail-alerts__table .mail-alerts__cell--confidence { font-variant-numeric: tabular-nums; }
+.mail-alerts__table .mail-alerts__cell--confidence,
+.mail-alerts__table .mail-alerts__cell--action { text-align: center; }
+.mail-alerts__table .mail-alerts__cell--status { padding: 6px 12px 6px 20px; }
+.mail-alerts .mail-status {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.mail-alerts .mail-status__reason { display: block; margin-top: 3px; overflow: hidden; color: var(--ma-muted); font-size: 12px; text-overflow: ellipsis; }
+.mail-alerts__open {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 7px;
+  background: rgba(148, 163, 184, 0.06);
+  color: var(--ma-strong);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.mail-alerts__open:hover { border-color: rgba(96, 165, 250, 0.6); background: rgba(59, 130, 246, 0.14); }
+.mail-alerts__open:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.mail-alerts .mail-empty-row:hover { background: transparent; }
+.mail-alerts .mail-empty-row > td { height: auto; border-bottom: 0; white-space: normal; }
+.mail-alerts .mail-empty-state__clear {
+  min-height: 38px;
+  margin-top: 4px;
+  padding: 0 16px;
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  border-radius: 8px;
+  background: rgba(59, 130, 246, 0.14);
+  color: #dbeafe;
+  font: 600 14px/1 var(--font-ui);
+  cursor: pointer;
+}
+
+/* Rows per page, the range, the pages. */
+.mail-alerts__pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 26px;
+  margin-top: auto;
+  padding: 11px 22px;
+  border-top: 1px solid var(--ma-line);
+  color: var(--ma-text);
+  font-size: 16px;
+}
+.mail-alerts__rows { position: relative; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.mail-alerts__rows > svg { position: absolute; right: 10px; pointer-events: none; }
+.mail-alerts .mail-alerts__rows > select:not([type='checkbox']) {
+  min-height: 36px;
+  padding: 0 32px 0 14px;
+  border: 1px solid var(--ma-border);
+  border-radius: 6px;
+  background: var(--ma-control);
+  color: var(--ma-strong);
+  font: 600 16px var(--font-ui);
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.mail-alerts__rows option { background: #111827; }
+.mail-alerts__range { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mail-alerts__pages { display: inline-flex; align-items: center; gap: 2px; }
+.mail-alerts__page {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ma-text);
+  font: 500 16px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.mail-alerts__page:hover:not(:disabled):not(.mail-alerts__page--current) { background: rgba(148, 163, 184, 0.1); }
+.mail-alerts__page:disabled { opacity: 0.35; cursor: not-allowed; }
+.mail-alerts__page:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.mail-alerts__page--current { border-color: rgba(148, 163, 184, 0.35); background: rgba(148, 163, 184, 0.12); color: var(--ma-strong); font-weight: 600; }
+.mail-alerts__page--prev > svg { transform: rotate(90deg); }
+.mail-alerts__page--next > svg { transform: rotate(-90deg); }
+.mail-alerts__gap { min-width: 18px; color: var(--ma-muted); text-align: center; }
+
+/* A laptop beside the sidebar: the same table, a size smaller; under 1400px
+   Confidence is the column to give up (the alert itself still shows it). */
+@media (max-width: 1500px) {
+  .mail-alerts__table { font-size: 14.5px; }
+  .mail-alerts__table th,
+  .mail-alerts__table td { padding: 0 14px; }
+  .mail-alerts__table th { font-size: 14px; }
+  .mail-alerts__table .mail-alerts__cell--status { padding: 6px 8px 6px 14px; }
+  .mail-alerts .mail-status { padding: 3px 8px; font-size: 12.5px; }
+  .mail-alerts__col--candidate,
+  .mail-alerts__col--company { width: 12%; }
+  .mail-alerts__col--status { width: 21%; }
+}
+@media (max-width: 1400px) {
+  .mail-alerts__table .mail-alerts__col--confidence,
+  .mail-alerts__table .mail-alerts__cell--confidence { display: none; }
+  .mail-alerts__col--received { width: 17.5%; }
+  .mail-alerts__table .mail-alerts__col--action { width: 64px; }
+  .mail-alerts__toolbar,
+  .mail-alerts__toolbar-end { gap: 10px; }
+  .mail-alerts__tab { padding: 0 18px; }
+  /* A long status wraps onto a second line here rather than being cut. */
+  .mail-alerts .mail-status { white-space: normal; }
+}
+
+/* A narrow laptop, tablet or phone: the tabs two by two, search on a row of
+   its own, and each mail a card -- candidate and received time, company,
+   status, subject, and Open -- as the page was before under 1500px. */
+@media (max-width: 1180px) {
+  .mail-alerts { gap: 12px; }
+  .mail-alerts__tabbar { padding-bottom: 10px; }
+  .mail-alerts__tabs { display: grid; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; width: 100%; }
+  .mail-alerts__tab { justify-content: space-between; padding: 0 14px; font-size: 15px; }
+  .mail-alerts__toolbar { flex-wrap: wrap; gap: 10px; }
+  .mail-alerts__search { flex: 1 1 100%; }
+  .mail-alerts__toolbar-end { gap: 10px; margin-left: auto; }
+  .mail-alerts__filter .ui-filter-disclosure__fields { width: min(300px, calc(100vw - 40px)); }
+  .mail-alerts__panel { margin-top: 4px; overflow: visible; border: 0; background: transparent; }
+  .mail-alerts__table-wrap { min-height: 0; max-height: none; overflow: visible; }
+  .mail-alerts__table,
+  .mail-alerts__table tbody { display: block; }
+  .mail-alerts__table thead { display: none; }
+  .mail-alerts__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "candidate received" "company action" "status action" "subject subject";
+    gap: 4px 12px;
+    margin-bottom: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--ma-border);
+    border-radius: 10px;
+    background: var(--ma-panel);
+  }
+  .mail-alerts__table .mail-alerts__row > td { display: block; height: auto; padding: 0; border: 0; }
+  .mail-alerts__row > .mail-alerts__cell--candidate { grid-area: candidate; }
+  .mail-alerts__row > .mail-alerts__cell--received { grid-area: received; color: var(--ma-muted); font-size: 13px; }
+  .mail-alerts__row > .mail-alerts__cell--company { grid-area: company; font-size: 14px; }
+  .mail-alerts__row > .mail-alerts__cell--status { grid-area: status; }
+  .mail-alerts__row > .mail-alerts__cell--subject { grid-area: subject; color: var(--ma-muted); font-size: 14px; }
+  .mail-alerts__table .mail-alerts__row > .mail-alerts__cell--action { grid-area: action; align-self: center; justify-self: end; }
+  .mail-alerts__table .mail-alerts__row > .mail-alerts__cell--confidence { display: none; }
+  .mail-alerts__open { width: 44px; height: 44px; }
+  .mail-alerts .mail-empty-row,
+  .mail-alerts .mail-empty-row > td { display: block; }
+  .mail-alerts__pager { justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 0; font-size: 14px; }
+}
+@media (max-width: 480px) {
+  .mail-alerts__tab { font-size: 14px; }
+  .mail-alerts__tab-label { white-space: normal; line-height: 1.2; }
+  .mail-alerts__toolbar,
+  .mail-alerts__toolbar-end { gap: 8px; }
+  .mail-alerts__filter .ui-filter-disclosure__summary { padding: 0 12px; font-size: 14px; }
+  .mail-alerts__sort { padding-left: 12px; font-size: 14px; }
+  .mail-alerts .mail-alerts__sort > select:not([type='checkbox']) { padding-right: 34px; font-size: 14px; }
+  .mail-alerts__refresh { gap: 8px; padding: 0 12px; font-size: 14px; }
+  .mail-alerts__toolbar-end { flex: 1 1 auto; justify-content: flex-end; }
+  .mail-alerts__sort > span { display: none; }
+  .mail-alerts__rows { font-size: 0; }
+  .mail-alerts .mail-alerts__rows > select:not([type='checkbox']) { font-size: 14px; }
 }

@@ -74,7 +74,8 @@ const PAGES = [
     keeps: () => [
       screen.getByRole('tablist', { name: 'Mail alerts filter tabs' }),
       screen.getByRole('button', { name: 'Clear all notifications' }),
-      screen.getByRole('status', { name: 'Mail connection' }),
+      // Whether mail is live is the shell header's to say; the page keeps Refresh.
+      screen.getByRole('button', { name: 'Refresh' }),
     ],
   },
   {

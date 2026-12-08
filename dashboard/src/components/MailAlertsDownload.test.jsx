@@ -157,7 +157,7 @@ describe("Mail Alerts Download Button", () => {
       return original(url, init);
     }));
     fireEvent.change(screen.getByLabelText("Search notifications"), { target: { value: "fake" } });
-    await waitFor(() => expect(document.querySelector(".mail-table-wrap.is-loading")).not.toBeNull());
+    await waitFor(() => expect(document.querySelector(".mail-alerts__table-wrap.is-loading")).not.toBeNull());
     expect(screen.getByRole("button", { name: "Download 42 Mails" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Download as JSON" })).toBeDisabled();
     await act(async () => { release(); });

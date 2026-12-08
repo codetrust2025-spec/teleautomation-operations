@@ -41,11 +41,10 @@ const css = STYLESHEETS.map(read).join('\n')
 const hasRule = (cls) => new RegExp(`\\.${cls.replace(/[-]/g, '\\-')}\\b`).test(css)
 
 describe('controls that shipped without rules', () => {
-  it('styles the Clear all notifications button', () => {
-    expect(hasRule('mail-clear-all')).toBe(true)
-  })
-  it('styles the Download Mails button', () => {
-    expect(hasRule('mail-download-btn')).toBe(true)
+  it('styles the Download, JSON and Clear all notifications buttons', () => {
+    // Since 8 Dec 2026 they share one class, in the Filter panel.
+    expect(hasRule('mail-alerts__btn')).toBe(true)
+    expect(hasRule('mail-alerts__btn--danger')).toBe(true)
   })
 
   it('styles the mailbox view tablist', () => {
@@ -112,44 +111,30 @@ describe('selects keep a dropdown indicator', () => {
     expect(/\.ops-roster-control\s+select\.cand-input\s*\{[^}]*background-image/.test(css)).toBe(true)
   })
 
-  it('restores the chevron the mail filter and detail rules wipe', () => {
-    expect(/\.mail-filters\s+select[^{]*\{[^}]*background-image/.test(css)).toBe(true)
+  it('restores the chevron the mail detail rule wipes', () => {
+    expect(/\.mail-detail\s+select[^{]*\{[^}]*background-image/.test(css)).toBe(true)
+  })
+
+  it('leaves the base chevron on the Mail Alerts filter selects', () => {
+    // background-color, never the shorthand, so :where(select)'s arrow stays.
+    const block = css.split('.mail-alerts__filter .ui-filter-disclosure__fields > select {')[1].split('}')[0]
+    expect(block).toContain('background-color:')
+    expect(block).not.toMatch(/(^|[\s;])background:/)
   })
 })
 
-describe('the filter row fits its controls', () => {
-  it('declares a column for each of the four filters', () => {
-    // Mail Alerts renders search, candidate, alert type and booking result. A
-    // grid declared for fewer leaves the last wrapping onto a row of its own,
-    // which is how the "compact" variants were wrong in the first place.
-    const block = css.split('.mail-filters--compact {')[1].split('}')[0]
-    const columns = block.match(/grid-template-columns:([^;]+);/)[1]
-    // repeat(3, minmax(...)) is three columns, not one.
-    const repeated = [...columns.matchAll(/repeat\((\d+),/g)].reduce((sum, m) => sum + Number(m[1]), 0)
-    const single = (columns.replace(/repeat\(\d+,\s*minmax\([^)]*\)\)/g, '').match(/minmax\(/g) || []).length
-    expect(repeated + single).toBe(4)
-  })
-
-  it('goes two by two before a label would be cut off', () => {
-    // Beside the sidebar, four across leaves "All booking results" clipped
-    // from 901px up to about 1130px.
-    expect(/@media[^{]*max-width: 1180px[^{]*\{\s*\.mail-filters--compact\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/.test(css)).toBe(true)
-  })
-
-  it('stacks them on narrow viewports', () => {
-    expect(/@media[^{]*max-width: 900px[^{]*\{\s*\.mail-filters--compact\s*\{\s*grid-template-columns: 1fr/.test(css)).toBe(true)
-  })
-
-  it('keeps Reset Filters on the first row at every width, beside the search', () => {
-    // A fifth grid item would otherwise wrap onto a row of its own.
-    expect(/max-width: 1180px[^@]*\.mail-filters--compact > \.mail-reset \{ grid-column: 3; grid-row: 1; \}/.test(css)).toBe(true)
-    expect(/max-width: 900px[^@]*\.mail-filters--compact > \.mail-reset \{ grid-column: 2; grid-row: 1; \}/.test(css)).toBe(true)
+describe('the Mail Alerts filters fit their controls', () => {
+  it('stacks the filters one per row in the Filter panel, over the list', () => {
+    // A row of four selects beside the search clipped "All booking results"
+    // between 901px and 1130px; in the panel each has the panel's width.
+    const block = css.split('.mail-alerts__filter .ui-filter-disclosure__fields {')[1].split('}')[0]
+    expect(block).toMatch(/position: absolute;/)
+    expect(block).toMatch(/display: grid;/)
+    expect(block).not.toMatch(/grid-template-columns/)
   })
 
   it('ends a search placeholder that does not fit with an ellipsis', () => {
-    // From about 900px to 1024px "Search candidate, email, company or subject"
-    // is wider than the search box, and it was cut off mid-letter.
-    expect(/\.mail-filters input::placeholder[^{]*\{[^}]*text-overflow: ellipsis/.test(css)).toBe(true)
+    expect(/\.mail-alerts__search > input::placeholder[^{]*\{[^}]*text-overflow: ellipsis/.test(css)).toBe(true)
   })
 })
 
