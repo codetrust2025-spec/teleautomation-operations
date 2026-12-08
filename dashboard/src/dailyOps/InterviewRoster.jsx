@@ -1104,7 +1104,7 @@ export function InterviewRoster({
                             the candidate's name and the job title. */}
                         {companyOf(row)
                           ? <span className="ops-interview-company__name" title={companyOf(row)}>{companyOf(row)}</span>
-                          : <span className="ops-interview-company__none" title="The interview's original email and invite do not name the employer. Open the row to set it." aria-label={COMPANY_NOT_SPECIFIED}>{COMPANY_NOT_SPECIFIED}</span>}
+                          : <span className="ops-interview-company__none" title="The interview's original email and invite do not name the employer." aria-label={COMPANY_NOT_SPECIFIED}>{COMPANY_NOT_SPECIFIED}</span>}
                       </td>
                       <td data-label="Technology"><CardIcon name="layers" />{row.technology || '—'}</td>
                       <td data-label="Round"><CardIcon name="list" />{knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : isNonInterviewBooking(row) ? <NotAnInterview row={row} /> : <RoundNeedsReview row={row} />)}</td>
