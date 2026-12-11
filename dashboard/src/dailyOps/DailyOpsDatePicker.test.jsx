@@ -306,15 +306,19 @@ describe('the chosen day survives', () => {
 })
 
 describe('default behavior and clearing the date', () => {
-  it('defaults to showing upcoming interviews when no date is picked', async () => {
+  it('opens on Pending Status (any date); clicking it again shows upcoming interviews', async () => {
     await renderPanel()
 
-    expect(dateTrigger()).toHaveTextContent('Upcoming')
+    expect(dateTrigger()).toHaveTextContent('Any date')
     await waitFor(() => expect(lastRosterCall().pathname).toMatch(/\/interviews\/monitor$/))
-    expect(lastRosterCall().searchParams.get('upcoming_only')).toBe('true')
+    expect(lastRosterCall().searchParams.get('pending_status')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: /^Pending Status/ }))
+    await waitFor(() => expect(dateTrigger()).toHaveTextContent('Upcoming'))
+    await waitFor(() => expect(lastRosterCall().searchParams.get('upcoming_only')).toBe('true'))
   })
 
-  it('filters by single day when date picked and the page Reset goes back to upcoming', async () => {
+  it('filters by single day when date picked and the page Reset goes back to Pending Status', async () => {
     await renderPanel()
 
     let calendar = await openCalendar()
@@ -329,9 +333,10 @@ describe('default behavior and clearing the date', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
 
-    await waitFor(() => expect(dateTrigger()).toHaveTextContent('Upcoming'))
+    await waitFor(() => expect(dateTrigger()).toHaveTextContent('Any date'))
     await waitFor(() => expect(lastRosterCall().pathname).toMatch(/\/interviews\/monitor$/))
-    expect(lastRosterCall().searchParams.get('upcoming_only')).toBe('true')
+    expect(lastRosterCall().searchParams.get('pending_status')).toBe('true')
+    expect(screen.getByRole('button', { name: /^Pending Status/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('filters by the Today button, names the day under Date, and switches back to upcoming preset', async () => {

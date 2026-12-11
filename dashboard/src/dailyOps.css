@@ -2684,6 +2684,43 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-levels-trigger__chevron { display: none; }
 }
 
+/* Desktop, one row (11 Dec 2026): search, Date, Profile + Round, Status,
+   Filters, Today, Pending Status, Reset and Refresh never wrap. The search
+   box takes what is left; Reset and Refresh keep their icons (and Reset its
+   count) with their names in aria-label and title, and the last-update time
+   moves into Refresh's tooltip until the screen has room for it. */
+.ops-roster-refresh .ops-roster-refresh__label { font-size: inherit; }
+.ops-roster-today__count { font-weight: 800; }
+.ops-roster-today--waiting:not(.ops-roster-today--active) .ops-roster-today__count { color: #fbbf24; }
+@media (min-width: 1101px) {
+  .ops-roster-controls { flex-wrap: nowrap; }
+  .ops-roster-controls .ops-roster-search { flex: 1 1 140px; min-width: 120px; }
+  .ops-roster-controls .ops-roster-controls__actions { gap: 6px; margin-left: 0; }
+  .ops-roster-controls .ops-roster-today { height: 30px; padding: 0 10px; }
+}
+@media (min-width: 1101px) and (max-width: 1799px) {
+  .ops-roster-controls .ops-roster-reset .ui-reset-filters__label,
+  .ops-roster-controls .ops-roster-refresh__label,
+  .ops-roster-controls .ops-roster-updated { display: none; }
+  .ops-roster-controls .ops-roster-refresh { width: 30px; padding: 0; justify-content: center; }
+  .ops-roster-controls .ops-roster-reset { min-width: 30px; padding: 0 7px; justify-content: center; }
+}
+/* Below 1400px the icons that only decorate a named control go, so the search
+   box keeps room for its placeholder down to 1101px. */
+@media (min-width: 1101px) and (max-width: 1399px) {
+  .ops-roster-controls { gap: 6px; }
+  .ops-roster-controls .ops-datepicker__icon,
+  .ops-roster-controls .ops-datepicker__caret,
+  .ops-roster-controls .ops-levels-trigger > svg,
+  .ops-roster-controls .ops-levels-trigger__chevron,
+  .ops-roster-controls .ops-filter-trigger__icon,
+  .ops-roster-controls .ops-filter-trigger__chevron,
+  .ops-roster-controls .ops-roster-today > svg { display: none; }
+  .ops-roster-controls .ops-roster-today { padding: 0 9px; }
+  .ops-roster-controls .ops-roster-search__icon { padding-left: 9px; }
+  .ops-roster-controls .ops-roster-search input { padding: 0 6px; }
+}
+
 /* Phones and small tablets: the panel opens under Filters over a dimmed
    page, the width of the screen less 8px a side, so nothing is cut off at
    either edge. */
