@@ -115,9 +115,9 @@ def test_client_ip_rules():
             self.client = type("C", (), {"host": peer})()
             self.headers = headers
 
-    assert client_ip(Req("203.0.113.1", {"x-real-ip": "1.2.3.4"})) == "203.0.113.1"
+    assert client_ip(Req("203.0.113.1", {"x-real-ip": "192.0.2.4"})) == "203.0.113.1"
     assert client_ip(Req("127.0.0.1", {"x-real-ip": "198.51.100.7"})) == "198.51.100.7"
-    assert client_ip(Req("172.18.0.1", {"x-forwarded-for": "6.6.6.6, 198.51.100.8"})) == "198.51.100.8"
+    assert client_ip(Req("172.18.0.1", {"x-forwarded-for": "192.0.2.66, 198.51.100.8"})) == "198.51.100.8"
     assert client_ip(Req("127.0.0.1", {})) == ""
 
 

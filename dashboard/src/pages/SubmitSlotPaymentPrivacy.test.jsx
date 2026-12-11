@@ -71,7 +71,20 @@ it('asks a signed-out visitor for the phone and shows no amount until it matches
   expect((await screen.findAllByText('₹5,000')).length).toBeGreaterThan(0)
   expect(screen.getByText('₹5,000 due')).toBeInTheDocument()
   expect(asked).toEqual([null, `+91 ${RIGHT}`])
-  expect(screen.queryByRole('textbox', { name: /Your phone number/ })).toBeNull()
+  // The field stays, saying the number matched, rather than vanishing.
+  expect(screen.getByRole('textbox', { name: /Your phone number/ })).toHaveValue(`+91 ${RIGHT}`)
+  expect(screen.getByText('✓ This phone number matches the profile.')).toBeInTheDocument()
+})
+
+it('hides the amount again when a matched number is changed to one that does not match', async () => {
+  stub(anonymous)
+  await choose()
+  fireEvent.change(await phoneBox(), { target: { value: RIGHT } })
+  expect(await screen.findByText('₹5,000 due')).toBeInTheDocument()
+  fireEvent.change(screen.getByRole('textbox', { name: /Your phone number/ }), { target: { value: '9876543210' } })
+  expect(await screen.findByText('This phone number does not match the selected profile.')).toBeInTheDocument()
+  expect(document.body.textContent).not.toMatch(/₹/)
+  expect(screen.getByRole('textbox', { name: /Your phone number/ })).toBeInTheDocument()
 })
 
 it('says when the number does not match, and keeps the amount hidden', async () => {

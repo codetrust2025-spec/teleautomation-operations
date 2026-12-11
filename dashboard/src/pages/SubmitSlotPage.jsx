@@ -541,10 +541,12 @@ function SubscribedCandidatePicker({ candidates, selected, value, onChoose, onOp
 /**
  * The chosen candidate's profile, as Candidates holds it.
  *
- * The payment line reads the profile's own payment answer. It read the list
- * entry, which has carried no balance since 7 Dec, so every profile showed
- * "Paid up" -- above a card asking for the amount due. With no answer yet, or
- * none this visitor may see, the line is left out rather than guessed.
+ * The payment line reads the same payment state as the payment card: the
+ * profile's own payment answer when the list says payment details come per
+ * selection (the list has carried no balance since 7 Dec). Reading the list
+ * entry there made every profile show "Paid up" above a card asking for the
+ * amount due. With no answer yet, or none this visitor may see, the line is
+ * left out rather than guessed.
  */
 function ProfileCandidateDetails({ candidate, payment }) {
   if (!candidate) return null
@@ -983,6 +985,10 @@ export function SubmitSlotPage() {
     return () => controller.abort()
   }, [profileId, profileName, profilePaymentRetry, profilePhoneAsked])
   const profilePhoneNeeded = Boolean(profileId && selectedPayment?.verify)
+  const profilePhoneVerified = Boolean(profileId && selectedPayment?.data?.verified)
+  // Once asked for, the field stays while the visitor has a number in it: it
+  // does not vanish on a match, or blink out while a correction is re-checked.
+  const profilePhoneShown = profilePhoneNeeded || profilePhoneVerified || Boolean(profileId && profilePhone)
 
   const paymentRequired = roundWise
     ? (paymentRequirement?.payment_required ?? true)
@@ -1682,7 +1688,7 @@ export function SubmitSlotPage() {
                 ) : (
                   <SubscribedCandidatePicker candidates={candidates} value={name} selected={selected} onChoose={chooseProfile} onOpen={refreshCandidates} loading={loading} disabled={busy || parsing} />
                 )}
-                {serviceType !== "round_wise" && <ProfileCandidateDetails candidate={selected} payment={profileId ? paymentState : null} />}
+                {serviceType !== "round_wise" && <ProfileCandidateDetails candidate={selected} payment={paymentState} />}
                 {serviceType !== "round_wise" && !loading && !candidates.length && missingField !== 'name'
                   ? <span className="sbs-hint sbs-profile-empty" role="status">{NO_SUBSCRIBED_CANDIDATES}</span>
                   : missingField === 'name'
@@ -1716,7 +1722,7 @@ export function SubmitSlotPage() {
                 )}
               </label>
 
-              {profilePhoneNeeded && (
+              {profilePhoneShown && (
                 // Signed out, a profile's payment status is shown to whoever
                 // gives a phone number on that profile (11 Dec 2026).
                 <label ref={profilePhoneRef} className="sbs-field">
@@ -1735,8 +1741,9 @@ export function SubmitSlotPage() {
                   <span id="sbs-profile-phone-hint" className={`sbs-hint${selectedPayment?.failed || selectedPayment?.message ? ' sbs-hint--warn' : ''}`} role={selectedPayment?.failed || selectedPayment?.message ? 'alert' : 'status'}>
                     {selectedPayment?.message
                       || (selectedPayment?.failed ? 'This phone number does not match the selected profile.'
-                        : selectedPayment?.checking ? 'Checking…'
-                          : 'Enter the phone number on this profile to see its payment status.')}
+                        : profilePhoneVerified ? '✓ This phone number matches the profile.'
+                          : selectedPayment?.checking || (profilePhone && !selectedPayment) ? 'Checking…'
+                            : 'Enter the phone number on this profile to see its payment status.')}
                   </span>
                 </label>
               )}
@@ -1863,7 +1870,7 @@ export function SubmitSlotPage() {
                   refused, or the sequence is asking for one. Otherwise this is
                   an ordinary field, and a verified payment gets the same green
                   result the invite does. */}
-              {profilePaymentPending && !profilePhoneNeeded && (selectedPayment?.error ? (
+              {profilePaymentPending && !profilePhoneShown && (selectedPayment?.error ? (
                 <div className="sbs-alert sbs-alert--error" role="alert">
                   Could not check the booking payment status.{' '}
                   <button type="button" className="sbs-link-btn" onClick={() => retryProfilePayment(value => value + 1)}>Retry</button>
