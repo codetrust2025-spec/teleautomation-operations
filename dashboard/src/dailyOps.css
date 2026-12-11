@@ -2257,6 +2257,19 @@ tr.row-edit :is(button,a){cursor:pointer}
 }
 .ops-roster-today--active svg { color: #ffffff; }
 .ops-roster-today:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+/* Pending Status (11 Dec 2026) is the same button as Today, beside it. */
+
+/* The calendar is labelled Date, so it never reads as a second Today. */
+.ops-datepicker__label {
+  flex: 0 0 auto;
+  padding-right: 7px;
+  border-right: 1px solid rgba(148, 163, 184, 0.3);
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.ops-datepicker__trigger--set .ops-datepicker__label { color: #bfdbfe; }
 
 /* Floating dark-themed panel matching screenshot. Fixed and placed under
    the button by AnchoredPopover (components/ui): inside the viewport, its
@@ -3393,6 +3406,22 @@ tr.row-edit :is(button,a){cursor:pointer}
   .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards .ops-card-icon { margin-right: 6px; }
 }
 
+/* Phones up to 440px (11 Dec 2026): Date, Today and Pending Status share the
+   first row, so their icons give their room to the labels. Placed before the
+   main phone block, with the page class for weight, so that block stays last. */
+@media (max-width: 440px) {
+  .daily-ops-page .ops-roster-controls .ops-roster-controls__filters .ops-roster-today > svg,
+  .daily-ops-page .ops-roster-controls .ops-roster-control--date .ops-datepicker__icon { display: none; }
+  .daily-ops-page .ops-roster-controls .ops-roster-controls__filters .ops-roster-today,
+  .daily-ops-page .ops-roster-controls .ops-roster-control--date .ops-datepicker__trigger { padding: 0 6px; }
+  /* Today needs only its word; the room goes to the other two. */
+  .daily-ops-page .ops-roster-controls .ops-roster-controls__filters .ops-roster-today:not(.ops-roster-today--pending) { flex: 0 1 auto; padding: 0 12px; }
+}
+@media (max-width: 360px) {
+  .daily-ops-page .ops-roster-controls .ops-roster-control--date .ops-datepicker__caret { display: none; }
+  .daily-ops-page .ops-roster-controls .ops-roster-controls__filters .ops-roster-today.ops-roster-today--pending { flex: 0 1 auto; }
+}
+
 /* ── Daily Ops on an iPhone: the owner's 24 Nov mockup ─────────────────────
    Phone only (max-width 767px). Nothing at 768px and wider moves, and every
    colour is one the page already uses.
@@ -3585,4 +3614,11 @@ tr.row-edit :is(button,a){cursor:pointer}
       "attn feed feed";
   }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"]:has(.ops-slot-shot-empty) { display: none; }
+
+  /* 5. Pending Status (11 Dec 2026) is Today's twin, so it joins Date and
+     Today on the first row; Profile + Round and Status share the next. */
+  .ops-roster-controls .ops-roster-controls__filters .ops-roster-control--date { flex: 1.25 1 30%; }
+  .ops-roster-controls .ops-roster-controls__filters .ops-roster-today { flex: 0.8 1 18%; }
+  .ops-roster-controls .ops-roster-controls__filters .ops-roster-today--pending { flex: 1.4 1 34%; }
+  .ops-roster-controls .ops-roster-controls__filters .ops-profile-round-filter { flex: 1.7 1 50%; }
 }

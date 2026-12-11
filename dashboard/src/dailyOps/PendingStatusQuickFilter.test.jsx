@@ -1,0 +1,256 @@
+/**
+ * Daily Ops: the Pending Status quick filter beside Today (11 Dec 2026).
+ *
+ * Production, 11 Dec: 14 interviews had ended with no status recorded and
+ * Daily Ops listed none of them. The opening Upcoming view drops a sitting the
+ * hour it ends, and nothing else on the page reached it unless someone picked
+ * its exact date.
+ *
+ * Pending Status is Today's twin: the same button, beside it. One click lists
+ * every ended interview still waiting for a status, whatever its date; a
+ * second goes back to Upcoming. It and Today are never on together. Its count
+ * is the live one, and recording a status takes the interview off the list
+ * and the count at once. Names are invented.
+ */
+import React from 'react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../context/AuthContext.jsx', () => ({
+  useAuth: () => ({ role: 'admin', reference: '', enabled: false }),
+}))
+vi.mock('../context/ConfirmContext.jsx', () => ({
+  useConfirm: () => ({ confirm: vi.fn(async () => true) }),
+}))
+
+import { DailyOpsPanel } from './DailyOpsPanel.jsx'
+import { openRowEdit, setAttendance, setNote } from './rowEditTestHelpers.js'
+import { captureLayout } from '../test/captureLayout.js'
+
+// 11:30 IST on 11 December.
+const NOW = '2026-12-11T06:00:00Z'
+const TODAY = '2026-12-11'
+
+const row = (name, date, time = '10:00', time_end = '11:00') => ({
+  id: name.split(' ')[0].toLowerCase(),
+  name, phone: '9000000001', date, time, time_end,
+  technology: 'Python', interview_round: 'L1', interview_attendee: 'Bhavana',
+  interview_attendance_status: '',
+})
+
+// Ended with no status: a year back, last week, yesterday, and this morning.
+const ENDED = [
+  row('Asha Fakename', '2025-11-06'),
+  row('Bala Fakename', '2026-12-08'),
+  row('Chitra Fakename', '2026-12-10'),
+  row('Dev Fakename', TODAY, '09:00', '10:00'),
+]
+// Still to come: this afternoon, and further off than the old 30-day window.
+const UPCOMING = [
+  row('Esha Fakename', TODAY, '15:00', '16:00'),
+  row('Farah Fakename', '2027-03-01'),
+]
+
+let calls
+let store
+const unresolved = list => list.filter(r => !store[r.id])
+
+function reply(body) {
+  return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => body }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  vi.setSystemTime(new Date(NOW))
+  calls = []
+  store = {}
+  vi.stubGlobal('fetch', vi.fn(async (input, init = {}) => {
+    const url = new URL(String(input), 'http://localhost')
+    const method = (init.method || 'GET').toUpperCase()
+    calls.push({ url, method })
+    const saved = url.pathname.match(/\/candidates\/([^/]+)\/interview-attendance$/)
+    if (saved && method !== 'GET') {
+      store[saved[1]] = JSON.parse(init.body || '{}').status || 'cancelled'
+      return reply({ status: 'ok' })
+    }
+    const ended = unresolved(ENDED)
+    if (url.pathname.endsWith('/interviews/global')) {
+      return reply({
+        status: 'ok',
+        interviews: {},
+        awaiting_status_count: ended.length,
+        booking_overview: { total: 0, by_candidate: [], by_level: [], by_technology: [] },
+      })
+    }
+    if (url.pathname.endsWith('/interviews/monitor')) {
+      if (url.searchParams.get('pending_status') === 'true') {
+        return reply({ status: 'ok', interviews: ended, count: ended.length, awaiting_count: ended.length })
+      }
+      const upcoming = unresolved(UPCOMING)
+      return reply({ status: 'ok', interviews: upcoming, count: upcoming.length, awaiting_count: ended.length })
+    }
+    if (url.pathname.endsWith('/interviews/daily')) {
+      const day = [...ENDED, ...UPCOMING].filter(r => r.date === url.searchParams.get('date'))
+      return reply({ status: 'ok', interviews: day, count: day.length })
+    }
+    return reply({ status: 'ok' })
+  }))
+})
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const pendingButton = () => screen.getByRole('button', { name: /^Pending Status/ })
+const todayButton = () => screen.getByRole('button', { name: 'Today' })
+const dateTrigger = () => screen.getByRole('button', { name: 'Filter interviews by date' })
+const rosterCalls = () => calls.filter(c => /\/interviews\/(daily|monitor)$/.test(c.url.pathname)).map(c => c.url)
+const lastRosterCall = () => rosterCalls().at(-1)
+const lastGlobalCall = () => calls.filter(c => c.url.pathname.endsWith('/interviews/global')).map(c => c.url).at(-1)
+const shown = () => [...document.querySelectorAll('tbody tr')]
+  .map(tr => [...ENDED, ...UPCOMING].find(r => tr.textContent.includes(r.name))?.name.split(' ')[0])
+  .filter(Boolean)
+  .sort()
+
+/** For the layout harness: the controls live in Filters and sort, opened. */
+function captureOpen(name) {
+  const disclosure = document.querySelector('details.ui-filter-disclosure')
+  if (disclosure) disclosure.open = true
+  captureLayout(name)
+}
+
+async function renderPanel() {
+  render(<DailyOpsPanel />)
+  await waitFor(() => expect(lastRosterCall()).toBeTruthy())
+  await waitFor(() => expect(pendingButton()).toHaveTextContent('Pending Status (4)'))
+}
+
+async function turnPendingStatusOn() {
+  fireEvent.click(pendingButton())
+  await waitFor(() => expect(lastRosterCall().searchParams.get('pending_status')).toBe('true'))
+  await waitFor(() => expect(shown()).toEqual(['Asha', 'Bala', 'Chitra', 'Dev']))
+}
+
+async function expectUpcoming() {
+  await waitFor(() => expect(lastRosterCall().searchParams.get('upcoming_only')).toBe('true'))
+  expect(lastRosterCall().searchParams.has('pending_status')).toBe(false)
+  await waitFor(() => expect(shown()).toEqual(['Esha', 'Farah']))
+  expect(pendingButton()).toHaveAttribute('aria-pressed', 'false')
+}
+
+describe('the Pending Status button', () => {
+  it('sits beside Today as the same button, off when the page opens on Upcoming', async () => {
+    await renderPanel()
+    expect(todayButton().nextElementSibling).toBe(pendingButton())
+    expect(pendingButton().className).toBe(todayButton().className.replace('ops-roster-today', 'ops-roster-today ops-roster-today--pending'))
+    expect(screen.queryByRole('button', { name: /Show Pending|Hide Pending/ })).toBeNull()
+    await expectUpcoming()
+    captureOpen('daily-ops-pending-status-off')
+  })
+
+  it('shows the live count of ended interviews still waiting for a status', async () => {
+    await renderPanel()
+    expect(pendingButton()).toHaveTextContent('Pending Status (4)')
+    expect(lastGlobalCall().searchParams.get('upcoming_only')).toBe('true')
+  })
+
+  it('lists every ended interview waiting for a status, whatever its date, and lights up', async () => {
+    await renderPanel()
+    await turnPendingStatusOn()
+    const url = lastRosterCall()
+    expect(url.pathname).toMatch(/\/interviews\/monitor$/)
+    expect(url.searchParams.has('upcoming_only')).toBe(false)
+    await waitFor(() => expect(lastGlobalCall().searchParams.get('pending_status')).toBe('true'))
+    expect(pendingButton()).toHaveAttribute('aria-pressed', 'true')
+    expect(pendingButton().className).toContain('ops-roster-today--active')
+    expect(todayButton()).toHaveAttribute('aria-pressed', 'false')
+    expect(dateTrigger()).toHaveTextContent('Any date')
+    // The count says what the list holds.
+    expect(pendingButton()).toHaveTextContent(`Pending Status (${shown().length})`)
+    captureOpen('daily-ops-pending-status-on')
+  })
+
+  it('goes back to Upcoming on a second click', async () => {
+    await renderPanel()
+    await turnPendingStatusOn()
+    fireEvent.click(pendingButton())
+    await expectUpcoming()
+  })
+
+  it('and Today are never on together', async () => {
+    await renderPanel()
+    await turnPendingStatusOn()
+
+    fireEvent.click(todayButton())
+    await waitFor(() => expect(lastRosterCall().searchParams.get('date')).toBe(TODAY))
+    expect(todayButton()).toHaveAttribute('aria-pressed', 'true')
+    expect(pendingButton()).toHaveAttribute('aria-pressed', 'false')
+    // The count stays live outside its own view.
+    expect(pendingButton()).toHaveTextContent('Pending Status (4)')
+
+    fireEvent.click(pendingButton())
+    await waitFor(() => expect(lastRosterCall().searchParams.get('pending_status')).toBe('true'))
+    expect(pendingButton()).toHaveAttribute('aria-pressed', 'true')
+    expect(todayButton()).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('is turned off by a date or period from the calendar, and by Reset', async () => {
+    await renderPanel()
+    await turnPendingStatusOn()
+    fireEvent.click(dateTrigger())
+    const calendar = screen.getByRole('dialog', { name: 'Choose a date' })
+    fireEvent.click(within(calendar).getByRole('button', { name: 'This Week' }))
+    await waitFor(() => expect(lastRosterCall().searchParams.get('from')).toBe('2026-12-07'))
+    expect(pendingButton()).toHaveAttribute('aria-pressed', 'false')
+
+    await turnPendingStatusOn()
+    fireEvent.click(screen.getByRole('button', { name: /Reset Filters \(1 set\)/ }))
+    await expectUpcoming()
+  })
+
+  it('drops an interview from the list and the count the moment its status is saved', async () => {
+    await renderPanel()
+    await turnPendingStatusOn()
+
+    openRowEdit('Bala Fakename')
+    const form = await waitFor(() => {
+      const node = document.querySelector('form.ops-slot-modal')
+      if (!node) throw new Error('the Edit dialog did not open')
+      return node
+    })
+    setAttendance('cancelled')
+    setNote('Candidate cancelled.')
+    await act(async () => { fireEvent.submit(form) })
+
+    await waitFor(() => expect(calls.some(c => c.method === 'POST' && c.url.pathname.endsWith('/bala/interview-attendance'))).toBe(true))
+    await waitFor(() => expect(shown()).toEqual(['Asha', 'Chitra', 'Dev']))
+    expect(pendingButton()).toHaveTextContent('Pending Status (3)')
+    // And a re-read agrees: it does not come back.
+    fireEvent.click(screen.getByRole('button', { name: /^Refresh$/ }))
+    await waitFor(() => expect(rosterCalls().length).toBeGreaterThan(3))
+    await act(async () => { await Promise.resolve() })
+    expect(shown()).toEqual(['Asha', 'Chitra', 'Dev'])
+    expect(pendingButton()).toHaveTextContent('Pending Status (3)')
+  })
+})
+
+describe('the sidebar badge', () => {
+  it('hears every unresolved interview from Upcoming: still to come plus ended', async () => {
+    const seen = []
+    const listener = event => seen.push(event.detail?.pendingCount)
+    window.addEventListener('teleautomation:pending-work-changed', listener)
+    try {
+      await renderPanel()
+      await waitFor(() => expect(seen).toContain(UPCOMING.length + ENDED.length))
+      // A view holding only part of them asks the badge to re-read instead.
+      seen.length = 0
+      await turnPendingStatusOn()
+      await waitFor(() => expect(seen.length).toBeGreaterThan(0))
+      expect(seen.every(count => count === undefined)).toBe(true)
+    } finally {
+      window.removeEventListener('teleautomation:pending-work-changed', listener)
+    }
+  })
+})

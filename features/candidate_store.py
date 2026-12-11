@@ -4719,6 +4719,7 @@ def interview_monitor(
     upcoming_only: bool = False,
     unresolved_only: bool = False,
     filter_candidate: str | list[str] | None = None,
+    pending_status: bool = False,
 ) -> dict:
     """All confirmed interview slots in a date range — admin monitor view.
 
@@ -4726,8 +4727,19 @@ def interview_monitor(
     waiting for its outcome, whatever its date. The range is deliberately
     ignored, because an interview nobody closed in May is exactly what this
     view exists to surface and no date filter an operator would think to pick
-    contains it. It takes precedence over `upcoming_only`, which is a view of
-    the days around today.
+    contains it. It takes precedence over the two views below.
+
+    `pending_status` is Daily Ops' Pending Status quick filter (11 Dec 2026):
+    every sitting whose time has passed with no status recorded, at any age,
+    until someone records one. Until then nothing on the page listed them: the
+    opening Upcoming view drops a sitting the hour it ends, and the "All
+    unresolved" list meant to hold them was no longer reachable, so an
+    interview nobody closed simply vanished from Daily Ops.
+
+    `upcoming_only` is the opening view, and it reads every date too: the
+    pending sittings still to come at any distance (the 30-day window the page
+    asks for used to cut off the rest). Its `awaiting_count` says how many
+    ended sittings the Pending Status view holds under the same filters.
     """
     def _read(start: str, end: str) -> list[dict]:
         return _filter_interview_rows(
@@ -4741,29 +4753,34 @@ def interview_monitor(
             filter_candidate=filter_candidate,
         )
 
-    rows = _read(*(_ALL_TIME_SPAN if unresolved_only else (from_date, to_date)))
+    reads_every_date = unresolved_only or pending_status or upcoming_only
+    rows = _read(*(_ALL_TIME_SPAN if reads_every_date else (from_date, to_date)))
+    # Always empty since 11 Dec 2026: ended sittings are their own view
+    # (`pending_status`), not a list beside Upcoming's. The key stays so an
+    # older reader sees "nothing awaiting", not a failure.
     awaiting_rows: list[dict] = []
+    awaiting_count = 0
     if unresolved_only:
         # The same unresolved rule Upcoming uses — no stored status and the
         # booking still stands — so a row leaves this list the moment an
         # operator sets its status, and a superseded or cancelled sitting was
         # never in it.
         rows = _filter_upcoming_only_rows(rows)
+    elif pending_status:
+        # The other half of the same split: ended, no status, any date. It
+        # leaves this list only when a status is recorded.
+        _still_to_come, rows = _split_pending_interviews_by_slot_phase(rows)
+        awaiting_count = len(rows)
     elif upcoming_only:
-        # Two lists, one rule (8 Dec 2026). Upcoming is the pending sittings
-        # whose time has not passed. A sitting whose end time has passed with
-        # no outcome recorded is not done with: it moves to
-        # `awaiting_interviews` ("Ended - awaiting status update"), read over
-        # all time with the same filters, and leaves it only when an operator
-        # records its attendance or outcome (or it is superseded). Hiding it
-        # behind a separate filter is how ended interviews went missing.
-        # `_split_pending_interviews_by_slot_phase` decides both halves (IST
-        # time-aware, so a sitting moves on the hour, not at date rollover).
-        rows, _past_their_time = _split_pending_interviews_by_slot_phase(rows)
-        _still_to_come, awaiting_rows = _split_pending_interviews_by_slot_phase(_read(*_ALL_TIME_SPAN))
-        awaiting_rows = _annotate_resume_missing(
-            annotate_duplicate_bookings(_enrich_interview_rows_with_slot_screenshots(awaiting_rows))
-        )
+        # Upcoming is what is still to come: pending sittings whose time has
+        # not passed. A sitting whose end time has passed with no status moves
+        # to the Pending Status view (8 Dec 2026: an "Ended - awaiting status
+        # update" section under Upcoming; 11 Dec: its own quick filter, with
+        # its live count on the button), whatever its date, and stays there
+        # until a status is recorded. The split is IST time-aware, so it
+        # happens on the hour, not at date rollover.
+        rows, past_their_time = _split_pending_interviews_by_slot_phase(rows)
+        awaiting_count = len(past_their_time)
     counts = _interview_attendance_counts(rows)
     rows = _annotate_resume_missing(annotate_duplicate_bookings(_enrich_interview_rows_with_slot_screenshots(rows)))
     by_date: dict[str, list[dict]] = {}
@@ -4777,17 +4794,18 @@ def interview_monitor(
     end = (to_date or "").strip()[:10]
     if start > end:
         start, end = end, start
-    if unresolved_only:
+    if reads_every_date:
         # Say which span was read, not the one that was asked for and ignored.
         start, end = _ALL_TIME_SPAN
     return {
         "from": start,
         "to": end,
         "unresolved_only": bool(unresolved_only),
+        "pending_status": bool(pending_status and not unresolved_only),
         "interviews": rows,
         "awaiting_interviews": awaiting_rows,
         "count": len(rows),
-        "awaiting_count": len(awaiting_rows),
+        "awaiting_count": awaiting_count,
         **counts,
         "by_date": {day: by_date[day] for day in sorted(by_date.keys())},
         "by_attendee": dict(sorted(by_attendee.items(), key=lambda kv: kv[0].lower())),
@@ -4805,13 +4823,18 @@ def interview_upcoming(
     include_today_pending: bool = True,
     phase: str | None = None,
     lookback_days: int | None = None,
+    all_time: bool = False,
 ) -> dict:
     """Team-wide pending interviews — split by slot phase when requested.
 
     `lookback_days=None` (the default) reads every unresolved sitting however
-    old, the same span Slot Booking and Daily Ops' "Ended - awaiting status
-    update" read, so the sidebar's pending count reconciles with both. A
-    30-day lookback silently dropped older interviews nobody had closed.
+    old, the same span Slot Booking and Daily Ops' Pending Status read, so the
+    sidebar's pending count reconciles with both. A 30-day lookback silently
+    dropped older interviews nobody had closed.
+
+    `all_time` reads every date ahead too: the sidebar's Daily Ops badge counts
+    every interview still waiting for a status, the same set Daily Ops lists
+    between Upcoming and Pending Status, however old or far off.
 
     phase:
       - scheduled: slot end still in the future (sidebar upcoming list)
@@ -4826,6 +4849,8 @@ def interview_upcoming(
         range_start = _ALL_TIME_SPAN[0]
     else:
         range_start = (today - timedelta(days=max(int(lookback_days), 0))).isoformat()
+    if all_time:
+        range_start, forward_end = _ALL_TIME_SPAN
     rows = _interview_rows_for_range(range_start, forward_end)
     rows = _filter_interview_rows(
         rows,
@@ -4983,12 +5008,18 @@ def interview_global_summary(
     upcoming_only: bool = False,
     unresolved_only: bool = False,
     filter_candidate: str | list[str] | None = None,
+    pending_status: bool = False,
 ) -> dict:
     """Ops snapshot — interviews by attendee/referrer/tech + tasks (scoped per viewer).
 
     `unresolved_only` matches `interview_monitor`'s view of the same name, so
     the counters above the table describe the rows in it: every interview still
-    waiting for an outcome, from any date.
+    waiting for an outcome, from any date. `pending_status` and `upcoming_only`
+    match their `interview_monitor` views the same way, every date included.
+
+    `awaiting_status_count` is the Pending Status button's number, in every
+    view: ended sittings with no status, any date, under the same filters --
+    exactly the rows that view lists when the button is pressed.
     """
     start = (from_date or "").strip()[:10]
     end = (to_date or "").strip()[:10]
@@ -5002,8 +5033,9 @@ def interview_global_summary(
         include_unconfirmed=include_unconfirmed,
     )
     all_rows = _filter_interview_rows(all_rows, viewer_reference=viewer_reference)
+    reads_every_date = unresolved_only or pending_status or upcoming_only
     rows = _interview_rows_for_range(
-        *(_ALL_TIME_SPAN if unresolved_only else (start, end)),
+        *(_ALL_TIME_SPAN if reads_every_date else (start, end)),
         include_unconfirmed=include_unconfirmed,
     )
     rows = _filter_interview_rows(
@@ -5013,8 +5045,24 @@ def interview_global_summary(
         filter_search=filter_search,
         filter_channel=filter_channel,
     )
+    # The Pending Status button's count, read from every date whatever range
+    # this summary covers. `all_rows` is that read already, scoped to the
+    # viewer; the roster's filters narrow it as they narrow the view.
+    _unused_still_to_come, awaiting_status_rows = _split_pending_interviews_by_slot_phase(
+        _filter_interview_rows(
+            all_rows,
+            filter_attendee=filter_attendee,
+            filter_search=filter_search,
+            filter_channel=filter_channel,
+            filter_round=filter_round,
+            filter_technology=filter_technology,
+            filter_candidate=filter_candidate,
+        )
+    )
     if unresolved_only:
         rows = _filter_upcoming_only_rows(rows)
+    elif pending_status:
+        _unused_still_to_come, rows = _split_pending_interviews_by_slot_phase(rows)
     elif upcoming_only:
         # The roster's own Upcoming rule (interview_monitor): pending sittings
         # whose time has not passed, IST-aware. Read by date alone, a sitting
@@ -5180,6 +5228,7 @@ def interview_global_summary(
     return {
         "from": start,
         "to": end,
+        "awaiting_status_count": len(awaiting_status_rows),
         "available_months": interview_months,
         "booking_overview": {
             "total": len(overview_rows),

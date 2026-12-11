@@ -99,7 +99,7 @@ describe('Candidate tasks are not on Daily Ops (20 Oct)', () => {
     expect(document.querySelector('.ops-topbar__right').textContent).not.toMatch(/12/)
     // What stays: the status counters, the bookings by technology, the roster.
     expect(screen.getByRole('button', { name: /^Scheduled/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Pending/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Pending(?! Status)/ })).toBeInTheDocument()
     expect(screen.getByText('Asha Rao')).toBeInTheDocument()
   })
 
@@ -114,7 +114,7 @@ describe('every status counter says what it counts', () => {
     await renderPanel()
     const pendingTab = STATUS_TABS.find(tab => tab.filterValue === 'pending')
     expect(kpiScope(pendingTab)).toBe('Interviews in the current view with no status recorded yet')
-    expect(screen.getByRole('button', { name: /^Pending/ })).toHaveAttribute('title', kpiScope(pendingTab))
+    expect(screen.getByRole('button', { name: /^Pending(?! Status)/ })).toHaveAttribute('title', kpiScope(pendingTab))
     expect(screen.getByRole('button', { name: /^Scheduled/ })).toHaveAttribute('title', 'Every interview in the current view')
     expect(screen.getByRole('button', { name: /^Attended/ })).toHaveAttribute('title', 'Interviews in the current view marked Attended')
   })

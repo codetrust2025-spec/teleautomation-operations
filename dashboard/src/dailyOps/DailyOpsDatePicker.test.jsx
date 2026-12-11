@@ -158,13 +158,15 @@ describe('the date control replaces the month dropdown', () => {
     expect(screen.queryByRole('dialog', { name: 'Choose a date' })).toBeNull()
   })
 
-  it('offers Today in presets alongside Upcoming, but no redundant Yesterday/Tomorrow quick picks', async () => {
+  // Today is the quick filter beside Filters (11 Dec 2026): the calendar
+  // offering it as well put two Today buttons side by side.
+  it('offers Upcoming but not Today, which has its own button, nor Yesterday/Tomorrow quick picks', async () => {
     await renderPanel()
     const calendar = await openCalendar()
 
-    expect(within(calendar).getByRole('button', { name: 'Today' })).toBeInTheDocument()
     expect(within(calendar).getByRole('button', { name: 'Upcoming' })).toBeInTheDocument()
-    for (const label of ['Yesterday', 'Tomorrow']) {
+    expect(dateTrigger()).toHaveTextContent(/^Date/)
+    for (const label of ['Today', 'Yesterday', 'Tomorrow']) {
       expect(within(calendar).queryByRole('button', { name: label })).toBeNull()
     }
     expect(within(calendar).getByRole('grid')).toBeInTheDocument()
@@ -332,17 +334,18 @@ describe('default behavior and clearing the date', () => {
     expect(lastRosterCall().searchParams.get('upcoming_only')).toBe('true')
   })
 
-  it('filters by Today preset and switches back to upcoming preset', async () => {
+  it('filters by the Today button, names the day under Date, and switches back to upcoming preset', async () => {
     await renderPanel()
 
-    let calendar = await openCalendar()
-    fireEvent.click(within(calendar).getByRole('button', { name: 'Today' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }))
 
-    await waitFor(() => expect(dateTrigger()).toHaveTextContent('Today'))
     await waitFor(() => expect(lastRosterCall().pathname).toMatch(/\/interviews\/daily$/))
     expect(lastRosterCall().searchParams.get('date')).toBe(TODAY)
+    // The day itself, not a second "Today" beside the button.
+    expect(dateTrigger()).not.toHaveTextContent('Today')
+    expect(screen.getAllByRole('button', { name: 'Today' })).toHaveLength(1)
 
-    calendar = await openCalendar()
+    const calendar = await openCalendar()
     fireEvent.click(within(calendar).getByRole('button', { name: 'Upcoming' }))
 
     await waitFor(() => expect(dateTrigger()).toHaveTextContent('Upcoming'))

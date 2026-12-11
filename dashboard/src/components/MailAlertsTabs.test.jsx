@@ -148,8 +148,8 @@ describe("live count badges", () => {
     renderScreen();
     await waitFor(() => expect(summaryRequests.length).toBeGreaterThan(0));
     const tab = await screen.findByRole("tab", { name: /All Alerts/ });
-    // 109 > 99, so the badge caps at "99+"
-    expect(tab.textContent).toContain("99+");
+    // The whole count, as the mockup draws "All Alerts 232".
+    expect(tab.textContent).toContain("109");
   });
 });
 
@@ -404,15 +404,15 @@ describe("badges follow the filters the table applies", () => {
     fireEvent.change(screen.getByLabelText("Alert type filter"), { target: { value: "selection" } });
     await screen.findByText("None of the 7 in Unread Invitations match these filters.");
     const tab = screen.getByRole("tab", { name: /Unread Invitations/ });
-    await waitFor(() => expect(tab.querySelector(".mail-tab__count").textContent).toBe("0"));
+    await waitFor(() => expect(tab.querySelector(".mail-alerts__count").textContent).toBe("0"));
     expect(tab).toHaveAttribute("title", "0 of 7 match the filters");
-    // The count requests are the table's own, ungrouped so a badge counts mails.
+    // The count requests are the table's own, so a badge counts what the table holds.
     const counted = listRequests.filter((p) => p.get("limit") === "1");
     expect(counted.some((p) => p.get("is_read") === "false" && p.get("classification_group") === "selection" && !p.has("group_by"))).toBe(true);
 
     fireEvent.click(document.querySelector(".mail-empty-state .ui-reset-filters"));
     await screen.findByText("Invite 6");
-    await waitFor(() => expect(tab.querySelector(".mail-tab__count").textContent).toBe("7"));
+    await waitFor(() => expect(tab.querySelector(".mail-alerts__count").textContent).toBe("7"));
     expect(tab).not.toHaveAttribute("title");
   });
 

@@ -92,16 +92,29 @@ const when = (value) => formatIstDateTime(value, {
 });
 const confidence = (value) => `${Math.round(Number(value || 0) * 100)}%`;
 
-// A time in the table: its date over its time of day. On one line
-// ("16 Oct 2026, 10:33 am") it was wider than its column and ran into the next.
-// The whole of it stays the tooltip.
-export function AlertTime({ value }) {
+// When a mail arrived, on one line as the table shows it: "8 Dec 2026, 3:21 PM".
+export function receivedLabel(value) {
   const date = formatIstDate(value);
-  if (date === "—") return <span className="mail-when">—</span>;
-  return <span className="mail-when" title={when(value)}>
-    <span className="mail-when__date">{date}</span>
-    <span className="mail-when__time">{formatIstTime(value, { second: undefined })}</span>
-  </span>;
+  if (date === "—") return "—";
+  return `${date}, ${formatIstTime(value, { second: undefined }).toUpperCase()}`;
+}
+
+// The page numbers the pager shows, 1-based: the first, the last, and the
+// current page with its neighbours; a gap of more than one page is "…".
+export function pageWindow(page, pageCount) {
+  if (pageCount <= 1) return [1];
+  const from = Math.max(1, Math.min(page, pageCount - 2));
+  const shown = new Set([1, pageCount]);
+  for (let n = from; n <= Math.min(pageCount, from + 2); n += 1) shown.add(n);
+  const list = [...shown].sort((x, y) => x - y);
+  const out = [];
+  list.forEach((n, index) => {
+    const gap = index ? n - list[index - 1] : 1;
+    if (gap === 2) out.push(n - 1);
+    else if (gap > 2) out.push(`gap-${n}`);
+    out.push(n);
+  });
+  return out;
 }
 
 // A status or automation label as the table shows it. The server's wording is
@@ -363,60 +376,6 @@ export const MAIL_CATEGORY_PAGES = {
     arriving: "New interview invitations, shortlists and schedule changes appear here as soon as they arrive.",
   },
 };
-// The same company however it was spaced or capitalised; the server orders
-// with the same rule (NOTIFICATION_COMPANY_KEY_SQL).
-export const companyKey = (item) => String(item?.company_name || "").trim().toLowerCase();
-// Candidate -> Company -> Mail, in the order the server returned the rows
-// (each level by its latest Mail received). Built from that order rather than
-// re-sorted here, so the screen cannot disagree with paging. Nothing is merged:
-// every mail stays its own row. A company that belongs to an employment
-// process with others (server: `employment_process`, 7 Dec 2026) is headed by
-// that process -- payroll employer, client and the mail around them as one
-// job -- and the candidate's count is of processes, not company names.
-// Whenever the server names a mail's process, merged or not, its key is the
-// section: the company as Selection and Interview Related resolve it, with
-// spelling variants ("Pvt Ltd", "Pvt. Ltd", "Private Limited-TCS") as one and
-// a mail with no stored company under the company its evidence names. Keyed
-// by the stored name instead, one job read as five processes here and two on
-// Selection Related (live, 7 Dec 2026).
-export function groupByCandidateAndCompany(items) {
-  const candidates = new Map();
-  for (const item of items) {
-    const candidateId = item.candidate_id || item.candidate_email || item.id;
-    if (!candidates.has(candidateId)) {
-      candidates.set(candidateId, {
-        key: String(candidateId), name: item.candidate_name || "Candidate",
-        email: item.candidate_email || "", count: 0, companies: new Map(),
-      });
-    }
-    const candidate = candidates.get(candidateId);
-    const own = item.employment_process?.key ? item.employment_process : null;
-    const process = own?.merged ? own : null;
-    const company = own ? `process:${own.key}` : companyKey(item);
-    if (!candidate.companies.has(company)) {
-      candidate.companies.set(company, {
-        key: `${candidate.key}::${company}`,
-        name: own ? (own.name || "Company not identified") : (String(item.company_name || "").trim() || "Company not identified"),
-        label: process ? process.label : "",
-        // A company the mail only suggests belongs to another process: shown
-        // apart and counted as unverified, never as a process of its own.
-        association: process ? null : own?.association || null,
-        items: [],
-      });
-    }
-    candidate.companies.get(company).items.push(item);
-    candidate.count += 1;
-  }
-  return [...candidates.values()].map((candidate) => ({ ...candidate, companies: [...candidate.companies.values()] }));
-}
-const mailsLabel = (count) => `${count} ${count === 1 ? "mail" : "mails"}`;
-// "4 mails · 1 employment process · 1 unverified": the same count the
-// Selection and Interview pages give (MailCategoryPage countProcesses).
-const processCount = (candidate) => {
-  const unverified = candidate.companies.filter((c) => c.association).length;
-  const processes = candidate.companies.length - unverified;
-  return `${mailsLabel(candidate.count)} · ${processes} employment ${processes === 1 ? "process" : "processes"}${unverified ? ` · ${unverified} unverified` : ""}`;
-};
 // The person's filters with a tab's own key applied: exactly what that tab's
 // table asks the server for.
 export function filtersForTab(filters, tabId, category = "") {
@@ -429,16 +388,13 @@ export function filtersForTab(filters, tabId, category = "") {
 }
 // The list request's filter parameters. The table and the tab counts both
 // build from this, so a badge cannot count a set the table does not show.
-// The table asks for `group_by=candidate`: the page unit is the candidate, so
-// a candidate's mails never straddle two pages, and the server orders them
-// Candidate -> Company -> Mail by Mail received. A tab badge counts mails, so
-// its request stays ungrouped.
-export function filterParams(filters, { grouped = false } = {}) {
+// The list is flat: one row per mail, paged by mail, newest or oldest first.
+export function filterParams(filters) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries({
     search: filters.search, classification_group: filters.classificationGroup,
     candidate_id: filters.candidateId, booking_result: filters.bookingResult,
-    priority: filters.priority, is_read: filters.read, group_by: grouped ? "candidate" : "",
+    priority: filters.priority, is_read: filters.read,
   })) if (value !== "" && value !== undefined && value !== null) params.set(key, String(value));
   return params;
 }
@@ -480,7 +436,7 @@ export function NotificationDetail({ item, onClose, actions = null }) {
         {block.action && <p className="mail-block__line"><span className="mail-block__label">What to do</span>{block.action}</p>}
         <TechnicalDetails technical={block.technical} />
       </section>}
-      <dl><div><dt>Email</dt><dd>{item.email_subject || "No subject"}</dd></div><div><dt>From</dt><dd>{item.sender_name || item.sender_email || "Unknown"}</dd></div><div><dt>Mail received</dt><dd>{when(item.email_received_at)}</dd></div><div><dt>Tool detected</dt><dd>{when(item.created_at)}</dd></div><div><dt>AI confidence</dt><dd>{confidence(item.ai_confidence)}</dd></div>{item.interview_date && <div><dt>Interview</dt><dd>{formatScheduleDateTime(item.interview_date, item.interview_time, item.interview_timezone)}</dd></div>}{istInterviewTime && <div><dt>IST Time</dt><dd>{istInterviewTime}</dd></div>}{item.interview_round && <div><dt>Round</dt><dd>{item.interview_round}</dd></div>}</dl>
+      <dl><div><dt>Email</dt><dd>{item.email_subject || "No subject"}</dd></div><div><dt>From</dt><dd>{item.sender_name || item.sender_email || "Unknown"}</dd></div><div><dt>Mail received</dt><dd>{when(item.email_received_at)}</dd></div><div><dt>Tool detected</dt><dd>{when(item.created_at)}</dd></div><div><dt>AI confidence</dt><dd>{confidence(item.ai_confidence)}</dd></div><div><dt>Automation</dt><dd>{automationLabel(item)}</dd></div>{item.interview_date && <div><dt>Interview</dt><dd>{formatScheduleDateTime(item.interview_date, item.interview_time, item.interview_timezone)}</dd></div>}{istInterviewTime && <div><dt>IST Time</dt><dd>{istInterviewTime}</dd></div>}{item.interview_round && <div><dt>Round</dt><dd>{item.interview_round}</dd></div>}</dl>
       <div className="mail-detail__copy">
         <strong>Summary</strong>
         <p>{item.ai_summary || "No summary available."}</p>
@@ -542,7 +498,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   const filtersActive = personFiltersActive(category ? { ...filters, classificationGroup: "" } : filters);
   const query = useMemo(() => {
     const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize), sort });
-    for (const [key, value] of filterParams(effectiveFilters, { grouped: true })) params.set(key, value);
+    for (const [key, value] of filterParams(effectiveFilters)) params.set(key, value);
     if (filtersActive || category) params.set("include_tab_counts", "true");
     return params.toString();
   }, [effectiveFilters, page, pageSize, sort, filtersActive, category]);
@@ -762,186 +718,232 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   const tabLabel = (tab) => (categoryPage && tab.id === "unread" ? categoryPage.unreadLabel : tab.label);
   const activeLabel = tabLabel(MAIL_TABS.find((t) => t.id === activeTab) || MAIL_TABS[0]);
   const hiddenByFilters = filtersActive ? tabTotals[activeTab] || 0 : 0;
-  const sections = useMemo(() => groupByCandidateAndCompany(items), [items]);
-  // One mail row; the candidate and company are on the headings above it.
-  const mailRow = (item) => <tr
-        key={item.id}
-        className={`${item.is_read ? "" : "is-unread"} mail-notification-row${mailAlertCategory(item) ? ` mail-notification-row--${mailAlertCategory(item)}` : ""}`}
-        tabIndex={0}
-        aria-label={`Open email notification: ${item.email_subject || "no subject"}`}
-        onClick={() => openNotification(item)}
-        onKeyDown={(event) => {
-          if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
-          event.preventDefault();
-          openNotification(item);
-        }}
-      >{/* Every long value is cut to one line on a desktop and carries its whole
-          text as a tooltip; the alert itself shows everything. */}
-      <td className="mail-cell mail-cell--candidate mail-row__nested"><span className="mail-row__thread" aria-hidden="true" /></td><td className="mail-cell mail-cell--company"><span className="mail-cell__text" title={item.company_name || undefined}>{item.company_name || "—"}</span><small title={item.job_role || undefined}>{item.job_role || ""}</small></td><td className="mail-cell mail-cell--status"><span title={statusLabel(item)} className={`mail-status mail-status--${mailStatusTone(item)}${mailAlertCategory(item) ? ` mail-status--${mailAlertCategory(item)}` : ""}`}>{statusLabel(item)}</span>{(() => {
-        const reason = blockingReason(item);
-        if (!reason) return null;
-        // Shown in the row itself: a blocked booking is unusable information
-        // until you know why, and making that a click away hides it.
-        return <span
-          className="mail-status__reason"
-          title={reason.action ? `What to do: ${reason.action}` : undefined}
-        >Reason: {reason.reason}</span>;
-      })()}</td><td className="mail-cell mail-cell--subject" title={item.email_subject || undefined}><span className="mail-cell__subject">{item.email_subject || "(no subject)"}</span></td><td className="mail-cell mail-cell--confidence">{confidence(item.ai_confidence)}</td><td className="mail-cell mail-cell--received"><AlertTime value={item.email_received_at} /></td><td className="mail-cell mail-cell--detected"><AlertTime value={item.created_at} /></td><td className="mail-cell mail-cell--automation"><span className={`mail-automation mail-automation--${automationTone(item)}`} title={automationLabel(item)}>{automationLabel(item)}</span></td><td className="mail-cell mail-cell--actions" onClick={(event) => event.stopPropagation()}>
-        <button type="button" className="mail-action" aria-label="Open alert" title="Open alert" onClick={() => openNotification(item)}><Icon name="eye" size={15} /></button>
-        <button type="button" className="mail-action" aria-label={item.is_read ? "Mark as unread" : "Mark as read"} title={item.is_read ? "Mark as unread" : "Mark as read"} onClick={() => act(item, item.is_read ? "unread" : "read")}><Icon name={item.is_read ? "mail" : "check"} size={15} /></button>
-        <button type="button" className="mail-action mail-action--dismiss" aria-label="Dismiss alert" title="Dismiss alert" onClick={() => act(item, "dismiss")}><Icon name="x" size={15} /></button>
-      </td></tr>;
-  return <section className={`mail-monitoring-page${category ? ` mail-monitoring-page--${category}` : ""}`}>
+  // The filters inside the Filter panel, for its "n active" note. The tab and
+  // the search are on screen already, so they are not counted there.
+  const panelFilterCount = [filters.candidateId, category ? "" : filters.classificationGroup, filters.bookingResult].filter(Boolean).length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const firstShown = total ? page * pageSize + 1 : 0;
+  const lastShown = Math.min(total, (page + 1) * pageSize);
+  const downloadDisabled = !emailCount || downloading !== null || loading || searchPending;
+  // Mark read / unread and dismiss, from the alert itself: the table keeps one
+  // action, opening it. A failure is said, not swallowed.
+  const actOnSelected = async (action) => {
+    const item = selected;
+    if (!item) return;
+    setActionError("");
+    try {
+      await act(item, action);
+      if (action === "dismiss") setSelected(null);
+      else setSelected((current) => current?.id === item.id ? { ...current, is_read: action === "read" } : current);
+    } catch (error) {
+      setActionError(error?.message || "Could not update the alert.");
+    }
+  };
+  // One mail per row, as the approved mockup draws it.
+  const mailRow = (item) => {
+    const reason = blockingReason(item);
+    const company = String(item.company_name || "").trim();
+    const subject = item.email_subject || "(no subject)";
+    return <tr
+      key={item.id}
+      className={`mail-alerts__row${item.is_read ? "" : " is-unread"}`}
+      tabIndex={0}
+      aria-label={`Open email notification: ${item.email_subject || "no subject"}`}
+      onClick={() => openNotification(item)}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
+        event.preventDefault();
+        openNotification(item);
+      }}
+    >
+      <td className="mail-alerts__cell mail-alerts__cell--candidate" title={item.candidate_email || undefined}>{item.candidate_name || item.candidate_email || "—"}</td>
+      <td className="mail-alerts__cell mail-alerts__cell--company" title={[company, item.job_role].filter(Boolean).join(" · ") || undefined}>{company || "—"}</td>
+      <td className="mail-alerts__cell mail-alerts__cell--status">
+        <span title={statusLabel(item)} className={`mail-status mail-status--${mailStatusTone(item)}${mailAlertCategory(item) ? ` mail-status--${mailAlertCategory(item)}` : ""}`}>{statusLabel(item)}</span>
+        {/* Shown in the row itself: a blocked booking is unusable information
+            until you know why, and making that a click away hides it. */}
+        {reason && <span className="mail-status__reason" title={reason.action ? `What to do: ${reason.action}` : undefined}>Reason: {reason.reason}</span>}
+      </td>
+      <td className="mail-alerts__cell mail-alerts__cell--subject" title={subject}>{subject}</td>
+      <td className="mail-alerts__cell mail-alerts__cell--received" title={when(item.email_received_at)}>{receivedLabel(item.email_received_at)}</td>
+      <td className="mail-alerts__cell mail-alerts__cell--confidence">{confidence(item.ai_confidence)}</td>
+      <td className="mail-alerts__cell mail-alerts__cell--action" onClick={(event) => event.stopPropagation()}>
+        <button type="button" className="mail-alerts__open" aria-label="Open alert" title="Open alert" onClick={() => openNotification(item)}><Icon name="eye" size={17} /></button>
+      </td>
+    </tr>;
+  };
+  return <section className={`mail-alerts${category ? ` mail-alerts--${category}` : ""}`}>
     {categoryPage && <p className={`mail-category-intro mail-category-intro--${category}`}>{categoryPage.description}</p>}
-    {/* The tabs and the page's two controls share one row: the page is named
-        once, in the shell header, so the controls needed no row of their own. */}
-    <div className="mail-topbar">
-    <nav className="mail-tabs" role="tablist" onKeyDown={handleTabListKeys} aria-label={categoryPage ? `${categoryPage.title} tabs` : "Mail alerts filter tabs"}>
-      {MAIL_TABS.map((tab) => {
-        const count = tabCounts[tab.id] ?? 0;
-        const isActive = activeTab === tab.id;
-        const filteredNote = filtersActive && filteredCounts
-          ? `${count} of ${tabTotals[tab.id] ?? 0} match the filters`
-          : undefined;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={isActive} tabIndex={(isActive) ? 0 : -1}
-            title={filteredNote}
-            className={`mail-tab${isActive ? " mail-tab--active" : ""}`}
-            onClick={() => switchTab(tab.id)}
-          >
-            <span className="mail-tab__label">{tabLabel(tab)}</span>
-            <span className={`mail-tab__count${count === 0 ? " mail-tab__count--zero" : ""}`}>{count > 99 ? "99+" : count}</span>
-          </button>
-        );
-      })}
-    </nav>
-    <header className="mail-monitoring-page__head"><div className="mail-monitoring-page__actions"><div className="mail-download-group"><button type="button" className="mail-download-btn" disabled={!emailCount || downloading !== null || loading || searchPending} onClick={() => downloadMails("xlsx")}>{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button><button type="button" className="mail-download-btn mail-download-btn--json" disabled={!emailCount || downloading !== null || loading || searchPending} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button></div>{/* Clear all empties every category, so it stays on the main page only. */}{!category && <button type="button" className="mail-clear-all" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}<span role="status" aria-label="Mail connection" className={`mail-live${streamStatus === "Live" ? " mail-live--live" : ""}`}>{streamStatus}</span>{category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}</div></header>
+    <div className="mail-alerts__tabbar">
+      <nav className="mail-alerts__tabs" role="tablist" onKeyDown={handleTabListKeys} aria-label={categoryPage ? `${categoryPage.title} tabs` : "Mail alerts filter tabs"}>
+        {MAIL_TABS.map((tab) => {
+          const count = tabCounts[tab.id] ?? 0;
+          const isActive = activeTab === tab.id;
+          const filteredNote = filtersActive && filteredCounts
+            ? `${count} of ${tabTotals[tab.id] ?? 0} match the filters`
+            : undefined;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive} tabIndex={(isActive) ? 0 : -1}
+              title={filteredNote}
+              className={`mail-alerts__tab${isActive ? " mail-alerts__tab--active" : ""}`}
+              onClick={() => switchTab(tab.id)}
+            >
+              <span className="mail-alerts__tab-label">{tabLabel(tab)}</span>
+              <span className={`mail-alerts__count${count === 0 ? " mail-alerts__count--zero" : ""}`}>{count}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
-    <div className="mail-filters mail-filters--compact">
-      <input aria-label="Search notifications" placeholder="Search candidate, email, company or subject" value={filters.search} onChange={set("search")} />
-      <label className="mail-sort">Sort{' '}
-        <select value={sort} onChange={event => { setSort(event.target.value); setPage(0); }}>
-          <option value="newest">Newest first</option>
-          <option value="oldest">Oldest first</option>
-        </select>
+    <div className="mail-alerts__toolbar">
+      <label className="mail-alerts__search">
+        <Icon name="search" size={18} aria-hidden="true" />
+        <input aria-label="Search notifications" placeholder="Search candidate, email, company or subject" value={filters.search} onChange={set("search")} />
       </label>
-      <FilterDisclosure count={filterReset.count}>
-      {/* Beyond this many options a native select is unusable, so switch to a
-          datalist, which gives substring type-ahead while staying a plain
-          input the existing control styling already covers. */}
-      {candidates.length > CANDIDATE_TYPEAHEAD_THRESHOLD ? (
-        <>
-          <input
-            aria-label="Candidate filter"
-            list="mail-candidate-options"
-            placeholder="All candidates"
-            value={candidateQuery}
-            onChange={(event) => {
-              const text = event.target.value;
-              setCandidateQuery(text);
-              const match = candidates.find((row) => candidateLabel(row) === text);
-              setPage(0);
-              setFilters((value) => ({ ...value, candidateId: match ? match.candidate_id : "" }));
-            }}
-          />
-          <datalist id="mail-candidate-options">
-            {candidates.map((row) => <option value={candidateLabel(row)} key={row.candidate_id} />)}
-          </datalist>
-        </>
-      ) : (
-        <select aria-label="Candidate filter" value={filters.candidateId} onChange={set("candidateId")}>
-          <option value="">All candidates</option>
-          {candidates.map((row) => <option value={row.candidate_id} key={row.candidate_id}>{candidateLabel(row)}</option>)}
-        </select>
-      )}
-      {!category && <select aria-label="Alert type filter" value={filters.classificationGroup} onChange={set("classificationGroup")}>
-        <option value="">All alert types</option>
-        {CLASSIFICATION_GROUPS.map((group) => <option value={group.value} key={group.value}>{group.label}</option>)}
-      </select>}
-      <select aria-label="Booking result filter" value={filters.bookingResult} onChange={set("bookingResult")}>
-        <option value="">All booking results</option>
-        {BOOKING_RESULTS.map((result) => <option value={result.value} key={result.value}>{result.label}</option>)}
-      </select>
-      <ResetFilters filters={filterReset} className="mail-reset" />
-      </FilterDisclosure>
+      <div className="mail-alerts__filter">
+        <FilterDisclosure count={panelFilterCount} label="Filter">
+          {/* Beyond this many options a native select is unusable, so switch to a
+              datalist, which gives substring type-ahead while staying a plain
+              input the existing control styling already covers. */}
+          {candidates.length > CANDIDATE_TYPEAHEAD_THRESHOLD ? (
+            <>
+              <input
+                aria-label="Candidate filter"
+                list="mail-candidate-options"
+                placeholder="All candidates"
+                value={candidateQuery}
+                onChange={(event) => {
+                  const text = event.target.value;
+                  setCandidateQuery(text);
+                  const match = candidates.find((row) => candidateLabel(row) === text);
+                  setPage(0);
+                  setFilters((value) => ({ ...value, candidateId: match ? match.candidate_id : "" }));
+                }}
+              />
+              <datalist id="mail-candidate-options">
+                {candidates.map((row) => <option value={candidateLabel(row)} key={row.candidate_id} />)}
+              </datalist>
+            </>
+          ) : (
+            <select aria-label="Candidate filter" value={filters.candidateId} onChange={set("candidateId")}>
+              <option value="">All candidates</option>
+              {candidates.map((row) => <option value={row.candidate_id} key={row.candidate_id}>{candidateLabel(row)}</option>)}
+            </select>
+          )}
+          {!category && <select aria-label="Alert type filter" value={filters.classificationGroup} onChange={set("classificationGroup")}>
+            <option value="">All alert types</option>
+            {CLASSIFICATION_GROUPS.map((group) => <option value={group.value} key={group.value}>{group.label}</option>)}
+          </select>}
+          <select aria-label="Booking result filter" value={filters.bookingResult} onChange={set("bookingResult")}>
+            <option value="">All booking results</option>
+            {BOOKING_RESULTS.map((result) => <option value={result.value} key={result.value}>{result.label}</option>)}
+          </select>
+          <ResetFilters filters={filterReset} className="mail-alerts__reset" />
+          {/* The page's other controls, kept out of the way of the list. */}
+          <div className="mail-alerts__more" role="group" aria-label="Download and alert sound">
+            <div className="mail-alerts__downloads">
+              <button type="button" className="mail-alerts__btn" disabled={downloadDisabled} onClick={() => downloadMails("xlsx")}><Icon name="download" size={15} aria-hidden="true" />{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button>
+              <button type="button" className="mail-alerts__btn" disabled={downloadDisabled} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button>
+            </div>
+            {/* Clear all empties every category, so it stays on the main page only. */}
+            {!category && <button type="button" className="mail-alerts__btn mail-alerts__btn--danger" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}
+            {category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}
+          </div>
+        </FilterDisclosure>
+      </div>
+      <div className="mail-alerts__toolbar-end">
+        <label className="mail-alerts__sort">
+          <span>Sort:</span>
+          <select aria-label="Sort" value={sort} onChange={event => { setSort(event.target.value); setPage(0); }}>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+          <Icon name="chevron-down" size={16} aria-hidden="true" />
+        </label>
+        <button
+          type="button"
+          className="mail-alerts__refresh"
+          onClick={() => load()}
+          disabled={loading}
+          title={updatedAt ? `Updated ${formatIstTime(updatedAt, { second: undefined })} IST · mail ${streamStatus.toLowerCase()}` : undefined}
+        >Refresh<Icon name="refresh" size={17} aria-hidden="true" /></button>
+      </div>
     </div>
-    {actionError && <p className="mail-empty-state" role="alert">{actionError}</p>}
-    <div className="ui-toolbar">
-      {updatedAt && <small title="Last updated in IST">Updated {formatIstTime(updatedAt, { second: undefined })}</small>}
-      <button type="button" className="ui-btn ui-btn--sm" onClick={() => load()} disabled={loading}>Refresh</button>
+    {actionError && <p className="mail-alerts__error" role="alert">{actionError}</p>}
+    <div className="mail-alerts__panel">
+      <div ref={wrapRef} className={`mail-alerts__table-wrap${loading ? " is-loading" : ""}`}>{loading && <OverlayLoader label="Loading notifications…" />}
+        <table className="mail-alerts__table">
+          <thead><tr>
+            <th className="mail-alerts__col--candidate">Candidate</th>
+            <th className="mail-alerts__col--company">Company</th>
+            <th className="mail-alerts__col--status">Status</th>
+            <th className="mail-alerts__col--subject">Email Subject</th>
+            <th className="mail-alerts__col--received">Received (IST)</th>
+            <th className="mail-alerts__col--confidence">Confidence</th>
+            <th className="mail-alerts__col--action">Action</th>
+          </tr></thead>
+          <tbody>
+            {items.map(mailRow)}
+            {!loading && loadError && <tr className="mail-empty-row"><td colSpan={7} className="mail-empty">
+              <div className="mail-empty-state" role="alert">
+                <strong>Mail alerts could not be loaded.</strong>
+                <span>{loadError}</span>
+                <button type="button" className="mail-empty-state__clear" onClick={() => load()}>Retry</button>
+              </div>
+            </td></tr>}
+            {!loading && !loadError && !items.length && <tr className="mail-empty-row"><td colSpan={7} className="mail-empty">
+              <div className="mail-empty-state">
+                <strong>{
+                  // When advanced filters (search, candidate, alert-type, booking) are set, the
+                  // generic message is always correct regardless of tab. Tab-specific friendly
+                  // messages only fire when the tab itself is the sole filter applied.
+                  // The filters carry across tabs, so name what they are hiding: "No
+                  // unread invitations" under a badge of 7 read as a broken table.
+                  filtersActive
+                    ? (hiddenByFilters
+                      ? `None of the ${hiddenByFilters} in ${activeLabel} match these filters.`
+                      : "No notifications match these filters.")
+                    : activeTab === "unread" ? (categoryPage ? categoryPage.emptyUnread : "No unread invitations. All caught up!")
+                    : activeTab === "retry"  ? "No alerts are waiting for AI retry."
+                    : categoryPage ? categoryPage.emptyAll
+                    : "No notifications match these filters."
+                }</strong>
+                <span>{filtersActive
+                  ? "Try another search, or reset the filters."
+                  : activeTab === "retry" ? "Mails the AI could not read yet appear here until a retry succeeds."
+                  : categoryPage ? categoryPage.arriving
+                  : activeTab === "unread" ? "New invitations appear here as soon as they arrive."
+                  : "Mail alerts appear here as they arrive."}</span>
+                {filtersActive && <ResetFilters filters={filterReset} className="mail-empty-state__clear" />}
+              </div>
+            </td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {total > 0 && <footer className="mail-alerts__pager">
+        <label className="mail-alerts__rows">Rows per page:
+          <select aria-label="Rows per page" value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(0); }}>
+            {[10, 20, 50].map(size => <option key={size} value={size}>{size}</option>)}
+          </select>
+          <Icon name="chevron-down" size={15} aria-hidden="true" />
+        </label>
+        <span className="mail-alerts__range">{firstShown}–{lastShown} of {total}</span>
+        <nav className="mail-alerts__pages" aria-label="Pages">
+          <button type="button" className="mail-alerts__page mail-alerts__page--prev" aria-label="Previous page" disabled={page === 0} onClick={() => setPage(value => value - 1)}><Icon name="chevron-down" size={16} aria-hidden="true" /></button>
+          {pageWindow(page, pageCount).map((entry) => typeof entry === "number"
+            ? <button key={entry} type="button" className={`mail-alerts__page${entry === page + 1 ? " mail-alerts__page--current" : ""}`} aria-label={`Page ${entry} of ${pageCount}`} aria-current={entry === page + 1 ? "page" : undefined} onClick={() => setPage(entry - 1)}>{entry}</button>
+            : <span key={entry} className="mail-alerts__gap" aria-hidden="true">…</span>)}
+          <button type="button" className="mail-alerts__page mail-alerts__page--next" aria-label="Next page" disabled={page + 1 >= pageCount} onClick={() => setPage(value => value + 1)}><Icon name="chevron-down" size={16} aria-hidden="true" /></button>
+        </nav>
+      </footer>}
     </div>
-    <div ref={wrapRef} className={`mail-table-wrap${loading ? " is-loading" : ""}`}>{loading && <OverlayLoader label="Loading notifications…" />}<table className="mail-table mail-table--grouped"><thead><tr><th className="mail-col mail-col--candidate">Candidate</th><th className="mail-col mail-col--company">Company</th><th className="mail-col mail-col--status">Detected status</th><th className="mail-col mail-col--subject">Email subject</th><th className="mail-col mail-col--confidence">Confidence</th><th className="mail-col mail-col--received">Mail received</th><th className="mail-col mail-col--detected">Tool detected</th><th className="mail-col mail-col--automation">Automation</th><th className="mail-col mail-col--actions">Action</th></tr></thead>
-      {/* One <tbody> per candidate; inside it one heading per company, then
-          that company's mails. Headings are static, not sticky, so each stays
-          with its own mails. */}
-      {sections.map((candidate) => <tbody key={candidate.key} className="mail-group">
-      <tr className="mail-group__head"><th colSpan={9} scope="colgroup">
-        <strong>{candidate.name}</strong>
-        {candidate.email && <small>{candidate.email}</small>}
-        <span className="mail-group__count">{processCount(candidate)}</span>
-      </th></tr>
-      {candidate.companies.map((company) => <React.Fragment key={company.key}>
-        <tr className="mail-company__head"><th colSpan={9} scope="rowgroup">
-          <span className="mail-company__name">{company.name}</span>
-          {company.label && <span className="mail-company__process" title={company.label}>{company.label}</span>}
-          {company.association && <span className="mail-company__unverified" title={(company.association.evidence || []).join("; ")}>
-            Unverified association · {company.association.name || "another process"}</span>}
-          <span className="mail-company__count">{mailsLabel(company.items.length)}</span>
-        </th></tr>
-        {company.items.map(mailRow)}
-      </React.Fragment>)}
-      </tbody>)}
-      {!loading && loadError && <tbody><tr className="mail-empty-row"><td colSpan={9} className="mail-empty">
-        <div className="mail-empty-state" role="alert">
-          <strong>Mail alerts could not be loaded.</strong>
-          <span>{loadError}</span>
-          <button type="button" className="mail-empty-state__clear" onClick={() => load()}>Retry</button>
-        </div>
-      </td></tr></tbody>}
-      {!loading && !loadError && !items.length && <tbody><tr className="mail-empty-row"><td colSpan={9} className="mail-empty">
-        <div className="mail-empty-state">
-          <strong>{
-            // When advanced filters (search, candidate, alert-type, booking) are set, the
-            // generic message is always correct regardless of tab. Tab-specific friendly
-            // messages only fire when the tab itself is the sole filter applied.
-            // The filters carry across tabs, so name what they are hiding: "No
-            // unread invitations" under a badge of 7 read as a broken table.
-            filtersActive
-              ? (hiddenByFilters
-                ? `None of the ${hiddenByFilters} in ${activeLabel} match these filters.`
-                : "No notifications match these filters.")
-              : activeTab === "unread" ? (categoryPage ? categoryPage.emptyUnread : "No unread invitations. All caught up!")
-              : activeTab === "retry"  ? "No alerts are waiting for AI retry."
-              : categoryPage ? categoryPage.emptyAll
-              : "No notifications match these filters."
-          }</strong>
-          <span>{filtersActive
-            ? "Try another search, or reset the filters."
-            : activeTab === "retry" ? "Mails the AI could not read yet appear here until a retry succeeds."
-            : categoryPage ? categoryPage.arriving
-            : activeTab === "unread" ? "New invitations appear here as soon as they arrive."
-            : "Mail alerts appear here as they arrive."}</span>
-          {filtersActive && <ResetFilters filters={filterReset} className="mail-empty-state__clear" />}
-        </div>
-      </td></tr></tbody>}
-    </table></div>
-    {total > 0 && <footer className="mail-pagination">
-      <span>{total} candidates · {mailsLabel(emailCount)}</span>
-      <label>Candidates per page{' '}
-        <select value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(0); }}>
-          {[10, 20, 50].map(size => <option key={size} value={size}>{size}</option>)}
-        </select>
-      </label>
-      {total > pageSize && <>
-        <button disabled={page === 0} onClick={() => setPage(value => value - 1)}>Previous</button>
-        <span aria-label={`Page ${page + 1} of ${Math.ceil(total / pageSize)}`}>Page {page + 1}</span>
-        <button disabled={(page + 1) * pageSize >= total} onClick={() => setPage(value => value + 1)}>Next</button>
-      </>}
-    </footer>}
-    {selected && <NotificationDetail item={selected} onClose={() => setSelected(null)} />}
+    {selected && <NotificationDetail item={selected} onClose={() => setSelected(null)} actions={<>
+      <button type="button" onClick={() => actOnSelected(selected.is_read ? "unread" : "read")}>{selected.is_read ? "Mark as unread" : "Mark as read"}</button>
+      <button type="button" onClick={() => actOnSelected("dismiss")}>Dismiss alert</button>
+    </>} />}
   </section>;
 }

@@ -108,7 +108,8 @@ describe('the Today button', () => {
     expect(shown()).toEqual(['Asha', 'Bala', 'Chitra'])
     expect(todayButton()).toHaveAttribute('aria-pressed', 'true')
     expect(todayButton().className).toContain('ops-roster-today--active')
-    expect(screen.getByRole('button', { name: 'Filter interviews by date' })).toHaveTextContent('Today')
+    // Under Date the calendar names the day; Today is this button alone.
+    expect(screen.getByRole('button', { name: 'Filter interviews by date' })).toHaveTextContent('Date30 Oct')
     expect(writes()).toEqual([])
   })
 

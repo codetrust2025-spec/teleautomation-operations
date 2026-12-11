@@ -77,7 +77,7 @@ const tick = label => fireEvent.click(box(label))
 const options = () => within(group()).getAllByRole('checkbox').map(b => b.getAttribute('aria-label'))
 const scheduled = () => screen.getByRole('button', { name: /^Scheduled/ }).textContent.replace(/\D+/g, '')
 const attended = () => screen.getByRole('button', { name: /^Attended/ }).textContent.replace(/\D+/g, '')
-const pending = () => screen.getByRole('button', { name: /^Pending/ }).textContent.replace(/\D+/g, '')
+const pending = () => screen.getByRole('button', { name: /^Pending(?! Status)/ }).textContent.replace(/\D+/g, '')
 
 async function renderPanel() {
   render(<DailyOpsPanel />)

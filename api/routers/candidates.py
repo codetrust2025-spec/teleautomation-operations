@@ -228,6 +228,9 @@ async def candidates_interviews_monitor(
     # whatever its date. from/to stay required so the request shape does not
     # change; the store ignores them for this view.
     unresolved_only: bool = Query(default=False),
+    # Daily Ops' Pending Status filter: every interview whose time has passed
+    # with no status recorded, whatever its date. from/to are ignored for it.
+    pending_status: bool = Query(default=False),
 ):
     from fastapi import HTTPException
 
@@ -252,6 +255,8 @@ async def candidates_interviews_monitor(
             filter_candidate=candidate,
             upcoming_only=upcoming_only,
             unresolved_only=unresolved_only,
+            # `is True`: called directly, an omitted flag is its Query default.
+            pending_status=pending_status is True,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -267,6 +272,8 @@ async def candidates_interviews_upcoming(
     phase: str | None = Query(default=None),
     # None: every unresolved sitting, however old (the Slot Booking span).
     lookback_days: int | None = Query(default=None),
+    # Every date, ahead as well: the sidebar badge counts all unresolved interviews.
+    all_time: bool = Query(default=False),
 ):
     from features import candidate_store
 
@@ -281,6 +288,7 @@ async def candidates_interviews_upcoming(
         include_today_pending=include_today,
         phase=phase,
         lookback_days=lookback_days,
+        all_time=all_time is True,
     )
     return {"status": "ok", **payload}
 @router.get("/candidates/interviews/global")
@@ -300,6 +308,8 @@ async def candidates_interviews_global(
     candidate: list[str] | None = Query(default=None),
     upcoming_only: bool = Query(default=False),
     unresolved_only: bool = Query(default=False),
+    # Daily Ops' Pending Status filter: ended, no status, any date.
+    pending_status: bool = Query(default=False),
 ):
     from fastapi import HTTPException
 
@@ -324,6 +334,8 @@ async def candidates_interviews_global(
             filter_candidate=candidate,
             upcoming_only=upcoming_only,
             unresolved_only=unresolved_only,
+            # `is True`: called directly, an omitted flag is its Query default.
+            pending_status=pending_status is True,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

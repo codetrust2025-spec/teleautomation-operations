@@ -51,14 +51,21 @@ export function DateCalendarPicker({
   onSelectDate,
   onSelectPreset,
   label = 'Filter interviews by date',
+  // The quick picks above the grid. Daily Ops leaves out Today, which has a
+  // button of its own beside Filters (11 Dec 2026: two Todays side by side).
+  presets = CALENDAR_PRESETS,
+  // A view that reads every date (Daily Ops' Pending Status): no date or
+  // period is in force, and Upcoming is not either.
+  anyDate = false,
 }) {
   const today = todayIso()
-  const selected = isValidIsoDay(value) ? value : ''
-  const isUpcoming = !selected && (!preset || preset === 'upcoming')
+  const selected = anyDate ? '' : (isValidIsoDay(value) ? value : '')
+  const activePreset = anyDate ? '' : preset
+  const isUpcoming = !anyDate && !selected && (!activePreset || activePreset === 'upcoming')
   const currentPreset = isUpcoming
     ? CALENDAR_PRESETS.find(p => p.id === 'upcoming')
-    : CALENDAR_PRESETS.find(p => p.id === preset)
-  const isSet = Boolean((preset && preset !== 'upcoming') || selected)
+    : CALENDAR_PRESETS.find(p => p.id === activePreset)
+  const isSet = Boolean((activePreset && activePreset !== 'upcoming') || selected)
 
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState(null)
@@ -177,7 +184,18 @@ export function DateCalendarPicker({
   let triggerText = placeholder
   let triggerTitle = 'All upcoming interviews'
 
-  if (currentPreset && currentPreset.id !== 'upcoming') {
+  if (anyDate) {
+    triggerText = 'Any date'
+    triggerTitle = 'Every date: pick a date or period to leave Pending Status'
+  } else if (currentPreset && !presets.some(p => p.id === currentPreset.id)) {
+    // A pick this calendar does not offer (Today, from the button beside it):
+    // say which day it is rather than repeat the button's name.
+    const resolved = resolveCalendarPreset(currentPreset.id, today)
+    triggerText = resolved && resolved.from === resolved.to ? formatIstCalendarDay(resolved.from) : currentPreset.label
+    triggerTitle = resolved && resolved.from === resolved.to
+      ? `${currentPreset.label} (${formatIstCalendarDay(resolved.from)})`
+      : currentPreset.label
+  } else if (currentPreset && currentPreset.id !== 'upcoming') {
     triggerText = currentPreset.label
     const resolved = resolveCalendarPreset(currentPreset.id, today)
     triggerTitle = resolved
@@ -205,8 +223,8 @@ export function DateCalendarPicker({
     >
       {/* Calendar Presets: This Week, This Month, This Year */}
       <div className="ops-datepicker__presets" role="group" aria-label="Calendar presets">
-        {CALENDAR_PRESETS.map(p => {
-          const isActive = p.id === 'upcoming' ? isUpcoming : preset === p.id
+        {presets.map(p => {
+          const isActive = p.id === 'upcoming' ? isUpcoming : activePreset === p.id
           return (
             <button
               key={p.id}
@@ -297,6 +315,7 @@ export function DateCalendarPicker({
         <span className="ops-datepicker__icon" aria-hidden="true">
           <Icon name="calendar" size={14} strokeWidth={2.2} />
         </span>
+        <span className="ops-datepicker__label" aria-hidden="true">Date</span>
         <span className="ops-datepicker__value">{triggerText}</span>
         <span className="ops-datepicker__caret" aria-hidden="true">
           <Icon name="chevron-down" size={13} strokeWidth={2.2} />

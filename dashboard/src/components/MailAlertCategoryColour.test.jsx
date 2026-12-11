@@ -89,20 +89,10 @@ describe("the two categories are actually different colours", () => {
     expect(interview).not.toBe(selection);
   });
 
-  it("gives each category its own row accent", () => {
-    const interview = block(".mail-notification-row--interview td:first-child");
-    const selection = block(".mail-notification-row--selection td:first-child");
-    expect(interview).toContain("inset 3px 0 0");
-    expect(selection).toContain("inset 3px 0 0");
-    expect(interview).not.toBe(selection);
-  });
-
-  it("keeps the row accent free of outcome colour", () => {
-    // The accent is the scanning cue for category. Mixing outcome into it
-    // would make two rows of the same kind look like different kinds.
-    for (const tone of ["danger", "warning", "success", "review"]) {
-      expect(css).not.toContain(`.mail-notification-row--${tone}`);
-    }
+  it("keeps rows free of colour: the badge carries the category", () => {
+    // The approved Mail Alerts mockup (8 Dec 2026) draws plain rows; a row
+    // accent was one more colour beside the badge saying the same thing.
+    expect(css).not.toContain(".mail-notification-row--");
   });
 });
 
