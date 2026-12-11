@@ -24,7 +24,7 @@ import { OperatorPreferenceScope } from './hooks/useOperatorPreference.js'
 import { PHONE_QUERY, useMediaQuery } from './utils/useMediaQuery.js'
 import { MobilePageProvider, useMobilePageState } from './components/mobile/MobilePage.jsx'
 import { MobileHeaderSearch } from './components/mobile/MobileHeaderSearch.jsx'
-import { MobileBottomNav } from './components/mobile/MobileBottomNav.jsx'
+import { MobileBottomNav, PHONE_NAV } from './components/mobile/MobileBottomNav.jsx'
 import { usePullToRefresh } from './components/mobile/usePullToRefresh.js'
 
 // The Operations features currently shipped. Daily Briefing, Mail Audit, Payment
@@ -71,15 +71,6 @@ const BODY_CLASS = {
   'daily-ops': ' desktop-body--daily-ops',
   'bookings-analytics': ' desktop-body--bookings-analytics',
 }
-
-// Phones (11 Dec 2026 mockup): the bottom bar's four pages, then More, which
-// opens the drawer holding every page. Each is a page the sidebar has.
-const PHONE_NAV = [
-  { id: 'daily-ops', label: 'Daily Ops', icon: 'clipboard', badge: 'interviews' },
-  { id: 'bookings-analytics', label: 'Analytics', icon: 'chart' },
-  { id: 'candidates', label: 'Candidates', icon: 'users', badge: 'works' },
-  { id: 'ai-recruitment', label: 'Emails', icon: 'mail', badge: 'gmail-expired' },
-]
 
 /** What a badge's number counts, said in words. */
 function badgeLabel(item, value) {

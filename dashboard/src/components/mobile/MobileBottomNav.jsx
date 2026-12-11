@@ -2,6 +2,18 @@ import React from 'react'
 import { Icon } from '../ui/Icon.jsx'
 
 /**
+ * The bottom bar's four pages (11 Dec 2026 mockup), then More. Each is a page
+ * the sidebar already has (App.jsx VIEWS), with the sidebar's badge; kept here
+ * so the sidebar's list in App.jsx stays the one list of pages.
+ */
+export const PHONE_NAV = [
+  { id: 'daily-ops', label: 'Daily Ops', icon: 'clipboard', badge: 'interviews' },
+  { id: 'bookings-analytics', label: 'Analytics', icon: 'chart' },
+  { id: 'candidates', label: 'Candidates', icon: 'users', badge: 'works' },
+  { id: 'ai-recruitment', label: 'Emails', icon: 'mail', badge: 'gmail-expired' },
+]
+
+/**
  * Bottom navigation on a phone (11 Dec 2026 mockup). Four of the shell's own
  * pages and More, which opens the full navigation drawer with every page --
  * nothing here is a destination the sidebar does not already have.

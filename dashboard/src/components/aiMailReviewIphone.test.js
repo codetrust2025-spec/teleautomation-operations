@@ -59,11 +59,14 @@ describe('AI Mail Review on a phone', () => {
     }
   })
 
-  it('puts the candidate filter beside Refresh and the switches under them', () => {
+  it('puts the candidate filter, Reset Filters and Refresh on one row, each in its own cell', () => {
     const head = rule(`${P} .sot-header-actions`)
     expect(head).toMatch(/display:\s*grid/)
-    expect(head).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto/)
-    expect(rule(`${P} .sot-header-actions > button`)).toMatch(/grid-column:\s*2;\s*grid-row:\s*1/)
+    expect(head).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto\s+auto/)
+    // Reset Filters and Refresh used to share column 2 and were drawn one
+    // over the other (11 Dec 2026).
+    expect(rule(`${P} .sot-header-actions > button`)).toMatch(/grid-column:\s*3;\s*grid-row:\s*1/)
+    expect(rule(`${P} .sot-header-actions > .sot-reset`)).toMatch(/grid-column:\s*2;\s*grid-row:\s*1/)
   })
 
   it('lays each AI node out on two short lines', () => {
