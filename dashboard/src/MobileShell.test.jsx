@@ -40,6 +40,8 @@ import { AttendanceProvider } from './attendance/AttendanceContext.jsx'
 import { MobileHeaderSearch } from './components/mobile/MobileHeaderSearch.jsx'
 import { MobileSheet } from './components/mobile/MobileSheet.jsx'
 import { MobileSectionBar } from './components/mobile/MobileSectionBar.jsx'
+import { publishGmailExpired } from './notifications/gmailExpired.js'
+import { publishPendingWorkChanged } from './dailyOps/PendingWorksProvider.jsx'
 
 const MOBILE_CSS = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'styles', 'mobile.css'), 'utf8').replace(/\r\n/g, '\n')
 
@@ -83,6 +85,22 @@ const title = () => document.querySelector('header.business-header h1').textCont
 
 describe('on a phone', () => {
   beforeEach(() => screenWidth(390))
+
+  it('draws the Emails count as a warning, since it counts Gmail accounts to reconnect, not unread mail', async () => {
+    await openShell()
+    await act(async () => { publishGmailExpired(2); publishPendingWorkChanged(3) })
+    const bar = screen.getByRole('navigation', { name: 'Main' })
+    const emails = within(bar).getByRole('button', { name: /^Emails/ })
+    const badge = emails.querySelector('.m-bottom-nav__badge')
+    expect(badge.textContent).toBe('2')
+    expect(badge.className).toContain('m-bottom-nav__badge--warning')
+    expect(emails).toHaveAccessibleName(/^Emails\s*, 2 Gmail accounts need reconnecting$/)
+    // Other counts keep the ordinary badge.
+    const daily = within(bar).getByRole('button', { name: /^Daily Ops/ }).querySelector('.m-bottom-nav__badge')
+    expect(daily.textContent).toBe('3')
+    expect(daily.className).not.toContain('--warning')
+    expect(MOBILE_CSS).toMatch(/\.m-bottom-nav__badge--warning \{ background: #f59e0b; color: #1c1300; \}/)
+  })
 
   it('has a bottom bar of the shell\'s own pages, with More opening the full navigation', async () => {
     await openShell()

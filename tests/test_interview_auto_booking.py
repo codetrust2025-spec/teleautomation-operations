@@ -1478,3 +1478,39 @@ def test_a_cancellation_cannot_release_an_interview_already_cancelled(monkeypatc
     assert outcome["failure_code"] == "BOOKING_NOT_FOUND"
     assert released == []
     assert audits[-1]["booking_status"] == "Blocked"
+
+
+import pytest as _pytest
+
+
+@_pytest.mark.parametrize("label, expected", [
+    ("L1 - Technical", "L1"), ("Level 1", "L1"), ("1st Round", "L1"), ("Technical Round - 1", "L1"),
+    ("HR Round", "HR"), ("Final Round", "Final"), ("L2 Interview", "L2"), ("2nd round", "L2"),
+])
+def test_a_round_the_label_states_in_other_words_is_kept(monkeypatch, label, expected):
+    """The model's label named the round, in words other than the canonical
+    one, and was dropped whole: the interview was saved with no round although
+    the invite stated it (11 Dec 2026)."""
+    monkeypatch.setenv("AI_INTERVIEW_AUTO_BOOKING_ENABLED", "true")
+    install_store_fakes(monkeypatch)
+    monkeypatch.setattr(booking.candidate_store, "assign_interview_slot", slot_writer("slot1"))
+    value = result(round=label)
+
+    outcome = execute(value)
+
+    assert outcome["booking"]["interview_round"] == expected
+    assert value["interview"]["round"] == expected
+
+
+@_pytest.mark.parametrize("label", ["Technical", "Managerial Round", "Client Round", "L1 and L2", "Candidate ID: 123"])
+def test_a_label_that_names_no_single_round_still_books_without_one(monkeypatch, label):
+    """Nothing is guessed: no number, or two rounds, stays "Round not specified"."""
+    monkeypatch.setenv("AI_INTERVIEW_AUTO_BOOKING_ENABLED", "true")
+    install_store_fakes(monkeypatch)
+    monkeypatch.setattr(booking.candidate_store, "assign_interview_slot", slot_writer("slot1"))
+    value = result(round=label)
+
+    outcome = execute(value)
+
+    assert outcome["booking"]["interview_round"] == ""
+    assert value["interview"]["round"] is None

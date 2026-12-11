@@ -32,6 +32,8 @@ import { captureLayout } from '../test/captureLayout.js'
 import { editDialog, openRowEdit, pick, rowOf, saveButton, setAttendance, setNote } from './rowEditTestHelpers.js'
 
 const MESSAGE = 'Interview round is missing. Update the round before changing the status.'
+// A handler cannot set a round, so they are told who can (11 Dec 2026).
+const HANDLER_MESSAGE = 'Interview round is missing. Only an admin can set it: ask an admin to set the round, then record the status.'
 const NOW = '2026-09-28T06:00:00Z'
 let calls
 let sent
@@ -140,8 +142,9 @@ describe.each([['desktop', 1440], ['mobile', 440]])('No round, no status update 
     expect(within(rowOf('Zara Testname')).getByText('Round not specified')).toBeInTheDocument()
     openRowEdit('Zara Testname')
 
+    const expected = who === 'admin' ? MESSAGE : HANDLER_MESSAGE
     expect(attendanceSelect()).toBeDisabled()
-    expect(within(editDialog()).getByRole('alert')).toHaveTextContent(MESSAGE)
+    expect(within(editDialog()).getByRole('alert')).toHaveTextContent(expected)
     expect(within(editDialog()).getByRole('textbox', { name: 'Notes' })).toBeDisabled()
     // Not a prompt: nothing calls the round required or asks to pick one now.
     expect(within(editDialog()).queryByText('Required')).toBeNull()
@@ -153,7 +156,7 @@ describe.each([['desktop', 1440], ['mobile', 440]])('No round, no status update 
     fireEvent.change(attendanceSelect(), { target: { value: 'cancelled' } })
     expect(saveButton()).toBeDisabled()
     await act(async () => { fireEvent.submit(editDialog()) })
-    expect(within(editDialog()).getAllByText(MESSAGE).length).toBeGreaterThan(0)
+    expect(within(editDialog()).getAllByText(expected).length).toBeGreaterThan(0)
     expect(attendanceCalls()).toEqual([])
   })
 

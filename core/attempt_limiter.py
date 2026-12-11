@@ -94,12 +94,21 @@ class AttemptLimiter:
             self._hits.clear()
 
 
+# Where nginx and Docker reach the app from. Listed rather than `is_private`,
+# which also counts documentation and other reserved ranges as private.
+_PROXY_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
+    "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7",
+))
+
+
 def _trusted_proxy(host: str) -> bool:
     try:
         addr = ipaddress.ip_address(host)
     except ValueError:
         return False
-    return addr.is_loopback or addr.is_private
+    if getattr(addr, "ipv4_mapped", None):
+        addr = addr.ipv4_mapped
+    return any(addr in net for net in _PROXY_NETWORKS)
 
 
 def client_ip(request) -> str:
