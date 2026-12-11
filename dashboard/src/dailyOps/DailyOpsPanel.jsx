@@ -20,6 +20,18 @@ import { Icon } from '../components/ui/Icon.jsx'
 import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 
+// Desktop (11 Dec 2026): search, every filter and the actions on one row, as
+// the stylesheet's own >1100px rules lay them out. Narrower screens keep them
+// behind Filters and sort.
+export const DESKTOP_QUERY = '(min-width: 1101px)'
+// 1101-1399px the one row leaves the search box too narrow for the long
+// placeholder, so it takes the phone's shorter one.
+export const NARROW_DESKTOP_QUERY = '(min-width: 1101px) and (max-width: 1399px)'
+/** The fields themselves, straight into the controls row. */
+function InlineFilterFields({ children }) {
+  return <>{children}</>
+}
+
 const ATTENDEES = ['Nikhila', 'Bhavana', 'Tool']
 // The six standard rounds in interview order, then Others (round not
 // specified, Assessment, any other round).
@@ -127,6 +139,9 @@ export function DailyOpsPanel({
   const changeFeedbackFilter = next => setFeedbackFilter(prev => (sameValues(prev, next) ? prev : next))
   // Phones (iPhone request, 16 Nov): Status is a section of Profile + Round, not a button of its own.
   const phone = useMediaQuery(PHONE_QUERY)
+  const desktop = useMediaQuery(DESKTOP_QUERY)
+  const narrowDesktop = useMediaQuery(NARROW_DESKTOP_QUERY)
+  const FilterFields = desktop ? InlineFilterFields : FilterDisclosure
   const [statusFilter, setStatusFilter] = useChoicePreference('daily-ops.status', '', STATUS_TABS.map(tab => tab.filterValue))
   // Sort By is a view preference, kept across reloads in this browser. Reset
   // Filters leaves it alone (6 Dec: one shared reset on every page, which keeps
@@ -145,9 +160,10 @@ export function DailyOpsPanel({
   const [refreshNonce, setRefreshNonce] = useState(0)
   const [summaryReload, setSummaryReload] = useState(0)
   // Pending Status (11 Dec 2026): every interview whose time has passed with
-  // no status recorded, whatever its date. Off when the page opens, so it
-  // opens on Upcoming; Today, a date or a period turns it off, and it them.
-  const [pendingStatusView, setPendingStatusView] = useState(false)
+  // no status recorded, whatever its date. The page opens on it (owner, 11 Dec:
+  // the interviews waiting for a status come first); a second click, Today, a
+  // date or a period leaves it, and Reset comes back to it.
+  const [pendingStatusView, setPendingStatusView] = useState(true)
   // Its count: the summary's, refreshed with it, and the roster's whenever
   // the roster has read it (each poll, and at once when a status is saved).
   const [awaitingCount, setAwaitingCount] = useState(null)
@@ -278,7 +294,13 @@ export function DailyOpsPanel({
    *  put back, and so is a picked date or preset. */
   const filterReset = useFilterReset([
     { value: candidateSearch, initial: '', set: setCandidateSearch },
-    { value: selectedDate || selectedPreset || (pendingStatusView ? 'pending-status' : ''), initial: '', set: clearDate },
+    // The view: Pending Status is how the page opens, so Upcoming, Today, a
+    // date or a period is what Reset puts back.
+    {
+      value: pendingStatusView ? '' : (selectedDate || selectedPreset || 'upcoming'),
+      initial: '',
+      set: () => { setSelectedDate(''); setSelectedPreset(''); setPendingStatusView(true) },
+    },
     { value: statusFilter, initial: '', set: setStatusFilter },
     { value: attendeeFilter, initial: [], set: setAttendeeFilter },
     { value: roundFilter, initial: [], set: setRoundFilter },
@@ -337,14 +359,14 @@ export function DailyOpsPanel({
               <Icon name="search" size={15} />
             </span>
             <input
-              placeholder={phone ? 'Search name or phone' : 'Search candidate or phone...'}
+              placeholder={phone || narrowDesktop ? 'Search name or phone' : 'Search candidate or phone...'}
               value={candidateSearch}
               onChange={e => setCandidateSearch(e.target.value)}
               aria-label="Candidate search"
             />
           </label>
 
-          <FilterDisclosure count={filterReset.count} label="Filters and sort">
+          <FilterFields count={filterReset.count} label="Filters and sort">
             <div className="ops-roster-control ops-roster-control--date">
               {/* Today is the quick filter beside Filters, so the calendar
                   does not offer it a second time; it is labelled Date. */}
@@ -414,7 +436,7 @@ export function DailyOpsPanel({
 
             <button
               type="button"
-              className={`ops-roster-today ops-roster-today--pending${pendingStatusView ? ' ops-roster-today--active' : ''}`}
+              className={`ops-roster-today ops-roster-today--pending${pendingStatusView ? ' ops-roster-today--active' : ''}${awaitingCount > 0 ? ' ops-roster-today--waiting' : ''}`}
               onClick={togglePendingStatus}
               aria-pressed={pendingStatusView}
               title={pendingStatusView
@@ -422,9 +444,12 @@ export function DailyOpsPanel({
                 : 'Show every ended interview still waiting for a status, whatever its date'}
             >
               <Icon name="info" size={14} strokeWidth={2.1} />
-              <span>{awaitingCount === null ? 'Pending Status' : `Pending Status (${awaitingCount})`}</span>
+              <span>
+                Pending Status
+                {awaitingCount !== null && <>{' '}<b className="ops-roster-today__count">({awaitingCount})</b></>}
+              </span>
             </button>
-          </FilterDisclosure>
+          </FilterFields>
 
           <div className="ops-roster-controls__actions">
             <ResetFilters
@@ -432,18 +457,20 @@ export function DailyOpsPanel({
               showCount
               iconSize={13}
               className="ops-roster-clear ops-roster-reset"
-              title="Reset search, date, candidate, attendee, profile, round and status (Sort By stays)"
+              title="Reset search, candidate, attendee, profile, round and status, and go back to Pending Status (Sort By stays)"
             />
             <button
               type="button"
               className="ops-roster-refresh"
               onClick={refreshAll}
               disabled={loading}
+              aria-label={loading ? 'Updating' : 'Refresh'}
+              title={updatedAt ? `Refresh. Updated ${formatIstTime(updatedAt, { second: undefined })} IST` : 'Refresh'}
             >
               <span aria-hidden="true"><Icon name="refresh" size={14} strokeWidth={2.1} /></span>
-              {loading ? 'Updating' : 'Refresh'}
+              <span className="ops-roster-refresh__label" aria-hidden="true">{loading ? 'Updating' : 'Refresh'}</span>
             </button>
-            {updatedAt && <small title="Last summary update in IST">Updated {formatIstTime(updatedAt, { second: undefined })}</small>}
+            {updatedAt && <small className="ops-roster-updated" title="Last summary update in IST">Updated {formatIstTime(updatedAt, { second: undefined })}</small>}
           </div>
         </div>
       </div>

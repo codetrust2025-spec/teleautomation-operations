@@ -90,9 +90,30 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('Upcoming, as the page opens', () => {
+// The page opens on Pending Status (11 Dec 2026); a click on it shows Upcoming.
+const pendingStatusButton = () => screen.getByRole('button', { name: /^Pending Status/ })
+
+describe('Pending Status, as the page opens', () => {
+  it('shows the ended ones under "Ended — awaiting status update", and no Upcoming', async () => {
+    await renderPanel()
+    expect(await screen.findByText('Vikram Devi')).toBeInTheDocument()
+    const ended = document.querySelector('.ops-roster-section--ended')
+    expect(ended.textContent).toContain('Ended — awaiting status update')
+    expect(ended.textContent).toContain('Vikram Devi')
+    expect(screen.queryByText('Asha Rao')).toBeNull()
+    expect(document.querySelector('.ops-roster-section--upcoming')).toBeNull()
+    expect(kpiPending().textContent).toBe('Pending1')
+    expect(pendingStatusButton()).toHaveAttribute('aria-pressed', 'true')
+    expect(pendingStatusButton()).toHaveTextContent('Pending Status (1)')
+    expect(calls.find(url => url.pathname.endsWith('/interviews/monitor')).searchParams.get('pending_status')).toBe('true')
+  })
+})
+
+describe('Upcoming, a click on Pending Status away', () => {
   it('shows only what is still to come, under its own title', async () => {
     await renderPanel()
+    await screen.findByText('Vikram Devi')
+    fireEvent.click(pendingStatusButton())
     expect(await screen.findByText('Asha Rao')).toBeInTheDocument()
     expect(screen.queryByText('Vikram Devi')).toBeNull()
     const upcoming = document.querySelector('.ops-roster-section--upcoming')
@@ -101,26 +122,15 @@ describe('Upcoming, as the page opens', () => {
     expect(kpiPending().textContent).toBe('Pending1')
   })
 
-  it('says how many ended interviews are waiting, on the Pending Status button', async () => {
+  it('still says how many ended interviews are waiting, on the Pending Status button', async () => {
     await renderPanel()
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Pending Status/ })).toHaveTextContent('Pending Status (1)'))
-    const request = calls.find(url => url.pathname.endsWith('/interviews/monitor'))
-    expect(request.searchParams.get('upcoming_only')).toBe('true')
-  })
-})
-
-describe('Pending Status', () => {
-  it('shows the ended ones under "Ended — awaiting status update", and Upcoming goes', async () => {
-    await renderPanel()
+    await screen.findByText('Vikram Devi')
+    fireEvent.click(pendingStatusButton())
     await screen.findByText('Asha Rao')
-    fireEvent.click(screen.getByRole('button', { name: /^Pending Status/ }))
-    expect(await screen.findByText('Vikram Devi')).toBeInTheDocument()
-    const ended = document.querySelector('.ops-roster-section--ended')
-    expect(ended.textContent).toContain('Ended — awaiting status update')
-    expect(ended.textContent).toContain('Vikram Devi')
-    expect(screen.queryByText('Asha Rao')).toBeNull()
-    expect(document.querySelector('.ops-roster-section--upcoming')).toBeNull()
-    expect(kpiPending().textContent).toBe('Pending1')
+    expect(pendingStatusButton()).toHaveAttribute('aria-pressed', 'false')
+    expect(pendingStatusButton()).toHaveTextContent('Pending Status (1)')
+    const request = calls.filter(url => url.pathname.endsWith('/interviews/monitor')).at(-1)
+    expect(request.searchParams.get('upcoming_only')).toBe('true')
   })
 })
 

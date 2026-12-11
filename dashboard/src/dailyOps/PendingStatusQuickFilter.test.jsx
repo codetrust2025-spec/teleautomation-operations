@@ -6,11 +6,13 @@
  * hour it ends, and nothing else on the page reached it unless someone picked
  * its exact date.
  *
- * Pending Status is Today's twin: the same button, beside it. One click lists
- * every ended interview still waiting for a status, whatever its date; a
- * second goes back to Upcoming. It and Today are never on together. Its count
- * is the live one, and recording a status takes the interview off the list
- * and the count at once. Names are invented.
+ * Pending Status is Today's twin: the same button, beside it. It lists every
+ * ended interview still waiting for a status, whatever its date, and since
+ * 11 Dec (owner) the page opens on it, lit, with its live count; a second click
+ * goes to Upcoming. It and Today are never on together. Recording a status
+ * takes the interview off the list and the count at once. On a desktop (wider
+ * than 1100px) search, every filter and the actions share one row; narrower
+ * screens keep the filters behind Filters and sort. Names are invented.
  */
 import React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -26,6 +28,11 @@ vi.mock('../context/ConfirmContext.jsx', () => ({
 import { DailyOpsPanel } from './DailyOpsPanel.jsx'
 import { openRowEdit, setAttendance, setNote } from './rowEditTestHelpers.js'
 import { captureLayout } from '../test/captureLayout.js'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'dailyOps.css'), 'utf-8')
 
 // 11:30 IST on 11 December.
 const NOW = '2026-12-11T06:00:00Z'
@@ -127,10 +134,23 @@ async function renderPanel() {
   await waitFor(() => expect(pendingButton()).toHaveTextContent('Pending Status (4)'))
 }
 
-async function turnPendingStatusOn() {
-  fireEvent.click(pendingButton())
+/** A screen as wide as `width`, for the page's media queries. */
+function screenWidth(width) {
+  vi.stubGlobal('matchMedia', query => {
+    const min = query.match(/min-width:\s*(\d+)px/)
+    const max = query.match(/max-width:\s*(\d+)px/)
+    const matches = (!min || width >= Number(min[1])) && (!max || width <= Number(max[1]))
+    return { matches, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }
+  })
+}
+
+async function expectPendingStatus() {
   await waitFor(() => expect(lastRosterCall().searchParams.get('pending_status')).toBe('true'))
+  expect(lastRosterCall().searchParams.has('upcoming_only')).toBe(false)
   await waitFor(() => expect(shown()).toEqual(['Asha', 'Bala', 'Chitra', 'Dev']))
+  expect(pendingButton()).toHaveAttribute('aria-pressed', 'true')
+  expect(pendingButton().className).toContain('ops-roster-today--active')
+  expect(todayButton()).toHaveAttribute('aria-pressed', 'false')
 }
 
 async function expectUpcoming() {
@@ -140,79 +160,81 @@ async function expectUpcoming() {
   expect(pendingButton()).toHaveAttribute('aria-pressed', 'false')
 }
 
+async function goToUpcoming() {
+  fireEvent.click(pendingButton())
+  await expectUpcoming()
+}
+
 describe('the Pending Status button', () => {
-  it('sits beside Today as the same button, off when the page opens on Upcoming', async () => {
+  it('is what the page opens on: lit, with the live count, every ended interview listed', async () => {
     await renderPanel()
-    expect(todayButton().nextElementSibling).toBe(pendingButton())
-    expect(pendingButton().className).toBe(todayButton().className.replace('ops-roster-today', 'ops-roster-today ops-roster-today--pending'))
-    expect(screen.queryByRole('button', { name: /Show Pending|Hide Pending/ })).toBeNull()
-    await expectUpcoming()
-    captureOpen('daily-ops-pending-status-off')
-  })
-
-  it('shows the live count of ended interviews still waiting for a status', async () => {
-    await renderPanel()
-    expect(pendingButton()).toHaveTextContent('Pending Status (4)')
-    expect(lastGlobalCall().searchParams.get('upcoming_only')).toBe('true')
-  })
-
-  it('lists every ended interview waiting for a status, whatever its date, and lights up', async () => {
-    await renderPanel()
-    await turnPendingStatusOn()
+    await expectPendingStatus()
     const url = lastRosterCall()
     expect(url.pathname).toMatch(/\/interviews\/monitor$/)
-    expect(url.searchParams.has('upcoming_only')).toBe(false)
-    await waitFor(() => expect(lastGlobalCall().searchParams.get('pending_status')).toBe('true'))
-    expect(pendingButton()).toHaveAttribute('aria-pressed', 'true')
-    expect(pendingButton().className).toContain('ops-roster-today--active')
-    expect(todayButton()).toHaveAttribute('aria-pressed', 'false')
+    expect(lastGlobalCall().searchParams.get('pending_status')).toBe('true')
     expect(dateTrigger()).toHaveTextContent('Any date')
     // The count says what the list holds.
     expect(pendingButton()).toHaveTextContent(`Pending Status (${shown().length})`)
+    expect(document.querySelector('.ops-roster-section--ended').textContent).toContain('Ended — awaiting status update')
+    // Nothing to reset: this is how the page opens.
+    expect(screen.getByRole('button', { name: /Reset Filters/ })).toBeDisabled()
     captureOpen('daily-ops-pending-status-on')
   })
 
-  it('goes back to Upcoming on a second click', async () => {
+  it('sits beside Today as the same button, with no Show/Hide pair', async () => {
     await renderPanel()
-    await turnPendingStatusOn()
+    expect(todayButton().nextElementSibling).toBe(pendingButton())
+    expect(pendingButton().className.replace(' ops-roster-today--active', '').replace(' ops-roster-today--waiting', ''))
+      .toBe(todayButton().className.replace('ops-roster-today', 'ops-roster-today ops-roster-today--pending'))
+    expect(screen.queryByRole('button', { name: /Show Pending|Hide Pending/ })).toBeNull()
+  })
+
+  it('goes to Upcoming on a second click, and back on a third', async () => {
+    await renderPanel()
+    await expectPendingStatus()
+    await goToUpcoming()
+    // The count stays live outside its own view.
+    expect(pendingButton()).toHaveTextContent('Pending Status (4)')
+    expect(lastGlobalCall().searchParams.get('upcoming_only')).toBe('true')
+    captureOpen('daily-ops-pending-status-off')
     fireEvent.click(pendingButton())
-    await expectUpcoming()
+    await expectPendingStatus()
   })
 
   it('and Today are never on together', async () => {
     await renderPanel()
-    await turnPendingStatusOn()
+    await expectPendingStatus()
 
     fireEvent.click(todayButton())
     await waitFor(() => expect(lastRosterCall().searchParams.get('date')).toBe(TODAY))
     expect(todayButton()).toHaveAttribute('aria-pressed', 'true')
     expect(pendingButton()).toHaveAttribute('aria-pressed', 'false')
-    // The count stays live outside its own view.
     expect(pendingButton()).toHaveTextContent('Pending Status (4)')
 
     fireEvent.click(pendingButton())
-    await waitFor(() => expect(lastRosterCall().searchParams.get('pending_status')).toBe('true'))
-    expect(pendingButton()).toHaveAttribute('aria-pressed', 'true')
-    expect(todayButton()).toHaveAttribute('aria-pressed', 'false')
+    await expectPendingStatus()
   })
 
-  it('is turned off by a date or period from the calendar, and by Reset', async () => {
+  it('is turned off by a date or period from the calendar, and Reset brings it back', async () => {
     await renderPanel()
-    await turnPendingStatusOn()
+    await expectPendingStatus()
     fireEvent.click(dateTrigger())
     const calendar = screen.getByRole('dialog', { name: 'Choose a date' })
     fireEvent.click(within(calendar).getByRole('button', { name: 'This Week' }))
     await waitFor(() => expect(lastRosterCall().searchParams.get('from')).toBe('2026-12-07'))
     expect(pendingButton()).toHaveAttribute('aria-pressed', 'false')
 
-    await turnPendingStatusOn()
     fireEvent.click(screen.getByRole('button', { name: /Reset Filters \(1 set\)/ }))
-    await expectUpcoming()
+    await expectPendingStatus()
+
+    await goToUpcoming()
+    fireEvent.click(screen.getByRole('button', { name: /Reset Filters \(1 set\)/ }))
+    await expectPendingStatus()
   })
 
   it('drops an interview from the list and the count the moment its status is saved', async () => {
     await renderPanel()
-    await turnPendingStatusOn()
+    await expectPendingStatus()
 
     openRowEdit('Bala Fakename')
     const form = await waitFor(() => {
@@ -229,10 +251,68 @@ describe('the Pending Status button', () => {
     expect(pendingButton()).toHaveTextContent('Pending Status (3)')
     // And a re-read agrees: it does not come back.
     fireEvent.click(screen.getByRole('button', { name: /^Refresh$/ }))
-    await waitFor(() => expect(rosterCalls().length).toBeGreaterThan(3))
+    await waitFor(() => expect(rosterCalls().length).toBeGreaterThan(2))
     await act(async () => { await Promise.resolve() })
     expect(shown()).toEqual(['Asha', 'Chitra', 'Dev'])
     expect(pendingButton()).toHaveTextContent('Pending Status (3)')
+  })
+})
+
+describe('the controls row', () => {
+  it('on a desktop holds search, every filter and the actions in one row, nothing behind a disclosure', async () => {
+    screenWidth(1440)
+    await renderPanel()
+    const row = document.querySelector('.ops-roster-controls__filters')
+    expect(row.querySelector('details')).toBeNull()
+    expect(screen.queryByText('Filters and sort')).toBeNull()
+    const order = [...row.querySelectorAll('.ops-roster-search, .ops-roster-control--date, .ops-roster-today, .ops-roster-controls__actions')]
+      .map(node => node.className.split(' ').find(name => name.startsWith('ops-roster-')))
+    expect(order).toEqual(['ops-roster-search', 'ops-roster-control', 'ops-roster-today', 'ops-roster-today', 'ops-roster-controls__actions'])
+    // Every one of them a child of the row itself, laid out as one flex line.
+    for (const node of [row.querySelector('.ops-roster-search'), pendingButton(), row.querySelector('.ops-roster-controls__actions')]) {
+      expect(node.parentElement).toBe(row)
+    }
+    captureLayout('daily-ops-desktop-row')
+  })
+
+  it('gives the search box the short placeholder where the desktop row is tight', async () => {
+    screenWidth(1280)
+    await renderPanel()
+    expect(screen.getByLabelText('Candidate search').getAttribute('placeholder')).toBe('Search name or phone')
+    cleanup()
+    screenWidth(1440)
+    await renderPanel()
+    expect(screen.getByLabelText('Candidate search').getAttribute('placeholder')).toBe('Search candidate or phone...')
+  })
+
+  it('keeps Refresh and Reset named when the row shows only their icons', async () => {
+    screenWidth(1280)
+    await renderPanel()
+    const refresh = screen.getByRole('button', { name: 'Refresh' })
+    expect(refresh.getAttribute('title')).toMatch(/^Refresh\. Updated .+ IST$/)
+    expect(screen.getByRole('button', { name: /^Reset Filters/ })).toBeTruthy()
+  })
+
+  it('keeps the filters behind Filters and sort on a tablet or phone', async () => {
+    screenWidth(1024)
+    await renderPanel()
+    const disclosure = document.querySelector('.ops-roster-controls__filters details.ui-filter-disclosure')
+    expect(disclosure).not.toBeNull()
+    expect(disclosure.contains(pendingButton())).toBe(true)
+  })
+})
+
+describe('the live count', () => {
+  it('stands out on the button: bold, and amber while the button is off', async () => {
+    await renderPanel()
+    await expectPendingStatus()
+    const count = pendingButton().querySelector('.ops-roster-today__count')
+    expect(count.textContent).toBe('(4)')
+    expect(pendingButton().className).toContain('ops-roster-today--waiting')
+    await goToUpcoming()
+    expect(pendingButton().querySelector('.ops-roster-today__count').textContent).toBe('(4)')
+    expect(pendingButton().className).toContain('ops-roster-today--waiting')
+    expect(CSS).toContain('.ops-roster-today--waiting:not(.ops-roster-today--active) .ops-roster-today__count { color: #fbbf24; }')
   })
 })
 
@@ -243,12 +323,12 @@ describe('the sidebar badge', () => {
     window.addEventListener('teleautomation:pending-work-changed', listener)
     try {
       await renderPanel()
-      await waitFor(() => expect(seen).toContain(UPCOMING.length + ENDED.length))
-      // A view holding only part of them asks the badge to re-read instead.
-      seen.length = 0
-      await turnPendingStatusOn()
+      // Pending Status holds only part of them, so it asks the badge to re-read.
       await waitFor(() => expect(seen.length).toBeGreaterThan(0))
       expect(seen.every(count => count === undefined)).toBe(true)
+      seen.length = 0
+      await goToUpcoming()
+      await waitFor(() => expect(seen).toContain(UPCOMING.length + ENDED.length))
     } finally {
       window.removeEventListener('teleautomation:pending-work-changed', listener)
     }
