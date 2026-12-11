@@ -10,6 +10,7 @@ import { Alert, Badge, EmptyState } from '../components/ui/Feedback.jsx'
 import { Field, FormRow, Input } from '../components/ui/Field.jsx'
 import { List, ListRow } from '../components/ui/List.jsx'
 import { DataTable } from '../components/ui/DataTable.jsx'
+import { useMobilePage } from '../components/mobile/MobilePage.jsx'
 
 const ATTENDANCE_PAGE_SIZES = [10, 25, 50]
 
@@ -199,6 +200,8 @@ export function AttendancePanel() {
     { key: 'office', header: 'Office network', render: row => (row.office_network_verified ? 'Verified' : 'Not verified') },
   ]
 
+  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh.
+  useMobilePage({ onRefresh: refreshPage })
   return (
     <div className="ui-page attendance-page">
       {/* The shell header names the page; this row holds only its controls. */}

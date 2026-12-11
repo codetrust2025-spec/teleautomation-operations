@@ -16,6 +16,7 @@ import { OverlayLoader } from "../Loader.jsx";
 import { OriginalEmail } from "./OriginalEmail.jsx";
 import { Icon } from "./ui/Icon.jsx";
 import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
+import { useMobilePage } from "./mobile/MobilePage.jsx";
 
 // Important candidate employment outcomes and actionable interview activity.
 // NOTE: "recruitment_walkin" is intentionally absent here. Walk-in audit
@@ -772,6 +773,12 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
       </td>
     </tr>;
   };
+  // Phones (11 Dec 2026): the header's search icon and pull-to-refresh drive
+  // this page's own search and Refresh.
+  useMobilePage({
+    search: { value: filters.search, onChange: (value) => set("search")({ target: { value } }), placeholder: "Search candidate, email, company or subject", label: "Search notifications" },
+    onRefresh: () => load(),
+  });
   return <section className={`mail-alerts${category ? ` mail-alerts--${category}` : ""}`}>
     {categoryPage && <p className={`mail-category-intro mail-category-intro--${category}`}>{categoryPage.description}</p>}
     <div className="mail-alerts__tabbar">

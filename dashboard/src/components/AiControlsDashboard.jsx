@@ -15,6 +15,7 @@ import { Button } from './ui/Button.jsx'
 import { Card as KitCard, StatTile } from './ui/Card.jsx'
 import { Alert, Badge } from './ui/Feedback.jsx'
 import { Disclosure, Tabs } from './ui/Tabs.jsx'
+import { useMobilePage } from './mobile/MobilePage.jsx'
 
 // All requests use already-shipped Operations routes and cookie authentication.
 // A missing field is unavailable, never a zero or a deployment-time constant.
@@ -294,6 +295,8 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
     </div>
   </div>
 
+  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh.
+  useMobilePage({ onRefresh: refresh })
   return <div className="ai-controls ui-page">
     <div className="ai-controls-toolbar"><p>Operations AI Control Center</p><div><span>Last refreshed: {updated ? formatIstTime(updated) : 'Not yet'}</span><Button disabled={loading} onClick={refresh}><Icon name="refresh" />{loading ? 'Refreshing…' : 'Refresh'}</Button></div></div>
     <Tabs label="AI Controls sections" className="ai-controls-tabs" tabs={TABS.map(([name, icon]) => ({ id: name, label: name, icon }))} value={tab} onChange={setTab} />

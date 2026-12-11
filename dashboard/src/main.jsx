@@ -9,6 +9,8 @@ import './components/ui/CommonModal.css'
 // The shared kit loads last so its tokens and ui-* rules are the final word.
 import './styles/tokens.css'
 import './styles/ui.css'
+// Phones only (max-width: 767px): the approved mobile design, 11 Dec 2026.
+import './styles/mobile.css'
 
 const submitSlot = window.location.pathname.replace(/\/+$/, '') === '/submit-slot'
 const Entry = submitSlot

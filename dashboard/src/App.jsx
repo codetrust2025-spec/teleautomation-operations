@@ -21,6 +21,11 @@ import { useConfirmedSlotCount } from './notifications/slotBooking.js'
 import { useAuth } from './context/AuthContext.jsx'
 import { Icon } from './components/ui/Icon.jsx'
 import { OperatorPreferenceScope } from './hooks/useOperatorPreference.js'
+import { PHONE_QUERY, useMediaQuery } from './utils/useMediaQuery.js'
+import { MobilePageProvider, useMobilePageState } from './components/mobile/MobilePage.jsx'
+import { MobileHeaderSearch } from './components/mobile/MobileHeaderSearch.jsx'
+import { MobileBottomNav, PHONE_NAV } from './components/mobile/MobileBottomNav.jsx'
+import { usePullToRefresh } from './components/mobile/usePullToRefresh.js'
 
 // The Operations features currently shipped. Daily Briefing, Mail Audit, Payment
 // Reconciliation, BGV Register, Handler Kit and Settings were decommissioned;
@@ -67,6 +72,21 @@ const BODY_CLASS = {
   'bookings-analytics': ' desktop-body--bookings-analytics',
 }
 
+/** What a badge's number counts, said in words. */
+function badgeLabel(item, value) {
+  return String(item.badge).startsWith('mail')
+    ? `${value} unread`
+    : item.badge === 'gmail-expired'
+      // "2 pending" would read as work waiting rather than
+      // as accounts that have stopped collecting mail.
+      ? `${value} Gmail ${value === 1 ? 'account needs' : 'accounts need'} reconnecting`
+      : item.badge === 'slots'
+        ? `${value} confirmed upcoming slot${value === 1 ? '' : 's'}`
+        : item.badge === 'works'
+          ? `${value} candidate${value === 1 ? '' : 's'} need attention`
+          : `${value} pending`
+}
+
 function countLabel(value) {
   return value > 99 ? '99+' : value
 }
@@ -93,6 +113,14 @@ function OperationsShell({ view, onNavigate }) {
   const activeView = ALL_VIEWS.find(item => item.id === view) || VIEWS[0]
   const displayName = auth.displayName || auth.username || 'Administrator'
   const userInitials = displayName.slice(0, 2).toUpperCase()
+  // Phones only: the header's search and bell, the bottom bar and
+  // pull-to-refresh. Nothing below is drawn at 768px and wider.
+  const phone = useMediaQuery(PHONE_QUERY)
+  const mobilePage = useMobilePageState()
+  const [headerSearchOpen, setHeaderSearchOpen] = useState(false)
+  useEffect(() => { setHeaderSearchOpen(false) }, [view])
+  useEffect(() => { if (!phone) setHeaderSearchOpen(false) }, [phone])
+  const { pull, refreshing, threshold } = usePullToRefresh(mobilePage.refresh, { enabled: phone && mobilePage.hasRefresh })
 
   useEffect(() => {
     const navigate = event => {
@@ -116,6 +144,25 @@ function OperationsShell({ view, onNavigate }) {
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [sidebarUserMenuOpen, headerUserMenuOpen])
+
+  const badgeFor = item => (item.badge === 'works'
+    // candidateCount, not count: the badge sits beside Candidates, so
+    // it counts candidates needing attention rather than the tasks
+    // between them. One candidate missing two things is one badge.
+    ? pending?.candidateCount || 0
+    : item.badge === 'interviews'
+      ? pending?.pendingInterviewCount || 0
+      : item.badge === 'mail'
+        ? mailUnread
+        : item.badge === 'mail-selection'
+          ? mailCategoryUnread.selection
+          : item.badge === 'mail-interview'
+            ? mailCategoryUnread.interview
+            : item.badge === 'gmail-expired'
+              ? gmailExpired
+              : item.badge === 'slots'
+                ? confirmedSlots
+                : 0)
 
   const navigate = id => {
     const target = ALL_VIEWS.find(item => item.id === id)
@@ -153,24 +200,7 @@ function OperationsShell({ view, onNavigate }) {
         <nav className="desktop-sidebar__nav" aria-label="Operations navigation">
           {VIEWS.map(item => {
             const link = (item, sub = false) => {
-            const badgeValue = item.badge === 'works'
-              // candidateCount, not count: the badge sits beside Candidates, so
-              // it counts candidates needing attention rather than the tasks
-              // between them. One candidate missing two things is one badge.
-              ? pending?.candidateCount || 0
-              : item.badge === 'interviews'
-                ? pending?.pendingInterviewCount || 0
-                : item.badge === 'mail'
-                  ? mailUnread
-                  : item.badge === 'mail-selection'
-                    ? mailCategoryUnread.selection
-                    : item.badge === 'mail-interview'
-                      ? mailCategoryUnread.interview
-                  : item.badge === 'gmail-expired'
-                    ? gmailExpired
-                    : item.badge === 'slots'
-                      ? confirmedSlots
-                      : 0
+            const badgeValue = badgeFor(item)
             return (
               <button
                 key={item.id}
@@ -189,19 +219,7 @@ function OperationsShell({ view, onNavigate }) {
                 {badgeValue > 0 && (
                   <span
                     className={`desktop-sidebar__badge${String(item.badge).startsWith('mail') ? ' desktop-sidebar__badge--unread' : ''}${item.badge === 'gmail-expired' ? ' desktop-sidebar__badge--fault' : ''}`}
-                    aria-label={
-                      String(item.badge).startsWith('mail')
-                        ? `${badgeValue} unread`
-                        : item.badge === 'gmail-expired'
-                          // "2 pending" would read as work waiting rather than
-                          // as accounts that have stopped collecting mail.
-                          ? `${badgeValue} Gmail ${badgeValue === 1 ? 'account needs' : 'accounts need'} reconnecting`
-                          : item.badge === 'slots'
-                            ? `${badgeValue} confirmed upcoming slot${badgeValue === 1 ? '' : 's'}`
-                            : item.badge === 'works'
-                              ? `${badgeValue} candidate${badgeValue === 1 ? '' : 's'} need attention`
-                              : `${badgeValue} pending`
-                    }
+                    aria-label={badgeLabel(item, badgeValue)}
                   >
                     {countLabel(badgeValue)}
                   </span>
@@ -316,6 +334,21 @@ function OperationsShell({ view, onNavigate }) {
           </div>
           {/* A page's own header action (Candidates: + Add) is portalled in here. */}
           <div id="page-header-actions" className="business-header__page-actions" />
+          {phone && (
+            <div className="m-header-tools">
+              <MobileHeaderSearch search={mobilePage.search} open={headerSearchOpen} onOpenChange={setHeaderSearchOpen} />
+              <button
+                type="button"
+                className={`m-header-icon${view === 'mail-notifications' ? ' m-header-icon--current' : ''}`}
+                aria-label={mailUnread > 0 ? `Mail Alerts, ${mailUnread} unread` : 'Mail Alerts'}
+                aria-current={view === 'mail-notifications' ? 'page' : undefined}
+                onClick={() => navigate('mail-notifications')}
+              >
+                <Icon name="bell" size={21} strokeWidth={2} />
+                {mailUnread > 0 && <span className="m-header-icon__dot m-header-icon__dot--alert" aria-hidden="true" />}
+              </button>
+            </div>
+          )}
           <div className="desktop-header__actions business-header__user-wrap" ref={headerUserMenuRef}>
             <button
               type="button"
@@ -372,6 +405,31 @@ function OperationsShell({ view, onNavigate }) {
         </OperatorPreferenceScope.Provider>
       </div>
 
+      {phone && (pull > 0 || refreshing) && (
+        <div
+          className={`m-ptr${refreshing ? ' m-ptr--busy' : ''}${pull >= threshold ? ' m-ptr--ready' : ''}`}
+          style={{ '--m-ptr-pull': `${refreshing ? threshold : pull}px` }}
+          role="status"
+          aria-live="polite"
+        >
+          <Icon name="refresh" size={18} strokeWidth={2.2} />
+          <span className="m-visually-hidden">{refreshing ? 'Refreshing' : pull >= threshold ? 'Release to refresh' : 'Pull to refresh'}</span>
+        </div>
+      )}
+
+      {phone && (
+        <MobileBottomNav
+          items={PHONE_NAV.map(item => {
+            const badge = badgeFor(item)
+            return { ...item, badge, badgeLabel: badge > 0 ? badgeLabel(item, badge) : '' }
+          })}
+          view={view}
+          onNavigate={navigate}
+          onMore={() => setMobileNavOpen(true)}
+          moreOpen={mobileNavOpen}
+        />
+      )}
+
       <ChangePasswordModal
         open={changePasswordOpen}
         onClose={() => setChangePasswordOpen(false)}
@@ -404,7 +462,9 @@ export default function App() {
   return (
     <PendingWorksProvider mainView={view}>
       <GlobalNotificationSounds />
-      <OperationsShell view={view} onNavigate={navigate} />
+      <MobilePageProvider>
+        <OperationsShell view={view} onNavigate={navigate} />
+      </MobilePageProvider>
     </PendingWorksProvider>
   )
 }

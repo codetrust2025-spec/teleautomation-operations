@@ -22,6 +22,7 @@ import {
   CLASSIFICATION_GROUPS, MAIL_CATEGORY_PAGES, displayLabel, mailAlertCategory,
   downloadMailExport, mailStatusTone, request, useMailLive,
 } from "./MailMonitoringNotifications.jsx";
+import { useMobilePage } from './mobile/MobilePage.jsx'
 
 /**
  * Selection Related and Interview Related, as the approved mockups draw them:
@@ -824,6 +825,8 @@ export function MailCategoryPage({ category }) {
         <Glyph name="chevron" size={18} />
       </label>
   </>;
+  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh.
+  useMobilePage({ onRefresh: () => load() });
   return <section className={`mcp mcp--${category}${phone && !toolsOpen ? " mcp--tools-closed" : ""}`}>
     <div className="mcp-tiles" role="tablist" onKeyDown={handleTabListKeys} aria-label={`${page.title} tabs`}>
       {CATEGORY_TILES.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tile === t.id} tabIndex={(tile === t.id) ? 0 : -1}

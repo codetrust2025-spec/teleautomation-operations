@@ -1,8 +1,9 @@
 /**
  * Daily Ops on an iPhone (owner, 16 Nov): Status is a section of Profile +
- * Round instead of a button of its own, and the controls sit in three even
- * rows (search · Reset · Refresh / date · Today / Profile + Round · Filters).
- * Wider screens keep the separate Status button. Names are invented.
+ * Round instead of a button of its own. Since the 11 Dec 2026 mobile design
+ * the controls are in the Filters and sort bottom sheet and the search is
+ * the header's. Wider screens keep the separate Status button and the row.
+ * Names are invented.
  */
 import React from 'react'
 import { readFileSync } from 'node:fs'
@@ -72,6 +73,8 @@ afterEach(() => {
 const shown = () => [...document.querySelectorAll('.ops-interview-table tbody tr')]
   .map(tr => ROWS.find(r => tr.textContent.includes(r.name))?.name).filter(Boolean)
 
+const openSheet = () => fireEvent.click(screen.getByRole('button', { name: /^Filters and sort/ }))
+
 async function renderPanel() {
   render(<DailyOpsPanel />)
   await waitFor(() => expect(shown()).toContain('Asha Varma'))
@@ -83,6 +86,7 @@ describe('on a phone', () => {
 
   it('has no Status button: Status is a section of Profile + Round', async () => {
     await renderPanel()
+    openSheet()
     expect(screen.queryByRole('button', { name: /^Status filter/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Profile, round and status/ }))
     const status = screen.getByRole('group', { name: 'Interview status' })
@@ -94,6 +98,7 @@ describe('on a phone', () => {
 
   it('applies a status at once, counts it on the button, and the page Reset clears it', async () => {
     await renderPanel()
+    openSheet()
     fireEvent.click(screen.getByRole('button', { name: /^Profile, round and status/ }))
     fireEvent.click(within(screen.getByRole('group', { name: 'Interview status' })).getByRole('checkbox', { name: /^Good/ }))
     expect(shown()).toEqual(['Asha Varma', 'Bala Kumar'])
@@ -101,14 +106,17 @@ describe('on a phone', () => {
 
     expect(screen.queryByRole('button', { name: /clear|all statuses|all rounds/i })).toBeNull()
     fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
+    // The sheet's own Reset: the filter count on its trigger says 1 until then.
+    expect(screen.getByRole('button', { name: 'Filters and sort, 1 in use' })).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Filters and sort' })).getByRole('button', { name: 'Reset' }))
     await waitFor(() => expect(shown()).toHaveLength(ROWS.length))
     expect(screen.getByRole('button', { name: 'Profile, round and status' })).toBeTruthy()
   })
 
-  it('uses a search placeholder that fits beside Reset and Refresh', async () => {
+  it('has no search box or controls row of its own: the search is the header\'s', async () => {
     await renderPanel()
-    expect(screen.getByLabelText('Candidate search').getAttribute('placeholder')).toBe('Search name or phone')
+    expect(screen.queryByLabelText('Candidate search')).toBeNull()
+    expect(document.querySelector('.daily-ops-page .ops-roster-controls')).toBeNull()
   })
 })
 
