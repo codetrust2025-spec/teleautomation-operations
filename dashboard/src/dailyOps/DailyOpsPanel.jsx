@@ -37,7 +37,8 @@ function phoneListTitle({ pendingStatusView, todayActive, selectedDate, selected
   }
   const preset = CALENDAR_PRESETS.find(item => item.id === selectedPreset)
   if (preset && preset.id !== 'upcoming') return `Interviews ${preset.label.toLowerCase()}`
-  return 'Upcoming interviews'
+  // The opening view: the Pending Status and Upcoming sections together.
+  return 'Pending & upcoming'
 }
 
 // Desktop (11 Dec 2026): search, every filter and the actions on one row, as
@@ -141,7 +142,9 @@ export function DailyOpsPanel({
   // After preset selection: show interviews for the preset range.
   // Clearing the date or preset returns to all upcoming interviews.
   const [selectedDate, setSelectedDate] = useState('')
-  const [selectedPreset, setSelectedPreset] = useChoicePreference('daily-ops.date-preset', '', ['', ...CALENDAR_PRESETS.map(preset => preset.id)])
+  // Not kept across reloads: the page always opens on Pending Status and
+  // Upcoming together (11 Dec 2026), whatever period was picked last time.
+  const [selectedPreset, setSelectedPreset] = useState('')
   // Each Filters field holds a list: values inside one field are
   // alternatives (Level HR or L2), different fields must all match.
   const [attendeeFilter, setAttendeeFilter] = useState([])
@@ -180,10 +183,11 @@ export function DailyOpsPanel({
   const [refreshNonce, setRefreshNonce] = useState(0)
   const [summaryReload, setSummaryReload] = useState(0)
   // Pending Status (11 Dec 2026): every interview whose time has passed with
-  // no status recorded, whatever its date. The page opens on it (owner, 11 Dec:
-  // the interviews waiting for a status come first); a second click, Today, a
-  // date or a period leaves it, and Reset comes back to it.
-  const [pendingStatusView, setPendingStatusView] = useState(true)
+  // no status recorded, whatever its date. The page opens on it and Upcoming
+  // together, as two sections (owner, 11 Dec); the button narrows the page to
+  // the ended ones, and a second click, Today, a date, a period or Reset
+  // leaves that.
+  const [pendingStatusView, setPendingStatusView] = useState(false)
   // Its count: the summary's, refreshed with it, and the roster's whenever
   // the roster has read it (each poll, and at once when a status is saved).
   const [awaitingCount, setAwaitingCount] = useState(null)
@@ -227,8 +231,9 @@ export function DailyOpsPanel({
   }
 
   // Pending Status beside Today, and the same kind of switch: one click shows
-  // every ended interview still waiting for a status, a second goes back to
-  // Upcoming. The two are never on together, and it replaces any date.
+  // only the ended interviews still waiting for a status, a second goes back
+  // to the opening view (both sections). The two are never on together, and
+  // it replaces any date.
   function togglePendingStatus() {
     const next = !pendingStatusView
     clearDate()
@@ -324,12 +329,12 @@ export function DailyOpsPanel({
    *  put back, and so is a picked date or preset. */
   const filterReset = useFilterReset([
     { value: candidateSearch, initial: '', set: setCandidateSearch },
-    // The view: Pending Status is how the page opens, so Upcoming, Today, a
-    // date or a period is what Reset puts back.
+    // The view: Pending Status and Upcoming together is how the page opens,
+    // so Pending Status alone, Today, a date or a period is what Reset puts back.
     {
-      value: pendingStatusView ? '' : (selectedDate || selectedPreset || 'upcoming'),
+      value: pendingStatusView ? 'pending-status' : (selectedDate || selectedPreset || ''),
       initial: '',
-      set: () => { setSelectedDate(''); setSelectedPreset(''); setPendingStatusView(true) },
+      set: () => { setSelectedDate(''); setSelectedPreset(''); setPendingStatusView(false) },
     },
     { value: statusFilter, initial: '', set: setStatusFilter },
     { value: attendeeFilter, initial: [], set: setAttendeeFilter },
@@ -421,7 +426,7 @@ export function DailyOpsPanel({
         onClick={togglePendingStatus}
         aria-pressed={pendingStatusView}
         title={pendingStatusView
-          ? 'Showing every ended interview still waiting for a status, any date. Click again for upcoming interviews'
+          ? 'Showing only the ended interviews still waiting for a status, any date. Click again to show upcoming interviews too'
           : 'Show every ended interview still waiting for a status, whatever its date'}
       >
         <Icon name="info" size={14} strokeWidth={2.1} />
@@ -488,7 +493,7 @@ export function DailyOpsPanel({
             filtersOpen={filterSheetOpen}
             menu={[
               { id: 'pending', label: `Pending status${awaitingCount !== null ? ` (${awaitingCount})` : ''}`, checked: pendingStatusView, onSelect: () => { if (!pendingStatusView) togglePendingStatus() } },
-              { id: 'upcoming', label: 'Upcoming interviews', checked: upcomingOnly, onSelect: clearDate },
+              { id: 'upcoming', label: 'Pending & upcoming', checked: upcomingOnly, onSelect: clearDate },
               { id: 'today', label: "Today's interviews", checked: todayActive, onSelect: () => { if (!todayActive) applyPreset('today') } },
               { id: 'reset', label: 'Reset filters', disabled: !filterReset.active, onSelect: filterReset.reset },
             ]}
@@ -551,7 +556,7 @@ export function DailyOpsPanel({
               showCount
               iconSize={13}
               className="ops-roster-clear ops-roster-reset"
-              title="Reset search, candidate, attendee, profile, round and status, and go back to Pending Status (Sort By stays)"
+              title="Reset search, candidate, attendee, profile, round and status, and go back to Pending Status and Upcoming (Sort By stays)"
             />
             <button
               type="button"

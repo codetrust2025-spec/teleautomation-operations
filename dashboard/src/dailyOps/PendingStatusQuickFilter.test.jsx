@@ -6,11 +6,13 @@
  * hour it ends, and nothing else on the page reached it unless someone picked
  * its exact date.
  *
- * Pending Status is Today's twin: the same button, beside it. It lists every
- * ended interview still waiting for a status, whatever its date, and since
- * 11 Dec (owner) the page opens on it, lit, with its live count; a second click
- * goes to Upcoming. It and Today are never on together. Recording a status
- * takes the interview off the list and the count at once. On a desktop (wider
+ * The page opens on two sections at once (owner, 11 Dec): Pending Status --
+ * every ended interview still waiting for a status, whatever its date -- and
+ * Upcoming straight under it. Pending Status is also Today's twin: the same
+ * button, beside it, with its live count; a click narrows the page to the
+ * ended ones and a second brings both sections back. It and Today are never
+ * on together. Recording a status takes the interview off the list and the
+ * count at once. On a desktop (wider
  * than 1100px) search, every filter and the actions share one row; narrower
  * screens keep the filters behind Filters and sort. Names are invented.
  */
@@ -144,41 +146,59 @@ function screenWidth(width) {
   })
 }
 
+const names = section => [...document.querySelectorAll(`.ops-roster-section--${section} tr.ops-interview-row`)]
+  .map(tr => [...ENDED, ...UPCOMING].find(r => tr.textContent.includes(r.name))?.name.split(' ')[0])
+  .filter(Boolean)
+
+/** Pending Status alone: the button lit, one read, only the ended ones. */
 async function expectPendingStatus() {
   await waitFor(() => expect(lastRosterCall().searchParams.get('pending_status')).toBe('true'))
   expect(lastRosterCall().searchParams.has('upcoming_only')).toBe(false)
   await waitFor(() => expect(shown()).toEqual(['Asha', 'Bala', 'Chitra', 'Dev']))
+  expect(document.querySelector('.ops-roster-section--upcoming')).toBeNull()
   expect(pendingButton()).toHaveAttribute('aria-pressed', 'true')
   expect(pendingButton().className).toContain('ops-roster-today--active')
   expect(todayButton()).toHaveAttribute('aria-pressed', 'false')
 }
 
-async function expectUpcoming() {
+/** How the page opens: Pending Status, then Upcoming, read together. */
+async function expectBothSections(ended = ['Asha', 'Bala', 'Chitra', 'Dev']) {
   await waitFor(() => expect(lastRosterCall().searchParams.get('upcoming_only')).toBe('true'))
-  expect(lastRosterCall().searchParams.has('pending_status')).toBe(false)
-  await waitFor(() => expect(shown()).toEqual(['Esha', 'Farah']))
-  expect(pendingButton()).toHaveAttribute('aria-pressed', 'false')
+  const [pending, upcoming] = rosterCalls().slice(-2)
+  expect(pending.searchParams.get('pending_status')).toBe('true')
+  expect(upcoming.searchParams.has('pending_status')).toBe(false)
+  await waitFor(() => expect(names('ended').sort()).toEqual(ended))
+  expect(names('upcoming')).toEqual(['Esha', 'Farah'])
+  const sections = [...document.querySelectorAll('tbody.ops-roster-section')].map(node => node.className.match(/--(\w+)/)[1])
+  expect(sections).toEqual(['ended', 'upcoming'])
+  // On a phone the button is in the Filters and sort sheet, closed.
+  const button = screen.queryByRole('button', { name: /^Pending Status/ })
+  if (button) expect(button).toHaveAttribute('aria-pressed', 'false')
 }
 
-async function goToUpcoming() {
+async function narrowToPendingStatus() {
   fireEvent.click(pendingButton())
-  await expectUpcoming()
+  await expectPendingStatus()
 }
 
 describe('the Pending Status button', () => {
-  it('is what the page opens on: lit, with the live count, every ended interview listed', async () => {
+  it('is not needed to see either section: the page opens on Pending Status and Upcoming together', async () => {
     await renderPanel()
-    await expectPendingStatus()
+    await expectBothSections()
     const url = lastRosterCall()
     expect(url.pathname).toMatch(/\/interviews\/monitor$/)
-    expect(lastGlobalCall().searchParams.get('pending_status')).toBe('true')
-    expect(dateTrigger()).toHaveTextContent('Any date')
-    // The count says what the list holds.
-    expect(pendingButton()).toHaveTextContent(`Pending Status (${shown().length})`)
-    expect(document.querySelector('.ops-roster-section--ended').textContent).toContain('Ended — awaiting status update')
+    expect(lastGlobalCall().searchParams.get('upcoming_only')).toBe('true')
+    // The count says what the Pending Status section holds.
+    expect(pendingButton()).toHaveTextContent(`Pending Status (${names('ended').length})`)
+    const head = document.querySelector('.ops-roster-section--ended .ops-roster-section-head')
+    expect(head.querySelector('.ops-roster-section-title')).toHaveTextContent('Pending Status')
+    expect(head.querySelector('.ops-roster-section-count')).toHaveTextContent('4')
+    const upcomingHead = document.querySelector('.ops-roster-section--upcoming .ops-roster-section-head')
+    expect(upcomingHead.querySelector('.ops-roster-section-title')).toHaveTextContent('Upcoming interviews')
+    expect(upcomingHead.querySelector('.ops-roster-section-count')).toHaveTextContent('2')
     // Nothing to reset: this is how the page opens.
     expect(screen.getByRole('button', { name: /Reset Filters/ })).toBeDisabled()
-    captureOpen('daily-ops-pending-status-on')
+    captureOpen('daily-ops-pending-status-off')
   })
 
   it('sits beside Today as the same button, with no Show/Hide pair', async () => {
@@ -189,21 +209,22 @@ describe('the Pending Status button', () => {
     expect(screen.queryByRole('button', { name: /Show Pending|Hide Pending/ })).toBeNull()
   })
 
-  it('goes to Upcoming on a second click, and back on a third', async () => {
+  it('narrows the page to the ended ones on a click, and brings both sections back on a second', async () => {
     await renderPanel()
-    await expectPendingStatus()
-    await goToUpcoming()
-    // The count stays live outside its own view.
+    await expectBothSections()
+    await narrowToPendingStatus()
+    expect(dateTrigger()).toHaveTextContent('Any date')
+    expect(lastGlobalCall().searchParams.get('pending_status')).toBe('true')
     expect(pendingButton()).toHaveTextContent('Pending Status (4)')
-    expect(lastGlobalCall().searchParams.get('upcoming_only')).toBe('true')
-    captureOpen('daily-ops-pending-status-off')
+    expect(document.querySelector('.ops-roster-section--ended').textContent).toContain('Ended — awaiting status update')
+    captureOpen('daily-ops-pending-status-on')
     fireEvent.click(pendingButton())
-    await expectPendingStatus()
+    await expectBothSections()
   })
 
   it('and Today are never on together', async () => {
     await renderPanel()
-    await expectPendingStatus()
+    await expectBothSections()
 
     fireEvent.click(todayButton())
     await waitFor(() => expect(lastRosterCall().searchParams.get('date')).toBe(TODAY))
@@ -215,9 +236,9 @@ describe('the Pending Status button', () => {
     await expectPendingStatus()
   })
 
-  it('is turned off by a date or period from the calendar, and Reset brings it back', async () => {
+  it('is turned off by a date or period from the calendar, and Reset brings both sections back', async () => {
     await renderPanel()
-    await expectPendingStatus()
+    await expectBothSections()
     fireEvent.click(dateTrigger())
     const calendar = screen.getByRole('dialog', { name: 'Choose a date' })
     fireEvent.click(within(calendar).getByRole('button', { name: 'This Week' }))
@@ -225,16 +246,16 @@ describe('the Pending Status button', () => {
     expect(pendingButton()).toHaveAttribute('aria-pressed', 'false')
 
     fireEvent.click(screen.getByRole('button', { name: /Reset Filters \(1 set\)/ }))
-    await expectPendingStatus()
+    await expectBothSections()
 
-    await goToUpcoming()
+    await narrowToPendingStatus()
     fireEvent.click(screen.getByRole('button', { name: /Reset Filters \(1 set\)/ }))
-    await expectPendingStatus()
+    await expectBothSections()
   })
 
   it('drops an interview from the list and the count the moment its status is saved', async () => {
     await renderPanel()
-    await expectPendingStatus()
+    await expectBothSections()
 
     openRowEdit('Bala Fakename')
     const form = await waitFor(() => {
@@ -247,13 +268,14 @@ describe('the Pending Status button', () => {
     await act(async () => { fireEvent.submit(form) })
 
     await waitFor(() => expect(calls.some(c => c.method === 'POST' && c.url.pathname.endsWith('/bala/interview-attendance'))).toBe(true))
-    await waitFor(() => expect(shown()).toEqual(['Asha', 'Chitra', 'Dev']))
+    await waitFor(() => expect(names('ended').sort()).toEqual(['Asha', 'Chitra', 'Dev']))
     expect(pendingButton()).toHaveTextContent('Pending Status (3)')
-    // And a re-read agrees: it does not come back.
+    expect(document.querySelector('.ops-roster-section--ended .ops-roster-section-count')).toHaveTextContent('3')
+    // And a re-read agrees: it does not come back, and Upcoming stays.
     fireEvent.click(screen.getByRole('button', { name: /^Refresh$/ }))
-    await waitFor(() => expect(rosterCalls().length).toBeGreaterThan(2))
+    await waitFor(() => expect(rosterCalls().length).toBeGreaterThan(4))
     await act(async () => { await Promise.resolve() })
-    expect(shown()).toEqual(['Asha', 'Chitra', 'Dev'])
+    await expectBothSections(['Asha', 'Chitra', 'Dev'])
     expect(pendingButton()).toHaveTextContent('Pending Status (3)')
   })
 })
@@ -296,29 +318,30 @@ describe('the controls row', () => {
   it('on a phone puts the view, its count, Refresh and Filters and sort in the list\'s title bar', async () => {
     screenWidth(390)
     render(<DailyOpsPanel />)
-    await waitFor(() => expect(lastRosterCall()?.searchParams.get('pending_status')).toBe('true'))
-    await waitFor(() => expect(shown()).toEqual(['Asha', 'Bala', 'Chitra', 'Dev']))
+    await waitFor(() => expect(lastRosterCall()).toBeTruthy())
+    // Both sections from the first paint, as on a desktop.
+    await expectBothSections()
     // The 11 Dec 2026 mobile design: no controls row, a title bar instead.
     expect(document.querySelector('.daily-ops-page .ops-roster-controls')).toBeNull()
     const bar = document.querySelector('.m-section-bar')
-    await waitFor(() => expect(bar.querySelector('.m-section-bar__title')).toHaveTextContent('Pending status(4)'))
+    await waitFor(() => expect(bar.querySelector('.m-section-bar__title')).toHaveTextContent('Pending & upcoming(6)'))
     expect(within(bar).getByRole('button', { name: 'Refresh' })).toBeTruthy()
     expect(bar.querySelector('.m-section-bar__updated').textContent).toMatch(/^Updated /)
-    // Pending Status is how the page opens, so no filter is counted yet.
+    // Both sections are how the page opens, so no filter is counted yet.
     expect(within(bar).getByRole('button', { name: 'Filters and sort' })).toHaveAttribute('aria-expanded', 'false')
     // Pending Status and Today are in the sheet, the same buttons as on a desktop.
     fireEvent.click(within(bar).getByRole('button', { name: 'Filters and sort' }))
     const sheet = screen.getByRole('dialog', { name: 'Filters and sort' })
     expect(within(sheet).getByRole('button', { name: /^Pending Status/ })).toHaveTextContent('Pending Status (4)')
     fireEvent.click(within(sheet).getByRole('button', { name: /^Pending Status/ }))
-    await expectUpcoming()
-    expect(bar.querySelector('.m-section-bar__title-text')).toHaveTextContent('Upcoming interviews')
+    await expectPendingStatus()
+    expect(bar.querySelector('.m-section-bar__title-text')).toHaveTextContent('Pending status')
     expect(screen.getByRole('button', { name: 'Filters and sort, 1 in use' })).toBeTruthy()
     expect(within(sheet).getByRole('button', { name: 'Apply (1)' })).toBeTruthy()
     // The views menu goes straight back.
     fireEvent.click(within(bar).getByRole('button', { name: 'Views' }))
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Pending status (4)' }))
-    await expectPendingStatus()
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Pending & upcoming' }))
+    await expectBothSections()
     captureLayout('daily-ops-phone-title-bar')
   })
 
@@ -334,11 +357,11 @@ describe('the controls row', () => {
 describe('the live count', () => {
   it('stands out on the button: bold, and amber while the button is off', async () => {
     await renderPanel()
-    await expectPendingStatus()
+    await expectBothSections()
     const count = pendingButton().querySelector('.ops-roster-today__count')
     expect(count.textContent).toBe('(4)')
     expect(pendingButton().className).toContain('ops-roster-today--waiting')
-    await goToUpcoming()
+    await narrowToPendingStatus()
     expect(pendingButton().querySelector('.ops-roster-today__count').textContent).toBe('(4)')
     expect(pendingButton().className).toContain('ops-roster-today--waiting')
     expect(CSS).toContain('.ops-roster-today--waiting:not(.ops-roster-today--active) .ops-roster-today__count { color: #fbbf24; }')
@@ -346,18 +369,19 @@ describe('the live count', () => {
 })
 
 describe('the sidebar badge', () => {
-  it('hears every unresolved interview from Upcoming: still to come plus ended', async () => {
+  it('hears every unresolved interview from the opening view: still to come plus ended', async () => {
     const seen = []
     const listener = event => seen.push(event.detail?.pendingCount)
     window.addEventListener('teleautomation:pending-work-changed', listener)
     try {
       await renderPanel()
-      // Pending Status holds only part of them, so it asks the badge to re-read.
+      await expectBothSections()
+      await waitFor(() => expect(seen).toContain(UPCOMING.length + ENDED.length))
+      // Pending Status alone holds only part of them, so it asks the badge to re-read.
+      seen.length = 0
+      await narrowToPendingStatus()
       await waitFor(() => expect(seen.length).toBeGreaterThan(0))
       expect(seen.every(count => count === undefined)).toBe(true)
-      seen.length = 0
-      await goToUpcoming()
-      await waitFor(() => expect(seen).toContain(UPCOMING.length + ENDED.length))
     } finally {
       window.removeEventListener('teleautomation:pending-work-changed', listener)
     }
