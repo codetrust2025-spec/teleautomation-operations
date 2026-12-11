@@ -136,8 +136,10 @@ def test_the_sidebar_counts_every_unresolved_sitting(roster):
     assert result["pending_count"] == 5
     assert result["scheduled_count"] == len(STILL_TO_COME)
     assert result["awaiting_status_count"] == len(ENDED_UNRESOLVED)
-    # The old ±30-day read missed the 400-day-old and the 90-day-ahead sittings.
-    assert cs.interview_upcoming(days=30, include_today_pending=True)["pending_count"] == 3
+    # Without it, `days` still bounds the read ahead: the 90-day-ahead sitting
+    # is missed (and a 30-day lookback missed the 400-day-old one too).
+    assert cs.interview_upcoming(days=30, include_today_pending=True)["pending_count"] == 4
+    assert cs.interview_upcoming(days=30, include_today_pending=True, lookback_days=30)["pending_count"] == 3
 
 
 def test_the_routes_pass_the_new_parameters_through(roster, monkeypatch):

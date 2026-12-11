@@ -82,7 +82,8 @@ describe('the roster counts what it loaded', () => {
     // `shownRows` is the loaded rows minus any the operator resolved a moment
     // ago, narrowed by the Status filter (15 Nov): exactly what the table draws.
     expect(roster).toContain('const nextCounts = countStatusRows(shownRows, resolvedStatus)')
-    expect(roster).toContain('{sortRosterRows(shownRows.filter(')
+    expect(roster).toContain('const statusRows = shownRows.filter(')
+    expect(roster).toContain('{sortRosterRows(section.rows, dashboardSortOrder)')
     // The payload reader is no longer how the roster gets its numbers.
     expect(roster).not.toContain('readStatusCounts(data)')
   })

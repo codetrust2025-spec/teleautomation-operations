@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Spinner } from '../Loader.jsx'
 import { SubmitSlotFileDrop } from './SubmitSlotFileDrop.jsx'
 import { addDaysIso } from '../dailyOps/calendarDates.js'
+import { companyName } from '../dailyOps/companyName.js'
 import { formatIstCalendarDay, istDayIso } from '../utils/istTime.js'
 import { matchClientFromInvite } from '../utils/inviteCandidateMatch.js'
 import { bookingSourceMeta } from '../utils/bookingSource.js'
@@ -237,7 +238,8 @@ function ConfirmedSlotList({ slots, needsUpdate = false }) {
           <div className="sbs-date-group__cards">
             {items.map((slot, i) => {
                   const source = bookingSourceMeta(slot.interview_booking_source)
-                  const company = String(slot.company || '').trim()
+                  // The same rule Daily Ops shows a company by: never a platform, a placeholder or the candidate.
+                  const company = companyName(String(slot.company || ''), [slot.name])
                   const technology = String(slot.technology || '').trim()
                   return (
                   <div key={i} className={`sbs-confirmed-card${needsUpdate ? ' sbs-confirmed-card--awaiting' : ''}`}>
@@ -293,7 +295,9 @@ function ConfirmedSlotList({ slots, needsUpdate = false }) {
                         company, then technology, then the round. Two
                         bookings for one candidate tell apart here. */}
                     <div className="sbs-confirmed-card__right sbs-slot-card__data">
-                      {company && <span className="sbs-slot-card__company" title={company}>{company}</span>}
+                      {company
+                        ? <span className="sbs-slot-card__company" title={company}>{company}</span>
+                        : <span className="sbs-slot-card__company sbs-slot-card__company--none">Company not specified</span>}
                       <span className="sbs-slot-card__data-line">
                         {technology && <span className="sbs-slot-card__tech" title={technology}>{technology}</span>}
                         {/* An assessment has no interview round -- it is a
@@ -319,10 +323,10 @@ function ConfirmedSlotList({ slots, needsUpdate = false }) {
                           <span
                             className="sbs-slot-card__round sbs-slot-card__round--unspecified sbs-slot-card__round--needs-review"
                             title={slot.interview_round_evidence?.reason
-                              ? `Round needs review: ${slot.interview_round_evidence.reason}`
+                              ? `Round not specified: ${slot.interview_round_evidence.reason}`
                               : "No round is stated in this booking's evidence"}
                           >
-                            Needs Review
+                            Round not specified
                           </span>
                         )}
                       </span>

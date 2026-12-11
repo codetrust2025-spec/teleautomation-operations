@@ -211,7 +211,7 @@ def _roster():
     ]
 
 
-@pytest.mark.parametrize("value", ["Needs Review", "needs_review", "Unspecified"])
+@pytest.mark.parametrize("value", ["Round not specified", "Needs Review", "needs_review", "Unspecified"])
 def test_the_needs_review_level_selects_bookings_with_no_round(value):
     rows = cs._filter_interview_rows(_roster(), filter_round=[value])
     assert [r["id"] for r in rows] == ["nr"]
@@ -226,7 +226,7 @@ def test_bookings_analytics_counts_them_as_needs_review(store):
     store["candidates"] += _roster()
     payload = cs.interview_global_summary(LATER, LATER)
     names = {level["name"] for c in payload["booking_overview"]["by_candidate"] for level in c["levels"]}
-    assert "Needs Review" in names and "Unspecified" not in names
+    assert "Round not specified" in names and "Needs Review" not in names and "Unspecified" not in names
 
 
 # -- bookings that are not interviews (23 Nov) -------------------------------

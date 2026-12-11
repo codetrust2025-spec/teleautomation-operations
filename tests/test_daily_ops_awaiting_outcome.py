@@ -2,8 +2,9 @@
 
 Verifies:
 1. interview_monitor with upcoming_only=True computes counts strictly from the filtered rows (Requirement 6).
-2. interview_monitor's Upcoming holds only sittings still to come; a past-due one leaves it for
-   the Pending Status view (11 Dec 2026) and All unresolved.
+2. interview_monitor's Upcoming holds only sittings still to come; a past-due one with no outcome
+   moves to the Pending Status view (`pending_status`: 8 Dec 2026 a section under Upcoming, 11 Dec
+   its own quick filter), at any age, and stays there until its attendance or outcome is recorded.
 3. Resolved interviews (attended, cancelled, etc.) appear in neither list.
 4. Date boundaries: a slot in the future is Upcoming; one whose end time has passed is not.
 5. interview_upcoming returns scheduled_interviews and awaiting_interviews matching counts.
@@ -70,11 +71,13 @@ def test_interview_monitor_counts_match_filtered_rows(monkeypatch):
     assert result["attended_count"] == 0
 
 
-def test_a_past_pending_interview_simply_leaves_upcoming(monkeypatch):
-    """It used to be handed to an Awaiting outcome section under the table.
-    That section is gone: All unresolved is the one list for them now."""
+def test_a_past_pending_interview_moves_to_ended_awaiting_status(monkeypatch):
+    """An ended interview with no outcome is never hidden (8 Dec 2026): it
+    leaves Upcoming for "Ended - awaiting status update", however old, and
+    only a recorded outcome takes it off. Resolved, cancelled and superseded
+    sittings are in neither list."""
     today = date.today()
-    past_date = (today - timedelta(days=5)).isoformat()
+    past_date = (today - timedelta(days=45)).isoformat()
     future_date = (today + timedelta(days=2)).isoformat()
 
     mock_candidates = [
@@ -103,14 +106,22 @@ def test_a_past_pending_interview_simply_leaves_upcoming(monkeypatch):
     assert upcoming_ids == ["c_future"]
     assert result["count"] == 1
 
-    # The overdue sitting is not quietly in Upcoming. It is counted for the
-    # Pending Status filter (11 Dec 2026), and listed there.
+    # The overdue sitting -- 45 days old, outside the 7-day range asked for --
+    # is not quietly in Upcoming. It is counted for the Pending Status filter
+    # (11 Dec 2026) and listed there, and nothing resolved is.
     assert "c_past_pending" not in upcoming_ids
     assert (result["awaiting_interviews"], result["awaiting_count"]) == ([], 1)
     pending_status = cs.interview_monitor(
         today.isoformat(), (today + timedelta(days=7)).isoformat(), pending_status=True,
     )
     assert [r["id"] for r in pending_status["interviews"]] == ["c_past_pending"]
+    assert pending_status["interviews"][0]["slot_phase"] == "awaiting_status"
+
+    # Recording its outcome is what takes it off.
+    mock_candidates[1]["interview_attendance_status"] = "attended"
+    after = cs.interview_monitor(today.isoformat(), (today + timedelta(days=7)).isoformat(), pending_status=True)
+    assert after["interviews"] == [] and after["awaiting_count"] == 0
+    mock_candidates[1]["interview_attendance_status"] = ""
 
     # It is under All unresolved, with every other sitting still waiting.
     unresolved = cs.interview_monitor(
@@ -239,7 +250,9 @@ def test_monitor_slot_ended_minutes_ago_leaves_upcoming(monkeypatch):
 
     upcoming_ids = [r["id"] for r in result["interviews"]]
     assert "c_past_today" not in upcoming_ids, "Ended slot must NOT be in Upcoming"
-    assert result["awaiting_interviews"] == [], "Upcoming no longer splits its rows"
+    assert result["awaiting_count"] == 1, "an ended slot waits for its status"
+    ended = cs.interview_monitor(today.isoformat(), (today + timedelta(days=30)).isoformat(), pending_status=True)
+    assert [r["id"] for r in ended["interviews"]] == ["c_past_today"], "listed under Pending Status"
 
     unresolved = cs.interview_monitor(
         today.isoformat(), (today + timedelta(days=30)).isoformat(), unresolved_only=True,
@@ -308,12 +321,13 @@ def test_upcoming_and_all_unresolved_account_for_every_pending_sitting(monkeypat
     unresolved_result = cs.interview_monitor(
         today.isoformat(), (today + timedelta(days=30)).isoformat(), unresolved_only=True,
     )
-    upcoming_result = cs.interview_upcoming(days=30, lookback_days=30)
+    upcoming_result = cs.interview_upcoming(days=30)
 
-    # Upcoming is exactly the scheduled half; the ended half is what the
-    # Pending Status filter lists, and the badge's pending count is both.
+    # Upcoming is exactly the scheduled half and Pending Status exactly the
+    # awaiting half, so the two add up to the sidebar's count.
     assert monitor_result["count"] == upcoming_result["scheduled_count"]
     assert monitor_result["awaiting_count"] == upcoming_result["awaiting_status_count"]
+    assert monitor_result["count"] + monitor_result["awaiting_count"] == upcoming_result["pending_count"]
     # All unresolved holds every pending sitting, Upcoming's included, and the
     # resolved one ("c4", attended) is in neither.
     assert unresolved_result["count"] == upcoming_result["pending_count"]
@@ -321,3 +335,22 @@ def test_upcoming_and_all_unresolved_account_for_every_pending_sitting(monkeypat
             <= {r["id"] for r in unresolved_result["interviews"]})
     assert "c4" not in {r["id"] for r in unresolved_result["interviews"]}
 
+
+
+def test_sidebar_pending_count_includes_interviews_older_than_30_days(monkeypatch):
+    """The sidebar badge read only the last 30 days, Slot Booking reads all
+    time: an interview left open for six weeks was pending on one and not the
+    other. Both read the same span now."""
+    today = date.today()
+    old = (today - timedelta(days=60)).isoformat()
+    mock_candidates = [
+        _make_candidate("old_open", "Old Open", old, "10:00 AM", "11:00 AM", status=""),
+        _make_candidate("old_done", "Old Done", old, "12:00 PM", "01:00 PM", status="attended"),
+    ]
+    monkeypatch.setattr(cs, "_load", lambda: {"candidates": mock_candidates})
+
+    sidebar = cs.interview_upcoming(days=30)
+    public = cs.public_booked_interview_slots(days=30)
+    assert [r["id"] for r in sidebar["awaiting_interviews"]] == ["old_open"]
+    assert sidebar["pending_count"] == 1
+    assert len(public["slots"]) == sidebar["pending_count"]

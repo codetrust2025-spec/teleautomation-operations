@@ -470,6 +470,57 @@ def validate_ai_for_booking(result: dict[str, Any], classification: str) -> None
         raise BookingValidationError("NOT_ACTIONABLE", "This interview classification does not change a booking.")
 
 
+def _invitation_sources(result: dict[str, Any], message: dict[str, Any]) -> list[tuple[str, Any]]:
+    """The original invitation's words: subject, calendar title, body, and the
+    model's quotes from them. Never the model's own summary or reason."""
+    calendar = result.get("calendar") if isinstance(result.get("calendar"), dict) else {}
+    quotes = [
+        str(item.get("text") or "") for item in (result.get("evidence") or [])
+        if isinstance(item, dict) and str(item.get("text") or "").strip()
+    ]
+    return [
+        ("email.subject", message.get("subject")),
+        ("calendar.title", calendar.get("summary") or calendar.get("title")),
+        ("email.body", message.get("body_text") or message.get("body") or message.get("html_body_text")),
+        ("email.quotes", " | ".join(quotes)),
+    ]
+
+
+def validate_interview_invitation(
+    result: dict[str, Any], message: dict[str, Any], classification: str,
+) -> dict[str, Any] | None:
+    """Refuse to auto-book a meeting the invitation itself does not call an interview.
+
+    Onboarding, document collection, laptop or asset collection and internal
+    meetings arrive as calendar invites with a date, a time and a link, and a
+    model reading "interview_confirmed" off one was enough to put it on the
+    roster (8 Dec 2026). The original words decide
+    (`interview_round_evidence.invitation_purpose`): a booking needs an
+    interview named in them, and a non-interview purpose naming the meeting
+    blocks it. Career consultations and BGV calls named outright in the title
+    stay bookable (owner, 23 Nov 2026). A cancellation is not checked: it books
+    nothing.
+    """
+    if classification not in {"interview_confirmed", "interview_rescheduled"}:
+        return None
+    sources = _invitation_sources(result, message)
+    for name, text in sources[:2]:
+        if round_evidence.non_interview_type_from_title(text)[0]:
+            return None
+    verdict = round_evidence.invitation_purpose(sources)
+    if verdict["status"] == "not_an_interview":
+        raise BookingValidationError(
+            "NOT_AN_INTERVIEW_INVITATION",
+            f"The invitation is for {verdict['purpose']}, not an interview: {verdict['reason']}.",
+        )
+    if verdict["status"] == "insufficient":
+        raise BookingValidationError(
+            "MISSING_EVIDENCE",
+            f"The original invitation does not say it is an interview ({verdict['reason']}).",
+        )
+    return verdict
+
+
 def validate_manual_approval_for_booking(result: dict[str, Any], classification: str) -> None:
     """Allow an administrator decision to replace AI validation, not safety checks."""
     if classification not in ACTIONABLE:
@@ -840,9 +891,21 @@ def _record_time_evidence(booking: dict[str, Any], evidence: dict[str, Any] | No
     return booking if stamped is None else {**booking, "interview_time_evidence": evidence}
 
 
+def _company_from_evidence(result: dict[str, Any], message: dict[str, Any]) -> str:
+    from core.mail_alert_company import booking_company
+
+    try:
+        return booking_company(result, message)[0]
+    except Exception:  # a resolver fault must not cost the booking: record no company
+        logger.warning("booking company could not be resolved", exc_info=True)
+        return ""
+
+
 def _booking_metadata(result: dict[str, Any], message: dict[str, Any], schedule: dict[str, str] | None) -> dict[str, str]:
     return {
-        "interview_company": str((result.get("company") or {}).get("name") or ""),
+        # The employer the mail itself shows, never an agency, platform or
+        # background-check vendor; "" when nothing proves one (8 Dec 2026).
+        "interview_company": _company_from_evidence(result, message),
         "interview_role": str((result.get("job") or {}).get("title") or ""),
         "interview_source_thread_id": str(message.get("provider_thread_id") or ""),
         "interview_source_message_id": str(message.get("provider_message_id") or ""),
@@ -1568,6 +1631,7 @@ def _execute_auto_booking(
             validate_manual_approval_for_booking(result, classification)
         else:
             validate_ai_for_booking(result, classification)
+            validate_interview_invitation(result, message, classification)
         candidate = candidate_store.get_candidate(str(mailbox.get("candidate_id") or ""))
         if not candidate:
             raise BookingValidationError("CANDIDATE_MAPPING_FAILED", "The connected mailbox candidate could not be found.")

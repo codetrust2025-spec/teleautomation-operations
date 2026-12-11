@@ -270,8 +270,9 @@ async def candidates_interviews_upcoming(
     channel: str | None = Query(default=None),
     include_today: bool = Query(default=True),
     phase: str | None = Query(default=None),
-    lookback_days: int = Query(default=30),
-    # Every date: the sidebar badge counts all unresolved interviews.
+    # None: every unresolved sitting, however old (the Slot Booking span).
+    lookback_days: int | None = Query(default=None),
+    # Every date, ahead as well: the sidebar badge counts all unresolved interviews.
     all_time: bool = Query(default=False),
 ):
     from features import candidate_store

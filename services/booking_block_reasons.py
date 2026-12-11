@@ -72,6 +72,9 @@ _INTERNAL_TO_REASON = {
     "BOOKING_AMBIGUOUS": ROUND_NOT_FOUND,
     "LOW_CONFIDENCE": LOW_CONFIDENCE,
     "MISSING_EVIDENCE": INCOMPLETE_EVIDENCE,
+    # The invitation's own words name onboarding, documents, a laptop or an
+    # internal meeting, not an interview (8 Dec 2026).
+    "NOT_AN_INTERVIEW_INVITATION": INCOMPLETE_EVIDENCE,
     "AI_NOT_VALIDATED": INCOMPLETE_EVIDENCE,
     "PAYMENT_VALIDATION_FAILED": PAYMENT_NOT_CLEARED,
     "AI_REQUIRES_REVIEW": AI_RETRY_PENDING,
@@ -268,6 +271,10 @@ _BY_INTERNAL_CODE: dict[str, tuple[str, str]] = {
     "MISSING_EVIDENCE": (
         "The email doesn't have enough interview details, so {result}.",
         "Review the email, and if the interview is real, {manual}.",
+    ),
+    "NOT_AN_INTERVIEW_INVITATION": (
+        "The email is about onboarding, documents, a laptop or another meeting, not an interview, so {result}.",
+        "Review the email, and only if it really is an interview, {manual}.",
     ),
     # Retired, but still stored on older alerts. The one production held had
     # been booked by hand since, so the action must not ask for a second
