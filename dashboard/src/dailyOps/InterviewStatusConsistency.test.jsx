@@ -125,7 +125,8 @@ async function renderPanel() {
   return view
 }
 
-const tab = (label) => screen.getByRole('button', { name: new RegExp(`^${label}`) })
+// The tab, not the Pending Status quick filter beside Today (11 Dec 2026).
+const tab = (label) => screen.getByRole('button', { name: new RegExp(`^${label}(?! Status)`) })
 const rowNames = () => [...document.querySelectorAll('.ops-interview-row')]
   .map(tr => tr.textContent)
 

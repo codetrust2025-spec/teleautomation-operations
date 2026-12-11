@@ -114,7 +114,7 @@ describe('Upcoming', () => {
     await waitFor(() => expect(screen.getByText('Asha Rao')).toBeInTheDocument())
 
     // 1, not 2: the awaiting row used to be added to the Pending total.
-    expect(screen.getByRole('button', { name: /^Pending/ }).textContent).toBe('Pending1')
+    expect(screen.getByRole('button', { name: /^Pending(?! Status)/ }).textContent).toBe('Pending1')
   })
 })
 
@@ -126,14 +126,15 @@ describe('the section is gone from the component, not hidden', () => {
     }
   })
 
-  it('publishes the pending count it displays', () => {
+  it('publishes the pending count it displays, with the ended ones Pending Status holds', () => {
     expect(roster).toMatch(/const totalPending = countStatusRows\(visible, resolvedStatus\)\.pending_count/)
-    expect(roster).toContain('publishPendingWorkChanged(totalPending)')
+    expect(roster).toContain('? totalPending + lastAwaitingCount.current')
+    expect(roster).toContain('publishPendingWorkChanged(badgeCount)')
   })
 
-  it('leaves the sidebar badge reading its own 30-day window', () => {
-    // Untouched by this change: the badge asks interview_upcoming, which still
-    // knows both phases.
+  it('leaves the sidebar badge reading interview_upcoming, every date', () => {
+    // The badge asks interview_upcoming, which knows both phases, over every
+    // date since 11 Dec 2026 (all_time).
     expect(provider).toMatch(/usePendingInterviewsQuery\(\{\s*enabled: authReady,\s*deferMs: 8000,\s*days: 30,\s*\}\)/)
   })
 })

@@ -87,8 +87,9 @@ describe('the roster counts what it loaded', () => {
     expect(roster).not.toContain('readStatusCounts(data)')
   })
 
-  it('publishes that same number', () => {
-    expect(roster).toContain('publishPendingWorkChanged(totalPending)')
+  it('publishes that same number, plus the ended ones Pending Status holds', () => {
+    expect(roster).toContain('? totalPending + lastAwaitingCount.current')
+    expect(roster).toContain('publishPendingWorkChanged(badgeCount)')
   })
 })
 

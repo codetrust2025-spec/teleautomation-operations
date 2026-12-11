@@ -452,6 +452,12 @@ export function InterviewRoster({
   // The global Pending view: every interview still waiting for an outcome, at
   // any date. It replaces the date range rather than narrowing it.
   unresolvedOnly = false,
+  // Daily Ops' Pending Status (11 Dec 2026): every interview whose time has
+  // passed with no status recorded, whatever its date. It replaces the range.
+  pendingStatusOnly = false,
+  // Told how many interviews Pending Status holds, whenever this roster has
+  // read that number: Upcoming's payload carries it, Pending Status is it.
+  onAwaitingCountChange,
   onRosterMutate,
   onRosterCountsChange,
   // Bumped by the panel's Refresh. The counters are tallied from these rows
@@ -508,6 +514,14 @@ export function InterviewRoster({
   rosterCountsRef.current = onRosterCountsChange
   const feedbackCountsRef = useRef(onFeedbackCountsChange)
   feedbackCountsRef.current = onFeedbackCountsChange
+  const awaitingCountRef = useRef(onAwaitingCountChange)
+  awaitingCountRef.current = onAwaitingCountChange
+  // The last Pending Status count read, so a save in Upcoming can still hand
+  // the sidebar the whole number (upcoming + ended) without a fetch.
+  const lastAwaitingCount = useRef(null)
+  // Whether the server narrowed the rows (search, attendee, ...): then they
+  // are not the whole unresolved set, and the sidebar must count for itself.
+  const serverFiltered = useRef(false)
 
   // Pending and All unresolved list rows *because* they have no outcome, so
   // recording one takes the row off the list. Waiting for a reload to say so
@@ -526,7 +540,7 @@ export function InterviewRoster({
   // Pending Works and Slot Booking badges re-read the server: three requests
   // every five seconds for one open Daily Ops tab.
   const lastAnnounced = useRef('')
-  const pendingOnlyView = unresolvedOnly || upcomingOnly
+  const pendingOnlyView = unresolvedOnly || upcomingOnly || pendingStatusOnly
 
   /** Rows the operator resolved a moment ago and the server has not caught up on. */
   function stillSuppressed(row) {
@@ -539,7 +553,7 @@ export function InterviewRoster({
    *  Every counter is tallied from the rows actually shown, so the tabs above
    *  the table and the sidebar badge cannot drift from it.
    */
-  const applyRoster = useCallback((nextRows, { fromServer = true } = {}) => {
+  const applyRoster = useCallback((nextRows, { fromServer = true, awaitingCount } = {}) => {
     const suppress = pendingOnlyView && resolvedHere.current.size > 0
     const visible = suppress ? nextRows.filter(row => !stillSuppressed(row)) : nextRows
     if (fromServer && resolvedHere.current.size) {
@@ -557,20 +571,32 @@ export function InterviewRoster({
     // Status filter). The sidebar's Pending badge is not about that filter: it
     // takes every loaded row, so ticking "Good" cannot announce 0 pending.
     const totalPending = countStatusRows(visible, resolvedStatus).pending_count
-    // The sidebar badge counts pending interviews in its own seven-day
-    // window. This view counts every unresolved interview ever, which is a
-    // different and much larger number, so it asks the badge to re-read its
-    // own rather than handing it one that would be wrong.
+    // Pending Status is its rows; Upcoming's payload says how many it holds.
+    // Either way the button beside Today hears it now, a save included.
+    if (pendingStatusOnly) lastAwaitingCount.current = visible.length
+    else if (upcomingOnly && Number.isFinite(awaitingCount)) lastAwaitingCount.current = awaitingCount
+    if ((pendingStatusOnly || upcomingOnly) && lastAwaitingCount.current !== null) {
+      awaitingCountRef.current?.(lastAwaitingCount.current)
+    }
+    // The sidebar badge counts every interview still waiting for a status:
+    // still to come, or ended, at any date (11 Dec 2026). Unfiltered, Upcoming
+    // holds the first half and knows the size of the second, so it hands the
+    // badge the sum. Any other view holds a different set -- one day, ended
+    // only, or narrowed by a search -- and asks the badge to re-read instead
+    // of handing it a number that would be wrong.
+    const badgeCount = upcomingOnly && !serverFiltered.current && lastAwaitingCount.current !== null
+      ? totalPending + lastAwaitingCount.current
+      : undefined
     const announcement = [
-      unresolvedOnly ? 'unresolved' : 'pending',
+      unresolvedOnly ? 'unresolved' : pendingStatusOnly ? 'pending-status' : 'pending',
       totalPending,
+      badgeCount ?? '',
       visible.map(row => `${row.id}:${row.interview_attendance_status || ''}:${row.date || ''}:${row.time || ''}`).join(','),
     ].join('|')
     if (announcement === lastAnnounced.current) return
     lastAnnounced.current = announcement
-    if (unresolvedOnly) publishPendingWorkChanged()
-    else publishPendingWorkChanged(totalPending)
-  }, [unresolvedOnly, upcomingOnly, pendingOnlyView])
+    publishPendingWorkChanged(badgeCount)
+  }, [unresolvedOnly, upcomingOnly, pendingStatusOnly, pendingOnlyView])
 
   // Each filter is a list (several values = any of them); a plain string from
   // an older caller is one value.
@@ -583,6 +609,10 @@ export function InterviewRoster({
   const effectiveRound = useFilterList(isDashboard ? dashboardRoundFilter : '')
   const effectiveTechnology = useFilterList(isDashboard ? dashboardTechnologyFilter : '')
   const effectiveFeedback = useFilterList(isDashboard ? dashboardFeedbackFilter : '')
+  serverFiltered.current = Boolean(
+    effectiveAttendee.length || effectiveCandidate.length || effectiveSearch.trim()
+    || effectiveChannel || effectiveRound.length || effectiveTechnology.length,
+  )
 
   // The Status filter works on the rows already loaded, so a tick applies at
   // once with no request. `rows` stays the whole loaded set (saves update it);
@@ -609,9 +639,9 @@ export function InterviewRoster({
     try {
       const params = new URLSearchParams()
       let url = `${API}/candidates/interviews/daily`
-      if (unresolvedOnly) {
+      if (unresolvedOnly || pendingStatusOnly) {
         // Asks for the whole span explicitly, so the request says what it
-        // reads even though the server ignores the range for this view.
+        // reads even though the server ignores the range for these views.
         url = `${API}/candidates/interviews/monitor`
         params.set('from', ALL_TIME_RANGE.from)
         params.set('to', ALL_TIME_RANGE.to)
@@ -630,6 +660,7 @@ export function InterviewRoster({
       appendFilterValues(params, 'round', effectiveRound)
       appendFilterValues(params, 'technology', effectiveTechnology)
       if (unresolvedOnly) params.set('unresolved_only', 'true')
+      else if (pendingStatusOnly) params.set('pending_status', 'true')
       else if (upcomingOnly) params.set('upcoming_only', 'true')
 
       const res = await fetch(`${url}?${params}`, { credentials: 'include', cache: 'no-store' })
@@ -640,7 +671,7 @@ export function InterviewRoster({
       if (!res.ok || data.status !== 'ok') {
         throw new Error(data.message || data.detail || `Failed to load roster (${res.status})`)
       }
-      applyRoster(data.interviews || [])
+      applyRoster(data.interviews || [], { awaitingCount: Number(data.awaiting_count) })
       setError('')
     } catch (err) {
       if (!silent) {
@@ -664,6 +695,7 @@ export function InterviewRoster({
     isSingleDayRange,
     upcomingOnly,
     unresolvedOnly,
+    pendingStatusOnly,
     applyRoster,
   ])
 
@@ -836,14 +868,20 @@ export function InterviewRoster({
   // This list is not about a date, so an empty one must not name one.
   const emptyHeadline = unresolvedOnly
     ? 'Nothing is waiting for a status update'
-    : hasRange && dashboardFromDate !== dashboardToDate
+    : pendingStatusOnly
+      ? 'No ended interview is waiting for a status update'
+      : upcomingOnly
+        ? 'No upcoming interviews'
+        : hasRange && dashboardFromDate !== dashboardToDate
       ? `No interviews between ${formatDayLabel(dashboardFromDate)} and ${formatDayLabel(dashboardToDate)}`
       : `No interviews on ${formatDayLabel(dashboardFromDate || day)}`
   const emptyHint = activeFilterLabels.length
-    ? `Nothing matches ${activeFilterLabels.join(' · ')} — clear the filters${unresolvedOnly ? '.' : ', or pick another date.'}`
+    ? `Nothing matches ${activeFilterLabels.join(' · ')} — clear the filters${unresolvedOnly || pendingStatusOnly ? '.' : ', or pick another date.'}`
     : unresolvedOnly
       ? 'Every interview on record has an outcome against it.'
-      : 'Pick another date in the calendar, or switch the period above.'
+      : pendingStatusOnly
+        ? 'Every interview that has ended has a status recorded. Click Pending Status again for upcoming interviews.'
+        : 'Pick another date in the calendar, or switch the period above.'
 
   // No Attendee column (owner, 29 Nov 2026): on the phone card and the
   // desktop table alike. The attendee filter still narrows the roster.

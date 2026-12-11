@@ -13,6 +13,9 @@ import { appendFilterValues, sameValues } from './filterParams.js'
 import { ALL_BOOKING_TYPES, ROUND_FILTER_OPTIONS, ProfileRoundFilter, channelFor } from './ProfileRoundFilter.jsx'
 import { FeedbackStatusFilter } from './FeedbackStatusFilter.jsx'
 import { CALENDAR_PRESETS, addDaysIso, isValidIsoDay, resolveCalendarPreset, todayIso } from './calendarDates.js'
+
+// The calendar's quick picks, less Today: that is the button beside Filters.
+const DATE_PICKER_PRESETS = CALENDAR_PRESETS.filter(preset => preset.id !== 'today')
 import { Icon } from '../components/ui/Icon.jsx'
 import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
@@ -141,6 +144,13 @@ export function DailyOpsPanel({
   const [rosterCounts, setRosterCounts] = useState(null)
   const [refreshNonce, setRefreshNonce] = useState(0)
   const [summaryReload, setSummaryReload] = useState(0)
+  // Pending Status (11 Dec 2026): every interview whose time has passed with
+  // no status recorded, whatever its date. Off when the page opens, so it
+  // opens on Upcoming; Today, a date or a period turns it off, and it them.
+  const [pendingStatusView, setPendingStatusView] = useState(false)
+  // Its count: the summary's, refreshed with it, and the roster's whenever
+  // the roster has read it (each poll, and at once when a status is saved).
+  const [awaitingCount, setAwaitingCount] = useState(null)
 
   /**
    * One calendar day becomes the filter. The table switches to that date's
@@ -148,6 +158,7 @@ export function DailyOpsPanel({
    */
   function applyExactDate(iso) {
     if (!isValidIsoDay(iso)) return
+    setPendingStatusView(false)
     setSelectedPreset('')
     setSelectedDate(iso)
   }
@@ -157,11 +168,13 @@ export function DailyOpsPanel({
       clearDate()
       return
     }
+    setPendingStatusView(false)
     setSelectedDate('')
     setSelectedPreset(presetId)
   }
 
   function clearDate() {
+    setPendingStatusView(false)
     setSelectedDate('')
     setSelectedPreset('')
   }
@@ -171,14 +184,23 @@ export function DailyOpsPanel({
   // is the same view, and a second click goes back to Upcoming. Reset, the
   // calendar's Upcoming and any other date or period turn it off by replacing
   // the date; search, the status tabs and Filters narrow within it.
-  const todayActive = selectedPreset === 'today' || (!selectedPreset && selectedDate === todayIso())
+  const todayActive = !pendingStatusView && (selectedPreset === 'today' || (!selectedPreset && selectedDate === todayIso()))
   function toggleToday() {
     if (todayActive) clearDate()
     else applyPreset('today')
   }
 
+  // Pending Status beside Today, and the same kind of switch: one click shows
+  // every ended interview still waiting for a status, a second goes back to
+  // Upcoming. The two are never on together, and it replaces any date.
+  function togglePendingStatus() {
+    const next = !pendingStatusView
+    clearDate()
+    setPendingStatusView(next)
+  }
+
   // Upcoming only when neither a specific date nor a preset is selected (or when upcoming preset is selected)
-  const upcomingOnly = !selectedDate && (!selectedPreset || selectedPreset === 'upcoming')
+  const upcomingOnly = !pendingStatusView && !selectedDate && (!selectedPreset || selectedPreset === 'upcoming')
 
   const globalRequest = useRef(0)
   const loadGlobal = useCallback(async () => {
@@ -206,7 +228,8 @@ export function DailyOpsPanel({
       appendFilterValues(params, 'candidate', candidateFilter)
       const search = candidateSearch.trim()
       if (search) params.set('search', search)
-      if (upcomingOnly) params.set('upcoming_only', 'true')
+      if (pendingStatusView) params.set('pending_status', 'true')
+      else if (upcomingOnly) params.set('upcoming_only', 'true')
       const res = await fetch(`${API}/candidates/interviews/global?${params}`, { credentials: 'include' })
       if (!(res.headers.get('content-type') || '').includes('application/json')) {
         throw new Error(`Global data ${res.status}`)
@@ -215,6 +238,7 @@ export function DailyOpsPanel({
       if (!res.ok || data.status !== 'ok') throw new Error(data.message || 'Failed to load global data')
       if (revision !== globalRequest.current) return
       setGlobalStats(data)
+      if (Number.isFinite(data.awaiting_status_count)) setAwaitingCount(data.awaiting_status_count)
       setUpdatedAt(new Date())
       setError('')
     } catch (err) {
@@ -222,7 +246,7 @@ export function DailyOpsPanel({
     } finally {
       if (revision === globalRequest.current) setLoading(false)
     }
-  }, [selectedDate, selectedPreset, attendeeFilter, roundFilter, bookingChannel, candidateSearch, candidateFilter, upcomingOnly, summaryReload])
+  }, [selectedDate, selectedPreset, attendeeFilter, roundFilter, bookingChannel, candidateSearch, candidateFilter, upcomingOnly, pendingStatusView, summaryReload])
 
   // Refresh has to move the counters, and they come from the roster's rows,
   // so it reloads the roster as well as the range summary. Declared after
@@ -254,7 +278,7 @@ export function DailyOpsPanel({
    *  put back, and so is a picked date or preset. */
   const filterReset = useFilterReset([
     { value: candidateSearch, initial: '', set: setCandidateSearch },
-    { value: selectedDate || selectedPreset, initial: '', set: () => { setSelectedDate(''); setSelectedPreset('') } },
+    { value: selectedDate || selectedPreset || (pendingStatusView ? 'pending-status' : ''), initial: '', set: clearDate },
     { value: statusFilter, initial: '', set: setStatusFilter },
     { value: attendeeFilter, initial: [], set: setAttendeeFilter },
     { value: roundFilter, initial: [], set: setRoundFilter },
@@ -305,7 +329,7 @@ export function DailyOpsPanel({
         </div>
       </div>
 
-      {/* ── Controls row: Search → Calendar → Profile + Round → Filters → Today → Reset → Refresh ── */}
+      {/* ── Controls row: Search → Date → Profile + Round → Filters → Today · Pending Status → Reset → Refresh ── */}
       <div className="ops-roster-controls" aria-label="Roster controls">
         <div className="ops-roster-controls__filters">
           <label className="ops-roster-search">
@@ -322,9 +346,13 @@ export function DailyOpsPanel({
 
           <FilterDisclosure count={filterReset.count} label="Filters and sort">
             <div className="ops-roster-control ops-roster-control--date">
+              {/* Today is the quick filter beside Filters, so the calendar
+                  does not offer it a second time; it is labelled Date. */}
               <DateCalendarPicker
                 value={selectedDate}
                 preset={selectedPreset}
+                presets={DATE_PICKER_PRESETS}
+                anyDate={pendingStatusView}
                 onSelectDate={applyExactDate}
                 onSelectPreset={applyPreset}
               />
@@ -383,6 +411,19 @@ export function DailyOpsPanel({
               <Icon name="calendar" size={14} strokeWidth={2.1} />
               <span>Today</span>
             </button>
+
+            <button
+              type="button"
+              className={`ops-roster-today ops-roster-today--pending${pendingStatusView ? ' ops-roster-today--active' : ''}`}
+              onClick={togglePendingStatus}
+              aria-pressed={pendingStatusView}
+              title={pendingStatusView
+                ? 'Showing every ended interview still waiting for a status, any date. Click again for upcoming interviews'
+                : 'Show every ended interview still waiting for a status, whatever its date'}
+            >
+              <Icon name="info" size={14} strokeWidth={2.1} />
+              <span>{awaitingCount === null ? 'Pending Status' : `Pending Status (${awaitingCount})`}</span>
+            </button>
           </FilterDisclosure>
 
           <div className="ops-roster-controls__actions">
@@ -413,7 +454,7 @@ export function DailyOpsPanel({
       <div className="ops-dashboard ops-dashboard--v3 ops-table-area">
         <InterviewRoster
           refreshNonce={refreshNonce}
-          key={`${selectedPreset}|${selectedDate}|${upcomingOnly}`}
+          key={`${selectedPreset}|${selectedDate}|${upcomingOnly}|${pendingStatusView}`}
           variant="dashboard"
           dashboardFromDate={
             selectedPreset
@@ -435,6 +476,8 @@ export function DailyOpsPanel({
           onFeedbackCountsChange={setFeedbackCounts}
           dashboardSortOrder={sortOrder}
           upcomingOnly={upcomingOnly}
+          pendingStatusOnly={pendingStatusView}
+          onAwaitingCountChange={setAwaitingCount}
           unresolvedOnly={false}
           onRosterCountsChange={setRosterCounts}
           onRosterMutate={loadGlobal}

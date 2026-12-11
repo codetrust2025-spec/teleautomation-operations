@@ -3,7 +3,7 @@
 Verifies:
 1. interview_monitor with upcoming_only=True computes counts strictly from the filtered rows (Requirement 6).
 2. interview_monitor's Upcoming holds only sittings still to come; a past-due one leaves it for
-   All unresolved (the Awaiting outcome section under the table was retired on 28 Sep 2026).
+   the Pending Status view (11 Dec 2026) and All unresolved.
 3. Resolved interviews (attended, cancelled, etc.) appear in neither list.
 4. Date boundaries: a slot in the future is Upcoming; one whose end time has passed is not.
 5. interview_upcoming returns scheduled_interviews and awaiting_interviews matching counts.
@@ -103,9 +103,14 @@ def test_a_past_pending_interview_simply_leaves_upcoming(monkeypatch):
     assert upcoming_ids == ["c_future"]
     assert result["count"] == 1
 
-    # Nothing is split off, and the overdue sitting is not quietly in Upcoming.
-    assert (result["awaiting_interviews"], result["awaiting_count"]) == ([], 0)
+    # The overdue sitting is not quietly in Upcoming. It is counted for the
+    # Pending Status filter (11 Dec 2026), and listed there.
     assert "c_past_pending" not in upcoming_ids
+    assert (result["awaiting_interviews"], result["awaiting_count"]) == ([], 1)
+    pending_status = cs.interview_monitor(
+        today.isoformat(), (today + timedelta(days=7)).isoformat(), pending_status=True,
+    )
+    assert [r["id"] for r in pending_status["interviews"]] == ["c_past_pending"]
 
     # It is under All unresolved, with every other sitting still waiting.
     unresolved = cs.interview_monitor(
@@ -305,9 +310,10 @@ def test_upcoming_and_all_unresolved_account_for_every_pending_sitting(monkeypat
     )
     upcoming_result = cs.interview_upcoming(days=30, lookback_days=30)
 
-    # Upcoming is exactly the scheduled half, and splits nothing off.
+    # Upcoming is exactly the scheduled half; the ended half is what the
+    # Pending Status filter lists, and the badge's pending count is both.
     assert monitor_result["count"] == upcoming_result["scheduled_count"]
-    assert monitor_result["awaiting_count"] == 0
+    assert monitor_result["awaiting_count"] == upcoming_result["awaiting_status_count"]
     # All unresolved holds every pending sitting, Upcoming's included, and the
     # resolved one ("c4", attended) is in neither.
     assert unresolved_result["count"] == upcoming_result["pending_count"]

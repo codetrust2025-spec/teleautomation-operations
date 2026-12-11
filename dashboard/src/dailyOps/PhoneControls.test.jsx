@@ -131,7 +131,9 @@ describe('the phone layout rules', () => {
   it('sit last in the stylesheet, inside the phone breakpoint only', () => {
     expect(block.length).toBeGreaterThan(0)
     expect(block).toContain('@media (max-width: 767px) {')
-    expect(block.match(/@media[^{]*\{/g)).toEqual(['@media (max-width: 767px) {', '@media (max-width: 360px) {', '@media (max-width: 400px) {', '@media (max-width: 360px) {'])
+    // The last two: Date, Today and Pending Status on one row (11 Dec 2026).
+    expect(block.match(/@media[^{]*\{/g)).toEqual(['@media (max-width: 767px) {', '@media (max-width: 360px) {', '@media (max-width: 400px) {', '@media (max-width: 360px) {',
+      '@media (max-width: 440px) {', '@media (max-width: 360px) {'])
   })
 
   it('give every control the same 40px height and 8px gaps, in three rows', () => {
