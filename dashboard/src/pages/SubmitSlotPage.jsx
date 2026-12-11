@@ -538,14 +538,22 @@ function SubscribedCandidatePicker({ candidates, selected, value, onChoose, onOp
   )
 }
 
-/** The chosen candidate's profile, as Candidates holds it. */
-function ProfileCandidateDetails({ candidate }) {
+/**
+ * The chosen candidate's profile, as Candidates holds it.
+ *
+ * The payment line reads the profile's own payment answer. It read the list
+ * entry, which has carried no balance since 7 Dec, so every profile showed
+ * "Paid up" -- above a card asking for the amount due. With no answer yet, or
+ * none this visitor may see, the line is left out rather than guessed.
+ */
+function ProfileCandidateDetails({ candidate, payment }) {
   if (!candidate) return null
-  const due = Number(candidate.balance_due) || 0
+  const known = payment && typeof payment.balance_due === 'number'
+  const due = known ? Number(payment.balance_due) || 0 : 0
   return (
     <dl className="sbs-profile-details" aria-label={`${candidate.name}'s profile`}>
       <div><dt>Technology</dt><dd>{candidate.technology || 'Not recorded'}</dd></div>
-      <div><dt>Payment</dt><dd className={due > 0 ? 'is-due' : 'is-clear'}>{due > 0 ? `₹${due.toLocaleString('en-IN')} due` : 'Paid up'}</dd></div>
+      {known && <div><dt>Payment</dt><dd className={due > 0 ? 'is-due' : 'is-clear'}>{due > 0 ? `₹${due.toLocaleString('en-IN')} due` : 'Paid up'}</dd></div>}
       {/* No payment message here: the payment card below says the same,
           with the amount due (owner, 24 Nov). */}
     </dl>
@@ -748,6 +756,11 @@ export function SubmitSlotPage() {
   const [perSelectionPayment, setPerSelectionPayment] = useState(false)
   const [profilePayment, setProfilePayment] = useState(null)
   const [profilePaymentRetry, retryProfilePayment] = useState(0)
+  // A signed-out visitor proves the profile is theirs with a phone number on
+  // it before its payment status is shown (11 Dec 2026). Sent as
+  // verify_phone, never as the booking's phone.
+  const [profilePhone, setProfilePhone] = useState('')
+  const [profilePhoneAsked, setProfilePhoneAsked] = useState('')
   const [busy, setBusy] = useState(false)
   const [parsing, setParsing] = useState(false)
   const [error, setError] = useState('')
@@ -809,6 +822,7 @@ export function SubmitSlotPage() {
   // is only for putting the cursor in the box when that box exists.
   const nameFieldRef = useRef(null)
   const phoneRef = useRef(null)
+  const profilePhoneRef = useRef(null)
   const technologyRef = useRef(null)
   const companyRef = useRef(null)
   const roundRef = useRef(null)
@@ -928,17 +942,35 @@ export function SubmitSlotPage() {
   const profilePaymentPending = Boolean(profileId && !selectedPayment?.data)
   const paymentState = profileId ? selectedPayment?.data : selectedPayment
 
+  // Typing a number asks again only once it is a whole number, and only after
+  // a pause: every wrong one counts toward the server's limit.
+  useEffect(() => {
+    const digits = profilePhone.replace(/\D/g, '')
+    if (digits.length < 10) { setProfilePhoneAsked(''); return undefined }
+    const timer = setTimeout(() => setProfilePhoneAsked(profilePhone.trim()), 500)
+    return () => clearTimeout(timer)
+  }, [profilePhone])
+
   useEffect(() => {
     if (!profileId) { setProfilePayment(null); return undefined }
-    setProfilePayment(null)
+    setProfilePayment(current => (current?.id === profileId && current?.verify ? { ...current, checking: true } : null))
     const controller = new AbortController()
     const params = new URLSearchParams({ candidate_id: profileId, name: profileName })
+    if (profilePhoneAsked) params.set('verify_phone', profilePhoneAsked)
     async function readPayment() {
       try {
         const response = await fetch(`${API_BASE}/public/slots/profile-payment?${params}`, {
           cache: 'no-store', signal: controller.signal,
         })
         const data = await response.json()
+        if (response.status === 429) {
+          if (!controller.signal.aborted) setProfilePayment({ id: profileId, verify: true, message: data.message || 'Too many attempts. Try again later.' })
+          return
+        }
+        if (response.ok && data.status === 'ok' && data.verification_required) {
+          if (!controller.signal.aborted) setProfilePayment({ id: profileId, verify: true, failed: Boolean(data.verification_failed) })
+          return
+        }
         if (!response.ok || data.status !== 'ok' || typeof data.needs_payment_proof !== 'boolean') {
           throw new Error('Could not check the booking payment status.')
         }
@@ -949,7 +981,8 @@ export function SubmitSlotPage() {
     }
     readPayment()
     return () => controller.abort()
-  }, [profileId, profileName, profilePaymentRetry])
+  }, [profileId, profileName, profilePaymentRetry, profilePhoneAsked])
+  const profilePhoneNeeded = Boolean(profileId && selectedPayment?.verify)
 
   const paymentRequired = roundWise
     ? (paymentRequirement?.payment_required ?? true)
@@ -957,12 +990,15 @@ export function SubmitSlotPage() {
   const profileBalance = roundWise ? 0 : Number(paymentState?.balance_due) || 0
   const profileLocked = !roundWise && Boolean(paymentState?.payment_blocked ?? paymentState?.needs_payment_proof)
   const profileReminder = !roundWise && !profileLocked && profileBalance > 0
-  const pendingText = `\u20b9${profileBalance.toLocaleString('en-IN')} payment pending.`
+  // No phone on file to check against: the page is told whether a payment
+  // holds the booking, never how much (11 Dec 2026).
+  const balanceWithheld = !roundWise && Boolean(paymentState?.balance_withheld)
+  const pendingText = balanceWithheld ? 'A payment is pending on this profile.' : `\u20b9${profileBalance.toLocaleString('en-IN')} payment pending.`
   const lockedText = `${pendingText} Clear the balance to book another interview slot.`
   // Never computed here — every figure comes from the backend.
   const paymentAmountDue = roundWise
     ? (paymentRequirement?.amount_due ?? paymentTotals?.amount_due ?? null)
-    : profileBalance
+    : balanceWithheld ? null : profileBalance
   // Round-wise shows no price, minimum or pricing explanation: the amount is
   // agreed off this page. The backend still enforces its own floor through
   // payment_complete and /bookings/confirm; the page simply never repeats it.
@@ -1049,6 +1085,7 @@ export function SubmitSlotPage() {
   const chooseProfile = candidate => {
     typeClientName(candidate.name)
     setProfileKey(candidateOptionKey(candidate))
+    setProfilePhone('')
   }
 
   // Changing the service type clears the name, technology and any payment,
@@ -1057,14 +1094,14 @@ export function SubmitSlotPage() {
   const chooseServiceType = type => {
     setShowServiceDrop(false)
     if (type === serviceType) return
-    setServiceType(type); setName(''); setProfileKey('')
+    setServiceType(type); setName(''); setProfileKey(''); setProfilePhone('')
     setTechnology(parsedSlot?.technology || "")
     setUserEditedFields(prev => ({ ...prev, technology: false }))
     resetPaymentProofs()
   }
 
   const resetBookForm = useCallback(() => {
-    setName(''); setProfileKey(''); setRoundWisePhone(''); setServiceType('profile_service'); setShowServiceDrop(false)
+    setName(''); setProfileKey(''); setRoundWisePhone(''); setProfilePhone(''); setServiceType('profile_service'); setShowServiceDrop(false)
     setSlotFile(null); setSlotPreview(''); setParsedSlot(null)
     setManualDate(''); setManualTime(''); setManualEnd(''); setTimezoneConfirmedIst(false)
     setInterviewRound(''); setTechnology(''); setCompany('')
@@ -1280,6 +1317,7 @@ export function SubmitSlotPage() {
       fd.append('service_type', serviceType)
       fd.append('candidate_id', selected?.id || '')
       if (roundWise) fd.append('phone', roundWisePhone.trim())
+      else if (profilePhoneAsked) fd.append('verify_phone', profilePhoneAsked)
       if (effectiveTechnology) fd.append('technology', effectiveTechnology)
       if (interviewRound) fd.append('interview_round', interviewRound)
       // Every screenshot goes in one request; ids already saved are sent back
@@ -1405,6 +1443,11 @@ export function SubmitSlotPage() {
     }
     setMissingField('')
     if (profilePaymentPending) {
+      if (profilePhoneNeeded) {
+        setError('Enter the phone number on this profile before confirming.')
+        profilePhoneRef.current?.querySelector('input')?.focus()
+        return
+      }
       setError('Wait for the selected profile’s payment status to load before confirming.')
       return
     }
@@ -1639,7 +1682,7 @@ export function SubmitSlotPage() {
                 ) : (
                   <SubscribedCandidatePicker candidates={candidates} value={name} selected={selected} onChoose={chooseProfile} onOpen={refreshCandidates} loading={loading} disabled={busy || parsing} />
                 )}
-                {serviceType !== "round_wise" && <ProfileCandidateDetails candidate={selected} />}
+                {serviceType !== "round_wise" && <ProfileCandidateDetails candidate={selected} payment={profileId ? paymentState : null} />}
                 {serviceType !== "round_wise" && !loading && !candidates.length && missingField !== 'name'
                   ? <span className="sbs-hint sbs-profile-empty" role="status">{NO_SUBSCRIBED_CANDIDATES}</span>
                   : missingField === 'name'
@@ -1672,6 +1715,31 @@ export function SubmitSlotPage() {
                   </span>
                 )}
               </label>
+
+              {profilePhoneNeeded && (
+                // Signed out, a profile's payment status is shown to whoever
+                // gives a phone number on that profile (11 Dec 2026).
+                <label ref={profilePhoneRef} className="sbs-field">
+                  <span className="sbs-label">Your phone number <span className="sbs-required" aria-hidden="true">*</span></span>
+                  <input
+                    className="sbs-input"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={profilePhone}
+                    onChange={e => setProfilePhone(e.target.value)}
+                    placeholder="Phone number on your profile"
+                    disabled={busy || parsing}
+                    aria-describedby="sbs-profile-phone-hint"
+                  />
+                  <span id="sbs-profile-phone-hint" className={`sbs-hint${selectedPayment?.failed || selectedPayment?.message ? ' sbs-hint--warn' : ''}`} role={selectedPayment?.failed || selectedPayment?.message ? 'alert' : 'status'}>
+                    {selectedPayment?.message
+                      || (selectedPayment?.failed ? 'This phone number does not match the selected profile.'
+                        : selectedPayment?.checking ? 'Checking…'
+                          : 'Enter the phone number on this profile to see its payment status.')}
+                  </span>
+                </label>
+              )}
 
               {serviceType === "round_wise" && (
                 // /bookings/confirm rejects a round-wise booking without a valid
@@ -1795,7 +1863,7 @@ export function SubmitSlotPage() {
                   refused, or the sequence is asking for one. Otherwise this is
                   an ordinary field, and a verified payment gets the same green
                   result the invite does. */}
-              {profilePaymentPending && (selectedPayment?.error ? (
+              {profilePaymentPending && !profilePhoneNeeded && (selectedPayment?.error ? (
                 <div className="sbs-alert sbs-alert--error" role="alert">
                   Could not check the booking payment status.{' '}
                   <button type="button" className="sbs-link-btn" onClick={() => retryProfilePayment(value => value + 1)}>Retry</button>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -270,6 +271,130 @@ def _anonymous_booked_view(snapshot: dict) -> dict:
     return {**snapshot, "slots": slots, "details_withheld": True}
 
 
+# A profile's balance is that candidate's financial record. Until 11 Dec 2026
+# anyone could read it: the public list hands out every subscribed candidate's
+# id and name, and those two were all /public/slots/profile-payment asked for.
+# A signed-in operator still sees everything. A signed-out visitor -- the
+# candidate booking their own interview -- sees it once they give a phone
+# number on file for that profile; failed tries are counted per address and
+# per candidate (core.attempt_limiter). A profile with no phone on file cannot
+# be verified, so the page gets only the yes/no flags booking needs, never an
+# amount.
+VISITOR_OPERATOR = "operator"
+VISITOR_VERIFIED = "verified"
+VISITOR_UNVERIFIED = "unverified"
+VISITOR_FAILED = "failed"
+VISITOR_NO_PHONE = "no_phone"
+VISITOR_THROTTLED = "throttled"
+_SEES_AMOUNTS = {VISITOR_OPERATOR, VISITOR_VERIFIED}
+PHONE_CHECK_PROMPT = "Enter the phone number on this profile to see its payment status."
+PHONE_CHECK_FAILED = "This phone number does not match the selected profile."
+_PROFILE_FLAG_FIELDS = ("needs_payment_proof", "payment_blocked")
+_AMOUNT_FIELDS = ("amount_due", "remaining_due", "balance_due", "verified_total", "message", "payment_message")
+_AMOUNT_TEXT = re.compile(r"(?:₹|\bRs\.?)\s*[\d,]+(?:\.\d+)?", re.I)
+
+
+def _signed_in(request: Request) -> bool:
+    from core.dashboard_auth_vps import username_from_request_cookies
+
+    return bool(username_from_request_cookies(request.cookies))
+
+
+def _profile_visitor(request: Request, name: str, candidate_id: str, verify_phone: str) -> tuple[str, int]:
+    """Who is asking about this profile's payments: (VISITOR_*, retry_after)."""
+    from features import candidate_store as cs
+    from core.attempt_limiter import AUTH_LIMITER, client_ip
+
+    if _signed_in(request):
+        return VISITOR_OPERATOR, 0
+    phones = cs.profile_phone_identities(name, candidate_id)
+    if not phones:
+        return VISITOR_NO_PHONE, 0
+    given = cs.candidate_phone_identity(verify_phone)
+    if not given:
+        return VISITOR_UNVERIFIED, 0
+    ip = client_ip(request)
+    person = cs.canonical_candidate_name(str(name or "").strip()).lower()
+    keys = [("phone-ip", ip) if ip else None, ("phone-candidate", person)]
+    wait = AUTH_LIMITER.retry_after(keys)
+    if wait:
+        return VISITOR_THROTTLED, wait
+    if any(hmac.compare_digest(given, phone) for phone in phones):
+        return VISITOR_VERIFIED, 0
+    AUTH_LIMITER.record(keys)
+    logger.info("Public profile phone check did not match (candidate withheld)")
+    return VISITOR_FAILED, 0
+
+
+def _visitor_refusal(visitor: str, wait: int, **extra: Any) -> JSONResponse | None:
+    """The answer for a visitor who may not see amounts yet, or None."""
+    from core.attempt_limiter import minutes_text
+
+    if visitor == VISITOR_THROTTLED:
+        return JSONResponse(
+            {"status": "error", "message": f"Too many attempts. Try again in {minutes_text(wait)}.",
+             "retry_after": wait, **extra},
+            status_code=429,
+            headers={"Retry-After": str(wait), "Cache-Control": "no-store, max-age=0"},
+        )
+    if visitor in {VISITOR_UNVERIFIED, VISITOR_FAILED}:
+        body = {"status": "ok", "verification_required": True, "message": PHONE_CHECK_PROMPT, **extra}
+        if visitor == VISITOR_FAILED:
+            body.update(verification_failed=True, message=PHONE_CHECK_FAILED)
+        return JSONResponse(body, headers={"Cache-Control": "no-store, max-age=0"})
+    return None
+
+
+def _mask_amounts(text: str) -> str:
+    return _AMOUNT_TEXT.sub("the amount due", text)
+
+
+_NESTED_AMOUNT_FIELDS = frozenset({
+    "expected_amount", "required_amount", "amount_due", "remaining_due", "balance_due",
+    "narrative", "shortfall", "payment_message",
+})
+
+
+def _scrub(value):
+    """Nested AI results carry the expected amount and a narrative quoting it."""
+    if isinstance(value, dict):
+        return {k: _scrub(v) for k, v in value.items() if k not in _NESTED_AMOUNT_FIELDS}
+    if isinstance(value, list):
+        return [_scrub(item) for item in value]
+    if isinstance(value, str):
+        return _mask_amounts(value)
+    return value
+
+
+def _withhold_amounts(payload: dict) -> dict:
+    """The payload with every amount removed, for a profile nobody verified.
+
+    Amount fields are dropped at every depth and any figure left in text is
+    masked. An error keeps its message -- the visitor needs to know why a
+    receipt was refused -- with the figure masked.
+    """
+    out = _scrub({key: value for key, value in payload.items() if key not in _AMOUNT_FIELDS})
+    if payload.get("status") == "error" and isinstance(payload.get("message"), str):
+        out["message"] = _mask_amounts(payload["message"])
+    out["balance_withheld"] = True
+    return out
+
+
+def _withhold_response_amounts(response):
+    """`_withhold_amounts` for a dict or a JSONResponse, status kept."""
+    if isinstance(response, dict):
+        return _withhold_amounts(response)
+    if isinstance(response, JSONResponse):
+        try:
+            payload = json.loads(bytes(response.body))
+        except ValueError:
+            return response
+        if isinstance(payload, dict):
+            headers = {k: v for k, v in response.headers.items() if k.lower() not in {"content-length", "content-type"}}
+            return JSONResponse(_withhold_amounts(payload), status_code=response.status_code, headers=headers)
+    return response
+
+
 def _standing_booking_for(
     candidate_id: str, phone: str, *, day: str, start: str, end: str, round_name: str,
     company: str = "", invite_sha256: str = "", name: str = "",
@@ -339,7 +464,7 @@ def install_public_slot_routes(app) -> None:
         )
 
     @app.get("/public/slots/profile-payment")
-    async def public_profile_payment(candidate_id: str, name: str):
+    async def public_profile_payment(request: Request, candidate_id: str, name: str, verify_phone: str = ""):
         row = await asyncio.to_thread(cs.eligible_profile_slot_candidate, name, candidate_id)
         if not row:
             return JSONResponse(
@@ -347,10 +472,17 @@ def install_public_slot_routes(app) -> None:
                 status_code=404,
                 headers={"Cache-Control": "no-store, max-age=0"},
             )
-        return JSONResponse(
-            {"status": "ok", **{key: row[key] for key in _PUBLIC_PROFILE_PAYMENT_FIELDS}},
-            headers={"Cache-Control": "no-store, max-age=0"},
-        )
+        visitor, wait = await asyncio.to_thread(_profile_visitor, request, name, candidate_id, verify_phone)
+        refusal = _visitor_refusal(visitor, wait)
+        if refusal is not None:
+            return refusal
+        fields = _PUBLIC_PROFILE_PAYMENT_FIELDS if visitor in _SEES_AMOUNTS else _PROFILE_FLAG_FIELDS
+        body = {"status": "ok", **{key: row[key] for key in fields}}
+        if visitor == VISITOR_VERIFIED:
+            body["verified"] = True
+        elif visitor == VISITOR_NO_PHONE:
+            body["balance_withheld"] = True
+        return JSONResponse(body, headers={"Cache-Control": "no-store, max-age=0"})
 
     @app.get("/public/slots/booked")
     async def public_slot_booked(request: Request, days: int = 60):
@@ -364,13 +496,23 @@ def install_public_slot_routes(app) -> None:
             headers={"Cache-Control": "no-store, max-age=0"},
         )
 
+    async def _profile_requirement_gate(request: Request, service_type: str, name: str, candidate_id: str, verify_phone: str):
+        """(refusal, visitor) for a profile-service requirement; round-wise is a
+        published tariff and needs no check."""
+        if service_type.strip() == "round_wise" or not name.strip():
+            return None, VISITOR_OPERATOR
+        visitor, wait = await asyncio.to_thread(_profile_visitor, request, name, candidate_id, verify_phone)
+        return _visitor_refusal(visitor, wait, service_type="profile_service"), visitor
+
     @app.get("/public/slots/payment-requirement")
     async def public_slot_payment_requirement(
+        request: Request,
         service_type: str = "",
         name: str = "",
         phone: str = "",
         candidate_id: str = "",
         interview_round: str = "",
+        verify_phone: str = "",
     ):
         """What this booking owes, straight from the rule the booking enforces.
 
@@ -379,6 +521,9 @@ def install_public_slot_routes(app) -> None:
         the way profile service does. Asking here keeps one answer at the upload
         boundary, the booking boundary and the screen.
         """
+        refusal, visitor = await _profile_requirement_gate(request, service_type, name, candidate_id, verify_phone)
+        if refusal is not None:
+            return refusal
         requirement = cs.public_booking_payment_requirement(
             service_type=service_type,
             name=name,
@@ -386,20 +531,25 @@ def install_public_slot_routes(app) -> None:
             candidate_id=candidate_id,
             interview_round=interview_round,
         )
-        return JSONResponse(
-            {"status": "ok", **requirement},
-            headers={"Cache-Control": "no-store, max-age=0"},
-        )
+        body = {"status": "ok", **requirement}
+        if visitor not in _SEES_AMOUNTS:
+            body = _withhold_amounts(body)
+        return JSONResponse(body, headers={"Cache-Control": "no-store, max-age=0"})
 
     @app.get("/public/slots/payment-info")
     async def public_slot_payment_info(
+        request: Request,
         service_type: str = "round_wise",
         name: str = "",
         phone: str = "",
         candidate_id: str = "",
         interview_round: str = "",
+        verify_phone: str = "",
     ):
         """Backward-compatible view of the authoritative payment requirement."""
+        refusal, visitor = await _profile_requirement_gate(request, service_type, name, candidate_id, verify_phone)
+        if refusal is not None:
+            return refusal
         requirement = cs.public_booking_payment_requirement(
             service_type=service_type,
             name=name,
@@ -407,15 +557,15 @@ def install_public_slot_routes(app) -> None:
             candidate_id=candidate_id,
             interview_round=interview_round,
         )
-        return JSONResponse(
-            {
-                "status": "ok",
-                **requirement,
-                "needs_payment": requirement["payment_required"],
-                "waived": requirement["re_service"],
-            },
-            headers={"Cache-Control": "no-store, max-age=0"},
-        )
+        body = {
+            "status": "ok",
+            **requirement,
+            "needs_payment": requirement["payment_required"],
+            "waived": requirement["re_service"],
+        }
+        if visitor not in _SEES_AMOUNTS:
+            body = _withhold_amounts(body)
+        return JSONResponse(body, headers={"Cache-Control": "no-store, max-age=0"})
 
     @app.get("/public/slots/analysis/{analysis_id}")
     async def public_slot_analysis_status(analysis_id: str):
@@ -481,6 +631,7 @@ def install_public_slot_routes(app) -> None:
 
     @app.post("/public/slots/payment-proof")
     async def public_slot_payment_proof(
+        request: Request,
         name: str = Form(...),
         file: UploadFile | None = File(default=None),
         files: list[UploadFile] = File(default=[]),
@@ -492,7 +643,23 @@ def install_public_slot_routes(app) -> None:
         interview_round: str = Form(default=""),
         existing_proof_ids: str = Form(default=""),
         analysis_id: str = Form(default=""),
+        verify_phone: str = Form(default=""),
     ):
+        # A profile receipt is checked against the profile's balance, and the
+        # answer quotes it, so a signed-out visitor must have passed the same
+        # phone check the payment status asks for -- before anything is read.
+        visitor = VISITOR_OPERATOR
+        if service_type.strip() != "round_wise":
+            visitor, wait = await asyncio.to_thread(_profile_visitor, request, name, candidate_id, verify_phone)
+            refusal = _visitor_refusal(visitor, wait)
+            if refusal is not None:
+                if visitor == VISITOR_THROTTLED:
+                    return refusal
+                return _json_error(
+                    PHONE_CHECK_FAILED if visitor == VISITOR_FAILED else PHONE_CHECK_PROMPT,
+                    verification_required=True,
+                    verification_failed=visitor == VISITOR_FAILED,
+                )
         # Every model call made while verifying these screenshots is attributed
         # to this upload, so the page can name the node reading them and the AI
         # nodes panel can show that node busy with a booking analysis.
@@ -503,7 +670,10 @@ def install_public_slot_routes(app) -> None:
                 technology=technology, interview_round=interview_round,
                 existing_proof_ids=existing_proof_ids,
             )
-        return ai_activity.with_analysis(response, analysis)
+        response = ai_activity.with_analysis(response, analysis)
+        if visitor not in _SEES_AMOUNTS:
+            response = _withhold_response_amounts(response)
+        return response
 
     async def _payment_proof(
         *,
@@ -892,6 +1062,7 @@ def install_public_slot_routes(app) -> None:
 
     @app.post("/public/slots/extract-payment-ai")
     async def public_slot_extract_payment_ai(
+        request: Request,
         file: UploadFile = File(...),
         candidate_name: str = Form(default=""),
     ):
@@ -899,7 +1070,17 @@ def install_public_slot_routes(app) -> None:
 
         Reads UPI/bank screenshots and extracts: amount, sender, UTR, date, status.
         If candidate_name is provided, auto-verifies against their balance due.
+
+        Signed-in operators only (11 Dec 2026). Nothing on the booking page
+        calls it; open, it quoted any named candidate's balance and stored the
+        upload against them.
         """
+        if not _signed_in(request):
+            return JSONResponse(
+                {"status": "error", "message": "Sign in to use payment extraction."},
+                status_code=401,
+                headers={"Cache-Control": "no-store, max-age=0"},
+            )
         raw = await file.read()
         mime = file.content_type or "image/jpeg"
         # Persist the bytes before anything else looks at them. This path used

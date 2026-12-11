@@ -4109,6 +4109,32 @@ def _in_progress_balance_rows(_data: dict) -> list[dict]:
     return [_with_computed(r) for r in list_candidates(stage="in_progress", month="all")]
 
 
+def profile_phone_identities(name: str, candidate_id: str = "") -> set[str]:
+    """Every phone on file for this profile, normalised (`candidate_phone_identity`).
+
+    The rows are the ones its balance is read from (`merged_balance_due_for_name`):
+    every in-progress, non-round-wise row with this name, plus the chosen row.
+    The public booking page asks for one of these before it shows a signed-out
+    visitor the profile's balance (11 Dec 2026). Empty when none is recorded.
+    """
+    key = _normalise_candidate_name_key(canonical_candidate_name(_clean_str(name)))
+    phones: set[str] = set()
+    if key:
+        for row in list_candidates(stage="in_progress", month="all"):
+            if (
+                _normalise_candidate_name_key(row.get("name") or "") == key
+                and _normalise_service_type(row.get("service_type"), row) != "round_wise"
+            ):
+                phones.add(candidate_phone_identity(row.get("phone")))
+    cid = _clean_str(candidate_id)
+    if cid:
+        row = get_candidate(cid)
+        if row and _normalise_candidate_name_key(canonical_candidate_name(row.get("name") or "")) == key:
+            phones.add(candidate_phone_identity(row.get("phone")))
+    phones.discard("")
+    return phones
+
+
 def merged_balance_due_for_name(name: str, rows: list[dict] | None = None) -> int:
     """Outstanding balance once per profile — merged slot clones."""
     canon = canonical_candidate_name(_clean_str(name))

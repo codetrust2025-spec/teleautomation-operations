@@ -596,6 +596,9 @@ def stored_handler_account_id(username: str) -> str:
     return str((handler or {}).get("account_id") or "")
 
 
+RESET_NO_MATCH = "Username or referrer name does not match our records — contact your admin"
+
+
 def handler_self_reset_password(username: str, reference: str, new_password: str) -> str | None:
     """Self-service reset — username + referrer name must match handler record."""
     user = str(username or "").strip()
@@ -603,11 +606,11 @@ def handler_self_reset_password(username: str, reference: str, new_password: str
     pwd = str(new_password or "").strip()
     if not user or not ref or len(pwd) < 4:
         return "Enter username, referrer name, and a password of at least 4 characters"
+    # One answer for an unknown username and a wrong referrer: two told a
+    # stranger which usernames exist before they had to guess anything else.
     handler = _handler_accounts().get(user.lower())
-    if not handler:
-        return "Unknown login username — contact your admin"
-    if not _reference_matches(handler.get("reference") or "", ref):
-        return "Referrer name does not match our records"
+    if not handler or not _reference_matches(handler.get("reference") or "", ref):
+        return RESET_NO_MATCH
     err = admin_set_handler_password(user, pwd)
     if err:
         return err

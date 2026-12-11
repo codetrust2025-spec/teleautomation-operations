@@ -52,6 +52,12 @@ from core.response_compression import CompressionMiddleware
 
 app.add_middleware(CompressionMiddleware)
 
+# Outside even compression: a 401 from the auth gate, a 304, a static asset and
+# an error page all carry the same security headers.
+from core.security_headers import SecurityHeadersMiddleware
+
+app.add_middleware(SecurityHeadersMiddleware)
+
 
 class OpportunityCommandV1(BaseModel):
     slot: str = Field(min_length=1, max_length=80)

@@ -81,7 +81,12 @@ def normalize_booking_round(result: dict[str, Any], message: dict[str, Any] | No
     if not isinstance(interview, dict):
         interview = {}
         result["interview"] = interview
-    round_name = candidate_store.normalise_interview_round(interview.get("round"))
+    label = interview.get("round")
+    round_name = candidate_store.normalise_interview_round(label)
+    if not round_name:
+        # "L1 - Technical", "Level 1", "HR Round": a label that states one
+        # round in other words than the canonical one.
+        round_name = candidate_store.normalise_interview_round(round_evidence.round_from_label(label))
     if not round_name and message:
         round_name = round_evidence.resolve_round(_round_evidence_sources(result, message))["round"]
     interview["round"] = round_name or None

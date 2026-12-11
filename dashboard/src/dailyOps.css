@@ -1598,7 +1598,7 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-booking-pie{display:flex;align-items:center;gap:9px;padding:4px 9px 4px 5px;border:1px solid rgba(148,163,184,.13);border-radius:9px;background:rgba(15,20,28,.72)}
 .ops-booking-pie__chart{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;box-shadow:0 0 16px rgba(59,130,246,.08)}
 .ops-booking-pie__chart>span{width:31px;height:31px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b1017;color:#f8fafc;line-height:1}
-.ops-booking-pie__chart strong{font-size:12px}.ops-booking-pie__chart small{margin-top:2px;color:#64748b;font-size:6px;text-transform:uppercase;letter-spacing:.05em}
+.ops-booking-pie__chart strong{font-size:12px}.ops-booking-pie__chart small{margin-top:2px;color:#7e8c9f;font-size:6px;text-transform:uppercase;letter-spacing:.05em}
 .ops-booking-pie__copy{display:grid;grid-template-columns:repeat(3,auto);gap:2px 8px;color:#94a3b8;font-size:8px;white-space:nowrap}
 .ops-booking-pie__copy>strong{grid-column:1/-1;color:#cbd5e1;font-size:9px;letter-spacing:.04em}
 .ops-booking-pie__copy span{display:flex;align-items:center;gap:3px}.ops-booking-pie__copy i{width:5px;height:5px;border-radius:50%}.ops-booking-pie__copy .is-attended{background:#22c55e}.ops-booking-pie__copy .is-pending{background:#f59e0b}.ops-booking-pie__copy .is-missed{background:#ef4444}
@@ -1737,7 +1737,7 @@ tr.row-edit :is(button,a){cursor:pointer}
 /* Upcoming's two sections (8 Dec 2026): still to come, and ended with no status recorded. */
 .ops-roster-section-head th{padding:12px 12px 6px;text-transform:none;letter-spacing:0;font-size:12px;color:#cbd5e1;font-weight:650;background:rgba(255,255,255,.02)}
 .ops-roster-section-count{display:inline-block;margin-left:8px;min-width:18px;padding:0 6px;border-radius:9px;background:rgba(148,163,184,.18);color:#e2e8f0;font-size:11px;text-align:center}
-.ops-roster-section-hint{display:block;margin-top:2px;color:#64748b;font-size:11px;font-weight:500}
+.ops-roster-section-hint{display:block;margin-top:2px;color:#7e8c9f;font-size:11px;font-weight:500}
 .ops-roster-section--ended .ops-roster-section-head th{color:#fbbf24}
 .ops-roster-section--ended .ops-roster-section-count{background:rgba(251,191,36,.18);color:#fde68a}
 .ops-roster-section-empty td{color:#64748b;font-size:12px;padding:10px 12px}

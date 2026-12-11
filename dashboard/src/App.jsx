@@ -421,7 +421,13 @@ function OperationsShell({ view, onNavigate }) {
         <MobileBottomNav
           items={PHONE_NAV.map(item => {
             const badge = badgeFor(item)
-            return { ...item, badge, badgeLabel: badge > 0 ? badgeLabel(item, badge) : '' }
+            // A reconnect count is a fault, not new mail: under "Emails" a red
+            // number read as unread messages (11 Dec 2026), so it is drawn as
+            // the warning it is, as the sidebar draws it apart from unread.
+            return {
+              ...item, badge, badgeLabel: badge > 0 ? badgeLabel(item, badge) : '',
+              badgeTone: item.badge === 'gmail-expired' ? 'warning' : undefined,
+            }
           })}
           view={view}
           onNavigate={navigate}

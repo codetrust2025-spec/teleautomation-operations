@@ -109,6 +109,34 @@ def rounds_in_text(text, *, is_title: bool = False) -> list[tuple[str, str]]:
     return found
 
 
+def round_from_label(label) -> str:
+    """The one round a field that holds a round names ("L1 - Technical"), or "".
+
+    For the model's own `round` field, not for free text. In free text "L2" or
+    "Level 3" needs "interview" or "round" nearby, because a job description
+    says "Level 3 support"; in a round field the context is the field itself.
+    The model's label "L1 - Technical", "Level 1", "1st Round", "HR Round" or
+    "L2 Interview" was dropped whole (11 Dec 2026), and an interview whose
+    invite named its round could be saved with none. A label naming two rounds,
+    or none ("Technical", "Managerial"), gives "" -- nothing is guessed.
+    """
+    raw = str(label or "")
+    text = _plain(raw)
+    if not text.strip():
+        return ""
+    found: set[str] = set()
+    for pattern, _strong in _NUMBERED:
+        for m in pattern.finditer(text):
+            found.add(f"L{_number(m.group(1))}")
+    for pattern, name in _NAMED:
+        if pattern.search(text):
+            found.add(name)
+    m = _SUBJECT_R.match(raw)
+    if m:
+        found.add(f"L{m.group(1)}")
+    return found.pop() if len(found) == 1 else ""
+
+
 def resolve_round(sources: Iterable[tuple[str, object]]) -> dict:
     """Decide a round from named evidence sources.
 

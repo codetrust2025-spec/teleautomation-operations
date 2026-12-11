@@ -18,7 +18,8 @@ export const PHONE_NAV = [
  * pages and More, which opens the full navigation drawer with every page --
  * nothing here is a destination the sidebar does not already have.
  *
- * items: [{ id, label, icon, badge?, badgeLabel? }]
+ * items: [{ id, label, icon, badge?, badgeLabel?, badgeTone? }] -- badgeTone
+ * 'warning' marks a count of things that are broken rather than new.
  */
 export function MobileBottomNav({ items, view, onNavigate, onMore, moreOpen = false }) {
   return (
@@ -35,7 +36,7 @@ export function MobileBottomNav({ items, view, onNavigate, onMore, moreOpen = fa
           >
             <span className="m-bottom-nav__icon" aria-hidden="true">
               <Icon name={item.icon} size={21} strokeWidth={1.9} />
-              {item.badge > 0 && <span className="m-bottom-nav__badge">{item.badge > 99 ? '99+' : item.badge}</span>}
+              {item.badge > 0 && <span className={`m-bottom-nav__badge${item.badgeTone ? ` m-bottom-nav__badge--${item.badgeTone}` : ''}`}>{item.badge > 99 ? '99+' : item.badge}</span>}
             </span>
             <span className="m-bottom-nav__label">{item.label}</span>
             {item.badge > 0 && item.badgeLabel && <span className="m-visually-hidden">, {item.badgeLabel}</span>}

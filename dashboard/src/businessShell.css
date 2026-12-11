@@ -57,7 +57,7 @@
 
 .business-sidebar__label {
   padding: 22px 20px 8px;
-  color: #667085;
+  color: #838b9c;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -237,7 +237,7 @@
 
 .desktop-sidebar__user-text { display: flex; min-width: 0; flex: 1; flex-direction: column; }
 .desktop-sidebar__user-name { overflow: hidden; font-size: 11px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
-.desktop-sidebar__user-role { color: #687587; font-size: 9px; text-transform: capitalize; }
+.desktop-sidebar__user-role { color: #828c9b; font-size: 9px; text-transform: capitalize; }
 .desktop-sidebar__user-chev { color: #667085; font-size: 11px; }
 
 .desk-user-menu {
@@ -283,7 +283,7 @@
 }
 
 .business-header__title-wrap { min-width: 190px; }
-.business-header__eyebrow { margin: 0 0 2px; color: #6f7b8d; font-size: 9px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; }
+.business-header__eyebrow { margin: 0 0 2px; color: #808b9b; font-size: 9px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; }
 .business-header__title { margin: 0; color: #f4f7fb; font-size: 18px; font-weight: 760; letter-spacing: -0.02em; }
 .desktop-header__status-center { display: flex; flex: 1; align-items: center; justify-content: center; gap: 9px; }
 
