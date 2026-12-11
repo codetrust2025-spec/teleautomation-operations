@@ -332,7 +332,7 @@ def _tool():
     return module
 
 
-def test_the_dup_item_keeps_the_copy_with_an_outcome_and_cancels_the_other_keeping_both(client, capsys):
+def test_the_dup_item_keeps_the_copy_with_an_outcome_and_merges_the_other_into_it_keeping_both(client, capsys, tmp_path):
     person = _profile()
     first = cs.assign_interview_slot(candidate_id=person["id"], date=DAY, time="16:00", time_end="16:30",
                                      interview_company="Example Client")
@@ -344,14 +344,17 @@ def test_the_dup_item_keeps_the_copy_with_an_outcome_and_cancels_the_other_keepi
     assert tool.main(["--item", "DUP"]) == 0
     out = capsys.readouterr().out
     assert "item DUP: 1 change(s)" in out
-    assert cs.get_candidate(first["id"])["interview_attendance_status"] in ("", None)   # dry run wrote nothing
+    assert not cs.get_candidate(first["id"]).get("duplicate_of_booking_id")   # dry run wrote nothing
 
-    assert tool.main(["--item", "DUP", "--apply", "--confirm", "1"]) == 0
-    kept, cancelled = cs.get_candidate(twin["id"]), cs.get_candidate(first["id"])
+    assert tool.main(["--item", "DUP", "--apply", "--confirm", "1", "--backup", str(tmp_path / "b.json")]) == 0
+    kept, merged = cs.get_candidate(twin["id"]), cs.get_candidate(first["id"])
     assert kept["interview_attendance_status"] == "attended"
-    assert cancelled["interview_attendance_status"] == "cancelled"
-    assert "Duplicate booking of the same interview" in cancelled["interview_attendance_remark"]
-    assert cancelled["date"] == DAY and cancelled["time"] == "16:00"        # the record and its history stay
+    assert [m["booking_id"] for m in kept["merged_duplicate_bookings"]] == [first["id"]]
+    # The copy is not marked cancelled (that would count a cancellation that never
+    # happened): it names the booking kept and leaves the rosters.
+    assert merged["duplicate_of_booking_id"] == twin["id"]
+    assert merged["interview_attendance_status"] in ("", None)
+    assert merged["date"] == DAY and merged["time"] == "16:00"        # the record and its history stay
     capsys.readouterr()
     assert tool.main(["--item", "DUP"]) == 0
     assert "item DUP: 0 change(s)" in capsys.readouterr().out

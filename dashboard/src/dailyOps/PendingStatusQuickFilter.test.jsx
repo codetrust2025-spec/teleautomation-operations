@@ -293,6 +293,17 @@ describe('the controls row', () => {
     expect(screen.getByRole('button', { name: /^Reset Filters/ })).toBeTruthy()
   })
 
+  it('on a phone shows Refresh as its icon alone, named for screen readers, beside the update time', async () => {
+    screenWidth(390)
+    await renderPanel()
+    const refresh = screen.getByRole('button', { name: 'Refresh' })
+    expect(refresh.querySelector('.ops-roster-refresh__label')).not.toBeNull()
+    // The phone sheet hides the label: the 11 Dec release let the icon's 18px
+    // reach it, and "Refresh" ran out of the 44px button over "Updated".
+    expect(CSS).toContain('.ops-roster-controls__actions .ops-roster-refresh > .ops-roster-refresh__label { display: none; }')
+    captureLayout('daily-ops-phone-actions')
+  })
+
   it('keeps the filters behind Filters and sort on a tablet or phone', async () => {
     screenWidth(1024)
     await renderPanel()

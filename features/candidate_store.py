@@ -41,6 +41,7 @@ the rest of the project (`crm/leads.json`, `ai_smart_reply.json`, etc.).
 """
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import logging
@@ -48,6 +49,7 @@ import os
 import re
 import time
 import uuid
+import shutil
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache, wraps
@@ -1064,7 +1066,7 @@ def slot_still_stands(row: dict) -> bool:
         return False
     if row_interview_attendance_status(row) in ENDED_INTERVIEW_STATUSES:
         return False
-    if _clean_str(row.get("superseded_by_booking_id")):
+    if _clean_str(row.get("superseded_by_booking_id")) or _clean_str(row.get("duplicate_of_booking_id")):
         return False
     if len(_clean_str(row.get("date"))[:10]) != 10:
         return False
@@ -1986,6 +1988,22 @@ def _normalise(record: dict, *, existing: dict | None = None) -> dict:
             record.get("superseded_by_booking_id", base.get("superseded_by_booking_id"))
         ),
         "superseded_at": _clean_str(record.get("superseded_at", base.get("superseded_at"))),
+        # One interview booked twice and reconciled (11 Dec 2026): the copy names
+        # the booking it duplicated and is no interview of its own; the kept
+        # booking lists what was merged into it. Written by
+        # `reconcile_duplicate_booking`.
+        "duplicate_of_booking_id": _clean_str(
+            record.get("duplicate_of_booking_id", base.get("duplicate_of_booking_id"))
+        ),
+        "duplicate_reconciled_at": _clean_str(
+            record.get("duplicate_reconciled_at", base.get("duplicate_reconciled_at"))
+        ),
+        "duplicate_reconciled_by": _clean_str(
+            record.get("duplicate_reconciled_by", base.get("duplicate_reconciled_by"))
+        ),
+        "merged_duplicate_bookings": list(
+            record.get("merged_duplicate_bookings", base.get("merged_duplicate_bookings")) or []
+        ),
         # What the row held before it was moved: one entry per previous
         # sitting, so moving a slot in place loses no history.
         "interview_previous_sittings": list(
@@ -3518,6 +3536,11 @@ def _interview_rows_for_range(
     rows: list[dict] = []
     for raw in _load().get("candidates") or []:
         if raw.get("stage") in {"dropped", "fail"}:
+            continue
+        # A reconciled duplicate is the record of a second booking of an
+        # interview held by another row: listing it would count one sitting
+        # twice (as Pending beside its Attended twin, 11 Dec 2026).
+        if _clean_str(raw.get("duplicate_of_booking_id")):
             continue
         slot_date = (raw.get("date") or "").strip()[:10]
         if not slot_date or slot_date < start or slot_date > end:
@@ -6790,12 +6813,34 @@ def _company_key(name) -> str:
     return " ".join(words)
 
 
+def _spelt_alike(a: str, b: str) -> bool:
+    """One word typed two ways ("HEXWARE" for "Hexaware"): long enough to tell,
+    and at most a letter or two apart. Short names ("TCS", "HCL") never are."""
+    if a == b:
+        return True
+    if min(len(a), len(b)) < 5:
+        return False
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.85
+
+
 def _companies_differ(a, b) -> bool:
-    """Both named, and not the same company ("Evoke" and "Evoke Technologies Pvt Ltd" are one)."""
+    """Both named, and not the same company.
+
+    "Evoke" and "Evoke Technologies Pvt Ltd" are one; so are a name and its
+    misspelling ("HEXWARE" and "Hexaware Technologies", 11 Dec 2026: the hand
+    booking's spelling made one interview two). Two different names stay two.
+    """
     ka, kb = _company_key(a), _company_key(b)
     if not ka or not kb:
         return False
-    return not (ka == kb or ka.startswith(kb + " ") or kb.startswith(ka + " "))
+    if ka == kb or ka.startswith(kb + " ") or kb.startswith(ka + " "):
+        return False
+    wa, wb = ka.split(), kb.split()
+    shorter, longer = (wa, wb) if len(wa) <= len(wb) else (wb, wa)
+    # Every word of the shorter name spelt alike, in order, at the start of the longer.
+    if all(_spelt_alike(x, y) for x, y in zip(shorter, longer)):
+        return False
+    return True
 
 
 _invite_digests: dict[tuple, str] = {}
@@ -6881,6 +6926,44 @@ def _phone_key(value) -> str:
     return digits if len(digits) == 10 else ""
 
 
+def _shares_invite(a: dict, b: dict) -> bool:
+    def same_text(x, y) -> bool:
+        return bool(x) and bool(y) and x.casefold() == y.casefold()
+    return (same_text(a["calendar_uid"], b["calendar_uid"])
+            or same_text(a["source_message_id"], b["source_message_id"])
+            or bool(a["invites"] and b["invites"] and a["invites"] & b["invites"]))
+
+
+def _name_link_corroborated(a: dict, b: dict) -> bool:
+    """Two bookings tied only by a full name: is the interview itself the same?
+
+    A name alone never makes two bookings one person's (distinct people share
+    names), so something about the interview has to say so as well: one
+    invitation, or both naming the same company, or both stating the same end
+    time. `same_interview` must still hold on top of this.
+    """
+    if _shares_invite(a, b):
+        return True
+    if _company_key(a["company"]) and _company_key(b["company"]) and not _companies_differ(a["company"], b["company"]):
+        return True
+    return bool(a["end"]) and a["end"] == b["end"]
+
+
+def _full_name_key(name) -> str:
+    """A canonical full name, or "" for one word (too common to identify anyone)."""
+    key = _normalise_candidate_name_key(canonical_candidate_name(_clean_str(name)))
+    return key if len(key.split()) >= 2 else ""
+
+
+def _identities_conflict(a: dict, b: dict) -> bool:
+    """Both rows carry a phone, or an email, and they are not the same."""
+    pa, pb = _phone_key(a.get("phone")), _phone_key(b.get("phone"))
+    if pa and pb and pa != pb:
+        return True
+    ea, eb = _clean_str(a.get("email")).casefold(), _clean_str(b.get("email")).casefold()
+    return bool(ea and eb and ea != eb)
+
+
 def find_duplicate_booking(
     candidate_id: str = "",
     *,
@@ -6932,17 +7015,30 @@ def find_duplicate_booking(
         "round": normalise_interview_round(interview_round),
         "company": _clean_str(company),
     }
-    candidates = [
-        row for row in all_booking_rows()
-        if (str(row.get("id") or "") in family or (phone_key and _phone_key(row.get("phone")) == phone_key))
-        and str(row.get("id") or "") not in excluded
-        and slot_still_stands(row)
-        and _clean_str(row.get("date"))[:10] == day
-        and normalise_interview_clock(row.get("time") or "") == start
-    ]
-    candidates.sort(key=lambda row: _clean_str(row.get("created_at")))
-    for row in candidates:
-        if same_interview(wanted, _booking_descriptor(row)):
+    # Who is asking, for the rows linked to them by name alone (below).
+    asker = next((row for row in all_booking_rows() if cid and str(row.get("id") or "") == cid), None) or {}
+    asker = {"name": _clean_str(name) or asker.get("name"), "phone": _clean_str(phone) or asker.get("phone"),
+             "email": asker.get("email")}
+    asker_name = _full_name_key(asker["name"])
+    candidates = []
+    for row in all_booking_rows():
+        rid = str(row.get("id") or "")
+        if rid in excluded or not slot_still_stands(row):
+            continue
+        if _clean_str(row.get("date"))[:10] != day or normalise_interview_clock(row.get("time") or "") != start:
+            continue
+        if rid in family or (phone_key and _phone_key(row.get("phone")) == phone_key):
+            candidates.append((row, False))
+        elif asker_name and _full_name_key(row.get("name")) == asker_name and not _identities_conflict(asker, row):
+            # The same full name, nothing on either side saying it is someone
+            # else, at this very day and start (11 Dec 2026: a hand booking and
+            # the AI booking of one interview, held by two rows of one person
+            # that no phone or identity link joined).
+            candidates.append((row, True))
+    candidates.sort(key=lambda pair: _clean_str(pair[0].get("created_at")))
+    for row, by_name_only in candidates:
+        theirs = _booking_descriptor(row)
+        if same_interview(wanted, theirs) and (not by_name_only or _name_link_corroborated(wanted, theirs)):
             return row
     return None
 
@@ -6966,6 +7062,32 @@ def same_standing_booking(
     )
 
 
+def bookings_hold_one_interview(a: dict, b: dict, da: dict | None = None, db: dict | None = None) -> bool:
+    """Do two standing bookings at one day and start hold one person's one interview?
+
+    One person: the same phone; or, neither carrying a phone, the same name (the
+    screens' long-standing grouping); or the same full name with no phone or
+    email saying otherwise, when the interview itself corroborates it. Then
+    `same_interview` decides, so a genuinely different interview at the same
+    hour -- another company, round, end time or calendar event -- is never one.
+    """
+    da = da or _booking_descriptor(a)
+    db = db or _booking_descriptor(b)
+    if not same_interview(da, db):
+        return False
+    pa, pb = _phone_key(a.get("phone")), _phone_key(b.get("phone"))
+    if pa and pb:
+        return pa == pb
+    if _identities_conflict(a, b):
+        return False
+    name_a = _normalise_candidate_name_key(a.get("name") or "")
+    if not name_a or name_a != _normalise_candidate_name_key(b.get("name") or ""):
+        return False
+    if not pa and not pb:
+        return True
+    return bool(_full_name_key(a.get("name"))) and _name_link_corroborated(da, db)
+
+
 def annotate_duplicate_bookings(rows: list[dict]) -> list[dict]:
     """Mark the rows that hold one interview twice, for the screens to flag.
 
@@ -6980,11 +7102,10 @@ def annotate_duplicate_bookings(rows: list[dict]) -> list[dict]:
     for index, row in enumerate(rows):
         if not isinstance(row, dict) or not slot_still_stands(row):
             continue
-        person = _phone_key(row.get("phone")) or _normalise_candidate_name_key(row.get("name") or "")
         start = normalise_interview_clock(row.get("time") or "")
         day = _clean_str(row.get("date"))[:10]
-        if person and start and len(day) == 10:
-            groups.setdefault((person, day, start), []).append(index)
+        if start and len(day) == 10:
+            groups.setdefault((day, start), []).append(index)
     for members in groups.values():
         if len(members) < 2:
             continue
@@ -7000,7 +7121,7 @@ def annotate_duplicate_bookings(rows: list[dict]) -> list[dict]:
 
         for x, i in enumerate(members):
             for j in members[x + 1:]:
-                if same_interview(descriptors[i], descriptors[j]):
+                if bookings_hold_one_interview(rows[i], rows[j], descriptors[i], descriptors[j]):
                     parent[find(j)] = find(i)
         clusters: dict[int, list[int]] = {}
         for i in members:
@@ -7016,6 +7137,136 @@ def annotate_duplicate_bookings(rows: list[dict]) -> list[dict]:
                 if rank > 1:
                     rows[i]["duplicate_of"] = first_id
     return rows
+
+
+#: Outcomes an operator recorded for a sitting; a merge never invents one.
+_RECORDED_OUTCOMES = frozenset({"attended", "not_attended", TECHNICAL_ISSUE_STATUS, "re_service"})
+
+#: Filled on the kept booking from its duplicate only where the kept one is blank.
+_MERGE_FILL_FIELDS = (
+    "interview_round", "interview_company", "interview_role", "interview_attendee", "phone", "email",
+    "interview_calendar_uid", "interview_calendar_sequence", "interview_source_message_id",
+    "interview_source_thread_id", "interview_source_timezone", "assessment_key",
+)
+
+
+class DuplicateMergeRefused(ValueError):
+    """Reconciling these two bookings needs the owner's decision."""
+
+
+def _proof_key(proof: dict) -> str:
+    return _clean_str(proof.get("sha256") or proof.get("utr_number") or proof.get("id"))
+
+
+def duplicate_merge_refusal(keep: dict, duplicate: dict) -> str:
+    """Why these two bookings cannot be merged without the owner, or ""."""
+    if not keep or not duplicate or str(keep.get("id")) == str(duplicate.get("id")):
+        return "not two bookings"
+    if _clean_str(keep.get("duplicate_of_booking_id")):
+        return "the booking to keep is itself a reconciled duplicate"
+    if not bookings_hold_one_interview(keep, duplicate):
+        return "not one interview by the shared booking rule"
+    kept_outcome = row_interview_attendance_status(keep)
+    copy_outcome = row_interview_attendance_status(duplicate)
+    if copy_outcome in _RECORDED_OUTCOMES and copy_outcome != kept_outcome:
+        return f"the copy carries its own outcome ({copy_outcome}); keep that one or decide between them"
+    if copy_outcome and copy_outcome not in _RECORDED_OUTCOMES:
+        return f"the copy is marked {copy_outcome}"
+    kept_payments = {_proof_key(p) for p in keep.get("payment_proofs") or [] if isinstance(p, dict)}
+    own = {_proof_key(p) for p in duplicate.get("payment_proofs") or [] if isinstance(p, dict)} - {""}
+    if own - kept_payments:
+        return "the copy holds a payment the kept booking does not"
+    return ""
+
+
+def reconcile_duplicate_booking(keep_id: str, duplicate_id: str, *, by: str) -> dict:
+    """Make one canonical booking of an interview booked twice. Nothing is deleted.
+
+    The kept booking keeps its own attendance, feedback, payments, notes and
+    screenshots; from the copy it gains only what it lacks -- blank details,
+    the copy's notes (marked as such) and any invite screenshot it does not
+    already hold -- and a `merged_duplicate_bookings` entry naming the copy.
+    The copy keeps every field it had and gains `duplicate_of_booking_id` (and
+    the superseded pointer), so it stops holding the hour, leaves every roster
+    and counter, and still shows in the person's history. Refused, writing
+    nothing, when the two are not one interview by the shared rule or when the
+    copy holds an outcome or a payment of its own (`duplicate_merge_refusal`).
+    Re-running it is a no-op.
+    """
+    keep_id, duplicate_id, by = _clean_str(keep_id), _clean_str(duplicate_id), _clean_str(by) or "reconciliation"
+    with BOOKING_LOCK:
+        keep, duplicate = get_candidate(keep_id), get_candidate(duplicate_id)
+        if duplicate and _clean_str(duplicate.get("duplicate_of_booking_id")) == keep_id:
+            return keep
+        if keep and duplicate and _clean_str(duplicate.get("duplicate_of_booking_id")):
+            raise DuplicateMergeRefused("the copy is already reconciled into another booking")
+        reason = duplicate_merge_refusal(keep or {}, duplicate or {})
+        if reason:
+            raise DuplicateMergeRefused(reason)
+        at = _now_iso()
+
+        held = booking_invite_fingerprints(keep)
+        copied: list[dict] = []
+        for shot in duplicate.get("slot_screenshot_proofs") or []:
+            if not isinstance(shot, dict):
+                continue
+            digest = _clean_str(shot.get("sha256")).lower()
+            if digest and digest in held:
+                continue
+            entry = {**shot, "merged_from_booking_id": duplicate_id}
+            name = _clean_str(shot.get("filename"))
+            if name and not shot.get("storage_key"):
+                source = os.path.join(_attachment_dir(duplicate_id, AttachmentType.SLOT_SCREENSHOT_PROOF), name)
+                if os.path.isfile(source):
+                    target_dir = _attachment_dir(keep_id, AttachmentType.SLOT_SCREENSHOT_PROOF)
+                    os.makedirs(target_dir, exist_ok=True)
+                    target = os.path.join(target_dir, name)
+                    if not os.path.exists(target):
+                        shutil.copy2(source, target)
+                else:
+                    # The file stays where it is; the record says whose it is.
+                    entry["candidate_id"] = duplicate_id
+            copied.append(entry)
+            if digest:
+                held.add(digest)
+
+        def kept_patch(row: dict) -> dict:
+            patch: dict = {}
+            for key in _MERGE_FILL_FIELDS:
+                if not _clean_str(row.get(key)) and _clean_str(duplicate.get(key)):
+                    patch[key] = duplicate.get(key)
+            copy_notes = sanitize_candidate_notes(_clean_str(duplicate.get("notes")))
+            if copy_notes and copy_notes not in _clean_str(row.get("notes")):
+                label = (f"[From the duplicate booking {duplicate_id} "
+                         f"({interview_booking_source(duplicate) or 'booking'}, created "
+                         f"{_clean_str(duplicate.get('created_at'))[:16]})]")
+                patch["notes"] = f"{_clean_str(row.get('notes'))}\n{label} {copy_notes}".strip()
+            if copied:
+                patch["slot_screenshot_proofs"] = list(row.get("slot_screenshot_proofs") or []) + copied
+            merged = list(row.get("merged_duplicate_bookings") or [])
+            if not any(str(m.get("booking_id")) == duplicate_id for m in merged if isinstance(m, dict)):
+                merged.append({
+                    "booking_id": duplicate_id, "at": at, "by": by,
+                    "source": interview_booking_source(duplicate),
+                    "created_at": _clean_str(duplicate.get("created_at")),
+                    "attendance_status": row_interview_attendance_status(duplicate),
+                })
+            patch["merged_duplicate_bookings"] = merged
+            return patch
+
+        kept = _patch_row_fields(keep_id, kept_patch)
+        if not kept:
+            raise RuntimeError("the kept booking could not be updated; nothing was changed on the copy")
+        marked = _patch_row_fields(duplicate_id, {
+            "duplicate_of_booking_id": keep_id,
+            "duplicate_reconciled_at": at,
+            "duplicate_reconciled_by": by,
+            "superseded_by_booking_id": _clean_str(duplicate.get("superseded_by_booking_id")) or keep_id,
+            "superseded_at": _clean_str(duplicate.get("superseded_at")) or at,
+        })
+        if not marked:
+            raise RuntimeError("the copy could not be marked; the kept booking has the merge recorded")
+        return get_candidate(keep_id) or kept
 
 
 # What an interview invite knows that a booking made by hand does not.
