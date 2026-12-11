@@ -36,6 +36,7 @@ import {
   topWithOthers,
 } from './analyticsData.js'
 import './bookingsAnalytics.css'
+import { useMobilePage } from '../components/mobile/MobilePage.jsx'
 
 /**
  * Bookings Analytics (21 Oct): the interview booking analytics that used to
@@ -641,6 +642,8 @@ export function BookingsAnalyticsPanel() {
 
   const previousCounts = comparison && previous ? previous.interviews || {} : null
 
+  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh.
+  useMobilePage({ onRefresh: () => load({ silent: Boolean(summary) }) })
   return (
     <div className="ba-page">
       <div className="ba-toolbar" role="group" aria-label="Bookings filters">

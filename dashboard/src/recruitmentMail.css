@@ -2686,14 +2686,21 @@
   .sot-mailboxes-page .sot-header { gap: 8px; margin-bottom: 10px; }
   .sot-mailboxes-page .sot-header-actions {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: 6px 10px;
+    gap: 6px 8px;
     width: 100%;
   }
   .sot-mailboxes-page .sot-header-actions > .sot-global-candidate-filter { grid-column: 1; grid-row: 1; min-width: 0; }
   .sot-mailboxes-page .sot-header-actions > .sot-global-candidate-filter select { width: 100%; min-width: 0; }
-  .sot-mailboxes-page .sot-header-actions > button { grid-column: 2; grid-row: 1; padding: 6px 12px; }
+  .sot-mailboxes-page .sot-header-actions > button { grid-column: 3; grid-row: 1; padding: 6px 12px; }
+  /* Reset Filters had the same cell as Refresh (11 Dec 2026: the two were
+     drawn on top of each other). It takes its own, as its icon and count;
+     its name stays in its accessible label. */
+  .sot-mailboxes-page .sot-header-actions > .sot-reset { grid-column: 2; grid-row: 1; min-width: 40px; padding: 6px 10px; }
+  .sot-mailboxes-page .sot-header-actions > .sot-reset .ui-reset-filters__label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
   .sot-mailboxes-page .sot-header-actions > .sot-ocr-toggle { min-width: 0; gap: 6px; font-size: 11px; }
   .sot-mailboxes-page .sot-header-actions > span:not(.sot-ocr-toggle) { grid-column: 1 / -1; font-size: 11px; color: var(--sot-muted, #8da0bd); }
 

@@ -19,6 +19,26 @@ const DATE_PICKER_PRESETS = CALENDAR_PRESETS.filter(preset => preset.id !== 'tod
 import { Icon } from '../components/ui/Icon.jsx'
 import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
+import { MobileChoiceChips, MobileSheet, MobileSheetSection } from '../components/mobile/MobileSheet.jsx'
+import { MobileSectionBar } from '../components/mobile/MobileSectionBar.jsx'
+import { useMobilePage } from '../components/mobile/MobilePage.jsx'
+
+// Phones (11 Dec 2026 mockup): the four statuses an operator works through
+// sit as tabs; every status, these four included, is a chip in Filters and sort.
+const PHONE_TAB_COUNT = 4
+
+/** What the phone's section bar calls the list on screen. */
+function phoneListTitle({ pendingStatusView, todayActive, selectedDate, selectedPreset }) {
+  if (pendingStatusView) return 'Pending status'
+  if (todayActive) return "Today's interviews"
+  if (selectedDate) {
+    const day = new Date(`${selectedDate}T00:00:00`)
+    return `Interviews on ${day.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
+  }
+  const preset = CALENDAR_PRESETS.find(item => item.id === selectedPreset)
+  if (preset && preset.id !== 'upcoming') return `Interviews ${preset.label.toLowerCase()}`
+  return 'Upcoming interviews'
+}
 
 // Desktop (11 Dec 2026): search, every filter and the actions on one row, as
 // the stylesheet's own >1100px rules lay them out. Narrower screens keep them
@@ -270,8 +290,18 @@ export function DailyOpsPanel({
   // temporal-dead-zone error at render.
   const refreshAll = useCallback(() => {
     setRefreshNonce(value => value + 1)
-    loadGlobal()
+    // Returned so pull-to-refresh can show its spinner until the read is in.
+    return loadGlobal()
   }, [loadGlobal])
+
+  // The phone shell's header search and pull-to-refresh (11 Dec 2026): the
+  // same search text and the same refresh as the box and button here.
+  useMobilePage({
+    search: { value: candidateSearch, onChange: setCandidateSearch, placeholder: 'Search name or phone', label: 'Candidate search' },
+    onRefresh: refreshAll,
+  })
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false)
+  const closeFilterSheet = useCallback(() => setFilterSheetOpen(false), [])
 
   useEffect(() => {
     loadGlobal()
@@ -314,6 +344,97 @@ export function DailyOpsPanel({
     },
   })
 
+  // Date, Profile + Round, Filters, Today and Pending Status: the desktop row,
+  // the tablet's Filters and sort, and the phone's bottom sheet all hold these.
+  const filterControls = (
+    <>
+      <div className="ops-roster-control ops-roster-control--date">
+        {/* Today is the quick filter beside Filters, so the calendar
+            does not offer it a second time; it is labelled Date. */}
+        <DateCalendarPicker
+          value={selectedDate}
+          preset={selectedPreset}
+          presets={DATE_PICKER_PRESETS}
+          anyDate={pendingStatusView}
+          onSelectDate={applyExactDate}
+          onSelectPreset={applyPreset}
+        />
+      </div>
+
+      {/* Profile + Round (owner's mockup, 15 Nov): booking type --
+          Profile-wise and/or Round-wise, at least one -- and any interview
+          rounds, applied on every click. Technology is no longer offered. */}
+      <ProfileRoundFilter
+        bookingTypes={bookingTypeFilter}
+        rounds={roundFilter}
+        roundOptions={ROUNDS}
+        onChange={({ bookingTypes, round }) => {
+          setBookingTypeFilter(prev => (sameValues(prev, bookingTypes) ? prev : bookingTypes))
+          setRoundFilter(prev => (sameValues(prev, round) ? prev : round))
+        }}
+        status={phone ? { selected: feedbackFilter, counts: feedbackCounts, onChange: changeFeedbackFilter } : null}
+      />
+
+      {/* Status (owner's mockup, 15 Nov): the feedback the Status column
+          shows, several at once, with counts; applied on every click.
+          On a phone it is a section of Profile + Round instead (16 Nov). */}
+      {!phone && (
+        <FeedbackStatusFilter
+          selected={feedbackFilter}
+          counts={feedbackCounts}
+          onChange={changeFeedbackFilter}
+        />
+      )}
+
+      <DailyOpsFilterMenu
+        candidateFilter={candidateFilter}
+        attendeeFilter={attendeeFilter}
+        sortOrder={sortOrder}
+        candidateOptions={candidateOptions}
+        attendeeOptions={ATTENDEES}
+        onApply={({ candidate, attendee, sort }) => {
+          // A field whose values did not change keeps its list, so Apply
+          // with only a new sort order does not reload from the server.
+          const keep = next => prev => (sameValues(prev, next) ? prev : next)
+          const candidates = toFilterList(candidate)
+          setCandidateFilter(keep(candidates))
+          if (candidates.length) setCandidateSearch('')
+          setAttendeeFilter(keep(toFilterList(attendee)))
+          if (sort) changeSortOrder(sort)
+        }}
+      />
+
+      <button
+        type="button"
+        className={`ops-roster-today${todayActive ? ' ops-roster-today--active' : ''}`}
+        onClick={toggleToday}
+        aria-pressed={todayActive}
+        title={todayActive ? 'Showing today only (IST). Click again for all upcoming interviews' : 'Show only interviews scheduled today (IST)'}
+      >
+        <Icon name="calendar" size={14} strokeWidth={2.1} />
+        <span>Today</span>
+      </button>
+
+      <button
+        type="button"
+        className={`ops-roster-today ops-roster-today--pending${pendingStatusView ? ' ops-roster-today--active' : ''}${awaitingCount > 0 ? ' ops-roster-today--waiting' : ''}`}
+        onClick={togglePendingStatus}
+        aria-pressed={pendingStatusView}
+        title={pendingStatusView
+          ? 'Showing every ended interview still waiting for a status, any date. Click again for upcoming interviews'
+          : 'Show every ended interview still waiting for a status, whatever its date'}
+      >
+        <Icon name="info" size={14} strokeWidth={2.1} />
+        <span>
+          Pending Status
+          {awaitingCount !== null && <>{' '}<b className="ops-roster-today__count">({awaitingCount})</b></>}
+        </span>
+      </button>
+    </>
+  )
+
+  const updatedLabel = updatedAt ? `Updated ${formatIstTime(updatedAt, { second: undefined })}` : ''
+
   return (
     <div className="daily-ops-page daily-ops-page--dashboard">
 
@@ -327,7 +448,7 @@ export function DailyOpsPanel({
             and separate: it is the booking state every row in this roster already
             has, so it counts them all and clears the attendance filter. */}
         <div className="ops-topbar__kpis">
-          {STATUS_TABS.map(tab => {
+          {(phone ? STATUS_TABS.slice(0, PHONE_TAB_COUNT) : STATUS_TABS).map(tab => {
             const token = tab.filterValue
             const isScheduled = tab.id === 'scheduled'
             const active = isScheduled ? statusFilter === '' : statusFilter === token
@@ -351,8 +472,62 @@ export function DailyOpsPanel({
         </div>
       </div>
 
+      {/* ── Phone (11 Dec 2026 mockup): search is the header's, and the
+          controls row becomes the list's title bar -- refresh, Filters and
+          sort with its count, and a ⋮ menu of the quick views. ── */}
+      {phone && (
+        <>
+          <MobileSectionBar
+            title={phoneListTitle({ pendingStatusView, todayActive, selectedDate, selectedPreset })}
+            count={loading && !rosterCounts ? undefined : (interviews.count ?? 0)}
+            updated={updatedLabel}
+            onRefresh={refreshAll}
+            refreshing={loading}
+            onFilters={() => setFilterSheetOpen(true)}
+            filterCount={filterReset.count}
+            filtersOpen={filterSheetOpen}
+            menu={[
+              { id: 'pending', label: `Pending status${awaitingCount !== null ? ` (${awaitingCount})` : ''}`, checked: pendingStatusView, onSelect: () => { if (!pendingStatusView) togglePendingStatus() } },
+              { id: 'upcoming', label: 'Upcoming interviews', checked: upcomingOnly, onSelect: clearDate },
+              { id: 'today', label: "Today's interviews", checked: todayActive, onSelect: () => { if (!todayActive) applyPreset('today') } },
+              { id: 'reset', label: 'Reset filters', disabled: !filterReset.active, onSelect: filterReset.reset },
+            ]}
+            menuLabel="Views"
+          />
+          <MobileSheet
+            open={filterSheetOpen}
+            title="Filters and sort"
+            onClose={closeFilterSheet}
+            className="ops-filter-sheet"
+            labelledBy="ops-filter-sheet-title"
+            footer={(
+              <>
+                <button type="button" className="m-sheet__secondary" onClick={filterReset.reset} disabled={!filterReset.active}>Reset</button>
+                <button type="button" className="m-sheet__primary" onClick={closeFilterSheet}>
+                  {filterReset.count > 0 ? `Apply (${filterReset.count})` : 'Apply'}
+                </button>
+              </>
+            )}
+          >
+            <MobileSheetSection title="Status">
+              <MobileChoiceChips
+                label="Status"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={STATUS_TABS.map(tab => ({ value: tab.filterValue, label: tab.label, count: loading ? undefined : (interviews[tab.countKey] ?? 0) }))}
+              />
+            </MobileSheetSection>
+            <MobileSheetSection title="View, date, round and sort">
+              <div className="ops-roster-controls ops-roster-controls--sheet" aria-label="Roster controls">
+                <div className="ops-roster-controls__filters">{filterControls}</div>
+              </div>
+            </MobileSheetSection>
+          </MobileSheet>
+        </>
+      )}
+
       {/* ── Controls row: Search → Date → Profile + Round → Filters → Today · Pending Status → Reset → Refresh ── */}
-      <div className="ops-roster-controls" aria-label="Roster controls">
+      {!phone && <div className="ops-roster-controls" aria-label="Roster controls">
         <div className="ops-roster-controls__filters">
           <label className="ops-roster-search">
             <span className="ops-roster-search__icon" aria-hidden="true">
@@ -367,88 +542,7 @@ export function DailyOpsPanel({
           </label>
 
           <FilterFields count={filterReset.count} label="Filters and sort">
-            <div className="ops-roster-control ops-roster-control--date">
-              {/* Today is the quick filter beside Filters, so the calendar
-                  does not offer it a second time; it is labelled Date. */}
-              <DateCalendarPicker
-                value={selectedDate}
-                preset={selectedPreset}
-                presets={DATE_PICKER_PRESETS}
-                anyDate={pendingStatusView}
-                onSelectDate={applyExactDate}
-                onSelectPreset={applyPreset}
-              />
-            </div>
-
-            {/* Profile + Round (owner's mockup, 15 Nov): booking type --
-                Profile-wise and/or Round-wise, at least one -- and any interview
-                rounds, applied on every click. Technology is no longer offered. */}
-            <ProfileRoundFilter
-              bookingTypes={bookingTypeFilter}
-              rounds={roundFilter}
-              roundOptions={ROUNDS}
-              onChange={({ bookingTypes, round }) => {
-                setBookingTypeFilter(prev => (sameValues(prev, bookingTypes) ? prev : bookingTypes))
-                setRoundFilter(prev => (sameValues(prev, round) ? prev : round))
-              }}
-              status={phone ? { selected: feedbackFilter, counts: feedbackCounts, onChange: changeFeedbackFilter } : null}
-            />
-
-            {/* Status (owner's mockup, 15 Nov): the feedback the Status column
-                shows, several at once, with counts; applied on every click.
-                On a phone it is a section of Profile + Round instead (16 Nov). */}
-            {!phone && (
-              <FeedbackStatusFilter
-                selected={feedbackFilter}
-                counts={feedbackCounts}
-                onChange={changeFeedbackFilter}
-              />
-            )}
-
-            <DailyOpsFilterMenu
-              candidateFilter={candidateFilter}
-              attendeeFilter={attendeeFilter}
-              sortOrder={sortOrder}
-              candidateOptions={candidateOptions}
-              attendeeOptions={ATTENDEES}
-              onApply={({ candidate, attendee, sort }) => {
-                // A field whose values did not change keeps its list, so Apply
-                // with only a new sort order does not reload from the server.
-                const keep = next => prev => (sameValues(prev, next) ? prev : next)
-                const candidates = toFilterList(candidate)
-                setCandidateFilter(keep(candidates))
-                if (candidates.length) setCandidateSearch('')
-                setAttendeeFilter(keep(toFilterList(attendee)))
-                if (sort) changeSortOrder(sort)
-              }}
-            />
-
-            <button
-              type="button"
-              className={`ops-roster-today${todayActive ? ' ops-roster-today--active' : ''}`}
-              onClick={toggleToday}
-              aria-pressed={todayActive}
-              title={todayActive ? 'Showing today only (IST). Click again for all upcoming interviews' : 'Show only interviews scheduled today (IST)'}
-            >
-              <Icon name="calendar" size={14} strokeWidth={2.1} />
-              <span>Today</span>
-            </button>
-
-            <button
-              type="button"
-              className={`ops-roster-today ops-roster-today--pending${pendingStatusView ? ' ops-roster-today--active' : ''}${awaitingCount > 0 ? ' ops-roster-today--waiting' : ''}`}
-              onClick={togglePendingStatus}
-              aria-pressed={pendingStatusView}
-              title={pendingStatusView
-                ? 'Showing every ended interview still waiting for a status, any date. Click again for upcoming interviews'
-                : 'Show every ended interview still waiting for a status, whatever its date'}
-            >
-              <Icon name="info" size={14} strokeWidth={2.1} />
-              <span>
-                Pending Status
-                {awaitingCount !== null && <>{' '}<b className="ops-roster-today__count">({awaitingCount})</b></>}
-              </span>
-            </button>
+            {filterControls}
           </FilterFields>
 
           <div className="ops-roster-controls__actions">
@@ -473,7 +567,7 @@ export function DailyOpsPanel({
             {updatedAt && <small className="ops-roster-updated" title="Last summary update in IST">Updated {formatIstTime(updatedAt, { second: undefined })}</small>}
           </div>
         </div>
-      </div>
+      </div>}
 
       {error && <p className="admin-error ops-dash-error" role="alert">{error}</p>}
 

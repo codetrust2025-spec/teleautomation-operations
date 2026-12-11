@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/ui/Icon.jsx";
 import { ResetFilters } from "../components/ui/ResetFilters.jsx";
 import { AnchoredPopover } from "../components/ui/AnchoredPopover.jsx";
+import { useMobilePage } from "../components/mobile/MobilePage.jsx";
 
 export const SORT_OPTIONS = [
   { value: "newest", label: "Newest first" },
@@ -138,6 +139,9 @@ export function CandidatesFilterBar({
     </label>
   );
 
+  // Phones (11 Dec 2026): the header's search icon drives this same search;
+  // the box itself is not drawn there (styles/mobile.css).
+  useMobilePage({ search: { value: search, onChange: onSearch, placeholder: "Search name, tech, reference, phone…", label: "Search candidates" } });
   return (
     <div className="cand-bar" role="region" aria-label="Candidate filters">
       <div className="cand-bar__controls" ref={wrapRef}>

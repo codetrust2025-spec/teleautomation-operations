@@ -293,15 +293,33 @@ describe('the controls row', () => {
     expect(screen.getByRole('button', { name: /^Reset Filters/ })).toBeTruthy()
   })
 
-  it('on a phone shows Refresh as its icon alone, named for screen readers, beside the update time', async () => {
+  it('on a phone puts the view, its count, Refresh and Filters and sort in the list\'s title bar', async () => {
     screenWidth(390)
-    await renderPanel()
-    const refresh = screen.getByRole('button', { name: 'Refresh' })
-    expect(refresh.querySelector('.ops-roster-refresh__label')).not.toBeNull()
-    // The phone sheet hides the label: the 11 Dec release let the icon's 18px
-    // reach it, and "Refresh" ran out of the 44px button over "Updated".
-    expect(CSS).toContain('.ops-roster-controls__actions .ops-roster-refresh > .ops-roster-refresh__label { display: none; }')
-    captureLayout('daily-ops-phone-actions')
+    render(<DailyOpsPanel />)
+    await waitFor(() => expect(lastRosterCall()?.searchParams.get('pending_status')).toBe('true'))
+    await waitFor(() => expect(shown()).toEqual(['Asha', 'Bala', 'Chitra', 'Dev']))
+    // The 11 Dec 2026 mobile design: no controls row, a title bar instead.
+    expect(document.querySelector('.daily-ops-page .ops-roster-controls')).toBeNull()
+    const bar = document.querySelector('.m-section-bar')
+    await waitFor(() => expect(bar.querySelector('.m-section-bar__title')).toHaveTextContent('Pending status(4)'))
+    expect(within(bar).getByRole('button', { name: 'Refresh' })).toBeTruthy()
+    expect(bar.querySelector('.m-section-bar__updated').textContent).toMatch(/^Updated /)
+    // Pending Status is how the page opens, so no filter is counted yet.
+    expect(within(bar).getByRole('button', { name: 'Filters and sort' })).toHaveAttribute('aria-expanded', 'false')
+    // Pending Status and Today are in the sheet, the same buttons as on a desktop.
+    fireEvent.click(within(bar).getByRole('button', { name: 'Filters and sort' }))
+    const sheet = screen.getByRole('dialog', { name: 'Filters and sort' })
+    expect(within(sheet).getByRole('button', { name: /^Pending Status/ })).toHaveTextContent('Pending Status (4)')
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Pending Status/ }))
+    await expectUpcoming()
+    expect(bar.querySelector('.m-section-bar__title-text')).toHaveTextContent('Upcoming interviews')
+    expect(screen.getByRole('button', { name: 'Filters and sort, 1 in use' })).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: 'Apply (1)' })).toBeTruthy()
+    // The views menu goes straight back.
+    fireEvent.click(within(bar).getByRole('button', { name: 'Views' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Pending status (4)' }))
+    await expectPendingStatus()
+    captureLayout('daily-ops-phone-title-bar')
   })
 
   it('keeps the filters behind Filters and sort on a tablet or phone', async () => {
