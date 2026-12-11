@@ -79,6 +79,11 @@ export const ROUND_MISSING_MESSAGE = 'Interview round is missing. Update the rou
 export const RESUME_MISSING_MESSAGE = 'Resume is missing. Upload the resume before changing the status.'
 export const UPCOMING_SECTION_TITLE = 'Upcoming interviews'
 export const ENDED_SECTION_TITLE = 'Ended — awaiting status update'
+// The page's opening view (11 Dec 2026, owner): Pending Status on top, then
+// Upcoming, both at once.
+export const PENDING_SECTION_TITLE = 'Pending Status'
+export const PENDING_SECTION_EMPTY = 'All statuses are up to date.'
+export const UPCOMING_SECTION_EMPTY = 'No upcoming interviews.'
 export const ENDED_AWAITING_STATUS = 'awaiting_status'
 /** A pending sitting whose time has passed (the server's `slot_phase`). */
 export function isEndedAwaitingStatus(row) {
@@ -551,6 +556,9 @@ export function InterviewRoster({
   // every five seconds for one open Daily Ops tab.
   const lastAnnounced = useRef('')
   const pendingOnlyView = unresolvedOnly || upcomingOnly || pendingStatusOnly
+  // The opening view (11 Dec 2026): what has ended with no status, then what
+  // is still to come, read together and shown as two sections.
+  const combinedView = upcomingOnly && !unresolvedOnly && !pendingStatusOnly
 
   /** Rows the operator resolved a moment ago and the server has not caught up on. */
   function stillSuppressed(row) {
@@ -581,22 +589,25 @@ export function InterviewRoster({
     // Status filter). The sidebar's Pending badge is not about that filter: it
     // takes every loaded row, so ticking "Good" cannot announce 0 pending.
     const totalPending = countStatusRows(visible, resolvedStatus).pending_count
-    // Pending Status is its rows; Upcoming's payload says how many it holds.
+    // Pending Status is its rows, and in the opening view its section's rows.
     // Either way the button beside Today hears it now, a save included.
     if (pendingStatusOnly) lastAwaitingCount.current = visible.length
+    else if (combinedView) lastAwaitingCount.current = visible.filter(isEndedAwaitingStatus).length
     else if (upcomingOnly && Number.isFinite(awaitingCount)) lastAwaitingCount.current = awaitingCount
     if ((pendingStatusOnly || upcomingOnly) && lastAwaitingCount.current !== null) {
       awaitingCountRef.current?.(lastAwaitingCount.current)
     }
     // The sidebar badge counts every interview still waiting for a status:
-    // still to come, or ended, at any date (11 Dec 2026). Unfiltered, Upcoming
-    // holds the first half and knows the size of the second, so it hands the
-    // badge the sum. Any other view holds a different set -- one day, ended
-    // only, or narrowed by a search -- and asks the badge to re-read instead
-    // of handing it a number that would be wrong.
-    const badgeCount = upcomingOnly && !serverFiltered.current && lastAwaitingCount.current !== null
-      ? totalPending + lastAwaitingCount.current
-      : undefined
+    // still to come, or ended, at any date (11 Dec 2026). Unfiltered, the
+    // opening view holds both halves, so its own pending rows are the number.
+    // Any other view holds a different set -- one day, ended only, or
+    // narrowed by a search -- and asks the badge to re-read instead of
+    // handing it a number that would be wrong.
+    const badgeCount = combinedView && !serverFiltered.current
+      ? totalPending
+      : upcomingOnly && !serverFiltered.current && lastAwaitingCount.current !== null
+        ? totalPending + lastAwaitingCount.current
+        : undefined
     const announcement = [
       unresolvedOnly ? 'unresolved' : pendingStatusOnly ? 'pending-status' : 'pending',
       totalPending,
@@ -606,7 +617,7 @@ export function InterviewRoster({
     if (announcement === lastAnnounced.current) return
     lastAnnounced.current = announcement
     publishPendingWorkChanged(badgeCount)
-  }, [unresolvedOnly, upcomingOnly, pendingStatusOnly, pendingOnlyView])
+  }, [unresolvedOnly, upcomingOnly, pendingStatusOnly, pendingOnlyView, combinedView])
 
   // Each filter is a list (several values = any of them); a plain string from
   // an older caller is one value.
@@ -669,18 +680,39 @@ export function InterviewRoster({
       if (effectiveChannel) params.set('channel', effectiveChannel)
       appendFilterValues(params, 'round', effectiveRound)
       appendFilterValues(params, 'technology', effectiveTechnology)
+      const read = async query => {
+        const res = await fetch(`${url}?${query}`, { credentials: 'include', cache: 'no-store' })
+        if (!(res.headers.get('content-type') || '').includes('application/json')) {
+          throw new Error(`Server returned ${res.status} — hard refresh and try again`)
+        }
+        const data = await res.json()
+        if (!res.ok || data.status !== 'ok') {
+          throw new Error(data.message || data.detail || `Failed to load roster (${res.status})`)
+        }
+        return data
+      }
+      if (combinedView) {
+        // Both halves of the opening view, read at once under the same
+        // filters: ended with no status (any date), then still to come.
+        const ended = new URLSearchParams(params)
+        ended.set('from', ALL_TIME_RANGE.from)
+        ended.set('to', ALL_TIME_RANGE.to)
+        ended.set('pending_status', 'true')
+        params.set('upcoming_only', 'true')
+        const [endedData, upcomingData] = await Promise.all([read(ended), read(params)])
+        const endedRows = (endedData.interviews || []).map(row => ({ ...row, slot_phase: ENDED_AWAITING_STATUS }))
+        // A sitting that ended between the two reads is in both: it has ended.
+        const endedIds = new Set(endedRows.map(row => row.id))
+        const upcomingRows = (upcomingData.interviews || []).filter(row => !endedIds.has(row.id))
+        applyRoster([...endedRows, ...upcomingRows])
+        setError('')
+        return
+      }
       if (unresolvedOnly) params.set('unresolved_only', 'true')
       else if (pendingStatusOnly) params.set('pending_status', 'true')
       else if (upcomingOnly) params.set('upcoming_only', 'true')
 
-      const res = await fetch(`${url}?${params}`, { credentials: 'include', cache: 'no-store' })
-      if (!(res.headers.get('content-type') || '').includes('application/json')) {
-        throw new Error(`Server returned ${res.status} — hard refresh and try again`)
-      }
-      const data = await res.json()
-      if (!res.ok || data.status !== 'ok') {
-        throw new Error(data.message || data.detail || `Failed to load roster (${res.status})`)
-      }
+      const data = await read(params)
       applyRoster(data.interviews || [], { awaitingCount: Number(data.awaiting_count) })
       setError('')
     } catch (err) {
@@ -706,6 +738,7 @@ export function InterviewRoster({
     upcomingOnly,
     unresolvedOnly,
     pendingStatusOnly,
+    combinedView,
     applyRoster,
   ])
 
@@ -890,7 +923,7 @@ export function InterviewRoster({
     : unresolvedOnly
       ? 'Every interview on record has an outcome against it.'
       : pendingStatusOnly
-        ? 'Every interview that has ended has a status recorded. Click Pending Status again for upcoming interviews.'
+        ? 'Every interview that has ended has a status recorded. Click Pending Status again to see upcoming interviews too.'
         : 'Pick another date in the calendar, or switch the period above.'
 
   // No Attendee column (owner, 29 Nov 2026): on the phone card and the
@@ -901,16 +934,33 @@ export function InterviewRoster({
   // still to come, and what has ended with no attendance or outcome recorded.
   const statusRows = shownRows.filter(row => matchesStatusFilter(resolvedStatus(row), dashboardStatusFilter))
   const columnCount = 9 + (showAttendeeColumn ? 1 : 0)
-  // 11 Dec 2026: one section at a time. Upcoming opens the page; Pending
-  // Status (the button beside Today) shows the ended ones instead, and a
-  // second click brings Upcoming back.
-  const rosterSections = pendingStatusOnly && !unresolvedOnly
-    ? [{ key: 'ended', title: ENDED_SECTION_TITLE, empty: 'Every ended interview has its status recorded.',
-         hint: 'The interview time has passed and no attendance or outcome is recorded. Open a row to record it.',
-         rows: statusRows }]
-    : upcomingOnly && !unresolvedOnly
-      ? [{ key: 'upcoming', title: UPCOMING_SECTION_TITLE, empty: 'No upcoming interviews', rows: statusRows }]
-      : [{ key: 'all', title: '', rows: statusRows }]
+  // 11 Dec 2026 (owner): the page opens on both sections at once, Pending
+  // Status first and Upcoming straight under it, each with its own count and
+  // a one-line message when it is empty. The Pending Status button beside
+  // Today narrows the page to the ended ones; a second click brings both back.
+  // Narrowed by a filter, an empty section says which, rather than claiming
+  // everything is up to date.
+  const narrowedHint = activeFilterLabels.length
+    ? `Nothing matches ${activeFilterLabels.join(' · ')}.`
+    : dashboardStatusFilter ? 'Nothing here matches the filters.' : ''
+  const endedRows = statusRows.filter(isEndedAwaitingStatus)
+  const rosterSections = combinedView
+    ? [
+        { key: 'ended', title: PENDING_SECTION_TITLE, empty: narrowedHint || PENDING_SECTION_EMPTY,
+          hint: 'Ended interviews waiting for an attendance status. Open a row to record it.',
+          rows: endedRows },
+        // Named once: when both are empty, the second does not repeat it.
+        { key: 'upcoming', title: UPCOMING_SECTION_TITLE,
+          empty: narrowedHint ? (endedRows.length ? narrowedHint : 'Nothing matches the same filters.') : UPCOMING_SECTION_EMPTY,
+          rows: statusRows.filter(row => !isEndedAwaitingStatus(row)) },
+      ]
+    : pendingStatusOnly && !unresolvedOnly
+      ? [{ key: 'ended', title: ENDED_SECTION_TITLE, empty: 'Every ended interview has its status recorded.',
+           hint: 'The interview time has passed and no attendance or outcome is recorded. Open a row to record it.',
+           rows: statusRows }]
+      : upcomingOnly && !unresolvedOnly
+        ? [{ key: 'upcoming', title: UPCOMING_SECTION_TITLE, empty: 'No upcoming interviews', rows: statusRows }]
+        : [{ key: 'all', title: '', rows: statusRows }]
 
   const scopeHint = handlerView
     ? `${reference} — your interview roster`
@@ -975,7 +1025,7 @@ export function InterviewRoster({
 
       {loading && shownRows.length === 0 ? (
         <p className="ops-checklist-empty">Loading interview roster…</p>
-      ) : shownRows.length === 0 ? (
+      ) : shownRows.length === 0 && !combinedView ? (
         <div className="ops-checklist-empty ops-roster-empty" role="status">
           <strong>{emptyHeadline}</strong>
           <span>{emptyHint}</span>
@@ -1021,7 +1071,7 @@ export function InterviewRoster({
                 <th colSpan={columnCount} scope="colgroup">
                   <span className="ops-roster-section-title">{section.title}</span>
                   <span className="ops-roster-section-count">{section.rows.length}</span>
-                  {section.hint && <span className="ops-roster-section-hint">{section.hint}</span>}
+                  {section.hint && section.rows.length > 0 && <span className="ops-roster-section-hint">{section.hint}</span>}
                 </th>
               </tr>
             )}

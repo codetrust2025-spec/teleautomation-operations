@@ -1,13 +1,17 @@
 /**
- * Upcoming and "Ended — awaiting status update" (8 Dec 2026; 11 Dec 2026).
+ * Pending Status and Upcoming, the page's opening view (8 Dec 2026; 11 Dec 2026).
  *
  * Before 8 Dec, a sitting whose end time passed with no outcome simply left
  * Upcoming and could only be found under an "All unresolved" filter the page
  * no longer offered, so interviews that had happened went missing. On 8 Dec
- * they became a second section under Upcoming. On 11 Dec the owner asked for
- * them behind one quick filter instead: the page opens on Upcoming alone, and
- * Pending Status (N), beside Today, shows every ended one at any age, each
- * section titled. A row leaves only when its attendance or outcome is recorded.
+ * they became a second section under Upcoming. Earlier on 11 Dec they moved
+ * behind one quick filter, Pending Status, and the page opened on it alone,
+ * so seeing what was still to come took a second click. Later on 11 Dec the
+ * owner asked for both at once: the page opens on Pending Status (ended, no
+ * status, any date) and Upcoming straight under it, nearest first, each with
+ * its own count and a one-line message when empty. The Pending Status button
+ * still narrows the page to the ended ones. A row leaves only when its
+ * attendance or outcome is recorded. Names are invented.
  */
 import React from 'react'
 import { readFileSync } from 'node:fs'
@@ -43,8 +47,14 @@ function interviewRow(id, name, date, time, extra = {}) {
   }
 }
 
-const STILL_TO_COME = interviewRow('future', 'Asha Rao', '2026-09-30', '10:00')
-const TIME_HAS_PASSED = interviewRow('overdue', 'Vikram Devi', '2026-09-02', '10:00', { slot_phase: 'awaiting_status' })
+const STILL_TO_COME = interviewRow('future', 'Asha Testname', '2026-09-30', '10:00')
+const TIME_HAS_PASSED = interviewRow('overdue', 'Vikram Testname', '2026-09-02', '10:00', { slot_phase: 'awaiting_status' })
+const NEXT_UP = interviewRow('soon', 'Bina Testname', '2026-09-28', '15:00')
+const FURTHER_OFF = interviewRow('later', 'Chandra Testname', '2027-01-15', '09:00')
+
+// What the server holds: rows ended with no status, and rows still to come.
+let ended
+let upcoming
 
 function mockFetch() {
   calls = []
@@ -53,17 +63,17 @@ function mockFetch() {
     calls.push(url)
     if (url.pathname.endsWith('/interviews/global')) {
       return jsonResponse({
-        status: 'ok', interviews: {}, available_months: [], awaiting_status_count: 1,
+        status: 'ok', interviews: {}, available_months: [], awaiting_status_count: ended.length,
         booking_overview: { total: 0, by_candidate: [], by_level: [], by_technology: [] },
       })
     }
     if (url.pathname.endsWith('/interviews/monitor')) {
       if (url.searchParams.get('pending_status') === 'true') {
-        return jsonResponse({ status: 'ok', interviews: [TIME_HAS_PASSED], count: 1, awaiting_count: 1 })
+        return jsonResponse({ status: 'ok', interviews: ended, count: ended.length, awaiting_count: ended.length })
       }
       // An older server's second list must not leak into Upcoming.
-      return jsonResponse({ status: 'ok', interviews: [STILL_TO_COME], count: 1,
-                            awaiting_interviews: [TIME_HAS_PASSED], awaiting_count: 1 })
+      return jsonResponse({ status: 'ok', interviews: upcoming, count: upcoming.length,
+                            awaiting_interviews: ended, awaiting_count: ended.length })
     }
     return jsonResponse({ status: 'ok', interviews: [], count: 0 })
   }))
@@ -76,11 +86,19 @@ async function renderPanel() {
   return view
 }
 
-const kpiPending = () => screen.getByRole('button', { name: /^Pending(?! Status)/ })
+const kpi = name => screen.getByRole('button', { name: new RegExp(`^${name}(?! Status)`) })
+const section = key => document.querySelector(`tbody.ops-roster-section--${key}`)
+const sectionTitle = key => section(key)?.querySelector('.ops-roster-section-title')?.textContent
+const sectionCount = key => section(key)?.querySelector('.ops-roster-section-count')?.textContent
+const sectionNames = key => [...section(key).querySelectorAll('tr.ops-interview-row')]
+  .map(tr => tr.querySelector('.ops-interview-identity')?.textContent || tr.textContent)
+  .map(text => [STILL_TO_COME, TIME_HAS_PASSED, NEXT_UP, FURTHER_OFF].find(row => text.includes(row.name))?.name)
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.setSystemTime(new Date(NOW))
+  ended = [TIME_HAS_PASSED]
+  upcoming = [STILL_TO_COME]
   mockFetch()
 })
 
@@ -90,55 +108,107 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// The page opens on Pending Status (11 Dec 2026); a click on it shows Upcoming.
 const pendingStatusButton = () => screen.getByRole('button', { name: /^Pending Status/ })
 
-describe('Pending Status, as the page opens', () => {
-  it('shows the ended ones under "Ended — awaiting status update", and no Upcoming', async () => {
+describe('as the page opens', () => {
+  it('shows Pending Status, then Upcoming straight under it, with no click', async () => {
     await renderPanel()
-    expect(await screen.findByText('Vikram Devi')).toBeInTheDocument()
-    const ended = document.querySelector('.ops-roster-section--ended')
-    expect(ended.textContent).toContain('Ended — awaiting status update')
-    expect(ended.textContent).toContain('Vikram Devi')
-    expect(screen.queryByText('Asha Rao')).toBeNull()
-    expect(document.querySelector('.ops-roster-section--upcoming')).toBeNull()
-    expect(kpiPending().textContent).toBe('Pending1')
-    expect(pendingStatusButton()).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(sectionNames('upcoming')).toEqual(['Asha Testname']))
+    expect(sectionNames('ended')).toEqual(['Vikram Testname'])
+    expect(sectionTitle('ended')).toBe('Pending Status')
+    expect(sectionTitle('upcoming')).toBe('Upcoming interviews')
+    // Pending Status first, Upcoming second, in one table.
+    const order = [...document.querySelectorAll('tbody.ops-roster-section')].map(node => node.className)
+    expect(order).toEqual(['ops-roster-section ops-roster-section--ended', 'ops-roster-section ops-roster-section--upcoming'])
+    expect(pendingStatusButton()).toHaveAttribute('aria-pressed', 'false')
     expect(pendingStatusButton()).toHaveTextContent('Pending Status (1)')
-    expect(calls.find(url => url.pathname.endsWith('/interviews/monitor')).searchParams.get('pending_status')).toBe('true')
+    // Both halves read at once, each the server's own rule.
+    const monitor = calls.filter(url => url.pathname.endsWith('/interviews/monitor'))
+    expect(monitor.map(url => url.searchParams.get('pending_status') === 'true' ? 'ended' : url.searchParams.get('upcoming_only') === 'true' ? 'upcoming' : '?').slice(0, 2))
+      .toEqual(['ended', 'upcoming'])
+  })
+
+  it('counts each section on its own, and the counters count every row shown', async () => {
+    ended = [TIME_HAS_PASSED]
+    upcoming = [FURTHER_OFF, STILL_TO_COME, NEXT_UP]
+    await renderPanel()
+    await waitFor(() => expect(sectionCount('upcoming')).toBe('3'))
+    expect(sectionCount('ended')).toBe('1')
+    expect(pendingStatusButton()).toHaveTextContent('Pending Status (1)')
+    // Scheduled is every interview on screen; Pending is those with no status:
+    // here, all four of them, ended or still to come.
+    await waitFor(() => expect(kpi('Scheduled').textContent).toBe('Scheduled4'))
+    expect(kpi('Pending').textContent).toBe('Pending4')
+    expect(kpi('Attended').textContent).toBe('Attended0')
+  })
+
+  it('lists Upcoming nearest first, whatever order the rows arrive in', async () => {
+    upcoming = [FURTHER_OFF, STILL_TO_COME, NEXT_UP]
+    await renderPanel()
+    await waitFor(() => expect(sectionNames('upcoming')).toEqual(['Bina Testname', 'Asha Testname', 'Chandra Testname']))
+  })
+
+  it('keeps Upcoming on screen when nothing is waiting for a status, with a one-line message', async () => {
+    ended = []
+    await renderPanel()
+    await waitFor(() => expect(sectionNames('upcoming')).toEqual(['Asha Testname']))
+    expect(sectionCount('ended')).toBe('0')
+    const empty = section('ended').querySelector('.ops-roster-section-empty')
+    expect(empty.textContent).toBe('All statuses are up to date.')
+    // Compact: one row, no hint under the title, no page-wide empty block.
+    expect(section('ended').querySelectorAll('tr')).toHaveLength(2)
+    expect(section('ended').querySelector('.ops-roster-section-hint')).toBeNull()
+    expect(document.querySelector('.ops-roster-empty')).toBeNull()
+    expect(pendingStatusButton()).toHaveTextContent('Pending Status (0)')
+  })
+
+  it('keeps Pending Status on screen when nothing is coming up, with a one-line message', async () => {
+    upcoming = []
+    await renderPanel()
+    await waitFor(() => expect(sectionNames('ended')).toEqual(['Vikram Testname']))
+    expect(section('upcoming').querySelector('.ops-roster-section-empty').textContent).toBe('No upcoming interviews.')
+    expect(sectionCount('upcoming')).toBe('0')
+  })
+
+  it('shows both titled sections even when both are empty', async () => {
+    ended = []
+    upcoming = []
+    await renderPanel()
+    await waitFor(() => expect(section('upcoming')).not.toBeNull())
+    expect(section('ended').textContent).toContain('All statuses are up to date.')
+    expect(section('upcoming').textContent).toContain('No upcoming interviews.')
+    expect(document.querySelector('.ops-roster-empty')).toBeNull()
+  })
+
+  it('does not tell an operator everything is up to date when a filter is hiding the rows', async () => {
+    await renderPanel()
+    await waitFor(() => expect(sectionNames('ended')).toEqual(['Vikram Testname']))
+    fireEvent.click(kpi('Attended'))
+    await waitFor(() => expect(section('ended').querySelector('.ops-roster-section-empty')).not.toBeNull())
+    expect(section('ended').textContent).not.toContain('All statuses are up to date.')
+    expect(section('ended').textContent).toContain('Nothing here matches the filters.')
   })
 })
 
-describe('Upcoming, a click on Pending Status away', () => {
-  it('shows only what is still to come, under its own title', async () => {
+describe('Pending Status, a click away', () => {
+  it('narrows the page to the ended ones, and a second click brings Upcoming back', async () => {
     await renderPanel()
-    await screen.findByText('Vikram Devi')
+    await waitFor(() => expect(sectionNames('upcoming')).toEqual(['Asha Testname']))
     fireEvent.click(pendingStatusButton())
-    expect(await screen.findByText('Asha Rao')).toBeInTheDocument()
-    expect(screen.queryByText('Vikram Devi')).toBeNull()
-    const upcoming = document.querySelector('.ops-roster-section--upcoming')
-    expect(upcoming.textContent).toContain('Upcoming interviews')
-    expect(document.querySelector('.ops-roster-section--ended')).toBeNull()
-    expect(kpiPending().textContent).toBe('Pending1')
-  })
-
-  it('still says how many ended interviews are waiting, on the Pending Status button', async () => {
-    await renderPanel()
-    await screen.findByText('Vikram Devi')
+    await waitFor(() => expect(section('upcoming')).toBeNull())
+    expect(section('ended').textContent).toContain('Ended — awaiting status update')
+    expect(screen.queryByText('Asha Testname')).toBeNull()
+    expect(pendingStatusButton()).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(pendingStatusButton())
-    await screen.findByText('Asha Rao')
-    expect(pendingStatusButton()).toHaveAttribute('aria-pressed', 'false')
-    expect(pendingStatusButton()).toHaveTextContent('Pending Status (1)')
-    const request = calls.filter(url => url.pathname.endsWith('/interviews/monitor')).at(-1)
-    expect(request.searchParams.get('upcoming_only')).toBe('true')
+    await waitFor(() => expect(sectionNames('upcoming')).toEqual(['Asha Testname']))
+    expect(sectionNames('ended')).toEqual(['Vikram Testname'])
   })
 })
 
 describe('the roster and the sidebar badge agree', () => {
-  it('publishes upcoming + ended only from the unfiltered Upcoming view', () => {
+  it('publishes upcoming + ended only from the unfiltered opening view', () => {
     expect(roster).toMatch(/const totalPending = countStatusRows\(visible, resolvedStatus\)\.pending_count/)
-    expect(roster).toContain('const badgeCount = upcomingOnly && !serverFiltered.current && lastAwaitingCount.current !== null')
-    expect(roster).toContain('? totalPending + lastAwaitingCount.current')
+    expect(roster).toContain('const badgeCount = combinedView && !serverFiltered.current')
     expect(roster).toContain('publishPendingWorkChanged(badgeCount)')
   })
 

@@ -272,15 +272,15 @@ describe('Reset', () => {
     await waitFor(() => {
       const last = globalCalls().at(-1).searchParams
       for (const key of ['search', 'candidate', 'attendee', 'round', 'channel']) expect(last.get(key), key).toBeNull()
-      expect(last.get('pending_status')).toBe('true')
+      expect(last.get('upcoming_only')).toBe('true')
     })
     await waitFor(() => {
       const last = rosterCalls().at(-1).searchParams
       for (const key of ['search', 'candidate', 'attendee', 'round', 'channel']) expect(last.get(key), key).toBeNull()
-      expect(last.get('pending_status')).toBe('true')
+      expect(last.get('upcoming_only')).toBe('true')
     })
-    // Reset goes back to the page's opening view, Pending Status (11 Dec 2026).
-    expect(screen.getByRole('button', { name: 'Filter interviews by date' })).toHaveTextContent('Any date')
+    // Reset goes back to the page's opening view, Pending Status and Upcoming (11 Dec 2026).
+    expect(screen.getByRole('button', { name: 'Filter interviews by date' })).toHaveTextContent('Upcoming')
     expect(screen.getByLabelText('Candidate search')).toHaveValue('')
     openFilterPanel()
     for (const field of ['Candidate filter', 'Attendee filter']) {

@@ -83,13 +83,6 @@ async function turnTodayOn() {
   await waitFor(() => expect(shown()).toHaveLength(3))
 }
 
-async function expectPendingStatus() {
-  await waitFor(() => expect(lastRosterCall().pathname).toMatch(/\/interviews\/monitor$/))
-  expect(lastRosterCall().searchParams.get('pending_status')).toBe('true')
-  expect(todayButton()).toHaveAttribute('aria-pressed', 'false')
-  expect(todayButton().className).not.toContain('ops-roster-today--active')
-}
-
 async function expectUpcoming() {
   await waitFor(() => expect(lastRosterCall().pathname).toMatch(/\/interviews\/monitor$/))
   expect(lastRosterCall().searchParams.get('upcoming_only')).toBe('true')
@@ -98,11 +91,11 @@ async function expectUpcoming() {
 }
 
 describe('the Today button', () => {
-  it('sits immediately beside the Filters button, off while the page opens on Pending Status', async () => {
+  it('sits immediately beside the Filters button, off while the page opens on Pending Status and Upcoming', async () => {
     await renderPanel()
     const filters = screen.getByRole('button', { name: /^Filters/ })
     expect(filters.closest('.ops-filter-dropdown-wrap').nextElementSibling).toBe(todayButton())
-    await expectPendingStatus()
+    await expectUpcoming()
   })
 
   it('shows only the current IST date, earliest first, and stays highlighted', async () => {
@@ -127,11 +120,11 @@ describe('the Today button', () => {
     await expectUpcoming()
   })
 
-  it('is cleared by Reset, which goes back to Pending Status', async () => {
+  it('is cleared by Reset, which goes back to Pending Status and Upcoming', async () => {
     await renderPanel()
     await turnTodayOn()
     fireEvent.click(screen.getByRole('button', { name: /Reset Filters \(1 set\)/ }))
-    await expectPendingStatus()
+    await expectUpcoming()
   })
 
   it("is cleared by the calendar's Upcoming, replaced by another period, and lit by today's date off the grid", async () => {
