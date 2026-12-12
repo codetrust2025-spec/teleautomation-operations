@@ -111,11 +111,13 @@ class TestOnlyTheHostReleaseIsSerialised:
     def test_the_workflow_itself_takes_no_lock(self, deploy):
         assert "concurrency" not in deploy
 
-    def test_no_job_but_deploy_joins_the_release_group(self, deploy):
+    def test_no_job_but_the_release_itself_joins_the_release_group(self, deploy):
+        # The pre-release backup is part of the release: no release may start
+        # while it runs. Everything else stays out of the lock.
         for name, job in deploy["jobs"].items():
             group = (job.get("concurrency") or {}).get("group", "")
-            if name == "deploy":
-                assert group == "production-release"
+            if name in ("deploy", "backup"):
+                assert job["concurrency"] == {"group": "production-release", "cancel-in-progress": False}
             else:
                 assert "production-release" not in group, f"{name} would hold up releases"
 
@@ -310,3 +312,96 @@ class TestTheDockerfile:
     def test_public_urls_do_not_invalidate_the_npm_install_layer(self):
         assert self.TEXT.index("RUN npm ci") < self.TEXT.index("ARG VITE_OPERATIONS_PUBLIC_URL")
         assert self.TEXT.index("ARG VITE_MARKETING_PUBLIC_URL") < self.TEXT.index("RUN npm run build")
+
+
+class TestTheReleaseGuarantees:
+    """Every release passes, in order: green CI on the exact commit, a fresh
+    backup with its restore test, the host's own backup and rollback checks,
+    and a check from outside the host. The workflow cannot skip the host's."""
+
+    def test_the_jobs_run_in_order(self, deploy):
+        jobs = deploy["jobs"]
+        assert jobs["gate"]["needs"] == ["preflight", "image"]
+        assert jobs["backup"]["needs"] == ["preflight", "image", "gate"]
+        assert jobs["deploy"]["needs"] == ["preflight", "image", "gate", "backup"]
+        assert jobs["confirm"]["needs"] == ["image", "deploy"]
+
+    def test_a_deploy_needs_a_passed_backup_unless_none_was_needed(self, deploy):
+        condition = " ".join(deploy["jobs"]["deploy"]["if"].split())
+        assert "needs.gate.result == 'success'" in condition
+        assert ("needs.backup.result == 'success' || (needs.backup.result == 'skipped' "
+                "&& needs.gate.outputs.backup != 'true')") in condition
+        assert "!cancelled()" in condition and "always()" not in condition
+
+    def test_the_backup_runs_whenever_the_gate_says_a_release_will_happen(self, deploy):
+        assert deploy["jobs"]["backup"]["if"] == "needs.gate.outputs.backup == 'true'"
+
+    def test_the_backup_asks_the_host_for_exactly_backup_and_sends_nothing(self, deploy):
+        run = step_named(deploy["jobs"]["backup"], "Back up production")["run"]
+        assert run.rstrip().endswith('"deploy@$HOST" "backup"')
+        assert " -n " in run  # stdin closed: no credential can travel with it
+        assert "REGISTRY_TOKEN" not in run and "secrets." not in run
+
+    def test_the_backup_and_confirm_jobs_use_the_production_environment_and_clean_up(self, deploy):
+        for name in ("backup", "confirm"):
+            job = deploy["jobs"][name]
+            assert job["environment"]["name"] == "production"
+            assert job["permissions"] == {"contents": "read"}
+            assert step_named(job, "Remove the key")["if"] == "always()"
+
+    def test_confirm_checks_the_public_site_and_the_release_record(self, deploy):
+        job = deploy["jobs"]["confirm"]
+        public = step_named(job, "The public site serves this commit")["run"]
+        assert '"$base/version"' in public and '"$base/health"' in public
+        assert step_named(job, "release record")["run"].rstrip().endswith('"deploy@$HOST" "status"')
+        assert job["if"] == "needs.deploy.outputs.released == 'true'"
+
+    SHA = "a" * 40
+
+    @pytest.fixture()
+    def ci_gate(self, deploy, tmp_path):
+        bash = shutil.which("bash")
+        if not bash:
+            pytest.skip("bash is not available")
+        script = step_named(deploy["jobs"]["gate"], "Require green CI")["run"]
+        bin_dir = tmp_path / "bin"
+        bin_dir.mkdir()
+
+        def run(*verdicts: str) -> subprocess.CompletedProcess:
+            # gh answers each poll with the next verdict, the last one repeating.
+            answers = tmp_path / "answers"
+            answers.write_text("\n".join(verdicts) + "\n", encoding="utf-8")
+            gh = bin_dir / "gh"
+            gh.write_text(
+                "#!/usr/bin/env bash\n"
+                f'f="{answers.as_posix()}"; head -1 "$f"; [ "$(wc -l < "$f")" -gt 1 ] && sed -i 1d "$f"; exit 0\n',
+                encoding="utf-8", newline="\n")
+            gh.chmod(0o755)
+            sleep = bin_dir / "sleep"
+            sleep.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8", newline="\n")
+            sleep.chmod(0o755)
+            env = {**os.environ, "PATH": f"{bin_dir.as_posix()}{os.pathsep}{os.environ.get('PATH', '')}",
+                   "SHA": self.SHA, "GH_TOKEN": "x", "GITHUB_REPOSITORY": "owner/repo",
+                   "WAIT_SECONDS": "120", "POLL_SECONDS": "30"}
+            return subprocess.run([bash, "-c", script], env=env, capture_output=True, text=True, timeout=60)
+
+        return run
+
+    def test_green_ci_lets_the_release_through(self, ci_gate):
+        assert ci_gate("success").returncode == 0
+
+    def test_failed_ci_stops_it(self, ci_gate):
+        result = ci_gate("failure")
+        assert result.returncode != 0 and "CI failed" in result.stdout
+
+    def test_it_waits_for_ci_that_is_still_running(self, ci_gate):
+        assert ci_gate("missing", "running", "success").returncode == 0
+
+    def test_ci_that_never_finishes_stops_it(self, ci_gate):
+        result = ci_gate("running")
+        assert result.returncode != 0 and "no green CI" in result.stdout
+
+    def test_only_a_deploy_waits_for_ci(self, deploy):
+        step = step_named(deploy["jobs"]["gate"], "Require green CI")
+        assert step["if"] == "(github.event_name == 'workflow_dispatch' && inputs.action || 'deploy') == 'deploy'"
+        assert "check_name=ci" in step["run"]

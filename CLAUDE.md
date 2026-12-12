@@ -49,10 +49,10 @@ commit. Check both out side by side, push your branch, then:
 ```bash
 cd ../teleautomation-messaging
 # from a branch: opens the Operations PR, merges it, then ships it
-OPERATIONS_BRANCH=fix/thing KVM1_SSH=user@host bash scripts/fix_and_deploy.sh
+OPERATIONS_BRANCH=fix/thing bash scripts/fix_and_deploy.sh
 
 # or from a commit already on Operations main
-OPERATIONS_SHA=<40-hex> KVM1_SSH=user@host bash scripts/fix_and_deploy.sh
+OPERATIONS_SHA=<40-hex> bash scripts/fix_and_deploy.sh
 ```
 
 Stages, each idempotent and recorded so an interrupted run resumes rather than
@@ -82,6 +82,19 @@ does not verify. `DEPLOY_VIA=host` is the break-glass path: build on the host
 and hand the image to `teleautomation-deploy deploy-local`. Never start the
 container any other way -- a raw `docker compose up` leaves the host's release
 record naming an older release, and rollback trusts that record.
+
+Every registry release runs, unattended and in order: green CI on the exact
+commit (the deploy workflow's `gate`), a fresh backup with its restore test
+(`backup`: the host's own backup service), the release (`deploy`: the host
+refuses unless that backup verified within 3 hours and its release record names
+what is serving with the image still present, then verifies and rolls back on
+failure), and an outside check (`confirm`: public `/version`, `/health`, and the
+host's `status`). Those guards live on the host, so nothing can release past
+them. Without `KVM1_SSH`, a registry release needs no shell on the host: every
+host step goes through that workflow. `KVM1_SSH` is needed only for
+`DEPLOY_VIA=host`. A change to `teleautomation-deploy` reaches the host only
+when root runs `deploy/production/install_release_tools.sh` from the Marketing
+checkout, once per change.
 
 It stops on a **merge conflict** rather than guessing: resolving one means
 choosing which side of the change survives, and that is not a decision to
