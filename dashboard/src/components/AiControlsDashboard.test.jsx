@@ -221,7 +221,7 @@ describe('AI Controls: two tabs', () => {
 
   it('reads existing policy audits on demand and preserves strict policy role controls', async () => {
     await open()
-    fireEvent.click(screen.getByRole('button', { name: 'View OCR history' }))
+    fireEvent.click(screen.getByRole('button', { name: 'View history: OCR' }))
     await screen.findByText('synthetic-admin')
     expect(request).toHaveBeenCalledWith('/ai/ocr-policy/audit?limit=20')
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
@@ -230,8 +230,8 @@ describe('AI Controls: two tabs', () => {
     await open()
     expect(screen.getByRole('heading', { name: 'AI Policies' })).toBeInTheDocument()
     expect(screen.getByText('Admin only')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'View OCR history' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'View Pure Ollama history' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'View history: OCR' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'View history: Pure Ollama' })).not.toBeInTheDocument()
   })
 
   it('runs generic diagnostics only on explicit action', async () => {

@@ -114,7 +114,7 @@ afterEach(() => {
 
 const pendingButton = () => screen.getByRole('button', { name: /^Pending Status/ })
 const todayButton = () => screen.getByRole('button', { name: 'Today' })
-const dateTrigger = () => screen.getByRole('button', { name: 'Filter interviews by date' })
+const dateTrigger = () => screen.getByRole('button', { name: /^Filter interviews by date/ })
 const rosterCalls = () => calls.filter(c => /\/interviews\/(daily|monitor)$/.test(c.url.pathname)).map(c => c.url)
 const lastRosterCall = () => rosterCalls().at(-1)
 const lastGlobalCall = () => calls.filter(c => c.url.pathname.endsWith('/interviews/global')).map(c => c.url).at(-1)

@@ -16,10 +16,13 @@ import { Card as KitCard, StatTile } from './ui/Card.jsx'
 import { Alert, Badge } from './ui/Feedback.jsx'
 import { Disclosure, Tabs } from './ui/Tabs.jsx'
 import { useMobilePage } from './mobile/MobilePage.jsx'
+import { readAiRecruitmentConfigOrThrow } from '../notifications/aiRecruitmentConfig.js'
 
 // All requests use already-shipped Operations routes and cookie authentication.
 // A missing field is unavailable, never a zero or a deployment-time constant.
 export async function aiControlsRequest(path, options = {}) {
+  // A plain read of the config shares the one the app makes as it starts.
+  if (path === SOURCES.config && !options.method) return readAiRecruitmentConfigOrThrow()
   const response = await fetch(`${API}${path}`, {
     credentials: 'include', cache: 'no-store',
     headers: { 'Content-Type': 'application/json' }, ...options,
@@ -213,8 +216,8 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
       </Card>
       <Card title="AI Policies" aside={!isAdmin && <Badge>Admin only</Badge>}>
         <div className="ai-controls-policies">
-          <div className="ai-control-policy"><PureOllamaToggle />{isAdmin && <Button size="sm" aria-label="View Pure Ollama history" onClick={() => readHistory('pure-ollama')}>View history</Button>}</div>
-          <div className="ai-control-policy"><OcrToggle />{isAdmin && <Button size="sm" aria-label="View OCR history" onClick={() => readHistory('ocr')}>View history</Button>}</div>
+          <div className="ai-control-policy"><PureOllamaToggle />{isAdmin && <Button size="sm" aria-label="View history: Pure Ollama" onClick={() => readHistory('pure-ollama')}>View history</Button>}</div>
+          <div className="ai-control-policy"><OcrToggle />{isAdmin && <Button size="sm" aria-label="View history: OCR" onClick={() => readHistory('ocr')}>View history</Button>}</div>
         </div>
         {history && <div className="ai-controls-section" aria-live="polite">
           <div className="ai-controls-section-head"><h3>{history.policy === 'ocr' ? 'OCR' : 'Pure Ollama'} policy history</h3><Button size="sm" variant="ghost" onClick={() => setHistory(null)}>Close</Button></div>

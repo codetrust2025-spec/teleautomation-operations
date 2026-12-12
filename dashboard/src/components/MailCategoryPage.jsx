@@ -11,7 +11,7 @@ import {
 } from "../notifications/selectionAlarm.js";
 import { isInterviewBellMuted, setInterviewBellMuted, subscribeInterviewBell, testInterviewBell } from "../notifications/interviewBell.js";
 import { unlockNotificationSound } from "../utils/notificationSound.js";
-import { fetchMailSummary, publishMailCategoryUnread, publishMailUnread } from "../notifications/mailUnread.js";
+import { MOUNTED, fetchMailSummary, publishMailCategoryUnread, publishMailUnread } from "../notifications/mailUnread.js";
 import { OverlayLoader } from "../Loader.jsx";
 import { formatIstDateTime, formatIstTime } from "../utils/istTime.js";
 import { OriginalEmail } from "./OriginalEmail.jsx";
@@ -627,7 +627,7 @@ export function MailCategoryPage({ category }) {
     return expanded.has(groupKey(group)) ? { loading: true } : undefined;
   };
 
-  const load = useCallback(async ({ silent = false } = {}) => {
+  const load = useCallback(async ({ silent = false, since } = {}) => {
     const current = ++version.current;
     listRequest.current?.abort();
     if (searchPending) return;
@@ -643,7 +643,7 @@ export function MailCategoryPage({ category }) {
           ? request(`/api/mail-monitoring/emails?${query({ ...base, company_key: companyKey, ...tileParams(tile), sort, limit, offset })}`, { signal: controller.signal })
             .then((emails) => ({ emails: emails.emails || [], total: emails.total, companies: emails.companies || [] }))
           : request(`/api/mail-monitoring/groups?${query({ ...base, company_key: companyKey, ...tileParams(tile), sort, limit, offset, group_by: "candidate" })}`, { signal: controller.signal }),
-        fetchMailSummary(),
+        fetchMailSummary({ since }),
         // Every tile under the page's search, status and company, counted as
         // the list and the download select (6 Dec 2026: the counters and the
         // download ignored the company, so "Hitachi" listed 15 and said 71).
@@ -671,7 +671,9 @@ export function MailCategoryPage({ category }) {
   }, [filterParams, companyKey, tile, offset, limit, perEmail, category, sort, searchPending]);
 
   useEffect(() => {
-    load();
+    // The summary is the same whatever the filters: a read already on its way
+    // (the sidebar's, on opening) serves the first load and each filter change.
+    load({ since: MOUNTED });
     return () => {
       version.current += 1;
       listRequest.current?.abort();
@@ -684,9 +686,9 @@ export function MailCategoryPage({ category }) {
       if (expanded.has(key) && histories[key]?.sig !== historySig) loadHistory(group);
     }
   }, [data.groups, historySig]);
-  useMailLive((event) => {
+  useMailLive((event, meta) => {
     if (!["notification_created", "notification_updated", "important_mail_detected", "mail_retry_pending", "connected"].includes(event?.event)) return;
-    load({ silent: true });
+    load({ silent: true, since: meta?.at });
     for (const group of data.groups) if (expanded.has(groupKey(group))) loadHistory(group);
   });
 

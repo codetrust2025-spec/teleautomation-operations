@@ -106,7 +106,7 @@ async function renderPanel() {
 }
 
 function dateTrigger() {
-  return screen.getByRole('button', { name: 'Filter interviews by date' })
+  return screen.getByRole('button', { name: /^Filter interviews by date/ })
 }
 
 async function openCalendar() {
@@ -165,7 +165,8 @@ describe('the date control replaces the month dropdown', () => {
     const calendar = await openCalendar()
 
     expect(within(calendar).getByRole('button', { name: 'Upcoming' })).toBeInTheDocument()
-    expect(dateTrigger()).toHaveTextContent(/^Date/)
+    // The visible caption; the button's text now opens with its name for screen readers.
+    expect(dateTrigger().querySelector('.ops-datepicker__label').textContent).toBe('Date')
     for (const label of ['Today', 'Yesterday', 'Tomorrow']) {
       expect(within(calendar).queryByRole('button', { name: label })).toBeNull()
     }

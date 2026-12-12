@@ -3068,6 +3068,17 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-slot-resume .ops-slot-round-hint{flex-basis:100%}
 
 
+/* Tablet, 768-900px (Phase 3). Nine counters on one row left each 77-92px,
+   narrower than "Technical issue" or "Awaiting new slot", and those labels ran
+   over the next counter. Here a counter is never narrower than its label, and
+   the strip takes a second row, as it already does from 1000px. After the
+   900px block so it wins there at equal specificity; phones (below 768px) and
+   anything wider than 900px are untouched. */
+@media (min-width: 768px) and (max-width: 900px) {
+  .ops-topbar__kpis { flex-wrap: wrap; }
+  .ops-topbar__kpis .ops-dash-kpi { min-width: max-content; }
+}
+
 /* ── Phone: Daily Ops, read and worked one-handed ────────────────────────
    Measured on a 440px viewport (iPhone 16 Pro Max). Everything here is inside
    the phone breakpoint: the desktop layout above 767px is untouched.
@@ -3723,4 +3734,3 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls .ops-roster-controls__filters .ops-roster-today--pending { flex: 1.4 1 34%; }
   .ops-roster-controls .ops-roster-controls__filters .ops-profile-round-filter { flex: 1.7 1 50%; }
 }
-

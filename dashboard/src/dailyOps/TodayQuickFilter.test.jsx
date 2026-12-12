@@ -109,7 +109,7 @@ describe('the Today button', () => {
     expect(todayButton()).toHaveAttribute('aria-pressed', 'true')
     expect(todayButton().className).toContain('ops-roster-today--active')
     // Under Date the calendar names the day; Today is this button alone.
-    expect(screen.getByRole('button', { name: 'Filter interviews by date' })).toHaveTextContent('Date30 Oct')
+    expect(screen.getByRole('button', { name: /^Filter interviews by date/ })).toHaveTextContent('Date30 Oct')
     expect(writes()).toEqual([])
   })
 
@@ -131,7 +131,7 @@ describe('the Today button', () => {
     await renderPanel()
     await turnTodayOn()
     const openCalendar = () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
       return screen.getByRole('dialog', { name: 'Choose a date' })
     }
     fireEvent.click(within(openCalendar()).getByRole('button', { name: 'Upcoming' }))

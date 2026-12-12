@@ -76,7 +76,7 @@ const rosterCalls = () => calls.filter(u => /\/interviews\/(daily|monitor)$/.tes
 const globalCalls = () => calls.filter(u => u.pathname.endsWith('/interviews/global'))
 const shown = () => [...document.querySelectorAll('.ops-interview-table tbody tr')]
   .map(tr => ROWS.find(r => tr.textContent.includes(r.name))?.name).filter(Boolean)
-const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /^Profile and round/ }))
+const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round/ }))
 const box = (group, value) => within(screen.getByRole('group', { name: group })).getByRole('checkbox', { name: value })
 const tick = (group, value) => fireEvent.click(box(group, value))
 const ticked = group => within(screen.getByRole('group', { name: group })).getAllByRole('checkbox')
@@ -119,7 +119,7 @@ describe('the Profile + Round control', () => {
     expect(screen.queryByText(/Select at least one filter/)).toBeNull()
     // Both booking types start ticked: nothing is narrowed.
     expect(ticked('Booking type')).toEqual(['Profile-wise', 'Round-wise'])
-    expect(screen.getByRole('button', { name: 'Profile and round' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Profile + Round' })).toBeInTheDocument()
   })
 
   it('ticks the booking types independently, but the last one stays ticked', () => {
@@ -153,7 +153,7 @@ describe('the Profile + Round control', () => {
 
   it('counts and names what narrows on the button', () => {
     render(<ProfileRoundFilter bookingTypes={['profile']} rounds={['L1', 'L2']} />)
-    const trigger = screen.getByRole('button', { name: 'Profile and round (3 selected)' })
+    const trigger = screen.getByRole('button', { name: 'Profile + Round (3 selected)' })
     expect(trigger.getAttribute('title')).toBe('Bookings: Profile-wise\nRounds: L1, L2')
   })
 
@@ -194,7 +194,7 @@ describe('Others (owner, 15 Nov)', () => {
     expect(onChange).toHaveBeenLastCalledWith({ bookingTypes: ALL_BOOKING_TYPES, round: ['L2', 'other'] })
     rerender(<ProfileRoundFilter rounds={['L2', 'other']} onChange={onChange} />)
     expect(ticked('Interview rounds')).toEqual(['L2', 'Others'])
-    expect(screen.getByRole('button', { name: 'Profile and round (2 selected)' }).getAttribute('title')).toContain('Rounds: L2, Others')
+    expect(screen.getByRole('button', { name: 'Profile + Round (2 selected)' }).getAttribute('title')).toContain('Rounds: L2, Others')
   })
 
   it('goes to the server at once on Daily Ops, and names itself on an empty table', async () => {
@@ -286,7 +286,7 @@ describe('on Daily Ops', () => {
     applyFilters()
     await waitFor(() => expect(lastRoster().getAll('attendee')).toEqual([]))
     expect(lastRoster().get('channel')).toBe('profile')
-    expect(screen.getByRole('button', { name: 'Profile and round (2 selected)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Profile + Round (2 selected)' })).toBeInTheDocument()
   })
 
   it('is put back by the page Reset, which counts it', async () => {

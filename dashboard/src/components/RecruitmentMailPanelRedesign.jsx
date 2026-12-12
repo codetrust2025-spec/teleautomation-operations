@@ -268,7 +268,8 @@ export function MailboxRow({ row, busy, onAction }) {
 
 export function MailboxTable({ rows, busy, onAction }) {
   return (
-    <div className="sot-table-wrap">
+    // Focusable so a keyboard can scroll it sideways when it overflows.
+    <div className="sot-table-wrap" tabIndex={0} role="region" aria-label="Connected Gmail accounts">
       <table className="sot-mailbox-table">
         <thead>
           <tr>
@@ -304,7 +305,7 @@ export function MailboxTable({ rows, busy, onAction }) {
 
 export function PendingMailboxTable({ candidates, busy, onConnect }) {
   return (
-    <div className="sot-table-wrap">
+    <div className="sot-table-wrap" tabIndex={0} role="region" aria-label="Candidates waiting to connect Gmail">
       <table className="sot-mailbox-table sot-pending-mailbox-table">
         <thead>
           <tr>
@@ -917,7 +918,8 @@ export default function RecruitmentMailPanelRedesign() {
     { value: search, initial: "", set: setSearch },
   ]);
   return (
-    <main className="sot-page sot-mailboxes-page">
+    // A div, not <main>: the shell's body is the page's one main landmark.
+    <div className="sot-page sot-mailboxes-page">
       {/* The page is named once, in the shell header ("AI Mail Review"); this
           row holds only the page's controls. */}
       <header className="sot-header">
@@ -1118,6 +1120,6 @@ export default function RecruitmentMailPanelRedesign() {
               />
             )}
           </section>
-    </main>
+    </div>
   );
 }

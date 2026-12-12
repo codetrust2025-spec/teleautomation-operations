@@ -131,7 +131,9 @@
     position: absolute; top: -6px; left: calc(100% - 7px);
     min-width: 17px; height: 17px; padding: 0 4px;
     border-radius: 999px; box-shadow: 0 0 0 2px #0f1117;
-    background: #ef4444; color: #fff;
+    /* Red, as decided on 11 Dec, one shade deeper: white on #ef4444 was
+       3.76:1, on #dc2626 it is 4.83:1 (WCAG AA 4.5:1). */
+    background: #dc2626; color: #fff;
     font-size: 10px; font-weight: 700; line-height: 17px; text-align: center;
   }
   /* Accounts that stopped collecting mail, not unread mail: amber, the

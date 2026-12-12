@@ -5,7 +5,7 @@ import { handleTabListKeys } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
 import { subscribeMailEvents, subscribeMailStatus, traceMailAlert } from "../notifications/mailEventStream.js";
-import { fetchMailSummary, publishMailCategoryUnread, publishMailUnread } from "../notifications/mailUnread.js";
+import { MOUNTED, fetchMailSummary, publishMailCategoryUnread, publishMailUnread } from "../notifications/mailUnread.js";
 import { acknowledgeSelectionAlarm } from "../notifications/selectionAlarm.js";
 import { SelectionAlarmControls } from "../notifications/SelectionAlarmBanner.jsx";
 import { InterviewBellControls } from "../notifications/InterviewBellControls.jsx";
@@ -274,7 +274,7 @@ export function useMailLive(onUpdate) {
   const callback = useRef(onUpdate);
   callback.current = onUpdate;
 
-  useEffect(() => subscribeMailEvents((payload) => callback.current?.(payload)), []);
+  useEffect(() => subscribeMailEvents((payload, meta) => callback.current?.(payload, meta)), []);
   useEffect(() => subscribeMailStatus(setStatus), []);
 
   return status;
@@ -287,11 +287,11 @@ export function MailNotificationBell({ compact = false }) {
   const [toast, setToast] = useState(null);
   const wrap = useRef(null);
   const loadVersion = useRef(0);
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ since } = {}) => {
     const version = ++loadVersion.current;
     try {
       const [summaryBody, listBody] = await Promise.all([
-        fetchMailSummary(),
+        fetchMailSummary({ since }),
         request("/api/mail-monitoring/notifications?limit=6&offset=0"),
       ]);
       if (version !== loadVersion.current) return;
@@ -299,14 +299,14 @@ export function MailNotificationBell({ compact = false }) {
       publishMailUnread(summaryBody.summary?.unread);
     } catch { /* API fallback will retry */ }
   }, []);
-  const live = useMailLive((event) => {
-    if (["notification_created", "notification_updated", "important_mail_detected", "mail_retry_pending", "connected"].includes(event?.event)) load();
+  const live = useMailLive((event, meta) => {
+    if (["notification_created", "notification_updated", "important_mail_detected", "mail_retry_pending", "connected"].includes(event?.event)) load({ since: meta?.at });
     if (event?.event === "notification_created") {
       setToast(event); window.setTimeout(() => setToast(null), 6000);
     }
   });
   useEffect(() => {
-    load(); const id = window.setInterval(load, 30000); return () => window.clearInterval(id);
+    load({ since: MOUNTED }); const id = window.setInterval(() => load(), 30000); return () => window.clearInterval(id);
   }, [load]);
   useEffect(() => {
     // Ask up front so the first tracked mail doesn't spend its alert on a prompt.
@@ -520,7 +520,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   const [loadError, setLoadError] = useState("");
   const [updatedAt, setUpdatedAt] = useState(null);
   const foreground = useRef(false);
-  const load = useCallback(async ({ silent = false } = {}) => {
+  const load = useCallback(async ({ silent = false, since } = {}) => {
     if (!silent) foreground.current = true;
     const version = ++loadVersion.current;
     listRequest.current?.abort();
@@ -531,7 +531,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
     try {
       const [list, counts] = await Promise.all([
         request(`/api/mail-monitoring/notifications?${query}`, { signal: controller.signal }),
-        fetchMailSummary(),
+        fetchMailSummary({ since }),
       ]);
       if (version !== loadVersion.current) return;
       let tabCounts = list.tab_counts || null;
@@ -563,14 +563,16 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         setLoading(false);
       } }
   }, [query, countQueries, page, pageSize, setPage, searchPending]);
-  const streamStatus = useMailLive((event) => {
+  const streamStatus = useMailLive((event, meta) => {
     if (["notification_created", "notification_updated"].includes(event?.event) && event?.notification_id) {
       pendingRenders.current.set(String(event.notification_id), event);
     }
-    if (["notification_created","notification_updated","important_mail_detected","mail_retry_pending","connected"].includes(event?.event)) load({ silent:true });
+    if (["notification_created","notification_updated","important_mail_detected","mail_retry_pending","connected"].includes(event?.event)) load({ silent:true, since: meta?.at });
   });
   useEffect(() => {
-    load();
+    // The summary is the same whatever the filters: a read already on its way
+    // (the sidebar's, on opening) serves the first load and each filter change.
+    load({ since: MOUNTED });
     return () => {
       loadVersion.current += 1;
       listRequest.current?.abort();

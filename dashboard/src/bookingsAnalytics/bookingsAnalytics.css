@@ -287,7 +287,10 @@ button.ba-kpi:disabled { cursor: default; }
 }
 .ba-table__name:hover { text-decoration: underline; }
 .ba-table__name:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
-.ba-rank { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--ba-accent) 22%, transparent); color: var(--ba-accent); font-size: var(--fs-2xs); font-weight: var(--fw-bold); }
+.ba-rank { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--ba-accent) 22%, transparent); color: color-mix(in srgb, var(--ba-accent) 75%, var(--ui-text-strong)); font-size: var(--fs-2xs); font-weight: var(--fw-bold); }
+/* The number is its accent lifted a quarter toward the strong text colour: on its own tint the
+   plain accent read 3.4–4.5:1 for half the palette; lifted, every one is at
+   least 4.5:1 (WCAG AA). The chip and the charts keep the plain accent. */
 .ba-share { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; }
 .ba-share > span { color: var(--ui-text-muted); font-size: var(--fs-xs); text-align: right; }
 .ba-share i { height: 6px; overflow: hidden; border-radius: var(--radius-pill); background: var(--tone-neutral-soft); }

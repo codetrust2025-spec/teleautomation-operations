@@ -73,7 +73,7 @@ async function renderPanel(firstName) {
   // On a phone the date sits in the Filters and sort sheet (11 Dec 2026).
   const sheetButton = screen.queryByRole('button', { name: /^Filters and sort/ })
   if (sheetButton) fireEvent.click(sheetButton)
-  fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
   const todayBtn = document.querySelector('.ops-datepicker__day--today')
   if (todayBtn) fireEvent.click(todayBtn)
   if (sheetButton) fireEvent.click(screen.getByRole('button', { name: /^Apply/ }))

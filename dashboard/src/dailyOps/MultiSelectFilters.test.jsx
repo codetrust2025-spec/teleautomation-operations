@@ -116,7 +116,7 @@ describe('several levels at once', () => {
     expect(inTable('Bala Kumar')).toBe(true)
     expect(inTable('Chitra Rao')).toBe(true)
 
-    expect(screen.getByRole('button', { name: 'Profile and round (2 selected)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Profile + Round (2 selected)' })).toBeInTheDocument()
     // The Filters button does not count rounds any more.
     expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
   })
@@ -197,7 +197,7 @@ describe('Reset', () => {
       expect(last.getAll('round')).toEqual([])
       expect(last.get('channel')).toBeNull()
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Profile and round' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Profile + Round' }))
     expect(tickedProfileRound('Booking type')).toEqual(['Profile-wise', 'Round-wise'])
     expect(tickedProfileRound('Interview rounds')).toEqual([])
   })

@@ -30,6 +30,9 @@ export function changesMailSummary(payload) {
 
 let inflight = null
 
+/** `since` for a component's first read: any read already on its way will do. */
+export const MOUNTED = 0
+
 /**
  * The Mail Alerts summary, one request at a time for the whole tab.
  *
@@ -38,6 +41,13 @@ let inflight = null
  * one that started at or after `since`: a read that left before the change it
  * is meant to show (a mail marked read, an event that just arrived) would bring
  * back the old count.
+ *
+ * `since` defaults to now, which suits a read after a local change. Two callers
+ * reacting to the same thing must pass the same moment, or the second, a
+ * millisecond later, sends its own request: on opening a page the sidebar and
+ * the submenu badges did exactly that (Phase 3). A first read on mount passes
+ * MOUNTED (nothing has changed since a read already on its way left), and a
+ * reaction to a mail event passes the event's arrival time.
  */
 export function fetchMailSummary({ since = Date.now() } = {}) {
   if (inflight && inflight.startedAt >= since) return inflight.promise
@@ -78,16 +88,16 @@ export function useMailCategoryUnread() {
   const [counts, setCounts] = useState({ selection: 0, interview: 0 })
   useEffect(() => {
     let live = true
-    const refresh = () => {
-      fetchMailSummary()
+    const refresh = since => {
+      fetchMailSummary({ since })
         .then(body => { if (live) setCounts(categoryCounts(body?.summary)) })
         .catch(() => { /* keep the last known counts */ })
     }
-    refresh()
+    refresh(MOUNTED)
     const onPublished = event => { if (live && event?.detail) setCounts(event.detail) }
     window.addEventListener(CATEGORY_EVENT, onPublished)
-    const unsubscribe = subscribeMailEvents(payload => {
-      if (changesMailSummary(payload)) refresh()
+    const unsubscribe = subscribeMailEvents((payload, meta) => {
+      if (changesMailSummary(payload)) refresh(meta?.at)
     })
     return () => {
       live = false
@@ -115,12 +125,12 @@ export function useMailUnreadCount() {
 
   useEffect(() => {
     let live = true
-    const refresh = () => {
-      fetchMailUnread()
+    const refresh = since => {
+      fetchMailUnread({ since })
         .then(count => { if (live) setUnread(count) })
         .catch(() => { /* keep the last known count */ })
     }
-    refresh()
+    refresh(MOUNTED)
 
     // The page publishes after every read/unread toggle, so the badge moves
     // with the click rather than on the next poll.
@@ -132,13 +142,13 @@ export function useMailUnreadCount() {
     window.addEventListener(EVENT, onPublished)
     // Only what can change the count: keep-alives, sync progress and the AI
     // pipeline's own steps never do, and each one used to cost a request.
-    const unsubscribe = subscribeMailEvents(payload => {
+    const unsubscribe = subscribeMailEvents((payload, meta) => {
       if (!changesMailSummary(payload)) return
       if (payload.event === 'connected' && payload.summary) {
         if (live) setUnread(Math.max(0, Number(payload.summary.unread) || 0))
         return
       }
-      refresh()
+      refresh(meta?.at)
     })
 
     return () => {

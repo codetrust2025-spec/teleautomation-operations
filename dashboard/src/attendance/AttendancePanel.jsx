@@ -217,7 +217,7 @@ export function AttendancePanel() {
 
       {!isAdmin && <DailyCheckout />}
 
-      {!isAdmin && <Card
+      {!isAdmin && <Card headingLevel={2}
         title="Your verified attendance"
         description={eligibility ? `${formatDate(eligibility.period_start)} – ${formatDate(eligibility.period_end)}` : 'Current evaluation period'}
       >
@@ -225,7 +225,7 @@ export function AttendancePanel() {
       </Card>}
 
       {isAdmin && <>
-        <Card
+        <Card headingLevel={2}
           title="Attendance processing control"
           footer={shutdowns.audit_events?.length > 0 ? `Audit trail: ${shutdowns.audit_events.length} recorded shutdown transitions. Latest: ${shutdowns.audit_events[0].action} ${shutdowns.audit_events[0].scope.toLowerCase()}.` : null}
         >
@@ -251,7 +251,7 @@ export function AttendancePanel() {
           />
         </Card>
 
-        <Card
+        <Card headingLevel={2}
           title="All Users Attendance"
           description={`${overviewPeriod ? `${formatDate(overviewPeriod.start)} – ${formatDate(overviewPeriod.end)}` : 'Current evaluation period'} · Handler accounts only`}
           actions={<Badge tone="info">{overview.length} handlers</Badge>}
@@ -276,7 +276,7 @@ export function AttendancePanel() {
           />
         </Card>
 
-        {selectedHistory && <Card
+        {selectedHistory && <Card headingLevel={2}
           title={`${selectedHistory.profile.display_name} attendance history`}
           description={selectedHistory.eligibility ? `${formatDate(selectedHistory.eligibility.period_start)} – ${formatDate(selectedHistory.eligibility.period_end)}` : 'Attendance history'}
           actions={<Button variant="ghost" onClick={() => setSelectedHistory(null)}>Close</Button>}
@@ -284,7 +284,7 @@ export function AttendancePanel() {
           <DataTable key={selectedHistory.profile.account_id || selectedHistory.profile.display_name} pageSizes={ATTENDANCE_PAGE_SIZES} tableId="attendance.history" pageLabel="Attendance history" stickyHeader columns={recordColumns} rows={selectedHistory.records} rowKey={row => row.attendance_date} loading={historyLoading} loadingText="Loading attendance history…" empty="No verified attendance records." />
         </Card>}
 
-        <Card title="Public holidays">
+        <Card headingLevel={2} title="Public holidays">
           <form onSubmit={addHoliday}>
             <FormRow columns="minmax(150px, 180px) minmax(200px, 1fr) auto">
               <Field label="Holiday date" hideLabel><Input type="date" value={holidayDate} onChange={event => setHolidayDate(event.target.value)} required /></Field>
@@ -298,7 +298,7 @@ export function AttendancePanel() {
           </List>
         </Card>
 
-        <Card
+        <Card headingLevel={2}
           title="Salary recommendations"
           actions={<Badge tone={recommendations.length ? 'warning' : 'neutral'}>{recommendations.length} pending</Badge>}
         >
@@ -313,7 +313,7 @@ export function AttendancePanel() {
           </List>
         </Card>
 
-        <Card
+        <Card headingLevel={2}
           title="Operations users"
           footer={findings ? `Duplicates: ${findings.duplicate_identity_groups.length} · Inactive: ${findings.inactive_usernames.length} · Orphaned: ${findings.orphaned_usernames.length} · Multiple auth sources: ${findings.multiple_auth_source_usernames.length}` : null}
         >

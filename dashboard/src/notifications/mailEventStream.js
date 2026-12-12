@@ -89,9 +89,13 @@ function setStatus(next) {
  * rule the old per-component socket followed.
  */
 function emit(payload, fromSocket) {
+  // One arrival time for every subscriber: a read any of them starts after
+  // this moment already shows the event, so they can share it (see
+  // fetchMailSummary's `since`).
+  const at = Date.now()
   for (const fn of subscribers) {
     try {
-      fn(payload, { fromSocket })
+      fn(payload, { fromSocket, at })
     } catch {
       /* one bad subscriber must not stop the others */
     }

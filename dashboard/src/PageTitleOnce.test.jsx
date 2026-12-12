@@ -18,7 +18,7 @@
  * outside the shell, so its own "Book Interview Slot" header is the only one.
  */
 import React from 'react'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./context/AuthContext.jsx', async (importOriginal) => ({
@@ -181,7 +181,9 @@ describe('each page is named once, by the shell header', () => {
       expect(repeated.map(h => h.textContent)).toEqual([])
       expect(main.querySelector('h1')).toBeNull()
 
-      for (const control of page.keeps()) expect(main.contains(control)).toBe(true)
+      // Candidates is loaded when first opened (Phase 3): wait for it to arrive.
+      const controls = await waitFor(() => page.keeps())
+      for (const control of controls) expect(main.contains(control)).toBe(true)
 
       // The whole shell, header included, for scripts/layout_harness.py.
       captureLayout(`page-title-once-${page.label.toLowerCase().replace(/\W+/g, '-')}`, document.querySelector('.desktop-app'))

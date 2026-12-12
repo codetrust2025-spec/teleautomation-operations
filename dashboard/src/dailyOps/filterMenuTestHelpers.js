@@ -31,7 +31,7 @@ export function applyFilters() {
  *  or 'Interview rounds' -- opening its menu first if needed. Applies at once. */
 export function tickProfileRound(list, value) {
   if (!screen.queryByRole('group', { name: list })) {
-    fireEvent.click(screen.getByRole('button', { name: /^Profile and round/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round/ }))
   }
   fireEvent.click(within(screen.getByRole('group', { name: list })).getByRole('checkbox', { name: value }))
 }

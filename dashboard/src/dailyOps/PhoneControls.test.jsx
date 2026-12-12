@@ -88,7 +88,7 @@ describe('on a phone', () => {
     await renderPanel()
     openSheet()
     expect(screen.queryByRole('button', { name: /^Status filter/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /^Profile, round and status/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round and status/ }))
     const status = screen.getByRole('group', { name: 'Interview status' })
     expect(within(status).getAllByRole('checkbox').map(b => b.getAttribute('aria-label')).slice(0, 5))
       .toEqual(['Good (2)', 'Excellent (1)', 'Average (1)', 'Needs Improvement (0)', 'Negative (0)'])
@@ -99,10 +99,10 @@ describe('on a phone', () => {
   it('applies a status at once, counts it on the button, and the page Reset clears it', async () => {
     await renderPanel()
     openSheet()
-    fireEvent.click(screen.getByRole('button', { name: /^Profile, round and status/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round and status/ }))
     fireEvent.click(within(screen.getByRole('group', { name: 'Interview status' })).getByRole('checkbox', { name: /^Good/ }))
     expect(shown()).toEqual(['Asha Varma', 'Bala Kumar'])
-    expect(screen.getByRole('button', { name: 'Profile, round and status (1 selected)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Profile + Round and status (1 selected)' })).toBeTruthy()
 
     expect(screen.queryByRole('button', { name: /clear|all statuses|all rounds/i })).toBeNull()
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -110,7 +110,7 @@ describe('on a phone', () => {
     expect(screen.getByRole('button', { name: 'Filters and sort, 1 in use' })).toBeTruthy()
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Filters and sort' })).getByRole('button', { name: 'Reset' }))
     await waitFor(() => expect(shown()).toHaveLength(ROWS.length))
-    expect(screen.getByRole('button', { name: 'Profile, round and status' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Profile + Round and status' })).toBeTruthy()
   })
 
   it('has no search box or controls row of its own: the search is the header\'s', async () => {
@@ -126,7 +126,7 @@ describe('on wider screens', () => {
   it('keeps the separate Status button and a Profile + Round menu without it', async () => {
     await renderPanel()
     expect(screen.getByRole('button', { name: /^Status filter/ })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /^Profile and round/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round/ }))
     expect(screen.queryByRole('group', { name: 'Interview status' })).toBeNull()
     expect(screen.getByLabelText('Candidate search').getAttribute('placeholder')).toBe('Search candidate or phone...')
   })

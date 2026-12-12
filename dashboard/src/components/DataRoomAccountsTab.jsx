@@ -842,7 +842,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
       </div>
 
       {/* Table */}
-      <div className="dr-tab-table-wrap">
+      <div className="dr-tab-table-wrap" tabIndex={0} role="region" aria-label="Accounts table">
         <table className="dr-tab-table dr-acct-table">
           <thead>
             <tr>

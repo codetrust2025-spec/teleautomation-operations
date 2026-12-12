@@ -130,7 +130,7 @@ export function DataRoomPromptsTab({ prompts = [], onReload }) {
         </div>
       </div>
 
-      <div className="dr-tab-table-wrap">
+      <div className="dr-tab-table-wrap" tabIndex={0} role="region" aria-label="Prompts table">
         <table className="dr-tab-table">
           <thead>
             <tr>

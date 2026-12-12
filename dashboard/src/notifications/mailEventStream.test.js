@@ -60,7 +60,8 @@ describe('mail event stream correlation', () => {
     FakeChannel.latest.onmessage({ data: event })
 
     expect(received).toHaveLength(1)
-    expect(received[0][1]).toEqual({ fromSocket: true })
+    // `at`: the arrival time every subscriber shares (see fetchMailSummary's `since`).
+    expect(received[0][1]).toEqual({ fromSocket: true, at: expect.any(Number) })
     expect(getMailAlertTrace()).toEqual([
       expect.objectContaining({
         stage: 'browser_received', event: 'notification_created', event_id: 'event-1',

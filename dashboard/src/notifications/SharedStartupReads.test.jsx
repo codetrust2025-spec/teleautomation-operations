@@ -14,6 +14,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { readAiRecruitmentConfig } from './aiRecruitmentConfig.js'
+import { aiControlsRequest } from '../components/AiControlsDashboard.jsx'
 import { useConfirmedSlotCount } from './slotBooking.js'
 import { publishPendingWorkChanged } from '../dailyOps/PendingWorksProvider.jsx'
 
@@ -49,6 +50,39 @@ describe('the AI recruitment config', () => {
   it('resolves to nothing when it cannot be read', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })))
     await expect(readAiRecruitmentConfig()).resolves.toBeNull()
+  })
+  it('resolves to nothing on a network failure too', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    await expect(readAiRecruitmentConfig()).resolves.toBeNull()
+  })
+
+  // Phase 3: AI Controls read it with its own request beside the startup read,
+  // so opening the page sent two (measured on 12 Dec).
+  it('is shared with AI Controls opening while the startup read is on its way', async () => {
+    const startup = readAiRecruitmentConfig()
+    const panel = aiControlsRequest('/api/ai-recruitment/config')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    resolvers[0]()
+    await expect(startup).resolves.toEqual({ status: 'ok', enabled: true, slots: [] })
+    await expect(panel).resolves.toEqual({ status: 'ok', enabled: true, slots: [] })
+  })
+
+  it("still gives AI Controls the server's reason when it cannot be read", async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403, json: async () => ({ detail: 'Admin access required' }) })))
+    const startup = readAiRecruitmentConfig()
+    const panel = aiControlsRequest('/api/ai-recruitment/config')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    await expect(panel).rejects.toThrow('Admin access required')
+    await expect(startup).resolves.toBeNull()
+  })
+
+  it('never shares a save: a write to the config is its own request', async () => {
+    const startup = readAiRecruitmentConfig()
+    const save = aiControlsRequest('/api/ai-recruitment/config', { method: 'PUT', body: '{}' })
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[1][1].method).toBe('PUT')
+    resolvers.forEach(release => release())
+    await Promise.all([startup, save])
   })
 })
 

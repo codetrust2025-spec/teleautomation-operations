@@ -1,5 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { CandidatesPanel } from './components/CandidatesPanel.jsx'
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { DailyOpsPanel } from './dailyOps/DailyOpsPanel.jsx'
 import { BookingsAnalyticsPanel } from './bookingsAnalytics/BookingsAnalyticsPanel.jsx'
 import { DataRoomPanel } from './components/DataRoomPanel.jsx'
@@ -57,6 +56,20 @@ const VIEWS = [
 
 const DEFAULT_VIEW = 'daily-ops'
 
+// Candidates is loaded when it is first needed (Phase 3). Its module and the
+// payout, earnings and expenditure screens behind it were about 40% of the
+// code every page downloaded and ran before showing anything, Daily Ops
+// included. Their stylesheets are Candidates' own, so no other page's styles
+// move. Once the opening page is idle the code is fetched anyway, so opening
+// Candidates later rarely waits.
+const loadCandidatesPanel = () => import('./components/CandidatesPanel.jsx')
+const CandidatesPanel = React.lazy(() => loadCandidatesPanel().then(module => ({ default: module.CandidatesPanel })))
+const PREFETCH_AFTER_MS = 4000
+
+function PageLoading() {
+  return <p className="business-page-loading" role="status">Loading…</p>
+}
+
 // Every page the shell can show, submenu pages included.
 const ALL_VIEWS = VIEWS.flatMap(item => [item, ...(item.subviews || [])])
 function viewFromLocation() {
@@ -104,6 +117,12 @@ function OperationsShell({ view, onNavigate }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [mailStatus, setMailStatus] = useState('Offline')
   useEffect(() => subscribeMailStatus(setMailStatus), [])
+  // Fetch Candidates' code once the opening page has had the network to
+  // itself; a failure here is retried when the page is actually opened.
+  useEffect(() => {
+    const id = window.setTimeout(() => { loadCandidatesPanel().catch(() => {}) }, PREFETCH_AFTER_MS)
+    return () => window.clearTimeout(id)
+  }, [])
   // Changing your own password used to be reachable only through Handler Kit.
   // That page is decommissioned, so the control moved to the account menu it
   // always belonged in rather than disappearing with it.
@@ -190,7 +209,9 @@ function OperationsShell({ view, onNavigate }) {
           type="button"
           className="desktop-sidebar__brand"
           onClick={() => navigate('candidates')}
-          aria-label="Go to candidates"
+          // The visible name leads the spoken one (WCAG 2.5.3), so "click
+          // TeleAutomation" works for a voice-control user.
+          aria-label="TeleAutomation: go to Candidates"
         >
           <span className="desktop-sidebar__logo" aria-hidden><Icon name="bolt" size={16} strokeWidth={2} /></span>
           <span className="desktop-sidebar__title">TeleAutomation</span>
@@ -353,7 +374,7 @@ function OperationsShell({ view, onNavigate }) {
             <button
               type="button"
               className="desktop-header__user"
-              aria-label="Open account menu"
+              aria-label={`${userInitials}: open account menu`}
               aria-expanded={headerUserMenuOpen}
               onClick={() => setHeaderUserMenuOpen(open => !open)}
             >
@@ -391,7 +412,7 @@ function OperationsShell({ view, onNavigate }) {
 
         <OperatorPreferenceScope.Provider value={auth.accountId ? `${auth.role}:${auth.accountId}` : null}>
         <main className={`desktop-body business-body${BODY_CLASS[view] || ''}`}>
-          {view === 'candidates' && <CandidatesPanel />}
+          {view === 'candidates' && <Suspense fallback={<PageLoading />}><CandidatesPanel /></Suspense>}
           {view === 'daily-ops' && <DailyOpsPanel />}
           {view === 'bookings-analytics' && <BookingsAnalyticsPanel />}
           {view === 'attendance' && <AttendancePanel />}

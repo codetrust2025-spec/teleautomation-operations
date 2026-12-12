@@ -245,7 +245,7 @@ describe('Reset', () => {
     expect(reset).toHaveClass('ui-reset-filters')
     tickProfileRound('Interview rounds', 'L1')
     closeMenus()
-    fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
     const todayBtn = document.querySelector('.ops-datepicker__day--today')
     if (todayBtn) fireEvent.click(todayBtn)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (2 set)' })).toBeEnabled())
@@ -253,7 +253,7 @@ describe('Reset', () => {
 
   it('puts back date, search, candidate, attendee, level, profile and status in one click', async () => {
     await renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
     const todayBtn = document.querySelector('.ops-datepicker__day--today')
     if (todayBtn) fireEvent.click(todayBtn)
     fireEvent.change(screen.getByLabelText('Candidate search'), { target: { value: 'asha' } })
@@ -280,14 +280,14 @@ describe('Reset', () => {
       expect(last.get('upcoming_only')).toBe('true')
     })
     // Reset goes back to the page's opening view, Pending Status and Upcoming (11 Dec 2026).
-    expect(screen.getByRole('button', { name: 'Filter interviews by date' })).toHaveTextContent('Upcoming')
+    expect(screen.getByRole('button', { name: /^Filter interviews by date/ })).toHaveTextContent('Upcoming')
     expect(screen.getByLabelText('Candidate search')).toHaveValue('')
     openFilterPanel()
     for (const field of ['Candidate filter', 'Attendee filter']) {
       expect(checkedFilterValues(field), field).toEqual([])
     }
     closeMenus()
-    fireEvent.click(screen.getByRole('button', { name: 'Profile and round' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Profile + Round' }))
     expect(tickedProfileRound('Booking type')).toEqual(['Profile-wise', 'Round-wise'])
     expect(tickedProfileRound('Interview rounds')).toEqual([])
     expect(screen.getByRole('button', { name: /^Scheduled/ })).toHaveAttribute('aria-pressed', 'true')

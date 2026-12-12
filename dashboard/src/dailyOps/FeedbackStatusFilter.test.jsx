@@ -162,7 +162,7 @@ describe('on the Daily Ops page', () => {
   it('sits between Profile + Round and Filters', async () => {
     await renderPanel()
     const triggers = [...document.querySelectorAll('.ops-roster-controls button')].map(b => b.getAttribute('aria-label') || b.textContent.trim())
-    const profile = triggers.findIndex(t => /^Profile and round/.test(t))
+    const profile = triggers.findIndex(t => /^Profile \+ Round/.test(t))
     const status = triggers.findIndex(t => /^Status filter/.test(t))
     const filters = triggers.findIndex(t => /^Filters/.test(t))
     expect(profile).toBeGreaterThan(-1)
@@ -220,7 +220,7 @@ describe('on the Daily Ops page', () => {
     openMenu()
     tick('Good')
     fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: /^Profile and round/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round/ }))
     fireEvent.click(within(screen.getByRole('group', { name: 'Interview rounds' })).getByRole('checkbox', { name: 'L1' }))
     await waitFor(() => expect(rosterCalls().at(-1).searchParams.getAll('round')).toEqual(['L1']))
     await waitFor(() => expect(shown()).toEqual(['Asha Varma', 'Chitra Rao']))

@@ -219,7 +219,7 @@ describe('the counters come from the API', () => {
       interviews: [interviewRow('Cancelled Chandra', 'cancelled'), interviewRow('Also Cancelled', 'cancelled')],
     }
     fireEvent.click(tab('Scheduled'))
-    fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
     const calendar = screen.getByRole('dialog', { name: 'Choose a date' })
     fireEvent.click(within(calendar).getByRole(
       'button', { name: /Monday.*7 September.*2026/ }))
@@ -273,7 +273,7 @@ describe('filtering by a status', () => {
     await renderPanel()
     fireEvent.click(tab('Cancelled'))
     await waitFor(() => expect(rowNames()).toHaveLength(1))
-    fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
     const calendar = screen.getByRole('dialog', { name: 'Choose a date' })
     fireEvent.click(within(calendar).getByRole(
       'button', { name: /Monday.*7 September.*2026/ }))
@@ -351,7 +351,7 @@ describe('changing a row refreshes the counters', () => {
     // where a status change moves a counter rather than removing the row. The
     // Upcoming and All unresolved lists hold rows *because* they have no
     // outcome, and recording one takes the row off them — see below.
-    fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
     const todayBtn = document.querySelector('.ops-datepicker__day--today')
     if (todayBtn) fireEvent.click(todayBtn)
     await waitFor(() => expect(tab('Cancelled').textContent).toMatch(/Cancelled\s*1/))

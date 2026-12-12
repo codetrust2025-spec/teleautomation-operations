@@ -141,7 +141,8 @@ export function ProfileRoundFilter({
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={`${status ? 'Profile, round and status' : 'Profile and round'}${count ? ` (${count} selected)` : ''}`}
+        // Starts with the visible "Profile + Round" (WCAG 2.5.3, Label in Name).
+        aria-label={`Profile + Round${status ? ' and status' : ''}${count ? ` (${count} selected)` : ''}`}
         title={describe}
       >
         <Icon name="users" size={14} strokeWidth={2.1} />

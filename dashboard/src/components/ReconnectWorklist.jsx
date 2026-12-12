@@ -126,7 +126,7 @@ function Group({ title, rows, busy, onAction, tone, notices }) {
           {title} <span className="sot-reconnect-count">{rows.length}</span>
         </h3>
       </header>
-      <div className="sot-table-wrap">
+      <div className="sot-table-wrap" tabIndex={0} role="region" aria-label={title}>
         <table className="sot-mailbox-table sot-reconnect-table">
           <thead>
             <tr>

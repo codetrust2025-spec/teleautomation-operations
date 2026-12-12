@@ -309,9 +309,12 @@ export function DateCalendarPicker({
         onClick={() => (open ? closePicker() : openPicker())}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={label}
         title={triggerTitle}
       >
+        {/* The name comes from the content, not an aria-label, so what the
+            button shows is in what it is called (WCAG 2.5.3, Label in Name):
+            "Filter interviews by date Upcoming". */}
+        <span className="sr-only">{label} </span>
         <span className="ops-datepicker__icon" aria-hidden="true">
           <Icon name="calendar" size={14} strokeWidth={2.2} />
         </span>
