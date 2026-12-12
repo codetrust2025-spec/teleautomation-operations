@@ -178,7 +178,10 @@ describe('on the Daily Ops page', () => {
 
   it('applies every click to the table and the counters at once, with no new request', async () => {
     await renderPanel()
-    expect(scheduled()).toBe('9')
+    // The counters count the list in every view but the opening one, whose
+    // counters count today (Phase 2, F4): this is about the list, so Today.
+    fireEvent.click(screen.getByRole('button', { name: /^Today$/ }))
+    await waitFor(() => expect(scheduled()).toBe('9'))
     const before = rosterCalls().length
     openMenu()
 

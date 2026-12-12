@@ -13,7 +13,7 @@ import React from 'react'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../context/AuthContext.jsx', () => ({
@@ -114,8 +114,13 @@ describe('every status counter says what it counts', () => {
     await renderPanel()
     const pendingTab = STATUS_TABS.find(tab => tab.filterValue === 'pending')
     expect(kpiScope(pendingTab)).toBe('Interviews in the current view with no status recorded yet')
-    expect(screen.getByRole('button', { name: /^Pending(?! Status)/ })).toHaveAttribute('title', kpiScope(pendingTab))
-    expect(screen.getByRole('button', { name: /^Scheduled/ })).toHaveAttribute('title', 'Every interview in the current view')
+    // The opening view's counters count today (Phase 2, F4) and say so.
+    expect(screen.getByRole('button', { name: /^Pending(?! Status)/ })).toHaveAttribute('title', kpiScope(pendingTab, 'today'))
+    expect(screen.getByRole('button', { name: /^Scheduled/ })).toHaveAttribute('title', "Every interview booked for today. Click to open Today's interviews.")
+    expect(screen.getByRole('button', { name: /^Attended/ })).toHaveAttribute('title', "Today's interviews marked Attended. Click to list them.")
+    // Any other view counts its own list.
+    fireEvent.click(screen.getByRole('button', { name: /^Pending Status/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Scheduled/ })).toHaveAttribute('title', 'Every interview in the current view'))
     expect(screen.getByRole('button', { name: /^Attended/ })).toHaveAttribute('title', 'Interviews in the current view marked Attended')
   })
 })

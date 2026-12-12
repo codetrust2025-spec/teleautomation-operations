@@ -78,8 +78,12 @@ describe('the Attendance column', () => {
   ])('shows %s\'s status once, read-only (changed in Edit)', async (name, value, label) => {
     await renderPanel()
     const cell = attendanceCell(name)
-    expect(cell.textContent.trim()).toBe(label)
-    expect(cell.querySelector('select, input, button')).toBeNull()
+    // The status is written once. An interview waiting for its status also
+    // has Attended / Not attended (Phase 2, F5), which open Record status with
+    // the note it needs; nothing in the cell changes the status itself.
+    expect(cell.querySelector('.ops-attendance-status').textContent.trim()).toBe(label)
+    expect(cell.querySelector('select, input')).toBeNull()
+    expect([...cell.querySelectorAll('button')].every(button => button.closest('.ops-quick-status'))).toBe(true)
     expect(cell.querySelector('.ops-status-pill')).toBeNull()
     const status = cell.querySelector('.ops-attendance-status')
     expect(status.getAttribute('aria-label')).toBe(`Attendance: ${label}`)

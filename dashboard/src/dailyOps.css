@@ -1426,6 +1426,59 @@ tr.row-edit :is(button,a){cursor:pointer}
   min-width: 0;
   margin-bottom: 4px;
 }
+/* Phase 2 (12 Dec 2026), F4/F11: what the counters count, named in the space
+   above them. Absolutely placed, so it takes no room and moves nothing. */
+.ops-topbar { position: relative; }
+.ops-topbar__scope {
+  position: absolute; left: 0; bottom: 100%; margin: 0 0 1px;
+  font-size: 11.5px; line-height: 16px; font-weight: 600; letter-spacing: .02em;
+  color: #94a3b8; white-space: nowrap; pointer-events: none;
+}
+/* Phase 2 (F5): Attended / Not attended on an interview waiting for its
+   status. In the table, two icon buttons take the Pending pill's place in the
+   Attendance cell, so no column moves; the phone card names them in full. */
+.ops-quick-status { display: inline-flex; gap: 6px; align-items: center; }
+.ops-quick-status__btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: 32px; height: 28px; padding: 0 8px; border-radius: 8px;
+  border: 1px solid; font: inherit; font-weight: 700; cursor: pointer;
+}
+.ops-quick-status__btn--attended { color: #4ade80; border-color: rgba(34, 197, 94, .55); background: rgba(34, 197, 94, .12); }
+.ops-quick-status__btn--not_attended { color: #fca5a5; border-color: rgba(239, 68, 68, .55); background: rgba(239, 68, 68, .1); }
+.ops-quick-status__btn:hover { filter: brightness(1.2); }
+.ops-quick-status__btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.ops-quick-status__text { display: none; }
+@media (min-width: 768px) {
+  .ops-interview-attendance-cell:has(.ops-quick-status) .ops-attendance-status { display: none; }
+}
+/* Record status: a dialog on a laptop, a sheet from the bottom on a phone. */
+.ops-record-sheet { max-width: 520px; }
+.ops-record-body { display: flex; flex-direction: column; gap: 14px; padding: 16px 20px; overflow-y: auto; }
+.ops-record-group { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ops-record-group > legend, .ops-record-label { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 650; color: #cbd5e1; }
+.ops-record-note .ops-record-label { margin-bottom: 0; }
+.ops-record-note textarea { resize: vertical; min-height: 64px; }
+.ops-record-status { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ops-record-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ops-record-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 38px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, .35); background: rgba(148, 163, 184, .06); color: #e2e8f0;
+}
+.ops-record-chip.is-selected { border-color: #60a5fa; background: rgba(59, 130, 246, .18); color: #dbeafe; }
+.ops-record-chip:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.ops-record-status__btn { min-height: 46px; border-radius: 12px; font-weight: 700; }
+.ops-record-status__btn--attended.is-selected { border-color: #22c55e; background: rgba(34, 197, 94, .16); color: #86efac; }
+.ops-record-status__btn--not_attended.is-selected { border-color: #ef4444; background: rgba(239, 68, 68, .14); color: #fca5a5; }
+.ops-record-blocked { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; color: #fcd34d; background: rgba(245, 158, 11, .1); border: 1px solid rgba(245, 158, 11, .35); }
+.ops-record-hint { margin: 0; font-size: 13px; color: #94a3b8; }
+.ops-record-full { align-self: flex-start; }
+.ops-record-sheet .cand-modal-footer .ops-record-more { margin-right: auto; }
+@media (max-width: 767px) {
+  .cand-modal-backdrop.ops-record-backdrop { align-items: flex-end; }
+  .cand-modal.ops-record-sheet { height: auto; max-height: 92dvh; border-radius: 18px 18px 0 0; }
+  .ops-record-body { padding: 14px 16px; }
+}
 /* Merge topbar and controls into single line */
 .ops-topbar + .ops-dash-controls-row {
   display: flex;
@@ -1933,6 +1986,12 @@ tr.row-edit :is(button,a){cursor:pointer}
   .dark-select__menu {
     max-width: calc(100vw - 24px);
   }
+}
+/* Up to 599px the Edit dialog fills the screen at z-index 3000 (index.css), so
+   a menu at 1100 opened behind it: on a phone, Attendee and Interview feedback
+   could not be chosen, and Attended could not be saved (found 12 Dec 2026). */
+@media (max-width: 599px) {
+  .dark-select__menu { z-index: 3100; }
 }
 
 /* ── Daily Ops desktop: column widths, Company, Reset, booking chips ────────
@@ -3664,3 +3723,4 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls .ops-roster-controls__filters .ops-roster-today--pending { flex: 1.4 1 34%; }
   .ops-roster-controls .ops-roster-controls__filters .ops-profile-round-filter { flex: 1.7 1 50%; }
 }
+

@@ -77,10 +77,35 @@ function KpiCard({ label, value, tone = 'default', loading = false, active = fal
  * What a status counter counts: each names its scope, so "Pending" reads as
  * interviews in this view with no status recorded, and nothing else.
  */
-export function kpiScope(tab) {
+export function kpiScope(tab, scope = 'view') {
+  if (scope === 'today') {
+    if (tab.id === 'scheduled') return "Every interview booked for today. Click to open Today's interviews."
+    if (tab.filterValue === 'pending') return "Today's interviews with no status recorded yet. Click to list them."
+    return `Today's interviews marked ${tab.label}. Click to list them.`
+  }
   if (tab.id === 'scheduled') return 'Every interview in the current view'
   if (tab.filterValue === 'pending') return 'Interviews in the current view with no status recorded yet'
   return `Interviews in the current view marked ${tab.label}`
+}
+
+/** "Sat 12 Dec": the day, short. */
+function shortDay(iso) {
+  const day = new Date(`${iso}T00:00:00`)
+  return day.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+/**
+ * What the counters count, said above them (F4, F11). The opening view's
+ * list mixes every date, so its counters count today, as Bookings Analytics
+ * does for the same day; every other view counts the list below it.
+ */
+export function kpiScopeCaption({ todayScope, pendingStatusView, todayActive, selectedDate, selectedPreset, today = todayIso() }) {
+  if (todayScope || todayActive) return `Today · ${shortDay(today)}`
+  if (pendingStatusView) return 'Pending Status · the list below'
+  if (selectedDate) return `${shortDay(selectedDate)} · the list below`
+  const preset = CALENDAR_PRESETS.find(item => item.id === selectedPreset)
+  if (preset) return `${preset.label} · the list below`
+  return 'Pending & upcoming · the list below'
 }
 
 const PIE_COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#f43f5e', '#84cc16']
@@ -180,6 +205,14 @@ export function DailyOpsPanel({
   const [updatedAt, setUpdatedAt] = useState(null)
   const [error, setError] = useState('')
   const [rosterCounts, setRosterCounts] = useState(null)
+  // The tally of the roster's last finished read ('' while a read is out).
+  const [settledTally, setSettledTally] = useState('')
+  const onRosterCounts = useCallback((counts, meta) => {
+    setRosterCounts(counts)
+    setSettledTally(meta?.settled === false ? '' : JSON.stringify(counts))
+  }, [])
+  // Today's summary, read only for the opening view's counters (F4).
+  const [todayStats, setTodayStats] = useState(null)
   const [refreshNonce, setRefreshNonce] = useState(0)
   const [summaryReload, setSummaryReload] = useState(0)
   // Pending Status (11 Dec 2026): every interview whose time has passed with
@@ -269,21 +302,38 @@ export function DailyOpsPanel({
       appendFilterValues(params, 'candidate', candidateFilter)
       const search = candidateSearch.trim()
       if (search) params.set('search', search)
+      // The opening view's counters count today under the same filters: the
+      // same summary, for the same day, that Bookings Analytics reads.
+      const todayParams = new URLSearchParams(params)
+      todayParams.set('from', today)
+      todayParams.set('to', today)
       if (pendingStatusView) params.set('pending_status', 'true')
       else if (upcomingOnly) params.set('upcoming_only', 'true')
-      const res = await fetch(`${API}/candidates/interviews/global?${params}`, { credentials: 'include' })
-      if (!(res.headers.get('content-type') || '').includes('application/json')) {
-        throw new Error(`Global data ${res.status}`)
+      const readSummary = async query => {
+        const res = await fetch(`${API}/candidates/interviews/global?${query}`, { credentials: 'include' })
+        if (!(res.headers.get('content-type') || '').includes('application/json')) {
+          throw new Error(`Global data ${res.status}`)
+        }
+        const data = await res.json()
+        if (!res.ok || data.status !== 'ok') throw new Error(data.message || 'Failed to load global data')
+        return data
       }
-      const data = await res.json()
-      if (!res.ok || data.status !== 'ok') throw new Error(data.message || 'Failed to load global data')
+      // Today's is asked first, so the view's own summary is the latest read.
+      const [todayData, data] = await Promise.all([
+        upcomingOnly ? readSummary(todayParams) : null,
+        readSummary(params),
+      ])
       if (revision !== globalRequest.current) return
       setGlobalStats(data)
+      setTodayStats(todayData)
       if (Number.isFinite(data.awaiting_status_count)) setAwaitingCount(data.awaiting_status_count)
       setUpdatedAt(new Date())
       setError('')
     } catch (err) {
-      if (revision === globalRequest.current) setError(err.message || 'Failed to load dashboard')
+      if (revision === globalRequest.current) {
+        setError(err.message || 'Failed to load dashboard')
+        setTodayStats(null)
+      }
     } finally {
       if (revision === globalRequest.current) setLoading(false)
     }
@@ -313,11 +363,54 @@ export function DailyOpsPanel({
     return () => { globalRequest.current += 1 }
   }, [loadGlobal])
 
+  // Today's counters follow the roster (F4): it re-reads every 30 seconds and
+  // at once on a booking event, focus or a save. When what it holds changes
+  // under the same view and filters -- a booking, a status recorded in another
+  // tab -- today's summary is read again. A new view or filter is loadGlobal's.
+  const todayRequest = useRef(0)
+  const rosterChange = useRef({ view: '', tally: '' })
+  // A change between two finished reads is news; the first finished read
+  // after a load or a view change is only the new baseline (it is the rows the
+  // summary just read), and the Status and Feedback filters only narrow rows.
+  const summaryView = JSON.stringify([selectedPreset, selectedDate, upcomingOnly, pendingStatusView, attendeeFilter, roundFilter, bookingChannel, candidateFilter, candidateSearch.trim(), statusFilter, feedbackFilter])
+  const rosterTally = settledTally
+  useEffect(() => {
+    const last = rosterChange.current
+    rosterChange.current = { view: summaryView, tally: rosterTally }
+    if (!upcomingOnly || !rosterTally || !last.tally || last.view !== summaryView || last.tally === rosterTally) return
+    const revision = ++todayRequest.current
+    const global = globalRequest.current
+    const today = todayIso()
+    const params = new URLSearchParams({ from: today, to: today })
+    appendFilterValues(params, 'attendee', attendeeFilter)
+    appendFilterValues(params, 'round', roundFilter)
+    if (bookingChannel) params.set('channel', bookingChannel)
+    appendFilterValues(params, 'candidate', candidateFilter)
+    if (candidateSearch.trim()) params.set('search', candidateSearch.trim())
+    fetch(`${API}/candidates/interviews/global?${params}`, { credentials: 'include' })
+      .then(res => res.json().then(data => (res.ok && data.status === 'ok' ? data : null)))
+      .then(data => {
+        // Kept only if nothing newer has been asked for since.
+        if (data && revision === todayRequest.current && global === globalRequest.current) setTodayStats(data)
+      })
+      .catch(() => { /* the last counts stay until the next read */ })
+  }, [rosterTally, summaryView, upcomingOnly, attendeeFilter, roundFilter, bookingChannel, candidateFilter, candidateSearch])
+
   // The status tabs describe the rows on screen, so they read the roster's own
   // tally. globalStats is a summary over a whole date range and ignores the
   // status filter, which is why the Pending tab could say 8 above a table of
   // 6. Everything else here still comes from the range summary.
   const interviews = rosterCounts || globalStats?.interviews || {}
+  // The opening view is the exception (F4): its list holds only interviews
+  // with no status, so counters tied to it read Attended 0 all day. There
+  // they count today instead, and say so. A Status menu choice narrows the
+  // list in a way the summary cannot, and a status counter already chosen is
+  // a filter on the list, so with either the counters stay on the list.
+  // With no summary to read (the server refused it), they fall back to the list.
+  const todayScope = upcomingOnly && !statusFilter && feedbackFilter.length === 0 && (Boolean(todayStats) || loading)
+  const kpiCounts = todayScope ? (todayStats?.interviews || {}) : interviews
+  const kpiLoading = todayScope ? loading && !todayStats : loading
+  const scopeCaption = kpiScopeCaption({ todayScope, pendingStatusView, todayActive, selectedDate, selectedPreset })
   // These two lists are the whole range's vocabulary, not the day's tally, so
   // they stay on the range summary. Only the counters moved.
   const rangeInterviews = globalStats?.interviews || {}
@@ -452,21 +545,28 @@ export function DailyOpsPanel({
             row dropdown uses so the two cannot disagree. Scheduled stays first
             and separate: it is the booking state every row in this roster already
             has, so it counts them all and clears the attendance filter. */}
-        <div className="ops-topbar__kpis">
+        {/* Placed in the space above the counters, so naming the scope
+            moves nothing on the page. */}
+        <p className="ops-topbar__scope" id="ops-kpi-scope">{scopeCaption}</p>
+        <div className="ops-topbar__kpis" role="group" aria-labelledby="ops-kpi-scope">
           {(phone ? STATUS_TABS.slice(0, PHONE_TAB_COUNT) : STATUS_TABS).map(tab => {
             const token = tab.filterValue
             const isScheduled = tab.id === 'scheduled'
             const active = isScheduled ? statusFilter === '' : statusFilter === token
+            // Today's counter opens today's list, narrowed to what it counts.
+            const open = todayScope
+              ? () => { applyPreset('today'); setStatusFilter(token) }
+              : () => setStatusFilter(active && !isScheduled ? '' : token)
             return (
               <KpiCard
                 key={tab.id || tab.value || 'pending'}
                 label={tab.label}
-                value={interviews[tab.countKey] ?? 0}
+                value={kpiCounts[tab.countKey] ?? 0}
                 tone={tab.kpiTone}
-                title={kpiScope(tab)}
-                loading={loading}
+                title={kpiScope(tab, todayScope ? 'today' : 'view')}
+                loading={kpiLoading}
                 active={active}
-                onClick={() => setStatusFilter(active && !isScheduled ? '' : token)}
+                onClick={open}
               />
             )
           })}
@@ -605,7 +705,7 @@ export function DailyOpsPanel({
           pendingStatusOnly={pendingStatusView}
           onAwaitingCountChange={setAwaitingCount}
           unresolvedOnly={false}
-          onRosterCountsChange={setRosterCounts}
+          onRosterCountsChange={onRosterCounts}
           onRosterMutate={loadGlobal}
         />
       </div>

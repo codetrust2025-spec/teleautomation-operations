@@ -386,6 +386,54 @@
   .business-header .business-header__title { font-size: 16px; }
 }
 
+/* ── Daily Ops compact interview cards (Phase 2, 12 Dec 2026, F17) ─────────
+   A card was 176px, so one ended interview filled the first screen and
+   Upcoming started under the fold. Now each card reads in three lines, as in
+   the Phase 2 mockup: the candidate; company, technology and round (and the
+   screenshot); date, time and status. An interview waiting for its status
+   adds a fourth: Attended and Not attended. Phone only, after the earlier
+   card rules (dailyOps.css and the narrow-phone tweaks above), which it
+   replaces; nothing at 768px and wider is touched. */
+@media (max-width: 767px) {
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row {
+    display: flex; flex-wrap: wrap; align-items: center; column-gap: 0; row-gap: 4px;
+    padding: 8px 12px 8px 14px; border-radius: 12px;
+  }
+  /* The break before the date line. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row::before { content: ''; order: 6; flex: 0 0 100%; height: 0; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td { padding: 0; min-height: 0; border: 0; font-size: 13px; line-height: 1.35; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row .ops-card-icon { margin-right: 5px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row .ops-card-icon svg { width: 13px; height: 13px; }
+
+  /* Line 1: the candidate. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Candidate"] { order: 1; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity { column-gap: 8px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity strong { font-size: 15px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-phone { font-size: 13px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp { width: 24px; height: 24px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-source { position: static; height: 20px; padding: 0 7px; }
+
+  /* Line 2: company, technology, round; the screenshot at its end. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Company"] { order: 2; flex: 0 1 auto; max-width: 100%; align-items: center; color: #cbd5e1; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Technology"] { order: 3; flex: 0 1 auto; align-items: center; padding-left: 12px; color: #cbd5e1; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] { order: 4; flex: 0 0 auto; align-items: center; padding-left: 12px; color: #cbd5e1; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"] { order: 5; margin-left: auto; padding-left: 8px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb { width: 36px; height: 28px; border-radius: 6px; }
+
+  /* Line 3: date and time, then the status at the end. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"] { order: 7; padding-right: 8px; border-right: 1px solid rgba(255, 255, 255, .14); font-size: 13px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] { order: 8; padding: 0 0 0 8px; font-size: 13px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-booking-source__text) > td[data-label="Time"] { padding-right: 0; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendance"] { display: contents; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-attendance-status { order: 9; margin-left: auto; height: 20px; padding: 0 9px; font-size: 12px; line-height: 1; box-sizing: border-box; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Status"] { order: 10; margin-left: 6px; }
+
+  /* Line 4, waiting for a status only: record it here. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status { order: 11; flex: 1 1 100%; display: flex; gap: 8px; margin-top: 2px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status__btn { flex: 1 1 0; width: auto; height: 34px; font-size: 13.5px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status__text { display: inline; }
+}
+
 @keyframes m-spin { to { transform: rotate(360deg); } }
 @keyframes m-sheet-in { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
 

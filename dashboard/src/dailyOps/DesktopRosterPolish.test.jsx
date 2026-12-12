@@ -297,8 +297,10 @@ describe('Reset', () => {
   it('reloads the counters and the table when it resets; with nothing set it is off and Refresh reloads', async () => {
     await renderPanel()
     expect(screen.getByRole('button', { name: 'Reset Filters' })).toBeDisabled()
+    // On the opening view a counter opens Today's list narrowed to its status
+    // (Phase 2, F4): two things for Reset to put back.
     fireEvent.click(screen.getByRole('button', { name: /^Attended/ }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (1 set)' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (2 set)' })).toBeEnabled())
     const before = { global: globalCalls().length, roster: rosterCalls().length }
     fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
     await waitFor(() => expect(globalCalls().length).toBeGreaterThan(before.global))

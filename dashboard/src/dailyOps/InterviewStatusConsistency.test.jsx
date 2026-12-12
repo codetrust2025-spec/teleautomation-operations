@@ -391,7 +391,9 @@ describe('changing a row refreshes the counters', () => {
     // outcome is what the list was for, so the row goes and Pending drops at
     // once -- not when some later fetch happens to agree.
     await renderPanel()
-    expect(tab('Pending').textContent).toMatch(/Pending\s*1/)
+    // The list's own count: the counters above count today (Phase 2, F4).
+    const endedCount = () => document.querySelector('.ops-roster-section--ended .ops-roster-section-count')?.textContent
+    await waitFor(() => expect(endedCount()).toBe(String(EVERY_STATUS)))
     expect(rowNames().some(text => text.includes('Pending Priya'))).toBe(true)
 
     openRowEdit('Pending Priya')
@@ -405,11 +407,16 @@ describe('changing a row refreshes the counters', () => {
     await act(async () => { fireEvent.submit(form) })
 
     expect(rowNames().some(text => text.includes('Pending Priya'))).toBe(false)
-    expect(tab('Pending').textContent).toMatch(/Pending\s*0/)
+    expect(endedCount()).toBe(String(EVERY_STATUS - 1))
   })
 
   it('re-reads the counts when Refresh is pressed', async () => {
     await renderPanel()
+    // The counters count the list in every view but the opening one, whose
+    // counters count today (Phase 2, F4): this is about the list, so Today.
+    fireEvent.click(screen.getByRole('button', { name: /^Today$/ }))
+    await waitFor(() => expect(tab('Pending').textContent).toMatch(/Pending\s*1/))
+    await act(async () => { await Promise.resolve() })
     payload = {
       status: 'ok',
       interviews: Array.from({ length: 3 }, (_, i) => interviewRow(`Pending ${i}`, '')),

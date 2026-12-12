@@ -214,6 +214,9 @@ describe('Others (owner, 15 Nov)', () => {
 describe('on Daily Ops', () => {
   it('applies every click to the table and the counters at once', async () => {
     await renderPanel()
+    // The counters count the list in every view but the opening one, whose
+    // counters count today (Phase 2, F4): this is about the list, so Today.
+    fireEvent.click(screen.getByRole('button', { name: /^Today$/ }))
     await waitFor(() => expect(scheduled()).toBe('5'))
     openMenu()
 
@@ -247,7 +250,9 @@ describe('on Daily Ops', () => {
       expect(lastRoster().get('channel')).toBeNull()
       expect(lastRoster().getAll('round')).toEqual([])
     })
-    await waitFor(() => expect(scheduled()).toBe('5'))
+    // Back on the opening view, whose counters count today (Phase 2, F4):
+    // the list holds all five again.
+    await waitFor(() => expect(shown()).toHaveLength(5))
   })
 
   it('never sends a technology filter', async () => {

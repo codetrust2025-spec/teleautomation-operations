@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { API } from '../config.js'
+import { readAiRecruitmentConfig } from './aiRecruitmentConfig.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { reconnectRequiredMailboxes } from '../utils/mailboxStatus.js'
 import { mailboxHealthReadAt, onMailboxHealth, readMailboxHealth } from './mailboxHealth.js'
@@ -47,7 +47,7 @@ export function GlobalNotificationSounds() {
     const offHealth = onMailboxHealth(body => { latest = body; check(body) })
     const readMailboxes = async () => {
       if (gmailEnabledRef.current == null) {
-        const config = await fetch(`${API}/api/ai-recruitment/config`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null)
+        const config = await readAiRecruitmentConfig()
         gmailEnabledRef.current = Boolean(config?.enabled)
         // A snapshot that arrived while the config was being read was skipped.
         if (latest && Date.now() - mailboxHealthReadAt() < GMAIL_HEALTH_POLL_MS) check(latest)

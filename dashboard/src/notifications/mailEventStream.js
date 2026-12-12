@@ -12,7 +12,7 @@
  * `last_event_id` replay cursor and the cross-tab BroadcastChannel mirror.
  */
 
-import { API } from '../config.js'
+import { readAiRecruitmentConfig } from './aiRecruitmentConfig.js'
 
 const CHANNEL_NAME = 'teleautomation-mail-monitoring'
 const LAST_EVENT_KEY = 'teleautomation-mail-last-event-id'
@@ -185,8 +185,7 @@ function start() {
   // refetch the table for the same event and later process its own socket copy.
   if (channel) channel.onmessage = (event) => receive(event.data, false)
 
-  fetch(`${API}/api/ai-recruitment/config`, { credentials: 'include' })
-    .then((response) => (response.ok ? response.json() : null))
+  readAiRecruitmentConfig()
     .then((data) => {
       if (data?.enabled) connect()
       else setStatus('Offline')

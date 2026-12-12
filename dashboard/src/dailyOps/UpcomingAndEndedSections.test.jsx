@@ -62,8 +62,10 @@ function mockFetch() {
     const url = new URL(String(input), 'http://localhost')
     calls.push(url)
     if (url.pathname.endsWith('/interviews/global')) {
+      // Today's summary (from = to = today) has its own counts.
+      const today = url.searchParams.get('from') === url.searchParams.get('to')
       return jsonResponse({
-        status: 'ok', interviews: {}, available_months: [], awaiting_status_count: ended.length,
+        status: 'ok', interviews: today ? { count: 5, pending_count: 2, attended_count: 3 } : {}, available_months: [], awaiting_status_count: ended.length,
         booking_overview: { total: 0, by_candidate: [], by_level: [], by_technology: [] },
       })
     }
@@ -128,18 +130,24 @@ describe('as the page opens', () => {
       .toEqual(['ended', 'upcoming'])
   })
 
-  it('counts each section on its own, and the counters count every row shown', async () => {
+  it('counts each section on its own, and the counters count today, as Bookings Analytics does', async () => {
     ended = [TIME_HAS_PASSED]
     upcoming = [FURTHER_OFF, STILL_TO_COME, NEXT_UP]
     await renderPanel()
     await waitFor(() => expect(sectionCount('upcoming')).toBe('3'))
     expect(sectionCount('ended')).toBe('1')
     expect(pendingStatusButton()).toHaveTextContent('Pending Status (1)')
-    // Scheduled is every interview on screen; Pending is those with no status:
-    // here, all four of them, ended or still to come.
-    await waitFor(() => expect(kpi('Scheduled').textContent).toBe('Scheduled4'))
-    expect(kpi('Pending').textContent).toBe('Pending4')
-    expect(kpi('Attended').textContent).toBe('Attended0')
+    // Counted from the rows shown, this list read Attended 0 all day: it only
+    // holds interviews with no status. The counters count today instead
+    // (Phase 2, F4), from the summary Bookings Analytics reads for that day,
+    // under the same filters, and the caption says so.
+    await waitFor(() => expect(kpi('Scheduled').textContent).toBe('Scheduled5'))
+    expect(kpi('Pending').textContent).toBe('Pending2')
+    expect(kpi('Attended').textContent).toBe('Attended3')
+    const todayRead = calls.find(url => url.pathname.endsWith('/interviews/global') && url.searchParams.get('from') === url.searchParams.get('to'))
+    expect(todayRead.searchParams.get('from')).toBe('2026-09-28')
+    expect(todayRead.searchParams.get('upcoming_only')).toBeNull()
+    expect(document.querySelector('.ops-topbar__scope').textContent).toMatch(/^Today · /)
   })
 
   it('lists Upcoming nearest first, whatever order the rows arrive in', async () => {
@@ -183,7 +191,11 @@ describe('as the page opens', () => {
   it('does not tell an operator everything is up to date when a filter is hiding the rows', async () => {
     await renderPanel()
     await waitFor(() => expect(sectionNames('ended')).toEqual(['Vikram Testname']))
+    // A counter on the opening view opens Today's Attended (Phase 2, F4);
+    // back on the opening view the Attended filter still holds.
     fireEvent.click(kpi('Attended'))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Today$/ })).toHaveAttribute('aria-pressed', 'true'))
+    fireEvent.click(screen.getByRole('button', { name: /^Today$/ }))
     await waitFor(() => expect(section('ended').querySelector('.ops-roster-section-empty')).not.toBeNull())
     expect(section('ended').textContent).not.toContain('All statuses are up to date.')
     expect(section('ended').textContent).toContain('Nothing here matches the filters.')
@@ -209,7 +221,7 @@ describe('the roster and the sidebar badge agree', () => {
   it('publishes upcoming + ended only from the unfiltered opening view', () => {
     expect(roster).toMatch(/const totalPending = countStatusRows\(visible, resolvedStatus\)\.pending_count/)
     expect(roster).toContain('const badgeCount = combinedView && !serverFiltered.current')
-    expect(roster).toContain('publishPendingWorkChanged(badgeCount)')
+    expect(roster).toContain('publishPendingWorkChanged(badgeCount, { firstRead })')
   })
 
   it('leaves the sidebar badge reading interview_upcoming over every date', () => {

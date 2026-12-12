@@ -1,5 +1,7 @@
 /**
- * The Daily Ops roster refreshes every five seconds while someone can see it.
+ * The Daily Ops roster refreshes every 30 seconds while someone can see it
+ * (Phase 2, F7: every five until 12 Dec 2026), and at once when the tab or
+ * the window comes back.
  *
  * A tab left open in the background used to keep asking too, all day, for a
  * table nobody was looking at. Hidden, it waits; shown again, it catches up at
@@ -54,12 +56,27 @@ afterEach(() => {
 })
 
 describe('roster refresh', () => {
-  it('keeps refreshing while the tab is visible', async () => {
+  it('keeps refreshing while the tab is visible, every 30 seconds rather than every five', async () => {
     render(<DailyOpsPanel />)
     await waitFor(() => expect(rosterReads).toBeGreaterThan(0))
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
     const start = rosterReads
-    await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
-    expect(rosterReads - start).toBeGreaterThanOrEqual(3)
+    // The opening view reads its two sections at once: two reads a refresh.
+    await act(async () => { await vi.advanceTimersByTimeAsync(29000) })
+    expect(rosterReads - start).toBe(0)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
+    expect(rosterReads - start).toBe(2)
+    await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+    expect(rosterReads - start).toBe(6)
+  })
+
+  it('refreshes at once when the window gets focus back', async () => {
+    render(<DailyOpsPanel />)
+    await waitFor(() => expect(rosterReads).toBeGreaterThan(0))
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    const before = rosterReads
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(rosterReads).toBeGreaterThan(before))
   })
 
   it('stops while the tab is hidden and catches up when it is shown', async () => {
@@ -78,7 +95,7 @@ describe('roster refresh', () => {
 })
 
 describe('what the refresh tells the sidebar', () => {
-  it('announces a change once, not on every five-second refresh', async () => {
+  it('announces a change once, not on every refresh', async () => {
     const announced = []
     const listen = event => announced.push(event.detail)
     window.addEventListener('teleautomation:pending-work-changed', listen)
@@ -86,7 +103,7 @@ describe('what the refresh tells the sidebar', () => {
       render(<DailyOpsPanel />)
       await waitFor(() => expect(announced.length).toBeGreaterThan(0))
       const afterFirst = announced.length
-      await act(async () => { await vi.advanceTimersByTimeAsync(20000) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(65000) })
       expect(rosterReads).toBeGreaterThan(3)
       expect(announced.length).toBe(afterFirst)
     } finally {

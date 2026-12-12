@@ -80,7 +80,10 @@ async function openShell() {
   })
 }
 
-const summaryCalls = () => calls.filter(url => url.pathname.endsWith('/interviews/global'))
+// The list's own summary: the opening view also reads today's (from = to) for
+// its counters, and a refresh reads both.
+const summaryCalls = () => calls.filter(url => url.pathname.endsWith('/interviews/global')
+  && !(url.searchParams.get('from') && url.searchParams.get('from') === url.searchParams.get('to')))
 const title = () => document.querySelector('header.business-header h1').textContent
 
 describe('on a phone', () => {

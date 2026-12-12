@@ -143,7 +143,7 @@ describe('the status reads once', () => {
     // the row). The pill that once sat under the old dropdown is not rendered;
     // the phone rule that hid it stays as a guard.
     const cell = screen.getByText('Asha Rao').closest('tr').querySelector('td[data-label="Attendance"]')
-    expect(cell.textContent.trim()).toBe('Pending')
+    expect(cell.querySelector('.ops-attendance-status').textContent.trim()).toBe('Pending')
     expect(cell.querySelector('select')).toBeNull()
     expect(document.querySelector('.ops-interview-attendance-form .ops-status-pill')).toBeNull()
     const hidden = declaring('.ops-interview-attendance-form .ops-status-pill', 'display')

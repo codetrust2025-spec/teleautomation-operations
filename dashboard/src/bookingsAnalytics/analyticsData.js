@@ -49,6 +49,9 @@ function fromDayNumber(n) {
 
 export const RANGE_PRESETS = [
   { id: 'all_time', label: 'All time' },
+  // Today reads the same day Daily Ops counts on its opening view, so the two
+  // pages can be held side by side and agree.
+  { id: 'today', label: 'Today' },
   { id: 'this_month', label: 'This month' },
   { id: 'last_month', label: 'Last month' },
   { id: 'last_3_months', label: 'Last 3 months' },
@@ -64,6 +67,7 @@ export const DEFAULT_PRESET = 'all_time'
 export function presetRange(presetId, today = todayIso()) {
   const { year } = parts(today)
   switch (presetId) {
+    case 'today': return { from: today, to: today }
     case 'this_month': return monthRange(today, 0)
     case 'last_month': return monthRange(today, -1)
     case 'last_3_months': return { from: monthRange(today, -2).from, to: monthRange(today, 0).to }
@@ -80,6 +84,10 @@ export function presetRange(presetId, today = todayIso()) {
  */
 export function comparisonFor(presetId, range) {
   if (!range || presetId === 'all_time') return null
+  if (presetId === 'today') {
+    const day = dayNumber(range.from)
+    return { range: { from: fromDayNumber(day - 1), to: fromDayNumber(day - 1) }, label: 'vs yesterday' }
+  }
   if (presetId === 'this_month' || presetId === 'last_month') {
     return { range: monthRange(range.from, -1), label: 'vs last month' }
   }
