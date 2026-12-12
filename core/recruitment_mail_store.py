@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import re
+import threading
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -3898,7 +3899,17 @@ def _mail_texts(cur, ids: list[str]) -> dict[str, list[str]]:
 # Read-only, except the review answers and the ledger below.
 
 _PROCESS_TTL_SECONDS = 60.0
+#: How long an index whose alerts and reviews have not changed may still be
+#: served while a fresh one is computed in the background. Past the TTL the
+#: only inputs that can have moved are the ones the fingerprint does not
+#: cover (mail bodies, the resolved-company shadow); a change to the
+#: resolution itself clears the cache (`clear_resolved_companies`).
+_PROCESS_STALE_SECONDS = 15 * 60.0
 _process_cache: dict[str, Any] = {"at": None, "key": None, "value": None}
+#: Bumped by `clear_resolved_companies`, so an index computed before a clear
+#: is never stored after it.
+_process_generation = [0]
+_process_refresh_lock = threading.Lock()
 
 
 def _table_exists(cur, name: str) -> bool:
@@ -3984,12 +3995,21 @@ def employment_process_index(cur, resolved=None, *, refresh: bool = False) -> Pr
     from core.employment_process import Decision, Mail, group_person
     from services.recruitment_mail_agent import clean_email
 
+    generation = _process_generation[0]
     fingerprint = _process_fingerprint(cur)
     now = time.monotonic()
     cached = _process_cache
-    if (not refresh and cached["value"] is not None and cached["key"] == fingerprint
-            and now - cached["at"] < _PROCESS_TTL_SECONDS):
-        return cached["value"]
+    if not refresh and cached["value"] is not None and cached["key"] == fingerprint:
+        age = now - cached["at"]
+        if age < _PROCESS_TTL_SECONDS:
+            return cached["value"]
+        if age < _PROCESS_STALE_SECONDS:
+            # Nothing the fingerprint watches has changed: answer now, and
+            # refresh once in the background. Computing it here cost the
+            # first page after a quiet minute about a second (AI Mail
+            # Review, Mail Alerts; Phase 4, 12 Dec 2026).
+            _refresh_process_index_in_background(fingerprint)
+            return cached["value"]
     resolved = resolved or employer_aliases(cur)
     shadow, shadow_params = _resolved_company_shadow(cur)
     alias_sql, alias_params = _alias_cte(resolved)
@@ -4056,8 +4076,32 @@ def employment_process_index(cur, resolved=None, *, refresh: bool = False) -> Pr
             logging.getLogger(__name__).exception("employment process: grouping failed for one person")
             failed.add(person)
     index = ProcessIndex(persons, alerts, people, failed)
-    _process_cache.update(at=now, key=fingerprint, value=index)
+    if _process_generation[0] == generation:
+        _process_cache.update(at=now, key=fingerprint, value=index)
     return index
+
+
+def _refresh_process_index_in_background(fingerprint: tuple) -> None:
+    """Recompute the employment processes on a thread of its own, at most one at a time.
+
+    It opens its own connection and stores nothing unless that connection
+    sees the same fingerprint the stale index was served for: a new alert in
+    the meantime means the next read recomputes in the foreground anyway.
+    """
+    if not _process_refresh_lock.acquire(blocking=False):
+        return
+
+    def run() -> None:
+        try:
+            with get_connection() as conn, conn.cursor() as cur:
+                if _process_fingerprint(cur) == fingerprint:
+                    employment_process_index(cur, refresh=True)
+        except Exception:
+            logging.getLogger(__name__).exception("employment process: background refresh failed")
+        finally:
+            _process_refresh_lock.release()
+
+    threading.Thread(target=run, name="employment-process-refresh", daemon=True).start()
 
 
 def _apply_member_role(row: dict[str, Any], role: str) -> None:
@@ -4530,6 +4574,7 @@ _resolved_cache: dict[str, Any] = {"at": None, "value": {}}
 def clear_resolved_companies() -> None:
     """Forget the cached resolution and processes, so the next read resolves afresh."""
     _resolved_cache.update(at=None, value={})
+    _process_generation[0] += 1
     _process_cache.update(at=None, key=None, value=None)
 
 

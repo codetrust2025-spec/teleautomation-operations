@@ -97,7 +97,15 @@ export function useMailCategoryUnread() {
     const onPublished = event => { if (live && event?.detail) setCounts(event.detail) }
     window.addEventListener(CATEGORY_EVENT, onPublished)
     const unsubscribe = subscribeMailEvents((payload, meta) => {
-      if (changesMailSummary(payload)) refresh(meta?.at)
+      if (!changesMailSummary(payload)) return
+      // The stream's greeting carries the summary itself. Reading it again
+      // here was the second summary request every page sent on opening,
+      // racing the first (Phase 4, 12 Dec 2026).
+      if (payload.event === 'connected' && payload.summary) {
+        if (live) setCounts(categoryCounts(payload.summary))
+        return
+      }
+      refresh(meta?.at)
     })
     return () => {
       live = false

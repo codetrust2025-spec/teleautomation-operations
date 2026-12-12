@@ -67,6 +67,34 @@ describe('opening the shell', () => {
   })
 })
 
+describe('the live stream connecting', () => {
+  it('takes every badge\'s counts from the greeting instead of reading again (Phase 4)', async () => {
+    const clock = tickingClock()
+    const net = heldFetch()
+    const view = render(<Badges />)
+    expect(summaryReads()).toBe(1)
+    // The socket opens while the opening read is still out, as it did on Daily Ops.
+    await act(async () => emit(
+      { event: 'connected', summary: { unread: 7, selection_unread: 5, interview_unread: 2 } },
+      { fromSocket: true, at: clock.at() },
+    ))
+    expect(summaryReads()).toBe(1)
+    await waitFor(() => expect(view.getByTestId('counts').textContent).toBe('7/5/2'))
+    await act(async () => net.answer(7))
+  })
+
+  it('still reads when a greeting comes without a summary', async () => {
+    const clock = tickingClock()
+    const net = heldFetch()
+    render(<Badges />)
+    await act(async () => net.answer(4))
+    const before = summaryReads()
+    await act(async () => emit({ event: 'connected' }, { fromSocket: true, at: clock.at() }))
+    expect(summaryReads() - before).toBe(1)
+    await act(async () => net.answer(4))
+  })
+})
+
 describe('a mail event', () => {
   it('costs one read for every badge reacting to it', async () => {
     const clock = tickingClock()

@@ -89,6 +89,10 @@ export function SubmitSlotFileDrop({
           disabled={disabled || busy}
           onChange={onInput}
           tabIndex={-1}
+          // The drop zone around it is the control people and screen readers
+          // use; this input only receives the chosen file. Exposed, it was an
+          // unnamed control nested inside a button.
+          aria-hidden="true"
         />
         {previewUrl ? (
           <div className="submit-slot-drop-thumb">

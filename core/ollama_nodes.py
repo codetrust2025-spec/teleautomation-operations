@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import http.client
 import json
 import os
@@ -493,6 +494,15 @@ def node_health(
         "response_time_ms": None,
         "error": None,
     }
+    # A deep probe asks three things, and each is a round trip over the
+    # node's tunnel (~170 ms from the VPS). Asked one after another they made
+    # the AI Controls panel wait ~500-700 ms; asked together they cost one.
+    # A shallow probe still makes exactly one request.
+    pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix=f"probe-{node_id}") if deep else None
+    ps_future = pool.submit(_request, node_id, "/api/ps", timeout=timeout) if pool else None
+    version_future = pool.submit(_request, node_id, "/api/version", timeout=timeout) if pool else None
+    if pool:
+        pool.shutdown(wait=False)   # the futures still run; nothing new is queued
     try:
         tags = _request(node_id, "/api/tags", timeout=timeout)
         installed = [
@@ -502,9 +512,7 @@ def node_health(
         loaded: list[str] = []
         processes: dict[str, Any] = {}
         try:
-            processes = (
-                _request(node_id, "/api/ps", timeout=timeout) if deep else {}
-            )
+            processes = ps_future.result() if ps_future else {}
             loaded = [
                 str(entry.get("name") or entry.get("model") or "")
                 for entry in processes.get("models", [])
@@ -541,12 +549,9 @@ def node_health(
                 break
         except (AttributeError, TypeError, ValueError):
             pass
-        if deep:
+        if version_future:
             try:
-                result["ollama_version"] = str(
-                    _request(node_id, "/api/version", timeout=timeout).get("version")
-                    or ""
-                )
+                result["ollama_version"] = str(version_future.result().get("version") or "")
             except (OSError, RuntimeError, ValueError, json.JSONDecodeError):
                 result["ollama_version"] = ""
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError, socket.timeout) as exc:
