@@ -133,9 +133,9 @@ def test_an_invite_whose_end_crosses_midnight_in_ist_leaves_the_end_for_a_person
 @pytest.mark.parametrize(("written", "problem"), [
     ("CST", "ambiguous"),   # Chicago, China or Cuba
     ("BST", "ambiguous"),   # British summer or Bangladesh
-    ("", "missing"),        # no zone written at all
+    ("Mars Standard", "unknown"),
 ])
-def test_an_invite_whose_zone_is_not_known_is_flagged_not_guessed(monkeypatch, written, problem):
+def test_an_invite_whose_written_zone_is_not_known_is_flagged_not_guessed(monkeypatch, written, problem):
     data = _read_screenshot(monkeypatch, timezone_written=written)
     assert data["timezone_status"] == "needs_review"
     assert data["timezone_problem"] == problem
@@ -143,9 +143,72 @@ def test_an_invite_whose_zone_is_not_known_is_flagged_not_guessed(monkeypatch, w
     assert data["auto_booking_safe"] is False and data["manual_fields_required"] is True
     assert data["timezone"] == ""
     # ...and says why, in words a person can act on.
-    assert "not converted to IST" in data["warnings"][0] or "can't be worked out" in data["warnings"][0]
-    # Only a missing zone can be confirmed as IST by a person; CST cannot.
-    assert data["timezone_confirmable"] is (problem == "missing")
+    assert "Check the invite and enter the IST time" in data["warnings"][0]
+    assert data["timezone_confirmable"] is False
+
+
+# ── No zone written: IST by default (Phase 4, 12 Dec 2026) ─────────────────
+
+@pytest.mark.parametrize("written", ["", "unknown", "Not specified", "N/A"])
+def test_an_invite_with_no_zone_written_is_filled_as_ist(monkeypatch, written):
+    data = _read_screenshot(monkeypatch, timezone_written=written, start_time="10:00 PM", end_time="10:45 PM")
+    assert (data["interview_date"], data["start_time"], data["end_time"]) == (DAY.isoformat(), "10:00 PM", "10:45 PM")
+    assert data["timezone"] == "Asia/Kolkata"
+    assert data["timezone_status"] == "already_ist"
+    assert data["auto_booking_safe"] is True and data["manual_fields_required"] is False
+    assert data["timezone_confirmable"] is False
+    assert data["time_evidence"]["zone_assumed"] is True
+    assert data["time_evidence"]["source_timezone_written"] == ""
+    assert "taken as IST" in data["timezone_note"]
+
+
+def test_an_invite_that_writes_ist_is_not_marked_as_assumed(monkeypatch):
+    data = _read_screenshot(monkeypatch, timezone_written="IST", start_time="10:00 PM", end_time="10:45 PM")
+    assert data["timezone_status"] == "already_ist"
+    assert data["time_evidence"]["zone_assumed"] is False
+
+
+def test_a_zone_the_model_left_out_but_the_invite_text_writes_is_converted(monkeypatch):
+    """The model reported no zone, but the invite's own text says UTC: that wins over the default."""
+    data = _read_screenshot(monkeypatch, timezone_written="",
+                            raw_detected_text=f"{DAY:%a %b} {DAY.day}, {DAY.year} 7am - 7:30am (UTC)")
+    assert (data["start_time"], data["end_time"]) == ("12:30 PM", "01:00 PM")
+    assert data["timezone_status"] == "converted"
+    assert data["time_evidence"]["zone_assumed"] is False
+
+
+def test_an_ambiguous_zone_in_the_invite_text_is_not_defaulted(monkeypatch):
+    data = _read_screenshot(monkeypatch, timezone_written="",
+                            raw_detected_text=f"{DAY:%a %b} {DAY.day}, {DAY.year} 7am - 7:30am CST")
+    assert data["timezone_status"] == "needs_review"
+    assert data["timezone_problem"] == "ambiguous"
+    assert data["auto_booking_safe"] is False
+
+
+WINTER, SUMMER = date(2099, 1, 15), date(2099, 7, 15)   # fixed: daylight saving decides offsets
+
+
+@pytest.mark.parametrize(("day", "written", "clock", "expected"), [
+    (WINTER, "EST", ("09:00 AM", "10:00 AM"), (WINTER, "07:30 PM", "08:30 PM")),      # New York, UTC-5
+    (SUMMER, "EST", ("09:00 AM", "10:00 AM"), (SUMMER, "06:30 PM", "07:30 PM")),      # EST in July means EDT
+    (SUMMER, "EDT", ("09:00 AM", "10:00 AM"), (SUMMER, "06:30 PM", "07:30 PM")),
+    (WINTER, "PST", ("08:00 AM", "08:30 AM"), (WINTER, "09:30 PM", "10:00 PM")),      # Los Angeles, UTC-8
+    (WINTER, "GMT", ("10:00 AM", "11:00 AM"), (WINTER, "03:30 PM", "04:30 PM")),
+    (SUMMER, "Europe/London", ("05:00 PM", "05:30 PM"), (SUMMER, "09:30 PM", "10:00 PM")),  # BST, UTC+1
+    (WINTER, "CET", ("10:00 AM", "10:30 AM"), (WINTER, "02:30 PM", "03:00 PM")),      # Paris, UTC+1
+    (WINTER, "SGT", ("05:00 PM", "05:30 PM"), (WINTER, "02:30 PM", "03:00 PM")),      # Singapore, UTC+8
+    (WINTER, "GST", ("09:00 AM", "09:30 AM"), (WINTER, "10:30 AM", "11:00 AM")),      # Dubai, UTC+4
+    (WINTER, "AEDT", ("09:00 AM", "09:30 AM"), (WINTER, "03:30 AM", "04:00 AM")),     # Sydney summer, UTC+11
+    (WINTER, "UTC+02:00", ("12:00 PM", "12:30 PM"), (WINTER, "03:30 PM", "04:00 PM")),
+    (WINTER, "(UTC-05:00) Eastern Time (US & Canada)", ("09:00 AM", "09:30 AM"), (WINTER, "07:30 PM", "08:00 PM")),
+    (WINTER, "PST", ("11:00 AM", "11:30 AM"), (WINTER + timedelta(days=1), "12:30 AM", "01:00 AM")),  # next India day
+])
+def test_a_foreign_zone_that_is_written_is_converted_exactly(monkeypatch, day, written, clock, expected):
+    data = _read_screenshot(monkeypatch, interview_date=day.isoformat(), timezone_written=written,
+                            start_time=clock[0], end_time=clock[1])
+    assert data["timezone_status"] == "converted", data.get("timezone_note")
+    assert (data["interview_date"], data["start_time"], data["end_time"]) == (expected[0].isoformat(), *expected[1:])
+    assert data["time_evidence"]["zone_assumed"] is False
 
 
 def test_israel_time_is_not_taken_for_india_time(monkeypatch):
@@ -231,12 +294,27 @@ def test_the_tcs_mail_in_utc_is_booked_at_its_ist_time_even_when_the_model_says_
     assert "7am – 7:30am (UTC)" in evidence["source_text"]
 
 
-def test_a_mail_with_a_bare_time_is_not_booked_as_ist_on_the_models_word(monkeypatch):
-    event, writes, _stamped = _process_mail(monkeypatch, _tcs_body("at 7:00 AM"), _model_reading())
+def test_a_mail_with_a_bare_time_is_booked_as_ist(monkeypatch):
+    event, writes, stamped = _process_mail(monkeypatch, _tcs_body("at 7:00 AM"), _model_reading())
+    assert event["auto_booking"]["automation_state"] == "AUTO_BOOKED"
+    assert writes[0]["time"] == "07:00"
+    assert stamped[0][1]["status"] == "already_ist"
+    assert stamped[0][1]["zone_assumed"] is True
+
+
+def test_a_mail_with_a_bare_time_is_ist_whatever_zone_the_model_names(monkeypatch):
+    """Nothing is written beside the clock, so a model's "America/New_York" is not taken: IST."""
+    event, writes, stamped = _process_mail(monkeypatch, _tcs_body("at 7:00 PM"),
+                                           _model_reading(time="07:00 PM", zone="America/New_York"))
+    assert event["auto_booking"]["automation_state"] == "AUTO_BOOKED"
+    assert writes[0]["time"] == "19:00"
+    assert stamped[0][1]["zone_assumed"] is True
+
+
+def test_a_mail_with_an_ambiguous_zone_is_still_not_booked(monkeypatch):
+    event, writes, _stamped = _process_mail(monkeypatch, _tcs_body("7am – 7:30am (CST)"), _model_reading())
     assert writes == []
     assert event["auto_booking"]["failure_code"] == "AMBIGUOUS_TIMEZONE"
-    assert event["auto_booking"]["block_reason"]["reason"].startswith(
-        "The email doesn't say clearly which time zone the interview time is in")
 
 
 def test_a_mail_in_ist_is_booked_as_written(monkeypatch):
@@ -368,13 +446,19 @@ def test_a_booking_at_the_invites_unconverted_clock_is_marked(monkeypatch, tmp_p
     assert row["interview_time_evidence"]["booked_matches_conversion"] is False
 
 
-def test_a_bare_time_a_person_confirmed_as_ist_says_so(monkeypatch, tmp_path):
+def test_a_bare_time_booked_from_the_form_is_ist_by_default_and_says_so(monkeypatch, tmp_path):
     row = _confirm(monkeypatch, tmp_path, time="07:00", time_end="07:30", source_timezone="",
-                   timezone_status="needs_review", timezone_confirmed_ist="true")
+                   timezone_status="already_ist")
     evidence = row["interview_time_evidence"]
-    assert evidence["status"] == "confirmed_ist"
-    assert evidence["confirmed_ist"] is True
+    assert evidence["status"] == "already_ist"
+    assert evidence["zone_assumed"] is True
     assert evidence["booked_matches_conversion"] is True
+
+
+def test_a_bare_time_booked_at_a_different_clock_is_still_marked(monkeypatch, tmp_path):
+    row = _confirm(monkeypatch, tmp_path, time="12:30", time_end="13:00", source_timezone="",
+                   timezone_status="already_ist")
+    assert row["interview_time_evidence"]["booked_matches_conversion"] is False
 
 
 # ── Readers that only show a time: the AI-outage fallback and assessments ──

@@ -103,19 +103,22 @@ export function isEndedAwaitingStatus(row) {
 /**
  * What the invite itself said about the time, beside a booking kept in IST
  * (`interview_time_evidence`, services/interview_timezones.py). Only worth a
- * mark when it adds something: the invite was in another zone, a person
- * confirmed a time written with no zone as IST, or what was booked is not the
- * invite's time in IST. An IST invite booked as read shows nothing.
+ * mark when it adds something: the invite was in another zone, a time written
+ * with no zone was booked as IST (by default, `zone_assumed`, or confirmed by
+ * a person), or what was booked is not the invite's time in IST. An invite
+ * that wrote IST, booked as read, shows nothing.
  */
 export function inviteTimeEvidence(row) {
   const ev = row?.interview_time_evidence
   if (!ev || typeof ev !== 'object') return null
   const converted = ev.status === 'converted'
   const confirmed = ev.status === 'confirmed_ist'
+  const assumed = ev.status === 'already_ist' && ev.zone_assumed === true
   const mismatch = ev.booked_matches_conversion === false
-  if (!converted && !confirmed && !mismatch) return null
-  const written = String(ev.source_timezone_written || '').replace(/[()]/g, '').trim()
-  const labelled = String(ev.source_timezone || '').trim()
+  if (!converted && !confirmed && !assumed && !mismatch) return null
+  // A defaulted zone was not written by the invite, so its words name none.
+  const written = assumed ? '' : String(ev.source_timezone_written || '').replace(/[()]/g, '').trim()
+  const labelled = assumed ? '' : String(ev.source_timezone || '').trim()
   const zone = [written, labelled].find(z => z && z.length <= 10) || (written || labelled ? 'TZ' : '')
   const clocks = [ev.source_start, ev.source_end].filter(Boolean).map(formatClockTime).join(' – ')
   const day = ev.source_date && ev.source_date !== row.date ? `${formatDayLabel(ev.source_date)}, ` : ''
@@ -128,10 +131,12 @@ export function inviteTimeEvidence(row) {
       : `The invite says ${invite}. The booked time is different: check it.`
   } else if (converted) {
     title = `The invite says ${invite}. Shown here in IST.`
+  } else if (assumed) {
+    title = `The invite says ${invite} with no time zone, so it was booked as IST.`
   } else {
     title = `The invite says ${invite} with no time zone. It was confirmed as IST when booked.`
   }
-  return { text: mismatch ? 'Check' : (confirmed ? 'IST ✓' : zone), title, mismatch }
+  return { text: mismatch ? 'Check' : (confirmed ? 'IST ✓' : assumed ? 'IST' : zone), title, mismatch }
 }
 
 export function InviteTimeMark({ row }) {

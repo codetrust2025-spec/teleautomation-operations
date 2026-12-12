@@ -1018,10 +1018,13 @@ def apply_ist_conversion(result: dict[str, Any]) -> dict[str, Any]:
     1:00 PM IST.
 
     The zone comes from what the invite writes (`services.interview_timezones`).
-    A time with no zone written, or with one that names more than one zone
-    (CST, BST...), is not guessed: the reading stops being one the form fills
-    on its own, and says why. When the zone was the only thing missing,
-    `timezone_confirmable` lets a person confirm the invite is in IST.
+    When the reading reports none, the invite's own text (OCR) is searched for
+    one, so a "(UTC)" the model left out is still converted. A time with no
+    zone written anywhere is IST (`with_ist_default`). One whose zone names
+    more than one zone (CST, BST...), or is unknown or contradicted, is not
+    guessed: the reading stops being one the form fills on its own, and says
+    why. `timezone_confirmable` stays for the form, but a missing zone no
+    longer needs confirming, so it is now always false.
 
     Idempotent: a reading that already carries `time_evidence` was converted
     and is returned as it is, so nothing is ever converted twice.
@@ -1038,9 +1041,15 @@ def apply_ist_conversion(result: dict[str, Any]) -> dict[str, Any]:
     end = str(result.get("end_time") or "").strip()
     written = _written_zone(result)
     context = " ".join(str(result.get(key) or "") for key in ("raw_detected_text", "company", "meeting_platform"))
+    reading = zones.read_zone(written, context=context)
+    if reading.problem == zones.MISSING:
+        # The model gave no zone, but the invite's text may write one: that,
+        # not the IST default, is what the time is in.
+        seen = zones.zone_mentioned(result.get("raw_detected_text") or "")
+        if seen.problem != zones.MISSING:
+            reading, written = seen, seen.written or written
     conversion = zones.convert_to_ist(
-        day, start, end if validate_12h_time_format(end) else None,
-        zone=zones.read_zone(written, context=context),
+        day, start, end if validate_12h_time_format(end) else None, zone=reading,
     )
     was_safe = bool(result.get("auto_booking_safe"))
     result["source_interview_date"] = conversion.source_date

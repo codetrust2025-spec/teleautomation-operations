@@ -45,16 +45,6 @@ class BookingValidationError(ValueError):
         return self.message
 
 
-class BareTimeZoneError(BookingValidationError):
-    """A time the mail writes with no zone, so it is not booked as IST on a guess.
-
-    Raised as AMBIGUOUS_TIMEZONE like any unsettled zone. It is its own class
-    because a bare time can still be recognised as an interview already booked
-    -- a HirePro reminder repeats "11:00AM" with no zone -- so the executor
-    refuses it only where it would write a new time (`_execute_auto_booking`).
-    """
-
-
 def _threshold(name: str, default: float) -> float:
     raw = float(os.getenv(name, str(default)))
     return max(0.0, min(1.0, raw / 100 if raw > 1 else raw))
@@ -149,27 +139,26 @@ def _source_zone(
     direct call) this is `validate_timezone` on the stated zone. With it -- a
     model read the schedule out of that text -- the zone written beside the
     time decides (`interview_timezones.reconcile`): a model that labelled a
-    "7am (UTC)" interview Asia/Kolkata is overruled, and a time written with no
-    zone is not taken on the model's word unless the operator's sender policy
-    says that sender writes India time. Anything unsettled stops the booking
-    with a reason a person can act on.
+    "7am (UTC)" interview Asia/Kolkata is overruled. A time written with no
+    zone is in the zone the operator's sender policy names for that sender,
+    and otherwise IST (`interview_timezones.with_ist_default`) -- never the
+    model's word, which is what a model fills in when nothing is written.
+    A written zone that is ambiguous, contradicted or unknown stops the
+    booking with a reason a person can act on.
     """
     zones = interview_timezones
-    validate_timezone(str(raw_zone or ""))
     if not source_text:
-        return zones.read_zone(raw_zone)
+        stated = zones.read_zone(raw_zone)
+        if stated.problem == zones.MISSING:
+            return zones.with_ist_default(stated)
+        validate_timezone(str(raw_zone or ""))
+        return stated
     reading = zones.reconcile(raw_zone, source_text, day=day, time=time)
     if reading.resolved:
         return reading
     if reading.problem == zones.MISSING:
         policy = sender_zone if sender_zone is not None else zones._missing()
-        stated = zones.read_zone(raw_zone)
-        if policy.resolved and stated.resolved and zones._canonical(policy) == zones._canonical(stated):
-            return policy
-        raise BareTimeZoneError(
-            "AMBIGUOUS_TIMEZONE",
-            "The email gives the interview time without a time zone, so it was not assumed to be IST.",
-        )
+        return policy if policy.resolved else zones.with_ist_default(reading)
     if reading.problem == zones.AMBIGUOUS:
         raise BookingValidationError("AMBIGUOUS_TIMEZONE", f"Interview timezone is ambiguous: {reading.detail}.")
     if reading.problem == zones.CONFLICT:
@@ -1645,27 +1634,17 @@ def _execute_auto_booking(
         if result_email and mailbox_email and result_email != mailbox_email:
             raise BookingValidationError("CANDIDATE_MAPPING_FAILED", "The AI candidate email does not match the authorized mailbox.")
         time_evidence: dict[str, Any] = {}
-        # A time written with no zone: refused before anything new is written
-        # at it, but still matched against what is already booked first.
-        bare_time: BareTimeZoneError | None = None
         if classification == "interview_cancelled":
             schedule = None
         else:
-            try:
-                schedule = normalized_schedule(
-                    result, arrived_at=interview_lifecycle._sent_at(message.get("sent_at")),
-                    source_text=_schedule_source_text(result, message),
-                    sender_zone=interview_timezones.sender_default_zone(message.get("sender_email")),
-                    origin=_schedule_origin(result), evidence_out=time_evidence,
-                )
-            except BareTimeZoneError as exc:
-                # Read as the model's zone only to recognise a booking that
-                # already stands -- a reminder of it, a resend. Never written.
-                bare_time = exc
-                schedule = normalized_schedule(
-                    result, arrived_at=interview_lifecycle._sent_at(message.get("sent_at")),
-                    origin=_schedule_origin(result),
-                )
+            # A time written with no zone is IST, or the sender policy's zone
+            # (`_source_zone`), so it books and matches like any other.
+            schedule = normalized_schedule(
+                result, arrived_at=interview_lifecycle._sent_at(message.get("sent_at")),
+                source_text=_schedule_source_text(result, message),
+                sender_zone=interview_timezones.sender_default_zone(message.get("sender_email")),
+                origin=_schedule_origin(result), evidence_out=time_evidence,
+            )
         if classification != "interview_cancelled":
             _payment_check(candidate, schedule); payment_status = "PASSED"
         slots = _confirmed_slots(candidate)
@@ -1787,12 +1766,6 @@ def _execute_auto_booking(
                         payment_status="PASSED", duplicate_status="DUPLICATE",
                         booking_id=str(twin["id"]),
                     )
-                if bare_time is not None:
-                    # Not a booking that already stands, so this would write a
-                    # new slot at a zone nobody wrote. The schedule was only
-                    # provisional; the alert must not show it as read.
-                    schedule = None
-                    raise bare_time
                 # The database's word on the same question, asked before any
                 # write: a key another standing booking holds stops this one.
                 claim_keys = booking_claim_keys(
@@ -1846,10 +1819,6 @@ def _execute_auto_booking(
         elif booking is None and classification == "interview_rescheduled":
             target = _resolve_existing_slot(slots, result=result, message=message, classification=classification)
             previous = dict(target)
-            if bare_time is not None:
-                # Moving a booking to a time with no zone written is a guess too.
-                schedule = None
-                raise bare_time
             try:
                 booking = _persisted(lambda: candidate_store.update_interview_slot(
                     candidate_id=str(target["id"]), date=schedule["date"], time=schedule["time"],

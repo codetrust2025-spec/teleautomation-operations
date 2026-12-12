@@ -130,9 +130,26 @@ def test_wrong_candidate_attendee_is_not_trusted():
     assert trusted_interview_result(decoded(), attachment(invite(attendee="someoneelse@example.com"))) is None
 
 
-def test_floating_calendar_time_is_not_trusted_for_booking():
+def test_a_floating_calendar_time_is_india_time():
+    """No TZID and no Z: no zone is written, so it is IST (Phase 4, 12 Dec 2026)."""
     text = invite().replace("DTSTART;TZID=Asia/Kolkata:", "DTSTART:").replace("DTEND;TZID=Asia/Kolkata:", "DTEND:")
-    assert trusted_interview_result(decoded(), attachment(text)) is None
+    value = parse_calendar(text)
+    assert value["timezone"] == "Asia/Kolkata"
+    assert value["start"].strftime("%H:%M") == "17:30"
+    assert value["start"].utcoffset() == timedelta(hours=5, minutes=30)
+    assert trusted_interview_result(decoded(), attachment(text)) is not None
+
+
+def test_a_calendar_time_in_utc_is_still_converted_not_defaulted():
+    text = invite().replace("DTSTART;TZID=Asia/Kolkata:", "DTSTART:").replace("DTEND;TZID=Asia/Kolkata:", "DTEND:")
+    start_line = next(line for line in text.split("\r\n") if line.startswith("DTSTART:"))
+    value = parse_calendar(text.replace(start_line, start_line + "Z"))
+    assert value["timezone"] == "UTC"
+    assert value["start"].astimezone(ZoneInfo("Asia/Kolkata")).strftime("%H:%M") == "23:00"
+
+
+def test_an_ambiguous_calendar_zone_is_still_not_trusted():
+    assert parse_calendar(invite(tzid="CST"))["start"] is None
 
 
 def test_authenticated_tcs_plain_text_invite_uses_configured_domain_timezone(monkeypatch):
@@ -161,15 +178,38 @@ Mandatory checklist: Experience Letter/Relieving Letter/Appointment Letter of al
     assert result['offer']['appointment_letter_detected'] is False
 
 
-def test_plain_text_invite_rejects_outbound_and_unconfigured_timezone(monkeypatch):
+def _plain_invite(time_text, **changes):
     future = datetime.now(ZoneInfo("Asia/Kolkata")) + timedelta(days=10)
-    body=f'Interview Details Date: {future:%d}th {future:%B%y} Time: 2:30 PM Please join https://teams.microsoft.com/meet/room'
-    value=decoded(sender_email='hr@company.test',recipient_email='candidate@test.invalid',body=body,
-                  subject='Interview invitation',to_metadata=['candidate@test.invalid'],message_direction='INBOUND',
-                  received_spf='pass domain of hr@company.test permitted sender')
+    body=f'Interview Details Date: {future:%d}th {future:%B%y} Time: {time_text} Please join https://teams.microsoft.com/meet/room'
+    return decoded(**{"sender_email": 'hr@company.test', "recipient_email": 'candidate@test.invalid', "body": body,
+                      "subject": 'Interview invitation', "to_metadata": ['candidate@test.invalid'],
+                      "message_direction": 'INBOUND',
+                      "received_spf": 'pass domain of hr@company.test permitted sender', **changes})
+
+
+def test_a_plain_text_invite_with_no_zone_and_no_sender_policy_is_india_time(monkeypatch):
     monkeypatch.delenv('AI_INTERVIEW_DEFAULT_TIMEZONE',raising=False)
     monkeypatch.delenv('AI_INTERVIEW_DEFAULT_TIMEZONE_DOMAINS',raising=False)
-    assert trusted_interview_result(value,[]) is None
+    result = trusted_interview_result(_plain_invite('2:30 PM'), [])
+    assert result['timezone_source'] == 'DEFAULT_IST'
+    assert result['interview']['timezone'] == 'Asia/Kolkata'
+    assert result['interview']['time'] == '02:30 PM'
+
+
+def test_a_plain_text_invite_that_writes_a_foreign_zone_keeps_it(monkeypatch):
+    monkeypatch.delenv('AI_INTERVIEW_DEFAULT_TIMEZONE',raising=False)
+    result = trusted_interview_result(_plain_invite('2:30 PM UTC'), [])
+    assert result['timezone_source'] == 'EXPLICIT'
+    assert result['interview']['timezone'] == 'UTC'
+
+
+def test_a_plain_text_invite_with_an_ambiguous_zone_is_not_trusted(monkeypatch):
+    monkeypatch.delenv('AI_INTERVIEW_DEFAULT_TIMEZONE',raising=False)
+    assert trusted_interview_result(_plain_invite('2:30 PM CST'), []) is None
+
+
+def test_an_outbound_plain_text_invite_is_still_rejected(monkeypatch):
+    assert trusted_interview_result(_plain_invite('2:30 PM IST', message_direction='OUTBOUND'), []) is None
 
 
 def test_authenticated_numeric_date_interview_invite_is_tracked_without_ai():

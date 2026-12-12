@@ -49,6 +49,29 @@ describe('the invite\'s own time beside an IST booking', () => {
     expect(mark.title).toBe('The invite says 10:00 PM – 10:45 PM with no time zone. It was confirmed as IST when booked.')
   })
 
+  it('marks a time booked as IST because the invite wrote no zone', () => {
+    const row = {
+      date: '2026-12-08',
+      interview_time_evidence: {
+        status: 'already_ist', zone_assumed: true, source_timezone: 'Asia/Kolkata', source_timezone_written: '',
+        source_start: '22:00', source_end: '22:45', booked_matches_conversion: true,
+      },
+    }
+    render(<InviteTimeMark row={row} />)
+    const mark = screen.getByRole('img', { name: 'The invite says 10:00 PM – 10:45 PM with no time zone, so it was booked as IST.' })
+    expect(mark.textContent).toBe('IST')
+    expect(mark.className).not.toMatch(/--warn/)
+  })
+
+  it('still warns when a defaulted time was booked at a different clock', () => {
+    const mark = inviteTimeEvidence({
+      date: '2026-12-08',
+      interview_time_evidence: { status: 'already_ist', zone_assumed: true, source_start: '22:00', booked_matches_conversion: false },
+    })
+    expect(mark.text).toBe('Check')
+    expect(mark.mismatch).toBe(true)
+  })
+
   it.each([
     ['an IST invite booked as read', { status: 'already_ist', source_timezone: 'Asia/Kolkata', booked_matches_conversion: true }],
     ['no evidence at all', undefined],

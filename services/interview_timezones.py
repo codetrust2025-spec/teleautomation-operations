@@ -27,9 +27,17 @@ Three questions, answered in order:
 
 2. **Is it one zone?** Some labels are not. ``CST`` is US Central, China and
    Cuba; ``BST`` is British Summer and Bangladesh; ``IST`` is India -- and
-   Israel or Ireland when the source also names one of those. A bare time with
-   no zone at all is not one either. None of these is guessed: the result says
-   `NEEDS_REVIEW` and a person decides.
+   Israel or Ireland when the source also names one of those. None of these is
+   guessed: the result says `NEEDS_REVIEW` and a person decides.
+
+   **A time with no zone written at all is IST** (`with_ist_default`). Bookings
+   are made in India for India: a recruiter who writes "11:00 AM" and nothing
+   else means India time, and holding every such invite for a person left
+   real interviews off Daily Ops. Only an *absent* zone defaults; a label that
+   is written but ambiguous, unknown or contradicted still goes to a person,
+   because there the source said something and a guess could book the wrong
+   hour. The default is marked (`ZoneReading.assumed`, evidence
+   ``zone_assumed``) so an audit can tell it from an IST the source wrote.
 
 3. **What is it in IST?** `convert_to_ist` converts the start and end,
    carrying the date when the conversion crosses midnight, leaves an IST time
@@ -69,7 +77,17 @@ CONFLICT = "conflict"    # the source writes two different zones for it
 NOT_FOUND = "not_found"  # find_zone: the clock asked about is not in the text
 
 #: Bumped when the shape of `IstConversion.evidence()` changes.
-EVIDENCE_VERSION = 1
+#: 2: ``zone_assumed`` -- IST used because the source wrote no zone.
+EVIDENCE_VERSION = 2
+
+#: What a field holds when the source wrote no zone: a model asked for the
+#: zone fills the field anyway ("unknown", "not specified"). These say nothing
+#: was written, which is not the same as writing a zone we cannot read.
+_NO_ZONE_WRITTEN = {
+    "none", "null", "nil", "n/a", "na", "-", "--", "unknown", "not specified", "unspecified",
+    "not mentioned", "not given", "not provided", "not stated", "not available", "no timezone",
+    "no time zone",
+}
 
 # ── What a label means ──────────────────────────────────────────────────────
 
@@ -194,9 +212,31 @@ class ZoneReading:
     def is_ist(self) -> bool:
         return self.resolved and _canonical(self) == OPERATIONS_TIMEZONE
 
+    @property
+    def assumed(self) -> bool:
+        """IST because the source wrote no zone (`with_ist_default`)."""
+        return self.via == "default"
+
 
 def _missing(written: str = "") -> ZoneReading:
     return ZoneReading(written=written, problem=MISSING, detail="no time zone is written")
+
+
+#: The detail a defaulted reading carries.
+IST_DEFAULT_DETAIL = "no time zone is written, so it is taken as India time (IST)"
+
+
+def with_ist_default(reading: ZoneReading) -> ZoneReading:
+    """`reading`, or IST when the source writes no zone at all.
+
+    Only `MISSING` defaults. `AMBIGUOUS` (CST, BST...), `UNKNOWN`, `CONFLICT`
+    and `NOT_FOUND` are returned unchanged: something was written there, and
+    what it means is for a person to settle.
+    """
+    if reading.problem != MISSING:
+        return reading
+    return ZoneReading(written=reading.written, zone=_IST, label=OPERATIONS_TIMEZONE, problem="",
+                       detail=IST_DEFAULT_DETAIL, via="default")
 
 
 def _offset_zone(sign: str, hours: int, minutes: int) -> tzinfo | None:
@@ -282,6 +322,8 @@ def read_zone(raw: Any, *, context: str = "") -> ZoneReading:
     text = " ".join(str(raw or "").split())
     if not text:
         return _missing()
+    if text.lower().strip(" .()[]") in _NO_ZONE_WRITTEN:
+        return _missing(text)
     whole = _read_token(text)
     if whole.resolved or whole.problem == AMBIGUOUS:
         return _ist_context(whole, text, context)
@@ -728,7 +770,8 @@ class IstConversion:
         clock = _friendly_clock(self.source_start)
         if self.source_end:
             clock = f"{clock} \u2013 {_friendly_clock(self.source_end)}"
-        zone = short_label(self.zone) or self.zone.written
+        # A defaulted zone was not written, so the source's own words carry none.
+        zone = "" if self.zone.assumed else (short_label(self.zone) or self.zone.written)
         return " ".join(part for part in (f"{when}, {clock}" if clock else when, zone) if part)
 
     def ist_text_label(self) -> str:
@@ -743,6 +786,8 @@ class IstConversion:
         """One sentence for a person: what the source says, and what it is in IST."""
         if self.status == CONVERTED:
             return f"The invite gives {self.source_text_label()}, which is {self.ist_text_label()}."
+        if self.status == ALREADY_IST and self.zone.assumed:
+            return f"The invite gives {self.source_text_label()} with no time zone, so it is taken as IST."
         if self.status == ALREADY_IST:
             return f"The invite gives {self.source_text_label()}."
         said = self.source_text_label()
@@ -767,7 +812,8 @@ class IstConversion:
             "origin": origin,
             "source_text": " ".join(str(source_text or "").split())[:300],
             "source_timezone": self.zone.label if self.zone.resolved else "",
-            "source_timezone_written": self.zone.written,
+            "source_timezone_written": "" if self.zone.assumed else self.zone.written,
+            "zone_assumed": self.zone.assumed,
             "source_date": self.source_date,
             "source_start": self.source_start,
             "source_end": self.source_end,
@@ -795,11 +841,12 @@ def convert_to_ist(
     `zone` is a `ZoneReading` or a raw label. A start and end are clocks
     ("07:00", "7:00 AM"); an end at or before the start is the next day. The
     IST date is the date the converted start falls on, so a 7:00 PM UTC
-    interview on the 8th is booked at 12:30 AM on the 9th. When the zone is
-    not settled the IST fields stay empty and the status is `NEEDS_REVIEW`:
-    nothing is guessed.
+    interview on the 8th is booked at 12:30 AM on the 9th. A source that
+    writes no zone is IST (`with_ist_default`). When a written zone is not
+    settled -- ambiguous, unknown, contradicted -- the IST fields stay empty
+    and the status is `NEEDS_REVIEW`: nothing written is guessed at.
     """
-    reading = zone if isinstance(zone, ZoneReading) else read_zone(zone, context=context)
+    reading = with_ist_default(zone if isinstance(zone, ZoneReading) else read_zone(zone, context=context))
     source_day = _as_date(day)
     start_minutes = parse_clock_minutes(start)
     end_minutes = parse_clock_minutes(end) if end not in (None, "") else None

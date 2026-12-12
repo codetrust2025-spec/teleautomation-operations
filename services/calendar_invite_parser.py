@@ -137,8 +137,13 @@ def _parse_datetime(value: str, params: dict[str, str]) -> tuple[datetime | None
             parsed = datetime.strptime(raw, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
             return parsed, "UTC"
         if not tzid:
-            # A floating time: no zone at all. Never assumed to be IST.
-            return None, None
+            # A floating time: no zone at all, so India time, as every
+            # interview time with no zone written is
+            # (`services.interview_timezones.with_ist_default`).
+            from services import interview_timezones
+
+            parsed = datetime.strptime(raw, "%Y%m%dT%H%M%S").replace(tzinfo=interview_timezones.operations_zone())
+            return parsed, interview_timezones.OPERATIONS_TIMEZONE
         # The shared reader (`services.interview_timezones`) knows IANA names,
         # the Windows ids Outlook writes ("India Standard Time") and its display
         # names ("(UTC+05:30) Chennai, Kolkata, Mumbai, New Delhi"). A TZID it
@@ -156,7 +161,7 @@ def _parse_datetime(value: str, params: dict[str, str]) -> tuple[datetime | None
 
 
 def parse_calendar(text: str) -> dict[str, Any] | None:
-    """Return the first VEVENT with explicit timezone-bearing DTSTART."""
+    """Return the first VEVENT with a timed DTSTART (a floating one is IST)."""
     method = ""
     event: dict[str, list[tuple[dict[str, str], str]]] = {}
     in_event = False
@@ -494,8 +499,9 @@ def _timezone_policy(sender_domain: str, text: str, at: Any = None) -> tuple[str
     the one zone the text writes for its times. It used to be the first of
     IST/UTC/GMT anywhere in the text, so "GMT+05:30" was read as UTC and
     "Coordinated Universal Time" fell through to the sender policy. Only when
-    nothing is written does the operator's sender policy apply; an ambiguous
-    or conflicting zone gives none, so the mail is not trusted here.
+    nothing is written does the operator's sender policy apply, and without
+    one the time is India time (`DEFAULT_IST`); an ambiguous or conflicting
+    zone gives none, so the mail is not trusted here.
     """
     from services import interview_timezones as zones
 
@@ -509,7 +515,7 @@ def _timezone_policy(sender_domain: str, text: str, at: Any = None) -> tuple[str
     policy = zones.sender_default_zone(sender_domain)
     if policy.resolved:
         return policy.label, "DOMAIN_POLICY"
-    return None, None
+    return zones.OPERATIONS_TIMEZONE, "DEFAULT_IST"
 
 
 def _plain_text_interview_result(decoded: dict[str, Any]) -> dict[str, Any] | None:

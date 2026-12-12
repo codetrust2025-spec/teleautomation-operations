@@ -297,13 +297,18 @@ class TestEverythingIsBookedInIndiaTime:
         assert _re.fullmatch(r"\d{2}:\d{2}", booked["time"])
         assert _re.fullmatch(r"\d{2}:\d{2}", booked["time_end"])
 
-    @pytest.mark.parametrize("zone", ["", "TBD", "XYZ", "Mars/Olympus"])
-    def test_no_booking_happens_until_the_zone_resolves(self, zone):
+    @pytest.mark.parametrize("zone", ["TBD", "XYZ", "Mars/Olympus", "CST"])
+    def test_no_booking_happens_when_a_written_zone_does_not_resolve(self, zone):
         from services.interview_auto_booking import BookingValidationError
 
         with pytest.raises(BookingValidationError) as caught:
             self._schedule(time="09:00 AM", timezone=zone)
-        assert caught.value.code in {"MISSING_TIMEZONE", "INVALID_TIMEZONE"}
+        assert caught.value.code in {"INVALID_TIMEZONE", "AMBIGUOUS_TIMEZONE"}
+
+    @pytest.mark.parametrize("zone", ["", None, "unknown", "Not specified"])
+    def test_a_schedule_with_no_zone_is_india_time(self, zone):
+        booked = self._schedule(time="09:00 AM", timezone=zone)
+        assert (booked["time"], booked["timezone"]) == ("09:00", "Asia/Kolkata")
 
 
 def _early_2026():

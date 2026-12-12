@@ -208,20 +208,19 @@ def test_a_hand_booking_keeps_its_exact_slot_rule(monkeypatch):
     assert writes == [] and linked == ["booked-from-invite"]
 
 
-# ── A reminder's bare time, with no sender policy (P0, 7 Dec 2026) ──────────
+# ── A reminder's bare time, with no sender policy ──────────────────────────
+# "11:00AM" names no zone, so it is IST (Phase 4, 12 Dec 2026; from 7 Dec to
+# 12 Dec it was refused as a guess).
 
 def test_a_reminder_with_no_zone_is_still_the_booked_interview(monkeypatch):
-    """"11:00AM" names no zone, so it is never booked as IST on a guess -- but a
-    reminder of the interview already booked is recognised as that booking,
-    not refused as a new one."""
+    """A reminder of the interview already booked is that booking, not a new one."""
     outcome, writes, _ = book(monkeypatch, {**reminder(wrapped(room())), "sender_email": "noreply@ats.example"})
 
     assert ignored_as_the_booked_interview(outcome, writes)
 
 
-def test_another_interview_with_no_zone_is_not_booked_on_a_guess(monkeypatch):
+def test_another_interview_with_no_zone_is_booked_as_ist(monkeypatch):
     outcome, writes, _ = book(monkeypatch, {**reminder(wrapped(room(OTHER_TOKEN))), "sender_email": "noreply@ats.example"})
 
-    assert writes == []
-    assert outcome["failure_code"] == "AMBIGUOUS_TIMEZONE"
-    assert outcome["block_reason"]["reason_code"] == "MISSING_DATE_TIME"
+    assert booked_separately(outcome, writes)
+    assert (writes[0]["time"], writes[0]["time_end"]) == ("11:00", "11:30")
