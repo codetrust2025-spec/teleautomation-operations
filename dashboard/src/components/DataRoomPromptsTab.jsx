@@ -147,11 +147,11 @@ export function DataRoomPromptsTab({ prompts = [], onReload }) {
             )}
             {prompts.map(row => (
               <tr key={row.id} className={`${ROW_EDIT_CLASS}${expanded === row.id ? ' dr-row--expanded' : ''}`} {...rowProps(row, row.title || row.id)}>
-                <td><strong>{row.title || row.id}</strong></td>
-                <td className="dr-muted">{row.source || '—'}</td>
-                <td>{(row.body || '').length} chars</td>
-                <td className="dr-prompt-preview">{(row.body || '').slice(0, 60)}{(row.body || '').length > 60 ? '…' : ''}</td>
-                <td>
+                <td data-label="Title" className="dr-prompt-title"><strong>{row.title || row.id}</strong></td>
+                <td data-label="Source" className="dr-muted">{row.source || '—'}</td>
+                <td data-label="Length">{(row.body || '').length} chars</td>
+                <td data-label="Preview" className="dr-prompt-preview">{(row.body || '').slice(0, 60)}{(row.body || '').length > 60 ? '…' : ''}</td>
+                <td data-label="Actions">
                   <div className="dr-acct-actions">
                     <button
                       type="button"

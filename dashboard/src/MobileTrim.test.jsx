@@ -126,3 +126,17 @@ describe('Slot Booking on a phone', () => {
     expect(strip(TRIM)).toMatch(/\.submit-slot-drop-copy__desk \{ display: none; \}\s*\.submit-slot-drop-copy__touch \{ display: inline; \}/)
   })
 })
+
+describe('Data Room on a phone', () => {
+  it('labels each prompt figure so the table can read as cards, as Offers already do', () => {
+    const prompts = read('components/DataRoomPromptsTab.jsx')
+    for (const label of ['Title', 'Source', 'Length', 'Preview', 'Actions']) expect(prompts).toContain(`data-label="${label}"`)
+    expect(strip(TRIM)).toMatch(/\.dr-page \.dr-prompts-tab \.dr-tab-table thead \{ display: none; \}/)
+  })
+
+  it('opens its add / edit dialogs full height, Save pinned at the bottom', () => {
+    const rules = strip(TRIM)
+    expect(rules).toMatch(/\.dr-modal-backdrop > \.dr-modal \{[^}]*height: 100dvh;/)
+    expect(rules).toMatch(/\.dr-modal-backdrop > \.dr-modal \.dr-modal-actions \{[^}]*position: sticky; bottom: 0;/)
+  })
+})
