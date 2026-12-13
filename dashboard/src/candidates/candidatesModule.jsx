@@ -6999,7 +6999,10 @@ function CandidatesPanelImpl() {
           className={`cand-tabs__btn${candTab === "candidates" ? " cand-tabs__btn--active" : ""}`}
           onClick={() => setCandTab("candidates")}
         >
-          Candidates
+          {/* Phones show "List" (13 Dec 2026 mockup) so four tabs share the
+              width; the name stays "Candidates", with "List" in it. */}
+          <span className="cand-tabs__full">Candidates</span>{" "}
+          <span className="cand-tabs__short">List</span>
         </button>
         <button
           type="button"
@@ -7016,8 +7019,9 @@ function CandidatesPanelImpl() {
           aria-selected={candTab === "pending"} tabIndex={(candTab === "pending") ? 0 : -1}
           className={`cand-tabs__btn${candTab === "pending" ? " cand-tabs__btn--active" : ""}`}
           onClick={() => setCandTab("pending")}
+          aria-label="Pending Works"
         >
-          Pending Works
+          Pending<span className="cand-tabs__rest"> Works</span>
         </button>
       </nav>
       {/* Search, Filters and Sort (owner, 24 Nov): every filter sits in one

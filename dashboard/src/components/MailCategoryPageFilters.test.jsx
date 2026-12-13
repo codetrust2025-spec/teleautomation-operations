@@ -9,7 +9,8 @@
 // as production's did. Names are invented.
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MobilePageProvider, useMobilePageState } from "./mobile/MobilePage.jsx";
 import { ConfirmProvider } from "../context/ConfirmContext.jsx";
 import { MailCategoryPage } from "./MailCategoryPage.jsx";
 
@@ -341,5 +342,101 @@ describe("the Download menu waits for the counts of the current filters", () => 
     const { shown, files } = await downloads();
     expect(shown).toEqual([71, 71]);
     expect(files.map((file) => file.ids.length)).toEqual([71, 71]);
+  });
+});
+
+// Phones under 768px (13 Dec 2026 mobile trim): the search is the header's,
+// Refresh and Filters sit in the list's title bar, company, status, sort and
+// the alarm volume in a sheet, Download and the sound in the ⋮ menu. Every
+// filter still reaches the counters, the list and the files.
+describe("on a phone", () => {
+  const width = (px) => vi.stubGlobal("matchMedia", (query) => {
+    const max = query.match(/max-width:\s*(\d+)px/);
+    return { matches: Boolean(max) && px <= Number(max[1]), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} };
+  });
+  let shell;
+  function ShellProbe() { shell = useMobilePageState(); return null; }
+  const renderPhone = (category, view) => {
+    if (view) window.localStorage.setItem("mailAlerts.selection.view", view);
+    return render(<ConfirmProvider><MobilePageProvider><MailCategoryPage category={category} /><ShellProbe /></MobilePageProvider></ConfirmProvider>);
+  };
+  const menuItems = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Download and sound" }));
+    return within(screen.getByRole("menu", { name: "Download and sound" }));
+  };
+
+  it("Selection: filters in the sheet reach the counters, the list and both files from the ⋮ menu", async () => {
+    width(390);
+    renderPhone("selection", "mails");
+    expect(screen.getByRole("heading", { name: /Selection Alerts/ })).toBeTruthy();
+    // No second search box on the page: the header's icon holds it.
+    expect(screen.queryByRole("textbox", { name: "Search notifications" })).toBeNull();
+    await waitFor(() => expect(shell.search).toMatchObject({ label: "Search notifications", placeholder: "Search mail alerts..." }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters and sort" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Filters and sort" }));
+    expect(sheet.getByRole("combobox", { name: "Status filter" })).toBeTruthy();
+    expect(sheet.getByRole("combobox", { name: "Sort" })).toBeTruthy();
+    expect(sheet.getByRole("slider", { name: "Selection alarm volume" })).toBeTruthy();
+    await pick("Company filter", "hitachi");
+    await waitFor(() => expect(tileCount("All Alerts")).toBe(15));
+    fireEvent.click(sheet.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog", { name: "Filters and sort" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Filters and sort, 1 in use" })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("heading", { name: /Selection Alerts/ }).textContent).toContain("(15)"));
+
+    let menu = await menuItems();
+    const excel = menu.getByRole("menuitem", { name: "Download Excel (15)" });
+    await waitFor(() => expect(excel).not.toBeDisabled());
+    expect(menu.getByRole("menuitem", { name: "Download JSON (15)" })).toBeTruthy();
+    expect(menu.getByRole("menuitemcheckbox", { name: "Mute selection alarm" })).toBeTruthy();
+    expect(menu.getByRole("menuitem", { name: "Test alarm" })).toBeTruthy();
+    fireEvent.click(excel);
+    await waitFor(() => expect(server.downloads).toHaveLength(1));
+    const hitachi = ALERTS.filter((row) => row.company_key === "hitachi" && kindOf(row) === "selection").map((row) => row.id).sort();
+    expect(server.downloads[0].ids.slice().sort()).toEqual(hitachi);
+    expect(server.downloads[0].params.get("format")).toBe("xlsx");
+    expect(server.downloads[0].params.get("company_key")).toBe("hitachi");
+
+    // The header's search narrows the same list.
+    act(() => shell.search.onChange("Offer letter"));
+    await waitFor(() => expect(server.calls.some((call) => call.includes("search=Offer"))).toBe(true));
+    menu = await menuItems();
+    await waitFor(() => expect(menu.getByRole("menuitem", { name: /Download JSON/ })).not.toBeDisabled());
+  });
+
+  it("Interview: the bell's mute and test are in the ⋮ menu, and the sheet has no alarm volume", async () => {
+    width(375);
+    renderPhone("interview");
+    await waitFor(() => expect(tileCount("All Alerts")).toBe(20));
+    const menu = await menuItems();
+    const mute = menu.getByRole("menuitemcheckbox", { name: "Mute interview bell" });
+    expect(mute).toHaveAttribute("aria-checked", "false");
+    expect(menu.getByRole("menuitem", { name: "Test interview bell" })).toBeTruthy();
+    fireEvent.click(mute);
+    fireEvent.click(screen.getByRole("button", { name: "Download and sound" }));
+    expect(screen.getByRole("menuitemcheckbox", { name: "Mute interview bell" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Mute interview bell" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters and sort" }));
+    expect(within(screen.getByRole("dialog", { name: "Filters and sort" })).queryByRole("slider")).toBeNull();
+  });
+
+  it("a counter chip still filters the list", async () => {
+    width(320);
+    renderPhone("selection", "mails");
+    await waitFor(() => expect(tileCount("All Alerts")).toBe(71));
+    fireEvent.click(tile("Unread"));
+    await waitFor(() => expect(server.calls.some((call) => call.includes("/emails?") && call.includes("is_read=false"))).toBe(true));
+    expect(tile("Unread")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("tablets and laptops keep the page's own search, filters, Refresh, Download and sound", async () => {
+    width(768);
+    renderPhone("selection", "mails");
+    expect(screen.getByRole("textbox", { name: "Search notifications" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Download/ })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Selection alarm sound" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Filters and sort" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download and sound" })).toBeNull();
   });
 });

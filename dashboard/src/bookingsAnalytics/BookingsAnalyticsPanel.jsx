@@ -37,6 +37,7 @@ import {
 } from './analyticsData.js'
 import './bookingsAnalytics.css'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
+import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 
 /**
  * Bookings Analytics (21 Oct): the interview booking analytics that used to
@@ -180,6 +181,9 @@ function Trend({ change, label, risingIsGood }) {
     </span>
   )
 }
+
+/** Phones show Total and the first three statuses (Attended, Pending, Not attended). */
+const PHONE_KPI_COUNT = 3
 
 function KpiCard({ label, value, total, tone, previous, comparisonLabel, loading, risingIsGood, onOpen, note }) {
   const change = previous === undefined ? undefined : percentChange(value, previous)
@@ -641,6 +645,24 @@ export function BookingsAnalyticsPanel() {
   }
 
   const previousCounts = comparison && previous ? previous.interviews || {} : null
+  const phone = useMediaQuery(PHONE_QUERY)
+  const statusCard = entry => (
+    <KpiCard
+      key={entry.filterValue}
+      label={entry.label}
+      tone={STATUS_TONE[entry.value]}
+      value={Number(interviews[entry.countKey]) || 0}
+      total={total}
+      previous={previousCounts ? Number(previousCounts[entry.countKey]) || 0 : undefined}
+      comparisonLabel={comparison?.label}
+      risingIsGood={entry.value === 'attended'}
+      loading={loading}
+      onOpen={() => openInterviews(entry.filterValue)}
+    />
+  )
+  // What "More outcomes" holds on a phone: every interview not in the four tiles.
+  const moreOutcomes = [...kpiStatuses().slice(PHONE_KPI_COUNT), ...otherStatuses()]
+    .reduce((sum, entry) => sum + (Number(interviews[entry.countKey]) || 0), 0)
 
   // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh.
   useMobilePage({ onRefresh: () => load({ silent: Boolean(summary) }) })
@@ -690,22 +712,25 @@ export function BookingsAnalyticsPanel() {
           loading={loading}
           onOpen={() => openInterviews()}
         />
-        {kpiStatuses().map(entry => (
-          <KpiCard
-            key={entry.filterValue}
-            label={entry.label}
-            tone={STATUS_TONE[entry.value]}
-            value={Number(interviews[entry.countKey]) || 0}
-            total={total}
-            previous={previousCounts ? Number(previousCounts[entry.countKey]) || 0 : undefined}
-            comparisonLabel={comparison?.label}
-            risingIsGood={entry.value === 'attended'}
-            loading={loading}
-            onOpen={() => openInterviews(entry.filterValue)}
-          />
-        ))}
-        <OtherOutcomesCard interviews={interviews} loading={loading} onOpen={statusValue => openInterviews(statusValue)} />
+        {kpiStatuses().slice(0, phone ? PHONE_KPI_COUNT : undefined).map(statusCard)}
+        {!phone && <OtherOutcomesCard interviews={interviews} loading={loading} onOpen={statusValue => openInterviews(statusValue)} />}
       </div>
+      {/* Phones (13 Dec 2026 mockup): Total, Attended, Pending and Not attended
+          stay in view; Cancelled, Rescheduled and the other outcomes wait one
+          tap away, each still opening its interviews. */}
+      {phone && (
+        <details className="ba-kpis-more">
+          <summary>
+            <span>More outcomes</span>
+            <b>{loading ? '…' : moreOutcomes}</b>
+            <Icon name="chevron-down" size={16} />
+          </summary>
+          <div className="ba-kpis ba-kpis--more" role="group" aria-label="More booking counters">
+            {kpiStatuses().slice(PHONE_KPI_COUNT).map(statusCard)}
+            <OtherOutcomesCard interviews={interviews} loading={loading} onOpen={statusValue => openInterviews(statusValue)} />
+          </div>
+        </details>
+      )}
 
       <div className="ba-grid">
         <section className="ui-card ba-card ba-card--donut" aria-labelledby="ba-donut-title">

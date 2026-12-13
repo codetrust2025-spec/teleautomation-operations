@@ -390,3 +390,48 @@ describe('★ Selected', () => {
     expect(lines.some(l => l.startsWith('Candidate,Status,Bookings,Share %,Pending,Attended'))).toBe(true)
   })
 })
+
+// Phones (13 Dec 2026 mobile trim): four counters in view, the rest one tap
+// away under "More outcomes" -- the same numbers, each still opening its
+// interviews. Wider screens keep every counter in the row.
+describe('on a phone', () => {
+  const phone = width => vi.stubGlobal('matchMedia', query => {
+    const max = query.match(/max-width:\s*(\d+)px/)
+    return { matches: Boolean(max) && width <= Number(max[1]), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }
+  })
+  const labels = group => [...group.querySelectorAll(':scope > .ba-kpi .ba-kpi__label')].map(el => el.textContent)
+  const count = status => ROWS.filter(row => row.interview_attendance_status === status).length
+
+  it('keeps Total, Attended, Pending and Not attended in view and folds the rest under More outcomes', async () => {
+    phone(390)
+    await openPage()
+    expect(labels(counters())).toEqual(['Total bookings', 'Attended', 'Pending', 'Not attended'])
+    const more = document.querySelector('details.ba-kpis-more')
+    expect(more).toBeTruthy()
+    expect(more.open).toBe(false)
+    const rest = within(more).getByRole('group', { name: 'More booking counters' })
+    expect(labels(rest)).toEqual(['Cancelled', 'Rescheduled', 'Other outcomes'])
+    // Its summary counts every interview it holds.
+    const held = ROWS.filter(row => !['attended', '', 'not_attended'].includes(row.interview_attendance_status)).length
+    expect(more.querySelector('summary b').textContent).toBe(String(held))
+    expect(within(rest).getAllByRole('button').find(b => b.querySelector('.ba-kpi__label')?.textContent === 'Cancelled')
+      .querySelector('.ba-kpi__value').textContent).toBe(String(count('cancelled')))
+  })
+
+  it('opens the interviews a folded counter counts, as the row does on a laptop', async () => {
+    phone(390)
+    await openPage()
+    const rest = within(document.querySelector('details.ba-kpis-more')).getByRole('group', { name: 'More booking counters' })
+    fireEvent.click(within(rest).getAllByRole('button').find(b => b.querySelector('.ba-kpi__label')?.textContent === 'Rescheduled'))
+    const view = await screen.findByRole('dialog', { name: 'Interviews' })
+    await waitFor(() => expect(bodyRows(within(view).getByRole('table', { name: 'Interviews' }))).toHaveLength(count('rescheduled')))
+    expect(within(view).getByRole('tab', { name: /Rescheduled/ }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('leaves tablets and laptops with every counter in one row and no fold', async () => {
+    phone(768)
+    await openPage()
+    expect(labels(counters())).toEqual(['Total bookings', 'Attended', 'Pending', 'Not attended', 'Cancelled', 'Rescheduled', 'Other outcomes'])
+    expect(document.querySelector('.ba-kpis-more')).toBeNull()
+  })
+})

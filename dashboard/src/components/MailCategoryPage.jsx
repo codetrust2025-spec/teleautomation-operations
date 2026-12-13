@@ -15,7 +15,7 @@ import { MOUNTED, fetchMailSummary, publishMailCategoryUnread, publishMailUnread
 import { OverlayLoader } from "../Loader.jsx";
 import { formatIstDateTime, formatIstTime } from "../utils/istTime.js";
 import { OriginalEmail } from "./OriginalEmail.jsx";
-import { useMediaQuery } from "../utils/useMediaQuery.js";
+import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery.js";
 import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
 import "./MailCategoryPage.css";
 import {
@@ -23,6 +23,8 @@ import {
   downloadMailExport, mailStatusTone, request, useMailLive,
 } from "./MailMonitoringNotifications.jsx";
 import { useMobilePage } from './mobile/MobilePage.jsx'
+import { MobileSectionBar } from './mobile/MobileSectionBar.jsx'
+import { MobileSheet, MobileSheetSection } from './mobile/MobileSheet.jsx'
 
 /**
  * Selection Related and Interview Related, as the approved mockups draw them:
@@ -521,42 +523,75 @@ function DownloadMenu({ count, downloading, waiting, onDownload }) {
   </div>;
 }
 
-// The page's alert sound, as icons: Selection has the alarm's volume, mute and
-// test; Interview the bell's mute and test. Mute is a pressed/unpressed button.
-function SoundControls({ category }) {
+// The page's alert sound: Selection has the alarm's volume, mute and test;
+// Interview the bell's mute and test. One state, shown as icons beside the
+// list on wider screens and in the phone's ⋮ menu and filters sheet.
+function useAlertSound() {
   const [alarm, setAlarm] = useState(getSelectionAlarmState);
   const [bellMuted, setBellMuted] = useState(isInterviewBellMuted);
   const [testing, setTesting] = useState(false);
   useEffect(() => subscribeSelectionAlarm(setAlarm), []);
   useEffect(() => subscribeInterviewBell(setBellMuted), []);
+  const percent = Math.round((alarm.volume ?? 1) * 100);
+  return {
+    alarm, bellMuted, testing, percent,
+    canTestAlarm: !(alarm.pending || []).length,
+    toggleBell: () => { unlockNotificationSound(); setInterviewBellMuted(!bellMuted); },
+    testBell: () => { unlockNotificationSound(); testInterviewBell(); },
+    toggleAlarm: () => { unlockNotificationSound(); setSelectionAlarmMuted(!alarm.muted); },
+    testAlarm: () => { unlockNotificationSound(); if (testing) { stopSelectionAlarmTest(); setTesting(false); } else { testSelectionAlarm(); setTesting(true); } },
+    setVolume: (value) => setSelectionAlarmVolumeLevel(Number(value) / 100),
+  };
+}
+
+function VolumeSlider({ sound }) {
+  return <>
+    <input type="range" min="0" max="100" step="5" value={sound.percent} aria-label="Selection alarm volume" aria-valuetext={`${sound.percent}%`}
+      style={{ "--mcp-volume": `${sound.percent}%` }}
+      onChange={(event) => sound.setVolume(event.target.value)} />
+    <output>{sound.percent}%</output>
+  </>;
+}
+
+// Mute is a pressed/unpressed button.
+function SoundControls({ category, sound }) {
+  const { alarm, bellMuted, testing } = sound;
   if (category === "interview") {
     return <div className="mcp-sound" role="group" aria-label="Interview alert sound">
       <span className="mcp-sound__label"><Glyph name="speaker" size={22} />Interview bell</span>
       <button type="button" className="mcp-icon-btn" aria-pressed={bellMuted} aria-label={bellMuted ? "Unmute interview bell" : "Mute interview bell"}
-        title={bellMuted ? "Unmute" : "Mute"} onClick={() => { unlockNotificationSound(); setInterviewBellMuted(!bellMuted); }}>
+        title={bellMuted ? "Unmute" : "Mute"} onClick={sound.toggleBell}>
         <Glyph name={bellMuted ? "bellOff" : "bell"} size={22} />
       </button>
       <button type="button" className="mcp-icon-btn" aria-label="Test interview bell" title="Test bell"
-        onClick={() => { unlockNotificationSound(); testInterviewBell(); }}><Glyph name="speaker" size={22} /></button>
+        onClick={sound.testBell}><Glyph name="speaker" size={22} /></button>
     </div>;
   }
-  const percent = Math.round((alarm.volume ?? 1) * 100);
   return <div className="mcp-sound" role="group" aria-label="Selection alarm sound">
     <Glyph name="speaker" size={22} />
-    <input type="range" min="0" max="100" step="5" value={percent} aria-label="Selection alarm volume" aria-valuetext={`${percent}%`}
-      style={{ "--mcp-volume": `${percent}%` }}
-      onChange={(event) => setSelectionAlarmVolumeLevel(Number(event.target.value) / 100)} />
-    <output>{percent}%</output>
+    <VolumeSlider sound={sound} />
     <button type="button" className="mcp-icon-btn" aria-pressed={!!alarm.muted} aria-label={alarm.muted ? "Unmute selection alarm" : "Mute selection alarm"}
-      title={alarm.muted ? "Unmute" : "Mute"} onClick={() => { unlockNotificationSound(); setSelectionAlarmMuted(!alarm.muted); }}>
+      title={alarm.muted ? "Unmute" : "Mute"} onClick={sound.toggleAlarm}>
       <Glyph name="bellOff" size={22} />
     </button>
-    {!(alarm.pending || []).length && <button type="button" className="mcp-icon-btn" aria-pressed={testing}
+    {sound.canTestAlarm && <button type="button" className="mcp-icon-btn" aria-pressed={testing}
       aria-label={testing ? "Stop alarm test" : "Test alarm"} title={testing ? "Stop test" : "Test alarm"}
-      onClick={() => { unlockNotificationSound(); if (testing) { stopSelectionAlarmTest(); setTesting(false); } else { testSelectionAlarm(); setTesting(true); } }}>
+      onClick={sound.testAlarm}>
       <Glyph name="bell" size={22} />
     </button>}
   </div>;
+}
+
+// Phones: the same sound controls as ⋮ menu entries.
+function soundMenu(category, sound) {
+  if (category === "interview") return [
+    { id: "bell-mute", label: "Mute interview bell", checked: !!sound.bellMuted, onSelect: sound.toggleBell },
+    { id: "bell-test", label: "Test interview bell", onSelect: sound.testBell },
+  ];
+  return [
+    { id: "alarm-mute", label: "Mute selection alarm", checked: !!sound.alarm.muted, onSelect: sound.toggleAlarm },
+    ...(sound.canTestAlarm ? [{ id: "alarm-test", label: sound.testing ? "Stop alarm test" : "Test alarm", onSelect: sound.testAlarm }] : []),
+  ];
 }
 
 export function MailCategoryPage({ category }) {
@@ -827,8 +862,34 @@ export function MailCategoryPage({ category }) {
         <Glyph name="chevron" size={18} />
       </label>
   </>;
-  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh.
-  useMobilePage({ onRefresh: () => load() });
+  const sound = useAlertSound();
+  // Phones (13 Dec 2026 mockup, under 768px): the search is the header's
+  // search icon, Refresh and Filters sit in the list's title bar, the
+  // company, status, sort and alarm volume in a sheet, and Download and the
+  // sound in its ⋮ menu. The same state drives both layouts.
+  const phoneLayout = useMediaQuery(PHONE_QUERY);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
+  const sortField = <label className="mcp-select mcp-select--sort">
+    <select aria-label="Sort" value={sort} onChange={reset(setSort)}>
+      <option value="newest">Newest first</option>
+      <option value="oldest">Oldest first</option>
+    </select>
+    <Glyph name="chevron" size={18} />
+  </label>;
+  const downloadOff = !emailCount || loading || searchPending || downloading !== null;
+  const phoneMenu = [
+    { id: "xlsx", label: downloading === "xlsx" ? "Downloading…" : `Download Excel (${emailCount || 0})`, onSelect: () => download("xlsx"), disabled: downloadOff },
+    { id: "json", label: downloading === "json" ? "Downloading…" : `Download JSON (${emailCount || 0})`, onSelect: () => download("json"), disabled: downloadOff },
+    ...soundMenu(category, sound),
+  ];
+  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh; the
+  // header's search icon edits this page's search.
+  useMobilePage({
+    search: { value: search, onChange: (value) => { setOffset(0); setSearch(value); },
+      placeholder: category === "selection" ? "Search mail alerts..." : "Search", label: "Search notifications" },
+    onRefresh: () => load(),
+  });
   return <section className={`mcp mcp--${category}${phone && !toolsOpen ? " mcp--tools-closed" : ""}`}>
     <div className="mcp-tiles" role="tablist" onKeyDown={handleTabListKeys} aria-label={`${page.title} tabs`}>
       {CATEGORY_TILES.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tile === t.id} tabIndex={(tile === t.id) ? 0 : -1}
@@ -840,7 +901,36 @@ export function MailCategoryPage({ category }) {
       </button>)}
     </div>
 
-    <div className="mcp-filters">
+    {phoneLayout && <MobileSectionBar
+      title={`${CATEGORY_NAME[category]} Alerts`}
+      count={loading ? undefined : data.total}
+      updated={updatedAt ? `Updated ${formatIstTime(updatedAt, { second: undefined })}` : ""}
+      onRefresh={() => load()}
+      refreshing={loading}
+      onFilters={() => setSheetOpen(true)}
+      filterCount={activeFilters}
+      filtersOpen={sheetOpen}
+      menu={phoneMenu}
+      menuLabel="Download and sound"
+    />}
+    {phoneLayout && <MobileSheet open={sheetOpen} title="Filters and sort" onClose={closeSheet}
+      className="mcp-filter-sheet" labelledBy={`mcp-${category}-sheet-title`}
+      footer={<>
+        <button type="button" className="m-sheet__secondary" onClick={filterReset.reset} disabled={!filterReset.active}>Reset</button>
+        <button type="button" className="m-sheet__primary" onClick={closeSheet}>Done</button>
+      </>}>
+      <MobileSheetSection title="Filters">
+        <div className="mcp-sheet-fields">{filterFields}</div>
+      </MobileSheetSection>
+      <MobileSheetSection title="Sort">
+        <div className="mcp-sheet-fields">{sortField}</div>
+      </MobileSheetSection>
+      {category === "selection" && <MobileSheetSection title="Alarm volume">
+        <div className="mcp-sound mcp-sound--sheet"><Glyph name="speaker" size={22} /><VolumeSlider sound={sound} /></div>
+      </MobileSheetSection>}
+    </MobileSheet>}
+
+    {!phoneLayout && <div className="mcp-filters">
       <label className="mcp-search">
         <Glyph name="search" size={20} />
         <input aria-label="Search notifications" placeholder={phone ? "Search mail alerts..." : "Search"} value={search} onChange={reset(setSearch)} />
@@ -851,26 +941,22 @@ export function MailCategoryPage({ category }) {
         <Glyph name="tag" size={18} />Filters{activeFilters ? <b className="mcp-more__count">{activeFilters}</b> : null}<Glyph name="chevron" size={16} />
       </button>}
       {phone ? filterFields : <FilterDisclosure count={activeFilters}>{filterFields}</FilterDisclosure>}
-      <label className="mcp-select mcp-select--sort">
-        <select aria-label="Sort" value={sort} onChange={reset(setSort)}>
-          <option value="newest">Newest first</option>
-          <option value="oldest">Oldest first</option>
-        </select>
-        <Glyph name="chevron" size={18} />
-      </label>
+      {sortField}
       <ResetFilters filters={filterReset} className="mcp-reset" iconSize={18}
         title="Clear the search, company, status and alert category" />
-    </div>
+    </div>}
 
-    <div className="mcp-tools">
+    {!phoneLayout && <div className="mcp-tools">
       <button type="button" className="mcp-icon-btn" onClick={() => load()} disabled={loading}>Refresh</button>
       {updatedAt && <small title="Last updated in IST">Updated {formatIstTime(updatedAt, { second: undefined })}</small>}
       <DownloadMenu count={emailCount} downloading={downloading} waiting={loading || searchPending} onDownload={download} />
-      <SoundControls category={category} />
-    </div>
+      <SoundControls category={category} sound={sound} />
+    </div>}
 
-    <div className="mcp-results">
-      <h2><Glyph name="mail" size={24} />{CATEGORY_NAME[category]} Alerts</h2>
+    {/* On a phone the title bar names and counts the list, so this row keeps
+        only Selection's All Mails / By Candidate switch. */}
+    {(!phoneLayout || category === "selection") && <div className={`mcp-results${phoneLayout ? " mcp-results--phone" : ""}`}>
+      {!phoneLayout && <h2><Glyph name="mail" size={24} />{CATEGORY_NAME[category]} Alerts</h2>}
       {category === "selection" && <div className="mcp-view" role="tablist" onKeyDown={handleTabListKeys} aria-label="Show alerts">
       {SELECTION_VIEWS.map((view) => <button key={view.id} type="button" role="tab" aria-selected={selectionView === view.id} tabIndex={(selectionView === view.id) ? 0 : -1}
         className={`mcp-view__option${selectionView === view.id ? " mcp-view__option--active" : ""}`}
@@ -878,8 +964,8 @@ export function MailCategoryPage({ category }) {
         <Glyph name={view.id === "mails" ? "mail" : "layers"} size={17} />{view.label}
       </button>)}
     </div>}
-      <span>{plural(data.total, perEmail ? "Email" : "Candidate")}</span>
-    </div>
+      {!phoneLayout && <span>{plural(data.total, perEmail ? "Email" : "Candidate")}</span>}
+    </div>}
 
     <div className={`mcp-list${loading ? " is-loading" : ""}`}>
       {loading && <OverlayLoader label="Loading alerts…" />}

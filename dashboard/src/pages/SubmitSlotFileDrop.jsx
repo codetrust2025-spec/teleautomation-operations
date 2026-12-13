@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 
+// Phones cannot drop a file, so under 768px the box says what a tap does
+// (13 Dec 2026 mockup). Only one of the two is ever displayed.
+function DropCopy({ desk, touch }) {
+  return (
+    <>
+      <span className="submit-slot-drop-copy__desk">{desk}</span>
+      <span className="submit-slot-drop-copy__touch">{touch}</span>
+    </>
+  )
+}
+
 export function SubmitSlotFileDrop({
   label,
   hint,
@@ -121,7 +132,7 @@ export function SubmitSlotFileDrop({
               </>
             ) : (
               <>
-                <strong>{compact ? 'Upload screenshots' : 'Drop payment screenshots here'}</strong>
+                <strong>{compact ? 'Upload screenshots' : <DropCopy desk="Drop payment screenshots here" touch="Choose payment screenshots" />}</strong>
               </>
             )
           ) : file ? (
@@ -130,7 +141,7 @@ export function SubmitSlotFileDrop({
             </>
           ) : (
             <>
-              <strong>{compact ? 'Upload screenshot' : 'Drop invite screenshot here'}</strong>
+              <strong>{compact ? 'Upload screenshot' : <DropCopy desk="Drop invite screenshot here" touch="Choose invite screenshot" />}</strong>
             </>
           )}
         </div>

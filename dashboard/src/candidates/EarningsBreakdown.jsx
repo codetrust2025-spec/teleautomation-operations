@@ -343,13 +343,13 @@ export default function EarningsBreakdown({
                     aria-expanded={isExpanded}
                     onClick={() => toggleExpand(p.name)}
                   >
-                    <td className="earn-td--name">
+                    <td data-label="Handler" className="earn-td--name">
                       {/* One chevron, turned when open, in a small hit target. */}
                       <span className="earn-expand-icon" aria-hidden="true">▸</span>
                       <strong>{p.name}</strong>
                     </td>
-                    <td className="earn-td--num">{p.count || 0}</td>
-                    <td className="earn-td--num earn-green">
+                    <td data-label="Leads" className="earn-td--num">{p.count || 0}</td>
+                    <td data-label="Done" className="earn-td--num earn-green">
                       {p.completed || 0}
                       {(p.selected || 0) > 0 && (
                         <span className="earn-selected" title={`${p.selected} of them Selected (profile-wise, closed / completed)`}>
@@ -357,8 +357,8 @@ export default function EarningsBreakdown({
                         </span>
                       )}
                     </td>
-                    <td className="earn-td--money">{fmt(p.revenue_total || 0)}</td>
-                    <td className="earn-td--money earn-green">
+                    <td data-label="Revenue" className="earn-td--money">{fmt(p.revenue_total || 0)}</td>
+                    <td data-label="Earnings" className="earn-td--money earn-green">
                       {fmt(commission)}
                       {complimentary > 0 && (
                         <span className="earn-carry-fwd earn-carry-fwd--comp" title="Included completed-profile complimentary amounts">
@@ -366,10 +366,10 @@ export default function EarningsBreakdown({
                         </span>
                       )}
                     </td>
-                    <td className="earn-td--money earn-blue">{salary > 0 ? fmt(salary) : "—"}</td>
-                    <td className="earn-td--money"><strong>{fmt(owed)}</strong></td>
-                    <td className="earn-td--money earn-red">{paid > 0 ? fmt(paid) : "₹0"}</td>
-                    <td className={`earn-td--money ${net > 0 ? "earn-green" : net < 0 ? "earn-red" : "earn-settled"}`}>
+                    <td data-label="Salary" className="earn-td--money earn-blue">{salary > 0 ? fmt(salary) : "—"}</td>
+                    <td data-label="Current payable" className="earn-td--money"><strong>{fmt(owed)}</strong></td>
+                    <td data-label="Paid out" className="earn-td--money earn-red">{paid > 0 ? fmt(paid) : "₹0"}</td>
+                    <td data-label="Closing balance" className={`earn-td--money ${net > 0 ? "earn-green" : net < 0 ? "earn-red" : "earn-settled"}`}>
                       <strong title={CLOSING_BALANCE_FORMULA}>{net > 0 ? "+" : ""}{fmt(net)}</strong>
                       {/* "c/f" was an abbreviation nobody had to know. Spell the
                           opening balance out under the closing figure instead. */}
@@ -381,7 +381,7 @@ export default function EarningsBreakdown({
                         </span>
                       )}
                     </td>
-                    <td className="earn-td--status">
+                    <td data-label="Status" className="earn-td--status">
                       <span className={`earn-status ${status.cls}`}>{status.label}</span>
                     </td>
                   </tr>
@@ -555,15 +555,15 @@ export default function EarningsBreakdown({
           </tbody>
           <tfoot>
             <tr className="earn-foot">
-              <td className="earn-td--name"><strong>Totals</strong></td>
-              <td className="earn-td--num">{performers.reduce((s, p) => s + (p.count || 0), 0)}</td>
-              <td className="earn-td--num">{performers.reduce((s, p) => s + (p.completed || 0), 0)}</td>
-              <td className="earn-td--money">{fmt(performers.reduce((s, p) => s + (Number(p.revenue_total) || 0), 0))}</td>
-              <td className="earn-td--money">{fmt(totals.commission)}</td>
-              <td className="earn-td--money">{fmt(totals.salary)}</td>
-              <td className="earn-td--money"><strong>{fmt(totals.owed)}</strong></td>
-              <td className="earn-td--money">{fmt(totals.paid)}</td>
-              <td className={`earn-td--money ${totals.net > 0 ? "earn-green" : totals.net < 0 ? "earn-red" : "earn-settled"}`}>
+              <td data-label="Totals" className="earn-td--name"><strong>Totals</strong></td>
+              <td data-label="Leads" className="earn-td--num">{performers.reduce((s, p) => s + (p.count || 0), 0)}</td>
+              <td data-label="Done" className="earn-td--num">{performers.reduce((s, p) => s + (p.completed || 0), 0)}</td>
+              <td data-label="Revenue" className="earn-td--money">{fmt(performers.reduce((s, p) => s + (Number(p.revenue_total) || 0), 0))}</td>
+              <td data-label="Earnings" className="earn-td--money">{fmt(totals.commission)}</td>
+              <td data-label="Salary" className="earn-td--money">{fmt(totals.salary)}</td>
+              <td data-label="Current payable" className="earn-td--money"><strong>{fmt(totals.owed)}</strong></td>
+              <td data-label="Paid out" className="earn-td--money">{fmt(totals.paid)}</td>
+              <td data-label="Closing balance" className={`earn-td--money ${totals.net > 0 ? "earn-green" : totals.net < 0 ? "earn-red" : "earn-settled"}`}>
                 <strong title={CLOSING_BALANCE_FORMULA}>{fmt(totals.net)}</strong>
                 {totals.opening !== 0 && month && month !== "all" && (
                   <span className="earn-carry-fwd">
@@ -571,7 +571,7 @@ export default function EarningsBreakdown({
                   </span>
                 )}
               </td>
-              <td></td>
+              <td data-label="Status"></td>
             </tr>
           </tfoot>
         </table>

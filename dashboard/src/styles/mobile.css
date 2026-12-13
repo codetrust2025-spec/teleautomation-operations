@@ -443,3 +443,254 @@
   .m-sheet { animation: none; }
   .m-ptr--busy svg, .m-icon-button--busy svg { animation-duration: 2.4s; }
 }
+
+/* ── The mobile trim (13 Dec 2026, owner-approved option B) ─────────────────
+   Phone only: every rule below sits inside (max-width: 767px) or narrower,
+   except two that hide phone-only labels on wider screens, so 768px and up
+   render exactly as before. Nothing here adds or removes a feature: controls
+   move, fold or shrink their labels; each keeps its behaviour and its name. */
+
+/* Phone-only short labels are not drawn on wider screens. */
+.cand-tabs__short,
+.submit-slot-drop-copy__touch { display: none; }
+
+@media (max-width: 767px) {
+  /* ── Shell ─────────────────────────────────────────────────────────── */
+  /* The account button leaves the phone header: Change password and Sign
+     out stay in the drawer's account menu (More), with the name and role. */
+  .desktop-header.business-header .business-header__user-wrap { display: none; }
+  /* The drawer's Mail Alerts pages toggle is a finger-sized target. */
+  .desktop-sidebar .desktop-sidebar__group-toggle { width: 44px; height: 44px; }
+  /* A list title wraps to a second line rather than losing its end. */
+  .m-section-bar__title {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; overflow-wrap: anywhere;
+  }
+  .m-section-bar__title-text { display: inline; white-space: normal; }
+  .m-section-bar__title-text + .m-section-bar__count { margin-left: 5px; }
+
+  /* ── Form fields: 16px, so iOS Safari never zooms into a field ──────── */
+  /* Many page styles set 12-14px on their selects and inputs, and they
+     outrank a plain element rule; this is the phone's last word. */
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]), select, textarea) {
+    font-size: 16px !important;
+  }
+
+  /* ── Candidates: four tabs share the width ─────────────────────────── */
+  .cand-page.cand-page--candidates > .cand-tabs > .cand-tabs__btn {
+    display: flex; align-items: center; justify-content: center;
+    flex: 1 1 0; min-width: 0; padding: 0 4px;
+  }
+  .cand-page.cand-page--candidates > .cand-tabs { justify-content: stretch; overflow: visible; }
+  .cand-tabs__full,
+  .cand-tabs__rest {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .cand-tabs__short { display: inline; }
+
+  /* Overview: the breakdown's total is the first row of its list. */
+  .cand-page .cand-breakdown-inline { margin-top: 14px; padding: 14px 12px; border-radius: 14px; }
+  .cand-page .cand-breakdown-inline__title { flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; font-size: 15px; }
+  .cand-page .cand-breakdown-inline__content { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .cand-page .cand-breakdown-inline .cand-breakdown-total {
+    padding: 11px 14px; border-bottom: 0; border-radius: 12px 12px 0 0;
+    font-size: 14px; line-height: 1.4;
+  }
+  .cand-page .cand-breakdown-inline .cand-breakdown-total + .cand-breakdown-lines { border-radius: 0 0 12px 12px; }
+  .cand-page .cand-breakdown-inline .cand-breakdown-line { padding: 11px 14px; font-size: 13.5px; }
+  .cand-page .cand-breakdown-inline .cand-breakdown-line strong { font-size: 14px; }
+
+  /* Earnings: one card per handler, the three figures acted on first
+     (Current payable, Paid out, Closing balance), then the rest. Tapping a
+     card opens the same calculation and payment proofs as the row did. */
+  .earn-section .earn-table-wrap { overflow: visible; border: 0; border-radius: 0; }
+  .earn-section .earn-table { display: block; min-width: 0; table-layout: auto; font-size: 13px; }
+  .earn-section .earn-table thead { display: none; }
+  .earn-section .earn-table :is(tbody, tfoot) { display: block; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 10px;
+    margin: 0 0 10px; padding: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 12px; background: #141924;
+  }
+  .earn-section .earn-table tr.earn-row--open { margin-bottom: 0; border-color: rgba(99, 102, 241, 0.55); border-radius: 12px 12px 0 0; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td {
+    display: flex; flex-direction: column; gap: 2px; min-width: 0;
+    padding: 0; border: 0; text-align: left; white-space: normal; overflow: visible;
+  }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td::before {
+    content: attr(data-label); color: #8490a1; font-size: 11px; font-weight: 600; line-height: 1.3;
+  }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Current payable"],
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Paid out"],
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Closing balance"] { font-size: 15px; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td:is([data-label="Handler"], [data-label="Totals"]) {
+    order: 1; grid-column: 1 / 3; flex-direction: row; align-items: center; gap: 6px; font-size: 15px;
+  }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td:is([data-label="Handler"], [data-label="Totals"])::before { content: none; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Status"] { order: 2; align-items: flex-end; justify-content: center; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Status"]::before { content: none; }
+  .earn-section .earn-table tr.earn-foot > td[data-label="Status"]:empty { visibility: hidden; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Current payable"] { order: 3; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Paid out"] { order: 4; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Closing balance"] { order: 5; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Leads"] { order: 6; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Done"] { order: 7; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Revenue"] { order: 8; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Earnings"] { order: 9; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Salary"] { order: 10; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td :is(.earn-carry-fwd, .earn-selected) { display: block; margin: 0; white-space: normal; }
+  .earn-section .earn-table tr.earn-detail-row { display: block; margin: 0 0 10px; border: 1px solid rgba(99, 102, 241, 0.55); border-top: 0; border-radius: 0 0 12px 12px; overflow: hidden; }
+  .earn-section .earn-table tr.earn-detail-row > td { display: block; border: 0; }
+  .earn-section .earn-filter { flex: 1 1 auto; }
+
+  /* Pending Works: cards read left to right; actions are finger-sized. */
+  .cand-page .cand-pending .cand-pending-table tbody td { align-items: flex-start; text-align: left; }
+  .cand-page .cand-pending .cand-pending-table tbody td .cand-pending__detail { max-width: none; }
+  .cand-page .cand-pending .cand-pending-action--row { min-height: 44px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
+  .cand-page .cand-pending .cand-pending-refresh { min-height: 44px; }
+  .cand-page .cand-pending .cand-pending__why { min-width: 44px; min-height: 44px; margin-left: 0; padding: 0 8px; font-size: 13px; }
+
+  /* The Columns control (which fields the cards show) stays, one compact
+     line under the list's controls. */
+  .ui-table-columns > summary { min-height: 44px; }
+  .ui-table-columns li > label { min-height: 44px; }
+
+  /* ── Selection / Interview Related ─────────────────────────────────── */
+  /* The five counters are one row of chips; each still filters the list. */
+  section.mcp .mcp-tiles {
+    display: flex; gap: 8px; padding: 0 0 2px; margin-bottom: 4px;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    border: 0; border-radius: 0; background: transparent;
+  }
+  section.mcp .mcp-tiles::-webkit-scrollbar { display: none; }
+  /* Its far edge fades while more chips wait to the right. */
+  section.mcp .mcp-tiles {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+    padding-right: 24px;
+  }
+  section.mcp .mcp-tiles .mcp-tile {
+    flex: 0 0 auto; flex-direction: row; align-items: center; gap: 6px;
+    min-height: 44px; padding: 0 14px;
+    border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 999px;
+    background: transparent; box-shadow: none; text-align: left;
+  }
+  section.mcp .mcp-tiles .mcp-tile::before { display: none; }
+  section.mcp .mcp-tiles .mcp-tile--active { border-color: #3b82f6; background: rgba(59, 130, 246, 0.16); box-shadow: none; }
+  section.mcp .mcp-tiles .mcp-tile__icon { display: none; }
+  section.mcp .mcp-tiles .mcp-tile__text { flex-direction: row; align-items: baseline; gap: 6px; }
+  section.mcp .mcp-tiles .mcp-tile__label { color: #e2e8f0; font-size: 14px; font-weight: 600; }
+  section.mcp .mcp-tiles .mcp-tile--active .mcp-tile__label { color: #dbeafe; }
+  section.mcp .mcp-tiles .mcp-tile__count { color: #94a3b8; font-size: 13px; font-weight: 700; }
+  section.mcp .mcp-tiles .mcp-tile--active .mcp-tile__count { color: #bfdbfe; }
+  /* The heading row holds only Selection's All Mails / By Candidate switch. */
+  section.mcp .mcp-results--phone .mcp-view { flex: 1 1 auto; }
+  /* The company line may take two lines instead of cutting the name. */
+  section.mcp .mcp-email__company {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    white-space: normal; line-height: 1.35;
+  }
+  section.mcp .mcp-email__company .mcp-glyph { display: inline-block; margin-right: 6px; vertical-align: -2px; }
+  section.mcp .mcp-pages__size select { min-height: 44px; }
+  /* The filters sheet: company, status, sort and (Selection) the alarm volume. */
+  .mcp-filter-sheet {
+    --mcp-border: rgba(100, 116, 145, 0.4); --mcp-bg-field: rgba(15, 23, 42, 0.55);
+    --mcp-text: #f1f5fb; --mcp-text-2: #c7d0de; --mcp-muted: #8f9bb0; --mcp-blue: #3b82f6;
+  }
+  .mcp-filter-sheet .mcp-sheet-fields { display: grid; gap: 10px; }
+  .mcp-filter-sheet .mcp-select { width: 100%; min-height: 48px; }
+  .mcp-filter-sheet .mcp-sound--sheet { display: flex; align-items: center; gap: 12px; color: #c7d0de; }
+  .mcp-filter-sheet .mcp-sound--sheet input[type="range"] { flex: 1 1 auto; min-width: 0; height: 44px; accent-color: #3b82f6; }
+  .mcp-filter-sheet .mcp-sound--sheet output { min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ── Data Room ─────────────────────────────────────────────────────── */
+  /* The tab strip shows that it scrolls: its far edge fades. */
+  .cand-page.dr-page > .dr-tabs {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    padding-right: 28px;
+  }
+  .cand-page.dr-page > .dr-tabs .dr-tab { min-height: 44px; }
+  /* Opportunities: the four counts are one row of chips. */
+  .cand-page.dr-page .dr-partners-section .cand-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cand-page.dr-page .dr-partners-section .cand-stats::after { content: none; }
+  .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-card {
+    display: inline-flex; flex: 0 0 auto; flex-direction: row-reverse; align-items: baseline; gap: 6px;
+    width: auto; height: auto; min-height: 0; padding: 7px 12px; border-radius: 999px; cursor: default; transform: none;
+  }
+  .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-card::before,
+  .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-card::after { content: none; }
+  .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-value { margin: 0; font-size: 15px; line-height: 1.2; }
+  .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-label { margin: 0; font-size: 13px; line-height: 1.2; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+  .dr-page .dr-partners-section .dr-filters > .cand-input[type="search"] { flex: 1 1 100%; width: 100%; min-height: 44px; }
+  .dr-page .dr-summary { max-width: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  /* Credentials: the four counts read as one line. */
+  .dr-page .dr-accounts-tab .dr-tab-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; }
+  .dr-page .dr-accounts-tab .dr-tab-stat {
+    display: inline-flex; flex-direction: row-reverse; align-items: baseline; gap: 5px;
+    min-height: 0; padding: 0; border: 0; background: transparent;
+  }
+  .dr-page .dr-accounts-tab .dr-tab-stat-value { font-size: 15px; }
+  .dr-page .dr-accounts-tab .dr-tab-stat-title { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: #a8b3c4; }
+  .dr-page .dr-accounts-tab .dr-tab-stat-sub { display: none; }
+
+  /* ── AI Mail Review ────────────────────────────────────────────────── */
+  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 3px;
+    border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px;
+  }
+  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs button {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 5px;
+    min-width: 0; min-height: 44px; padding: 4px 6px; border-radius: 9px;
+    font-size: 13px; line-height: 1.15; white-space: normal; text-align: center;
+  }
+  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs button span { margin: 0; }
+  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs button.active { background: rgba(59, 130, 246, 0.16); }
+  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs button.active::after { content: none; }
+  .sot-mailboxes-page .sot-action-menu summary { width: 44px; height: 44px; border-radius: 10px; }
+  .sot-mailboxes-page .sot-action-menu[open] button { min-height: 44px; }
+  .sot-mailboxes-page .sot-header-actions > :is(button, .sot-manage-ai-controls, .sot-reset) { display: inline-flex; align-items: center; min-height: 44px; }
+  .sot-mailboxes-page .sot-add-mailbox-button { min-height: 44px; }
+
+  /* ── AI Controls ───────────────────────────────────────────────────── */
+  .ai-controls details > summary { display: flex; align-items: center; min-height: 44px; }
+
+  /* ── Bookings Analytics ────────────────────────────────────────────── */
+  .ba-page .ba-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ba-kpis-more { margin-top: var(--space-2, 8px); border: 1px solid var(--ui-border, rgba(148, 163, 184, 0.2)); border-radius: 12px; }
+  .ba-kpis-more > summary {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px;
+    list-style: none; cursor: pointer; color: var(--ui-text, #e2e8f0); font-weight: 600;
+  }
+  .ba-kpis-more > summary::-webkit-details-marker { display: none; }
+  .ba-kpis-more > summary > b { color: var(--ui-text-subtle, #94a3b8); }
+  .ba-kpis-more > summary > svg { margin-left: auto; transition: transform 120ms ease; }
+  .ba-kpis-more[open] > summary > svg { transform: rotate(180deg); }
+  .ba-kpis-more > .ba-kpis--more { padding: 0 8px 8px; }
+  .ba-legend button { min-height: 44px; }
+  /* The candidate table fits the width: its rank number is dropped (the
+     order already says it), so nothing scrolls sideways. */
+  .ba-table :is(th, td).ba-table__rank { display: none; }
+  /* Its 44px touch button had a 34px column and pushed the table 10px wide. */
+  .ba-table :is(th, td).ba-table__act { width: 46px; }
+
+  /* ── Daily Ops cards ───────────────────────────────────────────────── */
+  /* WhatsApp: the 24px icon keeps its look inside a 44px target. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp {
+    position: relative; overflow: visible;
+  }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp::after {
+    content: ''; position: absolute; inset: -10px;
+  }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb { width: 44px; height: 44px; }
+
+  /* ── Slot Booking: a phone chooses a file, it cannot drop one ──────── */
+  .submit-slot-drop-copy__desk { display: none; }
+  .submit-slot-drop-copy__touch { display: inline; }
+}
+
+/* The narrowest phones: the bottom bar's labels fit whole ("Candidates"). */
+@media (max-width: 340px) {
+  .m-bottom-nav__label { font-size: 10.5px; letter-spacing: -0.01em; }
+}
