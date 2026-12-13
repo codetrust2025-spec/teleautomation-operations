@@ -180,7 +180,7 @@ describe('the Key Links table', () => {
     fireEvent.click(editRow(link.title))
     const del = within(screen.getByRole('dialog', { name: 'Edit link' })).getByRole('button', { name: 'Delete' })
     // The confirm dialog opens over the Edit dialog and comes after it in the
-    // document; its backdrop is aria-hidden, so its buttons are found with `hidden`.
+    // document. The Edit dialog is aria-modal, so its buttons are found with `hidden`.
     const confirmButton = async (name) => {
       const found = await waitFor(() => {
         const all = screen.getAllByRole('button', { name, hidden: true })
