@@ -635,6 +635,9 @@ button.ops-status-badge:focus-visible{outline:2px solid rgba(96,165,250,.7);outl
 /* Destructive "Remove slot" lives in the edit modal footer now; danger text on
    the shared ghost button, pushed to the left so it reads apart from Save. */
 .ops-slot-modal__remove{margin-right:auto;color:#f87171}
+/* The dialog takes focus itself when it opens, so the keyboard starts inside it;
+   the dialog as a whole draws no ring (its controls keep theirs). */
+.ops-slot-modal:focus{outline:none}
 /* Shared row-click Edit (utils/rowEdit.js): every editable table row looks and
    behaves like a Daily Ops row, and Delete sits where Daily Ops puts Remove slot. */
 tr.row-edit{cursor:pointer}

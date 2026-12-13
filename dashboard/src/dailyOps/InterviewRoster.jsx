@@ -317,6 +317,40 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
   const phone = useMediaQuery(PHONE_QUERY)
   const [mode, setMode] = useState('status')
   const statusMode = phone && mode === 'status'
+  // Keyboard focus stays in this dialog while it is open (owner, 14 Dec): it
+  // moves in on open, Tab and Shift+Tab wrap at either end, and on close it
+  // returns to what opened the dialog (the row). A declined Remove returns it
+  // to the trash/Remove button; the shared confirm unmounts without doing so.
+  const formRef = useRef(null)
+  const removeRef = useRef(null)
+  useEffect(() => {
+    const opener = document.activeElement
+    formRef.current?.focus({ preventScroll: true })
+    return () => {
+      if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true })
+    }
+  }, [])
+  function trapFocus(event) {
+    if (event.key !== 'Tab' || !formRef.current) return
+    const focusable = [...formRef.current.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter(el => !el.disabled && !el.hidden && !el.closest('[hidden]') && el.type !== 'hidden')
+    if (!focusable.length) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    const active = document.activeElement
+    if (event.shiftKey && (active === first || active === formRef.current)) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && (active === last || active === formRef.current)) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+  async function removeSlot() {
+    const removed = await onRemove(row)
+    // Declined: the dialog stays as it was, unsaved values and mode included.
+    if (removed === false) removeRef.current?.focus()
+  }
   // The remark is part of the attendance record, which only exists once an
   // outcome is logged. With no outcome there is nothing to edit, so the field
   // is shown disabled rather than letting a note be typed that cannot be saved.
@@ -427,7 +461,7 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
   }
   return (
     <div className="cand-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
-      <form className={`cand-modal ops-slot-modal${phone ? ` ops-slot-modal--phone ops-slot-modal--${statusMode ? 'status' : 'edit'}` : ''}`} onSubmit={submit}>
+      <form className={`cand-modal ops-slot-modal${phone ? ` ops-slot-modal--phone ops-slot-modal--${statusMode ? 'status' : 'edit'}` : ''}`} onSubmit={submit} ref={formRef} tabIndex={-1} onKeyDown={trapFocus}>
         <header className="cand-modal-header"><div><h3 className="cand-modal-title">Edit interview slot</h3><p className="cand-modal-sub">{row.name}</p></div><button type="button" className="cand-modal-close" onClick={onClose} aria-label="Close">×</button></header>
         <div className="cand-modal-body">
           {!statusMode && <><label className="cand-field"><span className="cand-field-label">Date</span><input className="cand-input" type="date" value={date} onChange={event => setDate(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">Start time</span><input className="cand-input" type="time" value={time} onChange={event => setTime(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">End time</span><input className="cand-input" type="time" value={timeEnd} onChange={event => setTimeEnd(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field ops-slot-round-field"><span className="cand-field-label">Interview round</span><select className={`cand-input${roundMissing ? ' ops-slot-round-select--missing' : ''}`} value={round} onChange={event => setRound(event.target.value)} aria-label="Interview round" disabled={roundLocked}><option value="">{storedRound ? 'Select round' : (isNonInterviewBooking(row) ? 'No round (not an interview)' : ROUND_NEEDS_REVIEW)}</option>{RETIRED_INTERVIEW_ROUNDS.includes(storedRound) && <option value={storedRound}>{storedRound}</option>}{INTERVIEW_ROUNDS.map(name => <option key={name} value={name}>{name}</option>)}</select></label><label className="cand-field cand-field--span2"><span className="cand-field-label">Technology *</span><select className="cand-input" value={technology} onChange={event => setTechnology(event.target.value)} required={slotFieldsRequired}><option value="">Select technology</option>{technology && !TECHNOLOGIES.includes(technology) && <option value={technology}>{technology}</option>}{TECHNOLOGIES.map(name => <option key={name} value={name}>{name}</option>)}</select></label></>}
@@ -439,8 +473,8 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
           {error && <p className="admin-error cand-field--span2">{error}</p>}
         </div>
         {phone
-          ? <footer className="cand-modal-footer ops-slot-modal__footer">{onRemove && <button type="button" className="cand-btn cand-btn--ghost ops-slot-modal__remove ops-slot-modal__remove--icon" onClick={() => onRemove(row)} disabled={busy} aria-label="Remove slot" title="Remove slot"><Icon name="trash" size={18} /></button>}<button type="button" className="cand-btn cand-btn--ghost" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" className={`cand-btn cand-btn--primary${!canSubmit ? ' cand-btn--disabled' : ''}`} disabled={busy || !canSubmit} aria-disabled={busy || !canSubmit}>{busy ? 'Saving…' : (statusMode ? 'Update Status' : 'Save changes')}</button></footer>
-          : <footer className="cand-modal-footer">{onRemove && <button type="button" className="cand-btn cand-btn--ghost ops-slot-modal__remove" onClick={() => onRemove(row)} disabled={busy}>Remove slot</button>}<button type="button" className="cand-btn cand-btn--ghost" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" className={`cand-btn cand-btn--primary${!canSubmit ? ' cand-btn--disabled' : ''}`} disabled={busy || !canSubmit} aria-disabled={busy || !canSubmit}>{busy ? 'Saving…' : 'Save changes'}</button></footer>}
+          ? <footer className="cand-modal-footer ops-slot-modal__footer">{onRemove && <button type="button" ref={removeRef} className="cand-btn cand-btn--ghost ops-slot-modal__remove ops-slot-modal__remove--icon" onClick={removeSlot} disabled={busy} aria-label="Remove slot" title="Remove slot"><Icon name="trash" size={18} /></button>}<button type="button" className="cand-btn cand-btn--ghost" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" className={`cand-btn cand-btn--primary${!canSubmit ? ' cand-btn--disabled' : ''}`} disabled={busy || !canSubmit} aria-disabled={busy || !canSubmit}>{busy ? 'Saving…' : (statusMode ? 'Update Status' : 'Save changes')}</button></footer>
+          : <footer className="cand-modal-footer">{onRemove && <button type="button" ref={removeRef} className="cand-btn cand-btn--ghost ops-slot-modal__remove" onClick={removeSlot} disabled={busy}>Remove slot</button>}<button type="button" className="cand-btn cand-btn--ghost" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" className={`cand-btn cand-btn--primary${!canSubmit ? ' cand-btn--disabled' : ''}`} disabled={busy || !canSubmit} aria-disabled={busy || !canSubmit}>{busy ? 'Saving…' : 'Save changes'}</button></footer>}
       </form>
     </div>
   )
@@ -891,7 +925,7 @@ export function InterviewRoster({
       confirmLabel: 'Remove',
       variant: 'danger',
     })
-    if (!ok) return
+    if (!ok) return false
     setBusyId(row.id)
     setError('')
     try {
@@ -1229,7 +1263,7 @@ export function InterviewRoster({
           </div>
         </div>
       )}
-      {editing && <SlotEditModal row={editing.row} busy={busyId === editing.row.id} onClose={() => setEditing(null)} onRemove={async row => { await removeSlot(row); setEditing(null) }} onSave={values => saveSlotAndNote(editing.row, values)} canCorrectRound={canEditAttendee} onResumeUploaded={() => load({ silent: true })} />}
+      {editing && <SlotEditModal row={editing.row} busy={busyId === editing.row.id} onClose={() => setEditing(null)} onRemove={async row => { const removed = await removeSlot(row); if (removed !== false) setEditing(null); return removed }} onSave={values => saveSlotAndNote(editing.row, values)} canCorrectRound={canEditAttendee} onResumeUploaded={() => load({ silent: true })} />}
       {recording && (
         <RecordStatusSheet
           row={recording.row}

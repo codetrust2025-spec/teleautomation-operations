@@ -194,13 +194,14 @@ describe('on a phone the dialog opens on the outcome', () => {
     expect(writes).toEqual([])
   })
 
-  it('the trash icon asks the existing confirmation; declined sends nothing, confirmed deletes', async () => {
+  it('the trash icon asks the existing confirmation; declined keeps the dialog and sends nothing, confirmed deletes', async () => {
     confirmAnswer.value = false
     let dialog = await openEdit('Phone Person')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove slot' }))
     await waitFor(() => expect(confirmSpy).toHaveBeenCalledTimes(1))
     expect(confirmSpy.mock.calls[0][0]).toMatchObject({ title: 'Remove interview slot?', confirmLabel: 'Remove', variant: 'danger' })
-    await waitFor(() => expect(document.querySelector('.ops-slot-modal')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Remove slot' })))
+    expect(document.querySelector('.ops-slot-modal')).toBe(dialog)
     expect(writes).toEqual([])
     cleanup()
     confirmAnswer.value = true
