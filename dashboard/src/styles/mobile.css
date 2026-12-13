@@ -1017,3 +1017,36 @@
   .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td[data-label="#"] { grid-column: 2 !important; grid-row: 1 !important; align-items: flex-end; }
   .cand-page.cand-page--candidates .cand-roster-modal .cand-table .cand-name { white-space: normal; overflow-wrap: break-word; }
 }
+
+/* ── Edit interview slot on a phone (14 Dec 2026) ───────────────────────────
+   The dialog opens on the outcome: Attendance and the fields that outcome
+   asks for. The slot itself reads as one line with a pencil that opens its
+   fields. Cancel and the save button share one row with the trash icon, above
+   the home bar. The phone markup only renders under 767px (useMediaQuery), and
+   these rules stay inside the same query. */
+@media (max-width: 767px) {
+  .ops-slot-modal--phone .cand-modal-close { width: 44px !important; height: 44px !important; margin: -8px -10px -8px 0; }
+  .ops-slot-modal--phone .dark-select__trigger { min-height: 44px; font-size: 16px; }
+  .ops-slot-modal--phone .ops-slot-summary__row { display: flex; align-items: center; gap: 12px; }
+  .ops-slot-modal--phone .ops-slot-summary__text {
+    flex: 1 1 auto; min-width: 0; margin: 0;
+    display: flex; flex-direction: column; gap: 2px;
+    color: #e2e8f0; font-size: 15px; line-height: 1.4;
+  }
+  .ops-slot-modal--phone .ops-slot-summary__edit {
+    flex: none; min-height: 44px; min-width: 44px; padding: 0 14px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    color: #93c5fd; border-color: rgba(96, 165, 250, .45);
+  }
+  .ops-slot-modal--phone .ops-slot-modal__footer {
+    display: flex; flex-wrap: nowrap !important; align-items: center; gap: 8px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  }
+  .ops-slot-modal--phone .ops-slot-modal__footer > .cand-btn { min-height: 44px; margin: 0; }
+  .ops-slot-modal--phone .ops-slot-modal__footer > .cand-btn:not(.ops-slot-modal__remove--icon) { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+  .ops-slot-modal--phone .ops-slot-modal__remove--icon {
+    flex: none; width: 44px; min-width: 44px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #f87171; border-color: rgba(248, 113, 113, .4);
+  }
+}
