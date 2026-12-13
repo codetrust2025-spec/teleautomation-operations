@@ -778,7 +778,7 @@
   .ba-page .ba-kpi__list li > button,
   .ba-page .ba-bar { min-height: 44px !important; }
   .ba-page .ba-table th > button { min-height: 44px !important; }
-  .ba-page .ba-table__name { min-height: 44px !important; display: inline-flex; align-items: center; }
+  .ba-page .ba-table__name { min-height: 44px !important; min-width: 44px; display: inline-flex; align-items: center; }
   .ba-page .ba-card .ui-btn--link { min-height: 44px !important; display: inline-flex; align-items: center; }
 
   /* Mail Alerts. */

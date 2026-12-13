@@ -179,6 +179,10 @@ describe('dialogs and tables on a phone (second pass)', () => {
     expect(read('candidates/CandidatesActiveRoster.jsx')).toMatch(/className=\{`cand-row/)
   })
 
+  it('keeps a short candidate name in Bookings Analytics 44px wide as well as tall', () => {
+    expect(rules).toContain('.ba-page .ba-table__name { min-height: 44px !important; min-width: 44px;')
+  })
+
   it('makes the Offers row actions and the empty-list "Add one" link 44px', () => {
     expect(rules).toContain('.dr-page .dr-offers-tab :is(.dr-offer-icon-btn, .dr-offer-actions .cand-btn) { min-width: 44px !important; min-height: 44px !important; }')
     expect(rules).toMatch(/\.cand-table-empty \.cand-link \{ display: inline-flex; align-items: center; min-height: 44px; min-width: 44px;/)
