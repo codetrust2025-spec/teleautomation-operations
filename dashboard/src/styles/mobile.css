@@ -824,6 +824,11 @@
    proposed: full-screen sheets, tables as cards, the shared confirm as a
    bottom sheet, every control 44px. */
 @media (max-width: 767px) {
+  /* The confirm every page asks through (ConfirmContext → CommonModal) is
+     already a bottom sheet below 600px; its buttons and close were 28-35px. */
+  .cm-close { width: 44px !important; height: 44px !important; margin: -8px -12px -8px 0; }
+  .cm-footer .cm-btn { min-height: 44px !important; min-width: 44px; }
+  .cm-footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   /* Full-screen sheets: Mail Alerts detail, Everyone's earnings, Active
      candidates, Total expenditure. */
   .mail-detail-backdrop,
@@ -918,6 +923,25 @@
   .payout-modal .payout-modal__save,
   .payout-modal .payout-modal__pagination .cand-btn,
   .payout-modal .cand-payout-attach { min-height: 44px !important; }
+  .payout-modal .row-modal__delete,
+  .payout-modal .payout-modal__form-section .cand-btn { min-height: 44px !important; }
+  /* Its history reads as labelled cards instead of a 600px table. */
+  /* The sheet scrolls as one; the history list had been squeezed into a
+     31px inner scroller under the form. */
+  .payout-modal { overflow-y: auto !important; }
+  .payout-modal > * { flex-shrink: 0 !important; }
+  .payout-modal__history { flex: none !important; }
+  .payout-modal__header { position: sticky; top: 0; z-index: 2; background: var(--bg-panel, #1e2430); }
+  .payout-modal__history .payout-modal__table-area { overflow: visible !important; }
+  .payout-modal__history .payout-modal__table { min-width: 0 !important; width: 100%; }
+  .payout-modal__history .payout-modal__table thead { display: none; }
+  .payout-modal__history .payout-modal__table,
+  .payout-modal__history .payout-modal__table tbody { display: block; }
+  .payout-modal__history .payout-modal__table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 10px; }
+  .payout-modal__history .payout-modal__table td { display: flex; flex-direction: column; gap: 2px; width: auto !important; padding: 0 !important; border: 0 !important; min-width: 0; overflow-wrap: anywhere; }
+  .payout-modal__history .payout-modal__table td::before { content: attr(data-label); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(148, 163, 184, 0.8); }
+  .payout-modal__history .payout-modal__table td.payout-col--note { grid-column: 1 / -1; }
+  .payout-modal__history .payout-modal__table .cand-link { display: inline-flex; align-items: center; min-height: 44px; }
 
   /* The shared confirm: a bottom sheet with both choices a thumb away. */
   .confirm-backdrop { align-items: flex-end; padding: 0; }

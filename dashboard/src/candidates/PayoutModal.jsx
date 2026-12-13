@@ -973,11 +973,11 @@ export default function PayoutModal({
                     <tbody>
                       {pagedRows.map(row => (
                         <tr className={`payout-modal__row${accountingEntryIds.has(row.id) ? ` ${ROW_EDIT_CLASS}` : ""}${editId === row.id ? " payout-modal__row--editing" : ""}`} key={row.id} data-editable={accountingEntryIds.has(row.id) ? "true" : undefined} {...rowProps(row, `${Jc(row.amount)} on ${rR(row.date)}`, accountingEntryIds.has(row.id))}>
-                          <td className="payout-col--amount payout-col--amount-positive">{Jc(row.amount)}</td>
-                          <td className="payout-col--date">{rR(row.date)}</td>
-                          <td className="payout-col--classification">Handler Expense</td>
-                          <td className="payout-col--note">{row.note || <em>—</em>}</td>
-                          <td className="payout-col--proof">
+                          <td className="payout-col--amount payout-col--amount-positive" data-label="Amount">{Jc(row.amount)}</td>
+                          <td className="payout-col--date" data-label="Date">{rR(row.date)}</td>
+                          <td className="payout-col--classification" data-label="Classification">Handler Expense</td>
+                          <td className="payout-col--note" data-label="Note">{row.note || <em>—</em>}</td>
+                          <td className="payout-col--proof" data-label="Proof">
                             {(row.proofs?.length > 0)
                               ? <button type="button" className="cand-link" onClick={() => setPreviewProof(row.proofs[0])}>View proof</button>
                               : <em>—</em>}

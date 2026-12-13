@@ -140,3 +140,37 @@ describe('Data Room on a phone', () => {
     expect(rules).toMatch(/\.dr-modal-backdrop > \.dr-modal \.dr-modal-actions \{[^}]*position: sticky; bottom: 0;/)
   })
 })
+
+describe('dialogs and tables on a phone (second pass)', () => {
+  const rules = strip(TRIM)
+  const labels = (file, expected) => {
+    const src = read(file)
+    for (const label of expected) expect(src).toContain(`data-label="${label}"`)
+  }
+
+  it("labels Everyone's earnings, the roster, Daybreak and the payout history so each reads as cards", () => {
+    labels('candidates/candidatesModule.jsx', ['Handler', 'Leads', 'Company', 'Salary', 'Earnings', 'Owed', 'Paid out', 'Status'])
+    labels('candidates/CandidatesActiveRoster.jsx', ['Name', 'Technology', 'Task', 'Phone'])
+    labels('components/DataRoomDaybreakTab.jsx', ['Select', 'Account', 'Status', 'Details', 'Actions'])
+    labels('candidates/PayoutModal.jsx', ['Amount', 'Date', 'Classification', 'Note', 'Proof'])
+    expect(rules).toMatch(/\.payout-modal__history \.payout-modal__table thead \{ display: none; \}/)
+    expect(rules).toMatch(/\.payout-modal__history \.payout-modal__table td::before \{ content: attr\(data-label\);/)
+  })
+
+  it('opens the earnings, roster, expenditure, mail detail and payout dialogs as full-screen sheets', () => {
+    expect(rules).toMatch(/\.cand-modal\.cand-earn-modal,/)
+    expect(rules).toMatch(/\.payout-modal \{ width: 100% !important; max-width: none !important; height: 100dvh !important;/)
+    // The payout sheet scrolls as one, so its history is not a 31px inner scroller.
+    expect(rules).toMatch(/\.payout-modal \{ overflow-y: auto !important; \}/)
+  })
+
+  it('gives the confirm every page asks through 44px buttons and close', () => {
+    expect(read('context/ConfirmContext.jsx')).toContain('CommonModal')
+    expect(rules).toMatch(/\.cm-close \{ width: 44px !important; height: 44px !important;/)
+    expect(rules).toMatch(/\.cm-footer \.cm-btn \{ min-height: 44px !important;/)
+  })
+
+  it('shows every Overview card, so Handler payouts (the way into Everyone\'s earnings) can be reached', () => {
+    expect(rules).toMatch(/\.cand-page:not\(\.dr-page\) \.cand-stats \.cand-stat-card:nth-child\(n \+ 5\) \{ display: flex !important; \}/)
+  })
+})
