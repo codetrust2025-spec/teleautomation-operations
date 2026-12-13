@@ -19,13 +19,37 @@ const DATE_PICKER_PRESETS = CALENDAR_PRESETS.filter(preset => preset.id !== 'tod
 import { Icon } from '../components/ui/Icon.jsx'
 import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
-import { MobileChoiceChips, MobileSheet, MobileSheetSection } from '../components/mobile/MobileSheet.jsx'
+import { MobileSheet, MobileSheetSection } from '../components/mobile/MobileSheet.jsx'
 import { MobileSectionBar } from '../components/mobile/MobileSectionBar.jsx'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
 
-// Phones (11 Dec 2026 mockup): the four statuses an operator works through
-// sit as tabs; every status, these four included, is a chip in Filters and sort.
-const PHONE_TAB_COUNT = 4
+// Phones (14 Dec 2026, owner): every status is a card in one strip that
+// scrolls sideways, in the desktop order, so none of the nine is reachable only
+// through Filters and sort. The sheet no longer repeats them.
+
+/**
+ * Bring a status card fully into view inside the phone strip, moving only the
+ * strip: scrollIntoView would also scroll the page. Nothing happens when the
+ * card already shows whole, or when the strip does not scroll (desktop and
+ * tablet wrap their cards). Browsers leave a card that is focused while half
+ * off the edge half visible, so keyboard focus comes through here too.
+ */
+export function revealStatusCard(strip, card) {
+  if (!strip || !card || strip.scrollWidth <= strip.clientWidth) return
+  const box = strip.getBoundingClientRect()
+  const item = card.getBoundingClientRect()
+  // A little room either side, so the selected border is not flush with the edge.
+  const pad = 8
+  let delta = 0
+  if (item.left < box.left + pad) delta = item.left - box.left - pad
+  else if (item.right > box.right - pad) delta = item.right - box.right + pad
+  if (delta) strip.scrollLeft = Math.max(0, strip.scrollLeft + delta)
+}
+
+/** The chosen card, brought into view. */
+export function revealActiveStatus(strip) {
+  revealStatusCard(strip, strip?.querySelector('.ops-dash-kpi--active'))
+}
 
 /** What the phone's section bar calls the list on screen. */
 function phoneListTitle({ pendingStatusView, todayActive, selectedDate, selectedPreset }) {
@@ -358,6 +382,13 @@ export function DailyOpsPanel({
   const [filterSheetOpen, setFilterSheetOpen] = useState(false)
   const closeFilterSheet = useCallback(() => setFilterSheetOpen(false), [])
 
+  // The phone strip keeps the chosen status on screen, whoever chose it: a
+  // tap, Reset back to Scheduled, or a saved choice restored on load.
+  const kpiStrip = useRef(null)
+  useEffect(() => {
+    if (phone) revealActiveStatus(kpiStrip.current)
+  }, [phone, statusFilter])
+
   useEffect(() => {
     loadGlobal()
     return () => { globalRequest.current += 1 }
@@ -548,8 +579,14 @@ export function DailyOpsPanel({
         {/* Placed in the space above the counters, so naming the scope
             moves nothing on the page. */}
         <p className="ops-topbar__scope" id="ops-kpi-scope">{scopeCaption}</p>
-        <div className="ops-topbar__kpis" role="group" aria-labelledby="ops-kpi-scope">
-          {(phone ? STATUS_TABS.slice(0, PHONE_TAB_COUNT) : STATUS_TABS).map(tab => {
+        <div
+          ref={kpiStrip}
+          className="ops-topbar__kpis"
+          role="group"
+          aria-labelledby="ops-kpi-scope"
+          onFocus={phone ? event => revealStatusCard(kpiStrip.current, event.target.closest('.ops-dash-kpi')) : undefined}
+        >
+          {STATUS_TABS.map(tab => {
             const token = tab.filterValue
             const isScheduled = tab.id === 'scheduled'
             const active = isScheduled ? statusFilter === '' : statusFilter === token
@@ -614,14 +651,8 @@ export function DailyOpsPanel({
               </>
             )}
           >
-            <MobileSheetSection title="Status">
-              <MobileChoiceChips
-                label="Status"
-                value={statusFilter}
-                onChange={setStatusFilter}
-                options={STATUS_TABS.map(tab => ({ value: tab.filterValue, label: tab.label, count: loading ? undefined : (interviews[tab.countKey] ?? 0) }))}
-              />
-            </MobileSheetSection>
+            {/* No Status section: the nine statuses are the strip above the
+                list (14 Dec 2026). Reset here still clears a chosen status. */}
             <MobileSheetSection title="View, date, round and sort">
               <div className="ops-roster-controls ops-roster-controls--sheet" aria-label="Roster controls">
                 <div className="ops-roster-controls__filters">{filterControls}</div>
