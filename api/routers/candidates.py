@@ -482,6 +482,19 @@ ROUND_MISSING_MESSAGE = "Interview round is missing. Update the round before cha
 RESUME_MISSING_MESSAGE = "Resume is missing. Upload the resume before changing the status."
 
 
+def _former_member_assignment(reference) -> dict | None:
+    """The error for assigning new work to a member recorded as having left."""
+    try:
+        from features import team_membership
+
+        reason = team_membership.assignment_block_reason(reference)
+    except Exception:  # noqa: BLE001 - an unreadable registry never blocks work
+        return None
+    if not reason:
+        return None
+    return {"status": "error", "message": reason, "former_member": True}
+
+
 def _is_admin_request(request: Request) -> bool:
     from core.dashboard_access import operator_profile
 
@@ -712,6 +725,9 @@ async def candidates_create(request: Request, body: dict):
     body = prepare_candidate_body(request, body)
     if not (body.get("name") or "").strip():
         return {"status": "error", "message": "Name is required"}
+    blocked = _former_member_assignment(body.get("reference"))
+    if blocked:
+        return blocked
     taken = _phone_taken_by_another_person(
         candidate_store,
         phone=str(body.get("phone") or "").strip(),
@@ -756,6 +772,14 @@ async def candidates_update(cid: str, request: Request, body: dict):
     )
     if problem:
         return {"status": "error", **problem}
+    # Re-assigning a row to a member who has left is new work for them. A row
+    # that already carries their name keeps it: history is not rewritten.
+    if "reference" in body and " ".join(str(body.get("reference") or "").casefold().split()) != " ".join(
+        str(existing.get("reference") or "").casefold().split()
+    ):
+        blocked = _former_member_assignment(body.get("reference"))
+        if blocked:
+            return blocked
     if "phone" in body and (
         candidate_store.candidate_phone_identity(body.get("phone"))
         != candidate_store.candidate_phone_identity(existing.get("phone"))

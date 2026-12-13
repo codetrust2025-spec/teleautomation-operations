@@ -13715,6 +13715,10 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   font-weight: 600;
   color: var(--text, #e5e7eb);
 }
+.cand-earn-former {
+  display: inline-block;
+  margin-top: 2px;
+}
 .cand-earn-rev {
   display: block;
   font-size: 11px;

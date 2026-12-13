@@ -7,6 +7,9 @@ let authValue
 let attendanceValue
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => authValue }))
 vi.mock('./AttendanceContext.jsx', () => ({ useAttendance: () => attendanceValue }))
+// These tests feed the panel's own requests in order; Team management makes
+// its own and is covered, wired into this panel, in TeamManagement.test.jsx.
+vi.mock('./TeamManagement.jsx', () => ({ TeamManagement: () => null }))
 
 describe('attendance and earnings panel', () => {
   afterEach(() => cleanup())
