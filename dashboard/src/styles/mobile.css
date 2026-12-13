@@ -803,8 +803,11 @@
 
   /* Candidates. */
   .cand-page .earn-add-expense { min-height: 44px !important; }
+  /* "No candidates match these filters. Add one." (an empty month on live data). */
+  .cand-table-empty .cand-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; }
 
   /* Data Room. */
+  .dr-page .dr-offers-tab :is(.dr-offer-icon-btn, .dr-offer-actions .cand-btn) { min-width: 44px !important; min-height: 44px !important; }
   .dr-page .dr-copy-btn,
   .dr-page .dr-kl-icon-btn { min-width: 44px !important; min-height: 44px !important; }
   .dr-page .dr-tab-header .cand-btn,
@@ -995,13 +998,22 @@
   .dr-db-table thead th.dr-db-pick { display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; padding: 0 0 4px; border: 0; }
   .dr-db-table thead th.dr-db-pick::before { content: "Select all"; font-size: 13px; font-weight: 600; }
 
-  .cand-roster-table tbody tr,
-  .cand-roster-table tbody tr.cand-row--pending {
+  /* The roster dialog sits inside the Candidates page and its rows are
+     .cand-row, so the compact Candidates cards (index.css, "Compact cards")
+     reached it: their grid areas squeezed the name and their ::before rule
+     hid these labels. One more class (.cand-roster-modal) outranks them. */
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row {
     grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: none !important; grid-auto-flow: row;
   }
-  .cand-roster-table tbody td { grid-column: auto !important; grid-row: auto !important; width: auto !important; max-width: none !important; }
-  .cand-roster-table tbody td[data-label="Name"] { grid-column: 1 !important; grid-row: 1 !important; }
-  .cand-roster-table tbody td[data-label="#"] { grid-column: 2 !important; grid-row: 1 !important; text-align: right; }
-  .cand-roster-table tbody td[data-label="Task"] { grid-column: 1 / -1 !important; }
-  .cand-roster-table tbody td .cand-name { white-space: normal; overflow-wrap: anywhere; }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td {
+    display: flex !important; flex-direction: column; gap: 2px; grid-area: auto !important; grid-column: 1 / -1 !important; grid-row: auto !important;
+  }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td::before {
+    content: attr(data-label) !important; display: block !important;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-dim, #94a3b8);
+  }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td:is([data-label="Name"], [data-label="#"])::before { display: none !important; }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td[data-label="Name"] { grid-column: 1 !important; grid-row: 1 !important; }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td[data-label="#"] { grid-column: 2 !important; grid-row: 1 !important; align-items: flex-end; }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table .cand-name { white-space: normal; overflow-wrap: break-word; }
 }

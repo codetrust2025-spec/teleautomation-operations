@@ -170,6 +170,20 @@ describe('dialogs and tables on a phone (second pass)', () => {
     expect(rules).toMatch(/\.cm-footer \.cm-btn \{ min-height: 44px !important;/)
   })
 
+  it('gives the roster its own labelled cards, outranking the compact Candidates cards it sits inside', () => {
+    // index.css "Compact cards": .cand-page.cand-page--candidates .cand-table tbody tr.cand-row > td::before { content: none !important }
+    const roster = '.cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row'
+    expect(rules).toContain(`${roster} > td::before {\n    content: attr(data-label) !important; display: block !important;`)
+    expect(rules).toContain(`${roster} {\n    grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: none !important;`)
+    expect(read('index.css')).toContain('.cand-page.cand-page--candidates .cand-table tbody tr.cand-row > td::before { content: none !important;')
+    expect(read('candidates/CandidatesActiveRoster.jsx')).toMatch(/className=\{`cand-row/)
+  })
+
+  it('makes the Offers row actions and the empty-list "Add one" link 44px', () => {
+    expect(rules).toContain('.dr-page .dr-offers-tab :is(.dr-offer-icon-btn, .dr-offer-actions .cand-btn) { min-width: 44px !important; min-height: 44px !important; }')
+    expect(rules).toMatch(/\.cand-table-empty \.cand-link \{ display: inline-flex; align-items: center; min-height: 44px; min-width: 44px;/)
+  })
+
   it('keeps the header search and Mail Alerts icons 44px on the smallest phones', () => {
     // The 360px block shrinks .m-header-icon to 40px; the later, more specific rule wins.
     expect(rules).toMatch(/\.m-header-tools > \.m-header-icon \{ width: 44px; height: 44px; \}/)
