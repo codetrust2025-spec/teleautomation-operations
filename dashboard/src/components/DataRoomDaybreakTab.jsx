@@ -276,7 +276,7 @@ export function DataRoomDaybreakTab() {
         <table className="cand-table dr-table dr-db-table">
           <thead>
             <tr>
-              <th>
+              <th className="dr-db-pick">
                 <input type="checkbox" aria-label="Select all deliverable accounts"
                   checked={selectable.length > 0 && selectable.every(row => selected.has(row.account_id))}
                   onChange={e => setSelected(e.target.checked ? new Set(selectable.map(r => r.account_id)) : new Set())} />
@@ -291,7 +291,7 @@ export function DataRoomDaybreakTab() {
             {rows.length === 0 && <tr><td colSpan={5} className="dr-empty">No accounts</td></tr>}
             {rows.map(row => (
               <tr key={row.account_id}>
-                <td>
+                <td data-label="Select" className="dr-db-pick">
                   <input type="checkbox" aria-label={`Select ${row.label}`} disabled={!deliverable(row)}
                     checked={selected.has(row.account_id)}
                     onChange={e => {
@@ -301,12 +301,12 @@ export function DataRoomDaybreakTab() {
                       setSelected(next)
                     }} />
                 </td>
-                <td>
+                <td data-label="Account">
                   <div className="dr-db-name">{row.label}</div>
                   <div className="dr-muted">{row.email}</div>
                   {row.notes.includes('name_differs') && row.profile && <div className="dr-muted">Daybreak: {row.profile.name}</div>}
                 </td>
-                <td>
+                <td data-label="Status">
                   <span className={`dr-status dr-db-status--${row.status}`}>{STATUS_LABELS[row.status]}</span>
                   <div className="dr-db-steps" aria-label="Progress">
                     <span className={row.synced ? 'dr-db-step--done' : ''}>Synced</span>
@@ -314,7 +314,7 @@ export function DataRoomDaybreakTab() {
                     <span className={row.connected ? 'dr-db-step--done' : ''}>Connected</span>
                   </div>
                 </td>
-                <td className="dr-db-details">
+                <td className="dr-db-details" data-label="Details">
                   {row.attention.map(reason => <div key={reason} className="dr-db-reason">{reason}</div>)}
                   {row.delivery && (
                     <div>
@@ -325,7 +325,7 @@ export function DataRoomDaybreakTab() {
                   )}
                   {row.connection && <div>Signed in to Naukri on {row.connection.worker} {when(row.connection.signed_in_at)}</div>}
                 </td>
-                <td className="dr-db-actions">
+                <td className="dr-db-actions" data-label="Actions">
                   {row.can_add_to_daybreak && allApproved && (
                     <button type="button" className="dr-copy-btn" disabled={busy} onClick={() => addToDaybreak(row)}>Add to Daybreak</button>
                   )}

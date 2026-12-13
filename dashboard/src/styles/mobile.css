@@ -488,6 +488,13 @@
   }
   .cand-tabs__short { display: inline; }
 
+  /* Overview: every counter card shows. index.css hid the 5th to 7th under
+     600px, which left Pending collections, Handler payouts (the only way in to
+     Everyone's earnings and the payout ledger) and Top technologies out of reach
+     on a phone. !important only to outrank that rule's own. */
+  .cand-page:not(.dr-page) .cand-stats .cand-stat-card:nth-child(n + 5) { display: flex !important; }
+  .cand-page:not(.dr-page) .cand-stats .cand-stat-card--list { grid-column: 1 / -1; height: auto !important; min-height: 148px !important; }
+
   /* Overview: the breakdown's total is the first row of its list. */
   .cand-page .cand-breakdown-inline { margin-top: 14px; padding: 14px 12px; border-radius: 14px; }
   .cand-page .cand-breakdown-inline__title { flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; font-size: 15px; }
@@ -720,10 +727,16 @@
   /* ── Daily Ops cards ───────────────────────────────────────────────── */
   /* WhatsApp: the 24px icon keeps its look inside a 44px target. */
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp {
-    position: relative; overflow: visible;
+    position: relative; z-index: 1; overflow: visible;
+  }
+  /* The cell clips its overflow for the name's ellipsis; let the tap area
+     past that clip without letting text spill. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] {
+    overflow: clip; overflow-clip-margin: 12px;
   }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp::after {
-    content: ''; position: absolute; inset: -10px;
+    /* 2px more below: the card's own edge sits 9px above the icon. */
+    content: ''; position: absolute; inset: -11px -11px -13px;
   }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb { width: 44px; height: 44px; }
 
@@ -735,4 +748,234 @@
 /* The narrowest phones: the bottom bar's labels fit whole ("Candidates"). */
 @media (max-width: 340px) {
   .m-bottom-nav__label { font-size: 10.5px; letter-spacing: -0.01em; }
+}
+
+/* ── Phone tap targets and the mail status dot (13 Dec 2026, second pass) ──
+   Every remaining control a phone user taps is at least 44px each way, from
+   the measured list of what was still short. Nothing here reaches above
+   767px. The sizes are floors, marked !important because each control's
+   own rule is more specific; they only ever make a target bigger. */
+@media (max-width: 767px) {
+  /* Header: the mail status shows as a dot beside the title, so "Selection
+     Related" fits whole. The word stays in the element for screen readers. */
+  .business-header .business-header__live { flex: none; gap: 0; width: 22px; height: 22px; padding: 0; justify-content: center; font-size: 0; }
+  .business-header .business-header__live::before { width: 8px; height: 8px; }
+  .business-header .business-header__live:not(.mail-live--live) { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+  .business-header .business-menu-button { width: 44px; height: 44px; min-width: 44px !important; }
+  .business-header .cand-header-add { min-width: 44px !important; }
+  .m-menu-wrap > .m-icon-button { width: 44px; min-width: 44px !important; }
+
+  /* Shared controls. */
+  .ui-reset-filters,
+  .ui-filter-disclosure__fields select,
+  .ui-input { min-height: 44px !important; }
+  .ui-table-columns__actions .ui-btn { min-width: 44px !important; min-height: 44px !important; }
+
+  /* Bookings Analytics. */
+  .ba-page .ba-legend li > button,
+  .ba-page .ba-kpi__list li > button,
+  .ba-page .ba-bar { min-height: 44px !important; }
+  .ba-page .ba-table th > button { min-height: 44px !important; }
+  .ba-page .ba-table__name { min-height: 44px !important; display: inline-flex; align-items: center; }
+  .ba-page .ba-card .ui-btn--link { min-height: 44px !important; display: inline-flex; align-items: center; }
+
+  /* Mail Alerts. */
+  .mail-alerts__btn,
+  .selection-alarm__btn,
+  .mail-alerts__rows select { min-height: 44px !important; }
+  .mail-alerts__page { min-width: 44px !important; min-height: 44px !important; }
+  .selection-alarm__volume input[type="range"] { min-height: 44px !important; }
+
+  /* Selection / Interview Related. */
+  section.mcp .mcp-view__option { min-height: 44px !important; }
+  section.mcp .mcp-pages button { min-height: 44px !important; min-width: 44px !important; }
+  section.mcp .mcp-pages__size select { min-width: 64px !important; }
+
+  /* AI Mail Review and AI Controls. */
+  .sot-reset { min-width: 44px !important; }
+  .sot-reconnect-button,
+  .sot-ocr-toggle__switch { min-height: 44px !important; }
+  .sot-action-menu button,
+  .sot-mailbox-card button,
+  .sot-gmail-panel button { min-height: 44px !important; }
+
+  /* Candidates. */
+  .cand-page .earn-add-expense { min-height: 44px !important; }
+
+  /* Data Room. */
+  .dr-page .dr-copy-btn,
+  .dr-page .dr-kl-icon-btn { min-width: 44px !important; min-height: 44px !important; }
+  .dr-page .dr-tab-header .cand-btn,
+  .dr-page .dr-tab-header-actions .cand-btn,
+  .dr-page .dr-acct-actions .cand-btn,
+  .dr-page .dr-reset { min-height: 44px !important; }
+  .dr-page .dr-creds-site > a,
+  .dr-page .dr-kl-url,
+  .dr-page .dr-reach-line a { display: inline-flex; align-items: center; min-height: 44px !important; }
+
+  /* Slot Booking. */
+  .sbs-tab,
+  .sbs-link-btn { min-height: 44px !important; }
+  .sbs-picker__toggle { min-width: 44px !important; min-height: 44px !important; }
+}
+
+/* ── Dialogs on a phone (13 Dec 2026, second pass) ──
+   The dialogs the first pass could not open, as the approved inventory
+   proposed: full-screen sheets, tables as cards, the shared confirm as a
+   bottom sheet, every control 44px. */
+@media (max-width: 767px) {
+  /* Full-screen sheets: Mail Alerts detail, Everyone's earnings, Active
+     candidates, Total expenditure. */
+  .mail-detail-backdrop,
+  .cand-roster-backdrop,
+  .cand-modal-backdrop:has(> .cand-earn-modal),
+  .cand-modal-backdrop:has(> .compexp-modal) { padding: 0 !important; align-items: stretch; place-items: stretch; }
+  .mail-detail,
+  .cand-roster-modal,
+  .cand-modal.cand-earn-modal,
+  .compexp-modal {
+    width: 100% !important; max-width: none !important;
+    height: 100dvh !important; max-height: 100dvh !important; min-height: 0 !important;
+    border-radius: 0 !important; border-inline: 0 !important;
+  }
+  /* .cand-page spaces its children 12px apart, and that margin pushed these
+     fixed sheets 12px down and past the bottom edge. */
+  .cand-page > :is(.cand-modal-backdrop, .cand-roster-backdrop, .dr-modal-backdrop) { margin: 0 !important; }
+  .cand-earn-footer .cand-btn,
+  .compexp-footer .cand-btn { min-height: 44px; }
+  .cand-roster-header,
+  .compexp-header,
+  .cand-earn-modal > .cand-modal-header { position: relative; padding-right: 60px !important; padding-top: max(14px, env(safe-area-inset-top)) !important; }
+  .cand-roster-close,
+  .compexp-header > .cand-modal-close,
+  .cand-earn-modal > .cand-modal-header > .cand-modal-close {
+    position: absolute; top: max(8px, env(safe-area-inset-top)); right: 8px;
+    width: 44px; height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  /* Mail Alerts detail. */
+  .mail-detail { display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 16px 0; }
+  .mail-detail > header button { flex: none; width: 44px; height: 44px; min-width: 44px; }
+  .mail-detail summary { display: flex; align-items: center; min-height: 44px; }
+  .mail-detail > footer {
+    position: sticky; bottom: 0; margin: auto -16px 0; padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+    background: var(--panel-bg, #111827); border-top: 1px solid rgba(148, 163, 184, 0.18);
+    display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  .mail-detail > footer button { flex: 1 1 40%; min-height: 44px; }
+
+  /* Everyone's earnings: one card per handler. */
+  .cand-earn-modal .cand-earn-viewtoggle-btn { min-height: 44px; }
+  .cand-earn-modal .cand-modal-footer .cand-btn { min-height: 44px; flex: 1 1 auto; }
+  .cand-earn-modal .cand-earn-tablewrap { overflow-x: visible; padding: 0 12px 12px; }
+  .cand-earn-modal .cand-earn-table,
+  .cand-earn-modal .cand-earn-table tbody,
+  .cand-earn-modal .cand-earn-table tfoot { display: block; width: 100%; min-width: 0 !important; }
+  .cand-earn-modal .cand-earn-table thead { display: none; }
+  .cand-earn-modal .cand-earn-table tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px;
+    margin-top: 10px; padding: 12px; border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 12px;
+  }
+  .cand-earn-modal .cand-earn-table td {
+    display: flex !important; flex-direction: column; align-items: flex-start; gap: 3px;
+    width: auto !important; min-width: 0; padding: 0 !important; border: 0 !important; text-align: left !important;
+  }
+  .cand-earn-modal .cand-earn-table td::before { content: attr(data-label); font-size: 11px; font-weight: 600; color: var(--text-dim, #94a3b8); }
+  .cand-earn-modal .cand-earn-table td[data-label="#"] { display: none !important; }
+  .cand-earn-modal .cand-earn-table td:is([data-label="Handler"], [data-label="Total"], [data-label="Status"]) { grid-column: 1 / -1; }
+  .cand-earn-modal .cand-earn-table td:is([data-label="Handler"], [data-label="Total"])::before { content: none; }
+  .cand-earn-modal .cand-earn-table td[data-label="Handler"] { font-size: 15px; }
+  .cand-earn-modal .cand-earn-table td [class*="cand-earn-rev"] { display: inline; }
+  .cand-earn-modal .cand-earn-table td[data-label="Leads"] .cand-earn-leads { display: inline; }
+
+  /* Active candidates. */
+  .cand-roster-header { flex-wrap: wrap; }
+  .cand-roster-header > div:first-child { flex: 1 1 100%; }
+  .cand-roster-header-actions { flex: 1 1 100%; display: flex; gap: 8px; }
+  .cand-roster-header-actions > .cand-btn { flex: 1 1 0; min-height: 44px; justify-content: center; }
+  .cand-roster-tech-chip { min-height: 44px; }
+  .cand-roster-toolbar { flex-wrap: wrap; }
+  .cand-roster-toolbar > select { flex: 1 1 40%; min-width: 0; }
+
+  /* Total expenditure. */
+  .compexp-header { flex-wrap: wrap; row-gap: 8px; }
+  .compexp-header > .compexp-header-left { flex: 1 1 100%; }
+  .compexp-header > select { flex: 1 1 auto; }
+  .compexp-header > .compexp-reset { min-width: 44px; }
+  .compexp-modal .compexp-list-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .compexp-modal .compexp-list-row > .compexp-list-name { grid-column: 1; grid-row: 1; overflow: visible; white-space: normal; }
+  .compexp-modal .compexp-list-row > :is(strong, .compexp-list-amount) { grid-column: 2; grid-row: 1; }
+  .compexp-modal .compexp-list-row > .compexp-list-meta { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+  .compexp-modal .cand-modal-footer .cand-btn,
+  .compexp-modal .compexp-form-actions .cand-btn { min-height: 44px; }
+
+  /* Referrer expense / payout ledger (PayoutModal). */
+  .cand-modal-backdrop:has(> .payout-modal) { padding: 0 !important; align-items: stretch; }
+  .payout-modal { width: 100% !important; max-width: none !important; height: 100dvh !important; max-height: 100dvh !important; border-radius: 0 !important; }
+  .payout-modal .cand-modal-close { width: 44px; height: 44px; min-width: 44px; }
+  .payout-modal .payout-modal__accounts-action,
+  .payout-modal .payout-modal__input,
+  .payout-modal .payout-modal__save,
+  .payout-modal .payout-modal__pagination .cand-btn,
+  .payout-modal .cand-payout-attach { min-height: 44px !important; }
+
+  /* The shared confirm: a bottom sheet with both choices a thumb away. */
+  .confirm-backdrop { align-items: flex-end; padding: 0; }
+  .confirm-card {
+    max-width: none; border-radius: 18px 18px 0 0; border-bottom: 0;
+    padding: 20px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .confirm-card-actions { flex-wrap: nowrap; }
+  .confirm-card-actions > * { flex: 1 1 0; min-width: 0 !important; min-height: 44px; }
+
+  /* Shared dialog close, sign-in show / hide, Connect Gmail. */
+  .ui-dialog__close { min-width: 44px !important; min-height: 44px !important; }
+  .auth-input--password { padding-right: 56px; }
+  .auth-password-toggle { right: 2px; width: 44px; height: 44px; }
+  .sot-add-mailbox-form .sot-primary-button { min-height: 44px; }
+
+  /* Daybreak sync. */
+  .dr-db-counts .dr-status { min-height: 44px; }
+  .dr-db .dr-add-btn {
+    min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(148, 163, 184, 0.12); color: inherit; font: inherit; font-weight: 600;
+  }
+  .dr-db .dr-add-btn:disabled { opacity: 0.55; }
+  .dr-db-pick input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none; flex: none; width: 44px; height: 44px; margin: 0; border-radius: 10px; cursor: pointer;
+    background: center / 22px 22px no-repeat linear-gradient(transparent, transparent);
+    box-shadow: inset 0 0 0 11px var(--panel-bg, #111827), inset 0 0 0 13px rgba(148, 163, 184, 0.7);
+  }
+  .dr-db-pick input[type="checkbox"]:checked { box-shadow: inset 0 0 0 11px var(--panel-bg, #111827), inset 0 0 0 22px #6366f1; }
+  .dr-db-pick input[type="checkbox"]:checked::after { content: "✓"; display: block; text-align: center; line-height: 44px; font-size: 15px; font-weight: 800; color: #fff; }
+  .dr-db-pick input[type="checkbox"]:disabled { opacity: 0.4; cursor: default; }
+  .dr-db-pick input[type="checkbox"]:focus-visible { outline: 2px solid #818cf8; outline-offset: 0; }
+}
+
+/* Tables that borrow .cand-table read as cards under 600px with the Candidates
+   list's labels by position ("Candidate", "Service" ...). Daybreak sync and
+   Active candidates name their own cells instead. */
+@media (max-width: 599px) {
+  .dr-db-table tbody td::before,
+  .cand-roster-table tbody td::before { content: attr(data-label) !important; display: block !important; }
+  .dr-db-table tbody td:is(:last-child, :first-child),
+  .cand-roster-table tbody td:is(:last-child, :first-child) { flex-direction: column; align-items: flex-start; }
+  .dr-db-table tbody td.dr-db-pick { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+  .dr-db-table tbody td.dr-db-actions:empty { display: none; }
+  .dr-db-table tbody td.dr-db-details:empty { display: none; }
+  .dr-db-table thead { display: block; }
+  .dr-db-table thead tr { display: flex; align-items: center; }
+  .dr-db-table thead th:not(.dr-db-pick) { display: none; }
+  .dr-db-table thead th.dr-db-pick { display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; padding: 0 0 4px; border: 0; }
+  .dr-db-table thead th.dr-db-pick::before { content: "Select all"; font-size: 13px; font-weight: 600; }
+
+  .cand-roster-table tbody tr,
+  .cand-roster-table tbody tr.cand-row--pending {
+    grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: none !important; grid-auto-flow: row;
+  }
+  .cand-roster-table tbody td { grid-column: auto !important; grid-row: auto !important; width: auto !important; max-width: none !important; }
+  .cand-roster-table tbody td[data-label="Name"] { grid-column: 1 !important; grid-row: 1 !important; }
+  .cand-roster-table tbody td[data-label="#"] { grid-column: 2 !important; grid-row: 1 !important; text-align: right; }
+  .cand-roster-table tbody td[data-label="Task"] { grid-column: 1 / -1 !important; }
+  .cand-roster-table tbody td .cand-name { white-space: normal; overflow-wrap: anywhere; }
 }

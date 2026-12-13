@@ -257,13 +257,13 @@ export function CandidatesActiveRoster({
                   key={row.id}
                   className={`cand-row${row.needs_followup ? ' cand-row--pending' : ''}`}
                 >
-                  <td className="cand-cell-mono">{idx + 1}</td>
-                  <td className="cand-cell-name">
+                  <td className="cand-cell-mono" data-label="#">{idx + 1}</td>
+                  <td className="cand-cell-name" data-label="Name">
                     <span className="cand-name">{row.name}</span>
                   </td>
-                  <td><strong>{canonicalTechnology(row.technology) || '—'}</strong></td>
-                  <td>{formatStage(row.task)}</td>
-                  <td className="cand-cell-mono">{row.phone || '—'}</td>
+                  <td data-label="Technology"><strong>{canonicalTechnology(row.technology) || '—'}</strong></td>
+                  <td data-label="Task">{formatStage(row.task)}</td>
+                  <td className="cand-cell-mono" data-label="Phone">{row.phone || '—'}</td>
                 </tr>
               ))}
             </tbody>

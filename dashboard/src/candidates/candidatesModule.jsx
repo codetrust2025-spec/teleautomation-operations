@@ -4769,8 +4769,8 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                         : "cand-earn-row--over";
                   return (
                     <tr className={`cand-earn-row ${_}`} key={p.name}>
-                      <td className="cand-earn-col-rank">{m + 1}</td>
-                      <td className="cand-earn-col-name">
+                      <td data-label="#" className="cand-earn-col-rank">{m + 1}</td>
+                      <td data-label="Handler" className="cand-earn-col-name">
                         <span className="cand-earn-name">{p.name}</span>
                         {p.revenue > 0 && (
                           <span
@@ -4781,7 +4781,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           </span>
                         )}
                       </td>
-                      <td className="cand-earn-col-leads">
+                      <td data-label="Leads" className="cand-earn-col-leads">
                         <span className="cand-earn-leads">
                           {p.leads}
                           {p.completed > 0 && (
@@ -4791,7 +4791,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           )}
                         </span>
                       </td>
-                      <td className="cand-earn-col-money">
+                      <td data-label="Company" className="cand-earn-col-money">
                         {p.company > 0 ? (
                           <span className="cand-earn-chip cand-earn-chip--company">
                             {At(p.company)}
@@ -4800,7 +4800,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           <span className="cand-earn-dash">—</span>
                         )}
                       </td>
-                      <td className="cand-earn-col-money">
+                      <td data-label="Salary" className="cand-earn-col-money">
                         {p.salary > 0 ? (
                           <span className="cand-earn-chip cand-earn-chip--salary">
                             {At(p.salary)}
@@ -4809,7 +4809,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           <span className="cand-earn-dash">—</span>
                         )}
                       </td>
-                      <td className="cand-earn-col-money">
+                      <td data-label="Earnings" className="cand-earn-col-money">
                         {p.commission > 0 ? (
                           <span className="cand-earn-chip cand-earn-chip--commission">
                             {At(p.commission)}
@@ -4818,10 +4818,10 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           <span className="cand-earn-dash">—</span>
                         )}
                       </td>
-                      <td className="cand-earn-col-money cand-earn-col-money--owed">
+                      <td data-label="Owed" className="cand-earn-col-money cand-earn-col-money--owed">
                         <strong>{At(p.owed)}</strong>
                       </td>
-                      <td className="cand-earn-col-money">
+                      <td data-label="Paid out" className="cand-earn-col-money">
                         {p.paid > 0 ? (
                           <span className="cand-earn-chip cand-earn-chip--paid">
                             {At(p.paid)}
@@ -4830,7 +4830,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           <span className="cand-earn-dash">—</span>
                         )}
                       </td>
-                      <td className="cand-earn-col-status">
+                      <td data-label="Status" className="cand-earn-col-status">
                         {p.net > 0 ? (
                           <span className="cand-earn-status cand-earn-status--owe">
                             Pay <strong>{At(p.net)}</strong>
@@ -4851,13 +4851,13 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
               </tbody>
               <tfoot>
                 <tr className="cand-earn-foot">
-                  <td colSpan={3}>Total</td>
-                  <td className="cand-earn-col-money">
+                  <td colSpan={3} data-label="Total">Total</td>
+                  <td data-label="Company" className="cand-earn-col-money">
                     <span className="cand-earn-chip cand-earn-chip--company">
                       {At(A || L)}
                     </span>
                   </td>
-                  <td className="cand-earn-col-money">
+                  <td data-label="Salary" className="cand-earn-col-money">
                     {o > 0 ? (
                       <span className="cand-earn-chip cand-earn-chip--salary">
                         {At(o)}
@@ -4866,15 +4866,15 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                       "—"
                     )}
                   </td>
-                  <td className="cand-earn-col-money">
+                  <td data-label="Earnings" className="cand-earn-col-money">
                     <span className="cand-earn-chip cand-earn-chip--commission">
                       {At(u)}
                     </span>
                   </td>
-                  <td className="cand-earn-col-money cand-earn-col-money--owed">
+                  <td data-label="Owed" className="cand-earn-col-money cand-earn-col-money--owed">
                     <strong>{At(c)}</strong>
                   </td>
-                  <td className="cand-earn-col-money">
+                  <td data-label="Paid out" className="cand-earn-col-money">
                     {d > 0 ? (
                       <span className="cand-earn-chip cand-earn-chip--paid">
                         {At(d)}
@@ -4883,7 +4883,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                       "—"
                     )}
                   </td>
-                  <td className="cand-earn-col-status">
+                  <td data-label="Status" className="cand-earn-col-status">
                     <span
                       className={`cand-earn-status ${f > 0 ? "cand-earn-status--owe" : f === 0 ? "cand-earn-status--settled" : "cand-earn-status--over"}`}
                     >
