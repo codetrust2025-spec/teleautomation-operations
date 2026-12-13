@@ -198,7 +198,10 @@ describe('as the page opens', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Today$/ }))
     await waitFor(() => expect(section('ended').querySelector('.ops-roster-section-empty')).not.toBeNull())
     expect(section('ended').textContent).not.toContain('All statuses are up to date.')
-    expect(section('ended').textContent).toContain('Nothing here matches the filters.')
+    // It names the filter (14 Dec 2026), and with nothing left anywhere it
+    // says so first.
+    expect(section('ended').querySelector('.ops-roster-section-empty').textContent).toBe('No interviews found. Nothing matches interview status Attended.')
+    expect(section('upcoming').textContent).toContain('Nothing matches the same filters.')
   })
 })
 

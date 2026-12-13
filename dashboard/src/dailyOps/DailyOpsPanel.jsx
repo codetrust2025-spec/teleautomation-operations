@@ -235,6 +235,10 @@ export function DailyOpsPanel({
     setRosterCounts(counts)
     setSettledTally(meta?.settled === false ? '' : JSON.stringify(counts))
   }, [])
+  // How many interviews the list shows, every filter applied (owner, 14 Dec
+  // 2026): the list's title counts this, not the counters' total. null while
+  // the roster has no finished read to count.
+  const [resultCount, setResultCount] = useState(null)
   // Today's summary, read only for the opening view's counters (F4).
   const [todayStats, setTodayStats] = useState(null)
   const [refreshNonce, setRefreshNonce] = useState(0)
@@ -621,7 +625,7 @@ export function DailyOpsPanel({
         <>
           <MobileSectionBar
             title={phoneListTitle({ pendingStatusView, todayActive, selectedDate, selectedPreset })}
-            count={loading && !rosterCounts ? undefined : (interviews.count ?? 0)}
+            count={resultCount ?? undefined}
             updated={updatedLabel}
             onRefresh={refreshAll}
             refreshing={loading}
@@ -737,6 +741,7 @@ export function DailyOpsPanel({
           onAwaitingCountChange={setAwaitingCount}
           unresolvedOnly={false}
           onRosterCountsChange={onRosterCounts}
+          onResultCountChange={setResultCount}
           onRosterMutate={loadGlobal}
         />
       </div>
