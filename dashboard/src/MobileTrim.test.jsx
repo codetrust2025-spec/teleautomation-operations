@@ -170,6 +170,12 @@ describe('dialogs and tables on a phone (second pass)', () => {
     expect(rules).toMatch(/\.cm-footer \.cm-btn \{ min-height: 44px !important;/)
   })
 
+  it('keeps the header search and Mail Alerts icons 44px on the smallest phones', () => {
+    // The 360px block shrinks .m-header-icon to 40px; the later, more specific rule wins.
+    expect(rules).toMatch(/\.m-header-tools > \.m-header-icon \{ width: 44px; height: 44px; \}/)
+    expect(MOBILE_CSS.indexOf('.m-header-tools > .m-header-icon { width: 44px')).toBeGreaterThan(MOBILE_CSS.indexOf('.m-header-icon { width: 40px; height: 40px; }'))
+  })
+
   it('shows every Overview card, so Handler payouts (the way into Everyone\'s earnings) can be reached', () => {
     expect(rules).toMatch(/\.cand-page:not\(\.dr-page\) \.cand-stats \.cand-stat-card:nth-child\(n \+ 5\) \{ display: flex !important; \}/)
   })

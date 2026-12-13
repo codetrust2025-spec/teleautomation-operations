@@ -764,6 +764,8 @@
   .business-header .business-menu-button { width: 44px; height: 44px; min-width: 44px !important; }
   .business-header .cand-header-add { min-width: 44px !important; }
   .m-menu-wrap > .m-icon-button { width: 44px; min-width: 44px !important; }
+  /* Search and Mail Alerts stay 44px on the smallest phones too (the 360px block had made them 40). */
+  .m-header-tools > .m-header-icon { width: 44px; height: 44px; }
 
   /* Shared controls. */
   .ui-reset-filters,
