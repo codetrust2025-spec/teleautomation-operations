@@ -7001,8 +7001,8 @@ function CandidatesPanelImpl() {
         >
           {/* Phones show "List" (13 Dec 2026 mockup) so four tabs share the
               width; the name stays "Candidates", with "List" in it. */}
-          <span className="cand-tabs__full">Candidates</span>{" "}
-          <span className="cand-tabs__short">List</span>
+          <span className="cand-tabs__full">Candidates</span>
+          <span className="cand-tabs__short"> List</span>
         </button>
         <button
           type="button"
@@ -7021,7 +7021,8 @@ function CandidatesPanelImpl() {
           onClick={() => setCandTab("pending")}
           aria-label="Pending Works"
         >
-          Pending<span className="cand-tabs__rest"> Works</span>
+          <span className="cand-tabs__full">Pending Works</span>
+          <span className="cand-tabs__short">Pending</span>
         </button>
       </nav>
       {/* Search, Filters and Sort (owner, 24 Nov): every filter sits in one

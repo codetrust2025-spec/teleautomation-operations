@@ -5,8 +5,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 function DropCopy({ desk, touch }) {
   return (
     <>
-      <span className="submit-slot-drop-copy__desk">{desk}</span>
-      <span className="submit-slot-drop-copy__touch">{touch}</span>
+      <strong className="submit-slot-drop-copy__desk">{desk}</strong>
+      <strong className="submit-slot-drop-copy__touch">{touch}</strong>
     </>
   )
 }
@@ -132,7 +132,7 @@ export function SubmitSlotFileDrop({
               </>
             ) : (
               <>
-                <strong>{compact ? 'Upload screenshots' : <DropCopy desk="Drop payment screenshots here" touch="Choose payment screenshots" />}</strong>
+                {compact ? <strong>Upload screenshots</strong> : <DropCopy desk="Drop payment screenshots here" touch="Choose payment screenshots" />}
               </>
             )
           ) : file ? (
@@ -141,7 +141,7 @@ export function SubmitSlotFileDrop({
             </>
           ) : (
             <>
-              <strong>{compact ? 'Upload screenshot' : <DropCopy desk="Drop invite screenshot here" touch="Choose invite screenshot" />}</strong>
+              {compact ? <strong>Upload screenshot</strong> : <DropCopy desk="Drop invite screenshot here" touch="Choose invite screenshot" />}
             </>
           )}
         </div>

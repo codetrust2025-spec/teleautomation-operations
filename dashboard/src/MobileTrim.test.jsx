@@ -76,11 +76,11 @@ describe('the trim stylesheet', () => {
 describe('Candidates tabs on a phone', () => {
   const module = read('candidates/candidatesModule.jsx')
   it('show "List" and "Pending" while keeping "Candidates" and "Pending Works" in their names', () => {
-    expect(module).toMatch(/<span className="cand-tabs__full">Candidates<\/span>\{" "\}\s*<span className="cand-tabs__short">List<\/span>/)
-    expect(module).toMatch(/aria-label="Pending Works"\s*>\s*Pending<span className="cand-tabs__rest"> Works<\/span>/)
+    expect(module).toMatch(/<span className="cand-tabs__full">Candidates<\/span>\s*<span className="cand-tabs__short"> List<\/span>/)
+    expect(module).toMatch(/aria-label="Pending Works"\s*>\s*<span className="cand-tabs__full">Pending Works<\/span>\s*<span className="cand-tabs__short">Pending<\/span>/)
     // Phones hide the long words without removing them from the name.
     const rules = strip(TRIM)
-    expect(rules).toMatch(/\.cand-tabs__full,\s*\.cand-tabs__rest \{\s*position: absolute;[^}]*clip: rect\(0 0 0 0\)/)
+    expect(rules).toMatch(/\.cand-tabs__full \{\s*position: absolute;[^}]*clip: rect\(0 0 0 0\)/)
     expect(rules).toMatch(/\.cand-tabs__short \{ display: inline; \}/)
   })
 })
