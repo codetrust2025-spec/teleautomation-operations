@@ -618,11 +618,13 @@
   }
   .cand-page.dr-page > .dr-tabs .dr-tab { min-height: 44px; }
   /* Opportunities: the four counts are one row of chips. */
-  .cand-page.dr-page .dr-partners-section .cand-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* !important only to outrank index.css's own !important phone rule for
+     every .cand-stats card (two columns, 148px tall). */
+  .cand-page.dr-page .dr-partners-section .cand-stats { display: flex !important; flex-wrap: wrap; gap: 8px !important; }
   .cand-page.dr-page .dr-partners-section .cand-stats::after { content: none; }
   .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-card {
-    display: inline-flex; flex: 0 0 auto; flex-direction: row-reverse; align-items: baseline; gap: 6px;
-    width: auto; height: auto; min-height: 0; padding: 7px 12px; border-radius: 999px; cursor: default; transform: none;
+    display: inline-flex !important; flex: 0 0 auto !important; flex-direction: row-reverse; align-items: baseline; gap: 6px;
+    width: auto !important; height: auto !important; min-height: 0 !important; padding: 7px 12px; border-radius: 999px; cursor: default; transform: none;
   }
   .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-card::before,
   .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-card::after { content: none; }
