@@ -13,6 +13,11 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'admin' }
 
 import { DataRoomPanel } from './DataRoomPanel.jsx'
 import { captureLayout } from '../test/captureLayout.js'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const MOBILE_CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'styles', 'mobile.css'), 'utf8').replace(/\r\n/g, '\n')
 
 const CREDENTIALS = { admin: null, handlers: [], service_accounts: [], prompts: [], resources: [], offer_letters: [] }
 const LEAD = {
@@ -88,5 +93,19 @@ describe('the Opportunities tab', () => {
     render(<DataRoomPanel />)
     await screen.findByRole('button', { name: /Opportunities/ })
     expect(screen.queryByRole('button', { name: '+ Add opportunity' })).toBeNull()
+  })
+})
+
+describe('a lead on a phone card', () => {
+  it('names its own cells, so Call / WhatsApp sit under "Reach", not a Candidates label', async () => {
+    const section = await openOpportunities()
+    await screen.findByText('Northwind Telecom')
+    const cells = [...section.querySelectorAll('.dr-table tbody tr td:not(.dr-empty)')]
+    expect(cells.map((td) => td.getAttribute('data-label')))
+      .toEqual(['Type', 'Name', 'Reach', 'Tech & offer', 'Status', 'Last contact', 'Summary'])
+    const reach = cells[2]
+    expect(within(reach).getByRole('link', { name: 'WhatsApp Northwind Telecom' })).toHaveAttribute('href', 'https://wa.me/919876500000')
+    expect(reach.textContent).not.toContain('9876500000')
+    expect(MOBILE_CSS).toMatch(/\.dr-table tbody td\[data-label\]::before,\n\s*\.cand-roster-table tbody td::before \{ content: attr\(data-label\) !important;/)
   })
 })

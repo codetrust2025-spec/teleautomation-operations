@@ -987,12 +987,15 @@
 }
 
 /* Tables that borrow .cand-table read as cards under 600px with the Candidates
-   list's labels by position ("Candidate", "Service" ...). Daybreak sync and
-   Active candidates name their own cells instead. */
+   list's labels by position ("Candidate", "Service" ...). Daybreak sync,
+   Active candidates and Data Room opportunities (whose Call / WhatsApp sat
+   under "Designation", 15 Dec 2026) name their own cells instead. */
 @media (max-width: 599px) {
   .dr-db-table tbody td::before,
+  .dr-table tbody td[data-label]::before,
   .cand-roster-table tbody td::before { content: attr(data-label) !important; display: block !important; }
   .dr-db-table tbody td:is(:last-child, :first-child),
+  .dr-table tbody td[data-label]:is(:last-child, :first-child),
   .cand-roster-table tbody td:is(:last-child, :first-child) { flex-direction: column; align-items: flex-start; }
   .dr-db-table tbody td.dr-db-pick { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
   .dr-db-table tbody td.dr-db-actions:empty { display: none; }

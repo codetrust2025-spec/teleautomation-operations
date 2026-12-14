@@ -445,31 +445,32 @@ export function DataRoomPanel() {
             )}
             {rows.map((row) => (
               <tr key={row.id} className={ROW_EDIT_CLASS} {...rowProps(row, row.name || row.summary || row.id)}>
-                <td>
+                <td data-label="Type">
                   <span className={`dr-badge dr-badge--${row.opportunity_type}`}>
                     {TYPE_LABELS[row.opportunity_type] || row.opportunity_type}
                   </span>
                 </td>
-                <td>
+                <td data-label="Name">
                   <strong>{row.name || '—'}</strong>
                   {row.username && <div className="dr-muted">@{row.username}</div>}
                 </td>
-                <td>
+                <td data-label="Reach">
                   <ContactReach row={row} />
                 </td>
-                <td>
+                <td data-label="Tech & offer">
                   <div>{row.tech_stack || '—'}</div>
                   {row.volume_hint && (
                     <div className="dr-muted dr-route">{row.volume_hint}</div>
                   )}
                 </td>
-                <td>
+                <td data-label="Status">
                   <span className={`dr-status dr-status--${row.status}`}>
                     {STATUS_LABELS[row.status] || row.status}
                   </span>
                 </td>
-                <td>{fmtWhen(row.last_contact_at)}</td>
+                <td data-label="Last contact">{fmtWhen(row.last_contact_at)}</td>
                 <td
+                  data-label="Summary"
                   className="dr-summary"
                   title={row.opportunity_type === 'dashboard_login' ? (row.notes || '') : (row.source_snippet || '')}
                 >
