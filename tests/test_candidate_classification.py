@@ -87,7 +87,7 @@ def test_every_record_shows_a_classification_with_nothing_stored(store):
 
 def test_a_reviewed_classification_overrides_the_field_and_is_verified_only_by_a_person(store):
     cc.set_classification(
-        "c-fullstack", designation_id="java_full_stack_developer",
+        "c-fullstack", designation_id="java_full_stack_developer", stack_id="java_react_spring_boot",
         secondary_skills="Java, Spring Boot, React, Python", status="verified",
         evidence={"source": "resume", "resume_id": "r-1"}, note="Latest resume: two full-stack projects",
         source_technology="React JS", by="Owner",
@@ -340,3 +340,56 @@ def test_the_real_app_refuses_every_designation_route_without_sign_in(monkeypatc
     client = TestClient(main.app)
     response = getattr(client, method)(path, **({} if method == "get" else {"json": {"confirm": "APPLY"}}))
     assert response.status_code == 401
+
+
+def test_a_designation_without_a_reviewed_stack_claims_no_extra_technology(store):
+    """Review of 14 Dec 2026: a stack is what the evidence shows, never the
+    designation's usual combination filled in."""
+    cc.set_classification("c-fullstack", designation_id="java_full_stack_developer",
+                          status="provisional", by="Owner")
+    cc.set_classification("c-sf-a", designation_id="salesforce_professional",
+                          status="verification_required", by="Owner")
+    cc.set_classification("c-blank", designation_id="servicenow_developer",
+                          status="provisional", by="Owner")
+    rows = listed()
+    assert rows["c-fullstack"]["technology_stack"] == "Java full stack (frameworks not recorded)"
+    assert rows["c-sf-a"]["technology_stack"] == "Salesforce (skills not recorded)"
+    assert rows["c-blank"]["technology_stack"] == "ServiceNow (modules not recorded)"
+
+
+def test_a_target_designation_is_recorded_shown_and_never_verified(store):
+    saved = cc.set_classification("c-azure", designation_id="sap_abap_developer", stack_id="not_recorded",
+                                  status="provisional", basis="target", by="Owner")
+    assert saved["basis"] == "target"
+    row = listed()["c-azure"]
+    assert row["designation"] == "SAP ABAP Developer"
+    assert row["designation_basis"] == "target"
+    assert row["designation_display"] == "SAP ABAP Developer (target role)"
+    assert row["technology_stack"] == "Not recorded"
+    with pytest.raises(cc.ClassificationError, match="target"):
+        cc.set_classification("c-azure", designation_id="sap_abap_developer", status="verified",
+                              basis="target", evidence={"source": "resume"}, by="Owner")
+    with pytest.raises(cc.ClassificationError, match="target"):
+        cc.verify("c-azure", by="Owner", resume_id="r-1")
+    with pytest.raises(cc.ClassificationError, match="basis"):
+        cc.set_classification("c-azure", designation_id="sap_abap_developer", status="provisional",
+                              basis="hoped-for", by="Owner")
+    # An experience designation reads as before, and the summary counts the target.
+    assert listed()["c-react-1"]["designation_basis"] == "experience"
+    abap = next(d for d in cc.summary(list(listed().values()))["by_designation"] if d["id"] == "sap_abap_developer")
+    assert abap["target_people"] == 1
+
+
+def test_an_import_carries_the_target_basis_and_a_rerun_changes_nothing(store):
+    rows = list(listed().values())
+    seed = {"entries": [{"candidate_ids": ["c-azure"], "designation_id": "sap_abap_developer",
+                         "stack_id": "not_recorded", "status": "provisional", "basis": "target"}]}
+    preview = cc.import_preview(seed, rows)
+    change = next(c for c in preview["changes"] if c["candidate_id"] == "c-azure")
+    assert change["action"] == "create" and change["after"]["basis"] == "target"
+    cc.import_apply(seed, rows, by="Owner")
+    assert listed()["c-azure"]["designation_display"] == "SAP ABAP Developer (target role)"
+    assert cc.import_preview(seed, rows)["actions"] == {"unchanged": len(rows)}
+    refused = cc.import_preview({"entries": [dict(seed["entries"][0], status="verified",
+                                                  evidence={"source": "resume"})]}, rows)
+    assert refused["problems"] and "target" in refused["problems"][0]["problem"]

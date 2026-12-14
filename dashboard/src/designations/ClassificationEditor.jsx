@@ -22,6 +22,7 @@ function initialDraft(item, taxonomy) {
     stack_id: item?.technology_stack_id || designation?.default_stack || 'not_recorded',
     secondary_skills: (item?.secondary_skills || []).join(', '),
     status: item?.classification_status || 'provisional',
+    basis: item?.designation_basis || 'experience',
     evidence_source: 'resume',
     resume_id: item?.active_resume_id || '',
     note: item?.classification_note || '',
@@ -65,6 +66,8 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
         if (found) next.stack_id = found.default_stack
         if (!found?.specific && next.status === 'verified') next.status = 'verification_required'
       }
+      // A target role is what the candidate is aiming for: no resume verifies it.
+      if (key === 'basis' && value === 'target' && next.status === 'verified') next.status = 'provisional'
       return next
     })
   }
@@ -91,6 +94,7 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
     stack_id: draft.stack_id,
     secondary_skills: draft.secondary_skills,
     status: draft.status,
+    basis: draft.basis,
     evidence_source: draft.status === 'verified' ? draft.evidence_source : 'review',
     resume_id: draft.resume_id || undefined,
     note: draft.note,
@@ -125,6 +129,13 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
           </select>
         </label>
         <label>
+          Basis
+          <select className="cand-input" value={draft.basis} onChange={set('basis')} aria-label="Designation basis">
+            <option value="experience">Experience (the resume shows it)</option>
+            <option value="target">Target role (aiming for it)</option>
+          </select>
+        </label>
+        <label>
           Technology stack
           <select className="cand-input" value={draft.stack_id} onChange={set('stack_id')} aria-label="Technology stack">
             {stacks.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
@@ -134,7 +145,7 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
           Status
           <select className="cand-input" value={draft.status} onChange={set('status')} aria-label="Classification status">
             {(taxonomy?.statuses || []).map((s) => (
-              <option key={s.id} value={s.id} disabled={s.id === 'verified' && !specific}>{s.label}</option>
+              <option key={s.id} value={s.id} disabled={s.id === 'verified' && (!specific || draft.basis === 'target')}>{s.label}</option>
             ))}
           </select>
         </label>
@@ -170,6 +181,11 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
           <span>Also record on this person&apos;s {duplicates.length} other record(s) (records stay separate)</span>
         </label>
       )}
+      {draft.basis === 'target' && (
+        <p className="desig-editor__hint">
+          A target role records what the candidate is aiming for. It is never verified and is shown as a target everywhere.
+        </p>
+      )}
       {!specific && (
         <p className="desig-editor__hint">
           {chosen?.label || 'This designation'} is not specific enough to verify. Choose the exact designation the resume supports.
@@ -177,7 +193,7 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
       )}
       <div className="desig-editor__actions">
         <button type="button" className="cand-btn cand-btn--primary cand-btn--sm" onClick={save} disabled={busy}>Save designation</button>
-        {item?.classification_status !== 'verified' && item?.designation_specific && (
+        {item?.classification_status !== 'verified' && item?.designation_specific && item?.designation_basis !== 'target' && (
           <button type="button" className="cand-btn cand-btn--ghost cand-btn--sm" onClick={verify} disabled={busy}
             title={`Confirm ${item.designation} from the resume`}>
             Verify as shown

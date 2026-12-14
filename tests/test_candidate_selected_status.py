@@ -224,6 +224,6 @@ def test_mailbox_picker_uses_the_same_scoped_candidates_without_financial_fields
         row.keys() <= {"id", "name", "phone", "technology", "stage", "service_type",
                        "email", "email_address", "gmail_address", "candidate_email",
                        # The classification (no money in it) names the role beside the person.
-                       "designation_id", "designation", "technology_stack", "classification_status"}
+                       "designation_id", "designation", "designation_display", "technology_stack", "classification_status"}
         for row in picker["candidates"]
     )

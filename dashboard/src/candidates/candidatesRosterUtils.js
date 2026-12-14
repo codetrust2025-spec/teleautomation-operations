@@ -72,7 +72,7 @@ export function buildRosterCsv(rows) {
       escape(i + 1),
       escape((row.name || '').trim()),
       escape(rowTechnology(row)),
-      escape(row.designation || ''),
+      escape(row.designation_display || row.designation || ''),
       escape(row.technology_stack || ''),
       escape((row.secondary_skills || []).join(', ')),
       escape(row.classification_status_label || ''),

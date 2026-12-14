@@ -102,7 +102,8 @@ def _review_item(row: dict, rows: list[dict]) -> dict:
         ],
         "duplicates": _duplicates(row, rows),
         **{k: row.get(k) for k in (
-            "designation_id", "designation", "designation_family", "designation_specific",
+            "designation_id", "designation", "designation_basis", "designation_display",
+            "designation_family", "designation_specific",
             "technology_stack_id", "technology_stack", "secondary_skills",
             "classification_status", "classification_status_label", "classification_source",
             "classification_note", "classification_updated_at", "classification_updated_by",
@@ -181,13 +182,15 @@ async def designations_export(request: Request):
     writer = csv.writer(buf, lineterminator="\r\n", quoting=csv.QUOTE_ALL)
     writer.writerow([
         "Record ID", "Name", "Stage", "Service", "Technology (as entered)", "Designation",
-        "Technology stack", "Secondary skills", "Status", "Evidence", "Interview role (from the invite)",
+        "Basis", "Technology stack", "Secondary skills", "Status", "Evidence", "Interview role (from the invite)",
         "Verified by", "Verified at",
     ])
     for row in sorted(rows, key=lambda r: ((r.get("designation") or "").lower(), (r.get("name") or "").lower())):
         writer.writerow([spreadsheet_text(str(v)) for v in (
             row.get("id") or "", row.get("name") or "", row.get("stage") or "", row.get("service_type") or "",
-            row.get("technology") or "", row.get("designation") or "", row.get("technology_stack") or "",
+            row.get("technology") or "", row.get("designation") or "",
+            "Target role" if row.get("designation_basis") == "target" else "Experience",
+            row.get("technology_stack") or "",
             ", ".join(row.get("secondary_skills") or []), row.get("classification_status_label") or "",
             row.get("classification_source") or "", row.get("interview_role") or "",
             row.get("classification_verified_by") or "", row.get("classification_verified_at") or "",
@@ -246,6 +249,7 @@ def _apply_one(cid: str, row: dict, body: dict, by: str, *, action: str) -> dict
         evidence=evidence,
         note=str(body.get("note") or ""),
         source_technology=row.get("technology") or "",
+        basis=str(body.get("basis") or ""),
         by=by,
         action=action,
     )

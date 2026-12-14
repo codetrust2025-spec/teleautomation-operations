@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS candidate_classifications (
     stack_id TEXT NOT NULL DEFAULT '',
     secondary_skills JSONB NOT NULL DEFAULT '[]'::jsonb,
     status TEXT NOT NULL CHECK (status IN ('verified', 'provisional', 'verification_required')),
+    -- 'experience': the role the resume shows. 'target': the role the
+    -- candidate is aiming for, which no resume can verify.
+    basis TEXT NOT NULL DEFAULT 'experience' CHECK (basis IN ('experience', 'target')),
+    CHECK (basis = 'experience' OR status <> 'verified'),
     evidence JSONB NOT NULL DEFAULT '{}'::jsonb,
     -- The technology field as it read when this classification was recorded,
     -- so a later edit to it can be flagged for review.

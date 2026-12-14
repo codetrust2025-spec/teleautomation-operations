@@ -335,7 +335,7 @@ export function PendingMailboxTable({ candidates, busy, onConnect }) {
                 <td data-label="Technology">
                   {candidate.technology || "Not specified"}
                   {candidate.designation && candidate.designation_id !== "unclassified" && (
-                    <small className="rm-candidate-designation">{candidate.designation}</small>
+                    <small className="rm-candidate-designation">{candidate.designation_display || candidate.designation}</small>
                   )}
                 </td>
                 <td data-label="Email on profile">

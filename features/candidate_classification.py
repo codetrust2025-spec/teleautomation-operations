@@ -52,8 +52,12 @@ EVIDENCE_SOURCES = (
     "audit_import",      # an approved import of a resume audit
 )
 
+BASIS_EXPERIENCE = "experience"
+BASIS_TARGET = "target"
+BASES = (BASIS_EXPERIENCE, BASIS_TARGET)
+
 ROW_FIELDS = (
-    "designation_id", "designation", "designation_family", "designation_specific",
+    "designation_id", "designation", "designation_basis", "designation_display", "designation_family", "designation_specific",
     "technology_stack_id", "technology_stack", "secondary_skills",
     "classification_status", "classification_status_label", "classification_source",
     "classification_note", "classification_updated_at", "classification_updated_by",
@@ -85,7 +89,7 @@ def _pg_rows() -> dict[str, dict]:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT candidate_id, designation_id, stack_id, secondary_skills, status, evidence, "
-            "source_technology, note, updated_by, updated_at, verified_by, verified_at "
+            "source_technology, note, updated_by, updated_at, verified_by, verified_at, basis "
             "FROM candidate_classifications"
         )
         for row in cur.fetchall():
@@ -102,6 +106,7 @@ def _pg_rows() -> dict[str, dict]:
                 "updated_at": row[9].isoformat() if hasattr(row[9], "isoformat") else (row[9] or ""),
                 "verified_by": row[10] or "",
                 "verified_at": row[11].isoformat() if hasattr(row[11], "isoformat") else (row[11] or ""),
+                "basis": row[12] or BASIS_EXPERIENCE,
             }
     return out
 
@@ -190,19 +195,21 @@ def _write(record: dict, *, action: str, by: str) -> None:
             cur.execute(
                 """INSERT INTO candidate_classifications (
                        candidate_id, designation_id, stack_id, secondary_skills, status, evidence,
-                       source_technology, note, updated_by, updated_at, verified_by, verified_at)
-                   VALUES (%s,%s,%s,%s::jsonb,%s,%s::jsonb,%s,%s,%s,NOW(),%s,%s)
+                       source_technology, note, updated_by, updated_at, verified_by, verified_at, basis)
+                   VALUES (%s,%s,%s,%s::jsonb,%s,%s::jsonb,%s,%s,%s,NOW(),%s,%s,%s)
                    ON CONFLICT (candidate_id) DO UPDATE SET
                        designation_id=EXCLUDED.designation_id, stack_id=EXCLUDED.stack_id,
                        secondary_skills=EXCLUDED.secondary_skills, status=EXCLUDED.status,
                        evidence=EXCLUDED.evidence, source_technology=EXCLUDED.source_technology,
                        note=EXCLUDED.note, updated_by=EXCLUDED.updated_by, updated_at=NOW(),
-                       verified_by=EXCLUDED.verified_by, verified_at=EXCLUDED.verified_at""",
+                       verified_by=EXCLUDED.verified_by, verified_at=EXCLUDED.verified_at,
+                       basis=EXCLUDED.basis""",
                 (
                     cid, record["designation_id"], record["stack_id"],
                     json.dumps(record["secondary_skills"]), record["status"],
                     json.dumps(record["evidence"]), record["source_technology"], record["note"],
                     by, record.get("verified_by") or None, record.get("verified_at") or None,
+                    record.get("basis") or BASIS_EXPERIENCE,
                 ),
             )
             cur.execute(
@@ -235,6 +242,7 @@ def _validated(
     evidence: dict | None = None,
     note: str = "",
     source_technology: str = "",
+    basis: str = "",
 ) -> dict:
     cid = str(candidate_id or "").strip()
     if not cid:
@@ -252,6 +260,14 @@ def _validated(
     if source not in EVIDENCE_SOURCES:
         raise ClassificationError(f"Unknown evidence source {source!r}")
     evidence["source"] = source
+    basis = str(basis or BASIS_EXPERIENCE).strip()
+    if basis not in BASES:
+        raise ClassificationError(f"Unknown designation basis {basis!r}")
+    if basis == BASIS_TARGET and status == taxonomy.STATUS_VERIFIED:
+        raise ClassificationError(
+            "A target designation is the role the candidate is aiming for, not one the resume shows: "
+            "it cannot be verified"
+        )
     if status == taxonomy.STATUS_VERIFIED:
         # A verified designation is a specific one, read from the resume.
         if not found.get("specific"):
@@ -272,6 +288,7 @@ def _validated(
         "evidence": evidence,
         "source_technology": str(source_technology or ""),
         "note": str(note or "")[:1000],
+        "basis": basis,
     }
 
 
@@ -285,6 +302,7 @@ def set_classification(
     evidence: dict | None = None,
     note: str = "",
     source_technology: str = "",
+    basis: str = "",
     by: str,
     action: str = "set",
 ) -> dict:
@@ -294,7 +312,7 @@ def set_classification(
     record = _validated(
         candidate_id, designation_id=designation_id, stack_id=stack_id,
         secondary_skills=secondary_skills, status=status, evidence=evidence,
-        note=note, source_technology=source_technology,
+        note=note, source_technology=source_technology, basis=basis,
     )
     if status == taxonomy.STATUS_VERIFIED:
         previous = stored(record["candidate_id"]) or {}
@@ -325,6 +343,7 @@ def verify(candidate_id: str, *, by: str, note: str = "", resume_id: str = "", s
         evidence=evidence,
         note=note or previous.get("note") or "",
         source_technology=source_technology,
+        basis=previous.get("basis") or BASIS_EXPERIENCE,
         by=by,
         action="verify",
     )
@@ -351,6 +370,7 @@ def resolve(row: dict, record: dict | None = None) -> dict:
             record.get("source_technology")
             and taxonomy.alias_key(record.get("source_technology")) != taxonomy.alias_key(technology)
         )
+        basis = record.get("basis") or BASIS_EXPERIENCE
         meta = {
             "classification_note": record.get("note") or "",
             "classification_updated_at": record.get("updated_at") or "",
@@ -367,6 +387,7 @@ def resolve(row: dict, record: dict | None = None) -> dict:
         source = "technology_field" if technology.strip() else "none"
         skills = []
         changed = False
+        basis = BASIS_EXPERIENCE
         meta = {k: "" for k in (
             "classification_note", "classification_updated_at", "classification_updated_by",
             "classification_verified_at", "classification_verified_by",
@@ -376,9 +397,13 @@ def resolve(row: dict, record: dict | None = None) -> dict:
     status_label = next(
         (s["label"] for s in taxonomy.taxonomy()["statuses"] if s["id"] == status), status
     )
+    label = taxonomy.designation_label(designation_id)
     return {
         "designation_id": designation_id,
-        "designation": taxonomy.designation_label(designation_id),
+        "designation": label,
+        "designation_basis": basis,
+        # For exports and plain-text places: a target role says so.
+        "designation_display": f"{label} (target role)" if basis == BASIS_TARGET else label,
         "designation_family": (found or {}).get("family") or "Unclassified",
         "designation_specific": bool((found or {}).get("specific")),
         "technology_stack_id": stack_id,
@@ -440,6 +465,8 @@ def summary(rows: list[dict]) -> dict:
             item = bucket.setdefault(key, {"id": key, "label": label, "records": 0, "_people": set()})
             item["records"] += 1
             item["_people"].add(pkey)
+        if fields.get("designation_basis") == BASIS_TARGET:
+            by_designation[did].setdefault("_target", set()).add(pkey)
         if did in by_designation:
             st = by_designation[did].setdefault("_status", {})
             st[fields["classification_status"]] = st.get(fields["classification_status"], set()) | {pkey}
@@ -450,6 +477,7 @@ def summary(rows: list[dict]) -> dict:
             out = {"id": item["id"], "label": item["label"], "records": item["records"], "people": len(item["_people"])}
             if "_status" in item:
                 out["people_by_status"] = {k: len(v) for k, v in item["_status"].items()}
+                out["target_people"] = len(item.get("_target") or ())
             items.append(out)
         return sorted(items, key=lambda i: (-i["people"], -i["records"], i["label"].lower()))
 
@@ -509,6 +537,7 @@ def import_preview(seed: dict, rows: list[dict]) -> dict:
                     evidence={**(entry.get("evidence") or {}), "source": (entry.get("evidence") or {}).get("source") or "audit_import"},
                     note=entry.get("note") or "",
                     source_technology=by_id[cid].get("technology") or "",
+                    basis=entry.get("basis") or "",
                 )
             except ClassificationError as exc:
                 problems.append({"entry": index, "candidate_id": cid, "problem": str(exc)})
@@ -534,7 +563,7 @@ def import_preview(seed: dict, rows: list[dict]) -> dict:
                             "before": _brief(before), "after": _brief(after)})
             continue
         same = existing and all(existing.get(k) == proposal[k] for k in (
-            "designation_id", "stack_id", "secondary_skills", "status", "note"))
+            "designation_id", "stack_id", "secondary_skills", "status", "note", "basis"))
         changes.append({
             "candidate_id": cid,
             "action": "unchanged" if same else ("update" if existing else "create"),
@@ -559,6 +588,7 @@ def _brief(resolved: dict) -> dict:
     return {
         "designation_id": resolved["designation_id"],
         "designation": resolved["designation"],
+        "basis": resolved["designation_basis"],
         "technology_stack": resolved["technology_stack"],
         "status": resolved["classification_status"],
         "secondary_skills": resolved["secondary_skills"],
@@ -584,6 +614,7 @@ def import_apply(seed: dict, rows: list[dict], *, by: str) -> dict:
             evidence=proposal["evidence"],
             note=proposal["note"],
             source_technology=proposal["source_technology"],
+            basis=proposal["basis"],
             by=by,
             action="import",
         )

@@ -11,6 +11,7 @@ the evidence rules.
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -49,20 +50,22 @@ def test_every_audit_category_has_a_place():
     ]
     for label in audit:
         assert t.designation_from_name(label), label
-    assert len(t.designation_ids()) == 25
+    # The 25 audit categories plus Selenium with the language unverified (review, 14 Dec 2026).
+    assert t.designation_from_name("Selenium Automation Test Engineer (language unverified)")
+    assert len(t.designation_ids()) == 26
 
 
 @pytest.mark.parametrize("value, designation, stack", [
     ("React JS", "react_js_developer", "react"),
     ("react-js", "react_js_developer", "react"),
-    ("Java Full Stack", "java_full_stack_developer", "java_react_spring_boot"),
-    ("AzureDataFactory", "azure_data_engineer", "azure_data"),
+    ("Java Full Stack", "java_full_stack_developer", "java_full_stack"),
+    ("AzureDataFactory", "azure_data_engineer", "azure_data_factory"),
     ("Azure DevOps", "azure_devops_engineer", "azure_devops"),
     ("ServiceNowPlatform", "servicenow_developer", "servicenow"),
     ("Selenium (Java)", "java_selenium_automation_test_engineer", "selenium_java"),
     ("Associate Engineer - Manual Testing", "manual_test_engineer", "manual_testing"),
     # The field names an area, not a role: generic designation, to be verified.
-    ("Selenium WebDriver", "qa_automation_test_engineer", "selenium"),
+    ("Selenium WebDriver", "selenium_automation_test_engineer", "selenium"),
     ("Salesforce", "salesforce_professional", "salesforce"),
     ("DevOps", "devops_engineer", "devops"),
     # Too thin to name any designation: a stack at most.
@@ -163,3 +166,53 @@ def test_the_repository_file_holds_no_candidate_identity():
     import re
     assert not re.search(r"\b[6-9]\d{9}\b", text)
     assert not re.search(r"\b[0-9a-f]{10}\b", text)
+
+
+def _named_skills(text: str) -> tuple[set[str], set[str]]:
+    """Skills a label names: (every match, the outermost matches only).
+
+    "Azure DevOps" names azure_devops; the "Azure" and "DevOps" inside it are
+    part of that name, not two more claims.
+    """
+    spans = []
+    for skill in t.taxonomy()["skills"]:
+        for name in [skill["label"], *skill.get("aliases", [])]:
+            flags = 0 if len(name) <= 4 else re.IGNORECASE
+            for m in re.finditer(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])", text, flags):
+                spans.append((m.start(), m.end(), skill["id"]))
+    every = {s[2] for s in spans}
+    outer = {s[2] for s in spans
+             if not any(o[0] <= s[0] and s[1] <= o[1] and (o[1] - o[0]) > (s[1] - s[0]) for o in spans)}
+    return every, outer
+
+
+def test_a_stack_label_names_exactly_the_technologies_it_lists():
+    """Review of 14 Dec 2026: "Salesforce (Apex, LWC)" and "ServiceNow (ITSM)"
+    named technologies no evidence had shown. A label may now claim only what
+    its skills list holds, and must name all of it."""
+    for stack in t.taxonomy()["stacks"]:
+        every, outer = _named_skills(stack["label"])
+        assert outer <= set(stack["skills"]), (stack["id"], stack["label"], outer - set(stack["skills"]))
+        assert set(stack["skills"]) <= every, (stack["id"], stack["label"], set(stack["skills"]) - every)
+
+
+def test_a_default_stack_claims_nothing_the_designation_name_does_not():
+    """A provisional reading fills in the designation's default stack, so that
+    stack may hold only what the designation's own name already says."""
+    for d in t.taxonomy()["designations"]:
+        stack = t.stack(d["default_stack"])
+        named, _ = _named_skills(d["label"])
+        by_stack_name = any(t.alias_key(a) in t.alias_key(d["label"])
+                            for a in [stack["label"], *stack.get("technology_aliases", [])])
+        assert by_stack_name or set(stack["skills"]) <= named, (d["id"], stack["label"])
+
+
+def test_the_old_overclaiming_labels_are_gone():
+    labels = {s["id"]: s["label"] for s in t.taxonomy()["stacks"]}
+    assert labels["salesforce"] == "Salesforce (skills not recorded)"
+    assert labels["servicenow"] == "ServiceNow (modules not recorded)"
+    assert t.designation("salesforce_professional")["default_stack"] == "salesforce"
+    assert t.designation("java_full_stack_developer")["default_stack"] == "java_full_stack"
+    assert t.designation("python_automation_test_engineer")["default_stack"] == "python_test_automation"
+    assert t.from_technology("Selenium") == {"designation_id": "selenium_automation_test_engineer", "stack_id": "selenium"}
+    assert not t.designation("selenium_automation_test_engineer")["specific"]

@@ -55,7 +55,7 @@ async def candidates_list(
         fields = (
             "id", "name", "phone", "technology", "stage", "service_type",
             "email", "email_address", "gmail_address", "candidate_email",
-            "designation_id", "designation", "technology_stack", "classification_status",
+            "designation_id", "designation", "designation_display", "technology_stack", "classification_status",
         )
         rows = [{field: row[field] for field in fields if field in row} for row in rows]
     return {"status": "ok", "candidates": rows, "count": len(rows)}

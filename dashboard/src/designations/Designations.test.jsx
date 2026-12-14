@@ -67,9 +67,9 @@ describe('the taxonomy, read in the browser exactly as on the server', () => {
   it.each([
     ['React JS', 'react_js_developer', 'react'],
     ['react-js', 'react_js_developer', 'react'],
-    ['Java Full Stack', 'java_full_stack_developer', 'java_react_spring_boot'],
-    ['AzureDataFactory', 'azure_data_engineer', 'azure_data'],
-    ['Selenium WebDriver', 'qa_automation_test_engineer', 'selenium'],
+    ['Java Full Stack', 'java_full_stack_developer', 'java_full_stack'],
+    ['AzureDataFactory', 'azure_data_engineer', 'azure_data_factory'],
+    ['Selenium WebDriver', 'selenium_automation_test_engineer', 'selenium'],
     ['Salesforce', 'salesforce_professional', 'salesforce'],
     ['Azure', null, 'azure'],
     ['Java', null, 'java'],
@@ -98,6 +98,19 @@ describe('the badge', () => {
     render(<ClassificationBadge row={row()} />)
     expect(screen.getByText('React.js Developer')).toBeInTheDocument()
     expect(screen.getByText('Provisional')).toBeInTheDocument()
+  })
+
+  it('marks a target role as one', () => {
+    render(<ClassificationBadge row={row({ designation_id: 'sap_abap_developer', designation: 'SAP ABAP Developer',
+      designation_basis: 'target' })} />)
+    expect(screen.getByText('SAP ABAP Developer')).toBeInTheDocument()
+    expect(screen.getByText('Target role')).toBeInTheDocument()
+    expect(screen.getByText('Provisional')).toBeInTheDocument()
+  })
+
+  it('shows no target marker for an experience designation', () => {
+    render(<ClassificationBadge row={row()} />)
+    expect(screen.queryByText('Target role')).toBeNull()
   })
 
   it('never shows a missing classification as verified', () => {
@@ -181,6 +194,10 @@ describe('the verification workflow', () => {
     fireEvent.click(within(item).getByRole('button', { name: 'Review' }))
     await waitFor(() => expect(within(item).getByLabelText('Designation')).toBeInTheDocument())
     fireEvent.change(within(item).getByLabelText('Designation'), { target: { value: 'azure_data_engineer' } })
+    // Choosing a designation fills in a stack that claims nothing more than its name...
+    expect(within(item).getByLabelText('Technology stack')).toHaveValue('azure_data_platform')
+    // ...and the reviewer picks the stack the resume shows.
+    fireEvent.change(within(item).getByLabelText('Technology stack'), { target: { value: 'azure_data' } })
     fireEvent.change(within(item).getByLabelText('Classification status'), { target: { value: 'verified' } })
     fireEvent.click(within(item).getByRole('checkbox'))
     fireEvent.click(within(item).getByRole('button', { name: 'Save designation' }))
@@ -188,10 +205,36 @@ describe('the verification workflow', () => {
     const put = calls.find((c) => c.method === 'PUT')
     expect(put.path).toBe('/candidates/c-2/classification')
     expect(put.body).toMatchObject({
-      designation_id: 'azure_data_engineer', stack_id: 'azure_data', status: 'verified',
+      designation_id: 'azure_data_engineer', stack_id: 'azure_data', status: 'verified', basis: 'experience',
       evidence_source: 'resume', apply_to_duplicates: true,
     })
     expect(Object.keys(put.body)).not.toContain('technology')
+  })
+
+  it('a target role cannot be verified and is saved as a target', async () => {
+    const calls = mockFetch({
+      '/designations/taxonomy': () => ({ status: 'ok', taxonomy: TAXONOMY, can_edit: true }),
+      '/designations/review': () => queue(true),
+      '/candidates/c-2/classification': ({ init }) => (init.method === 'PUT'
+        ? { status: 'ok', stored: {}, also_applied_to: [] }
+        : { status: 'ok', classification: queue(true).items[0], history: [] }),
+    })
+    render(<DesignationReviewPanel open onClose={() => {}} />)
+    const item = await screen.findByRole('article', { name: 'Bina Example' })
+    fireEvent.click(within(item).getByRole('button', { name: 'Review' }))
+    await waitFor(() => expect(within(item).getByLabelText('Designation')).toBeInTheDocument())
+    fireEvent.change(within(item).getByLabelText('Designation'), { target: { value: 'sap_abap_developer' } })
+    fireEvent.change(within(item).getByLabelText('Classification status'), { target: { value: 'verified' } })
+    fireEvent.change(within(item).getByLabelText('Designation basis'), { target: { value: 'target' } })
+    expect(within(item).getByLabelText('Classification status')).toHaveValue('provisional')
+    const verified = within(item).getByRole('option', { name: 'Verified' })
+    expect(verified).toBeDisabled()
+    fireEvent.change(within(item).getByLabelText('Technology stack'), { target: { value: 'not_recorded' } })
+    fireEvent.click(within(item).getByRole('button', { name: 'Save designation' }))
+    await screen.findByText('Saved.')
+    expect(calls.find((c) => c.method === 'PUT').body).toMatchObject({
+      designation_id: 'sap_abap_developer', stack_id: 'not_recorded', status: 'provisional', basis: 'target',
+    })
   })
 
   it('a generic designation cannot be marked verified', async () => {

@@ -89,6 +89,23 @@ def test_the_database_refuses_a_status_the_rules_do_not_know(pg):
             )
 
 
+def test_a_target_designation_round_trips_and_is_never_verified_at_the_database(pg):
+    import psycopg2
+
+    cc.set_classification("c-4", designation_id="sap_abap_developer", stack_id="not_recorded",
+                          status="provisional", basis="target", by="Owner")
+    cc.invalidate()
+    assert cc.stored("c-4")["basis"] == "target"
+    assert cc.resolve({"id": "c-4", "technology": "SAPABAP"})["designation_display"] == "SAP ABAP Developer (target role)"
+    for bad in ("'verified', 'target'", "'provisional', 'hoped-for'"):
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            with pg() as conn, conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO candidate_classifications (candidate_id, designation_id, status, basis, updated_by) "
+                    f"VALUES ('c-5', 'sap_abap_developer', {bad}, 'x')"
+                )
+
+
 @pytest.mark.parametrize("statement", [
     "UPDATE candidate_classification_history SET changed_by = 'someone else'",
     "DELETE FROM candidate_classification_history",

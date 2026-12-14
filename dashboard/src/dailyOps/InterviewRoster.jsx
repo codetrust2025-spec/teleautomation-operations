@@ -1270,7 +1270,7 @@ export function InterviewRoster({
                           ? <span className="ops-interview-company__name" title={companyOf(row)}>{companyOf(row)}</span>
                           : <span className="ops-interview-company__none" title="The interview's original email and invite do not name the employer." aria-label={COMPANY_NOT_SPECIFIED}>{COMPANY_NOT_SPECIFIED}</span>}
                       </td>
-                      <td data-label="Technology"><CardIcon name="layers" />{row.technology || '—'}{row.designation && row.designation_id !== 'unclassified' && <span className="ops-interview-designation" title={`${row.designation} · ${row.classification_status_label || ''}`}>{row.designation}</span>}</td>
+                      <td data-label="Technology"><CardIcon name="layers" />{row.technology || '—'}{row.designation && row.designation_id !== 'unclassified' && <span className="ops-interview-designation" title={`${row.designation_display || row.designation} · ${row.classification_status_label || ''}`}>{row.designation_display || row.designation}</span>}</td>
                       <td data-label="Round"><CardIcon name="list" />{knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : isNonInterviewBooking(row) ? <NotAnInterview row={row} /> : <RoundNeedsReview row={row} />)}</td>
                       {showAttendeeColumn && (
                         <td data-label="Attendee"><CardIcon name="user" />{row.interview_attendee_resolved || row.interview_attendee || 'Bhavana'}</td>
