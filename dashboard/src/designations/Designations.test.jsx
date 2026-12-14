@@ -237,6 +237,24 @@ describe('the verification workflow', () => {
     })
   })
 
+  it('a placeholder stack cannot be verified until the resume stack is chosen', async () => {
+    mockFetch({
+      '/designations/taxonomy': () => ({ status: 'ok', taxonomy: TAXONOMY, can_edit: true }),
+      '/designations/review': () => queue(true),
+      '/candidates/': () => ({ status: 'ok', history: [] }),
+    })
+    render(<DesignationReviewPanel open onClose={() => {}} />)
+    const item = await screen.findByRole('article', { name: 'Bina Example' })
+    fireEvent.click(within(item).getByRole('button', { name: 'Review' }))
+    await waitFor(() => expect(within(item).getByLabelText('Designation')).toBeInTheDocument())
+    fireEvent.change(within(item).getByLabelText('Designation'), { target: { value: 'servicenow_developer' } })
+    expect(within(item).getByLabelText('Technology stack')).toHaveValue('servicenow')
+    expect(within(item).getByRole('option', { name: 'Verified' })).toBeDisabled()
+    expect(within(item).getByText(/a stack that is not recorded is never verified/)).toBeInTheDocument()
+    fireEvent.change(within(item).getByLabelText('Technology stack'), { target: { value: 'servicenow_itsm_itom_cmdb' } })
+    expect(within(item).getByRole('option', { name: 'Verified' })).not.toBeDisabled()
+  })
+
   it('a generic designation cannot be marked verified', async () => {
     mockFetch({
       '/designations/taxonomy': () => ({ status: 'ok', taxonomy: TAXONOMY, can_edit: true }),

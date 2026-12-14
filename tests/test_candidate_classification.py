@@ -142,7 +142,7 @@ def test_a_designation_removed_from_the_taxonomy_is_shown_and_needs_review(store
 
 
 def test_filters_search_and_the_overview_count_people_once(store):
-    cc.set_classification("c-azure", designation_id="azure_data_engineer",
+    cc.set_classification("c-azure", designation_id="azure_data_engineer", stack_id="azure_data",
                           secondary_skills="Azure Data Factory, Databricks, Terraform",
                           status="verified", evidence={"source": "resume"}, by="Owner")
     assert set(listed(designation=["azure_data_engineer"])) == {"c-azure"}
@@ -202,7 +202,7 @@ def _seed(*entries):
 
 
 FULL_STACK = {"candidate_ids": ["c-fullstack"], "designation_id": "java_full_stack_developer",
-              "secondary_skills": ["Java", "Spring Boot", "React"], "status": "verified",
+              "stack_id": "java_react_spring_boot", "secondary_skills": ["Java", "Spring Boot", "React"], "status": "verified",
               "evidence": {"source": "resume"}, "note": "latest resume"}
 SALESFORCE = {"candidate_ids": ["c-sf-a", "c-sf-b"], "designation_id": "salesforce_professional",
               "status": "verification_required", "evidence": {"source": "technology_field"}}
@@ -273,7 +273,8 @@ def test_reading_is_for_every_operator_writing_for_the_administrator(client):
     assert client.get("/designations/taxonomy").json()["can_edit"] is False
     assert client.get("/designations/review").json()["count"] == 6
     assert client.get("/candidates/c-azure/classification").status_code == 200
-    body = {"designation_id": "azure_data_engineer", "status": "verified", "evidence_source": "resume"}
+    body = {"designation_id": "azure_data_engineer", "stack_id": "azure_data", "status": "verified",
+            "evidence_source": "resume"}
     assert client.put("/candidates/c-azure/classification", json=body).status_code == 403
     assert client.post("/candidates/c-azure/classification/verify", json={}).status_code == 403
     assert client.post("/designations/import/preview", json={"seed": _seed(FULL_STACK)}).status_code == 403
@@ -393,3 +394,21 @@ def test_an_import_carries_the_target_basis_and_a_rerun_changes_nothing(store):
     refused = cc.import_preview({"entries": [dict(seed["entries"][0], status="verified",
                                                   evidence={"source": "resume"})]}, rows)
     assert refused["problems"] and "target" in refused["problems"][0]["problem"]
+
+
+def test_a_verified_classification_never_uses_a_placeholder_stack(store):
+    """Review of 14 Dec 2026: a verified ServiceNow record read "ServiceNow
+    (modules not recorded)" while its skills listed the modules."""
+    with pytest.raises(cc.ClassificationError, match="placeholder"):
+        cc.set_classification("c-blank", designation_id="servicenow_developer", status="verified",
+                              evidence={"source": "resume"}, by="Owner")
+    saved = cc.set_classification("c-blank", designation_id="servicenow_developer",
+                                  stack_id="servicenow_itsm_itom_cmdb", status="verified",
+                                  evidence={"source": "resume"}, by="Owner")
+    assert saved["status"] == "verified"
+    assert listed()["c-blank"]["technology_stack"] == "ServiceNow ITSM + ITOM + CMDB"
+    # "Verify as shown" on a provisional record with a placeholder stack is refused too.
+    cc.set_classification("c-sf-a", designation_id="salesforce_developer", status="provisional", by="Owner")
+    with pytest.raises(cc.ClassificationError, match="placeholder"):
+        cc.verify("c-sf-a", by="Owner")
+    assert t.stack_label("selenium") == "Selenium (language not recorded)"

@@ -179,6 +179,14 @@ def designation_ids() -> list[str]:
     return list(_loaded()["designations"])
 
 
+def stack_is_placeholder(stack_id: str | None) -> bool:
+    """A stack that says the detail is not recorded ("ServiceNow (modules not
+    recorded)"). It stands in until a resume shows the stack, so a verified
+    classification never uses one."""
+    found = stack(stack_id)
+    return not found or "not recorded" in found["label"].lower()
+
+
 def stack_ids() -> list[str]:
     return list(_loaded()["stacks"])
 

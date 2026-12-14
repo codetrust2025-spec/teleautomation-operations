@@ -48,6 +48,9 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
   const groups = useMemo(() => designationGroups(taxonomy), [taxonomy])
   const stacks = useMemo(() => stackOptions(taxonomy), [taxonomy])
   const duplicates = item?.duplicates || []
+  // A stack saying "not recorded" stands in until a resume shows the stack; it is never verified.
+  const placeholder = (id) => /not recorded/i.test(stacks.find((s) => s.value === id)?.label || 'not recorded')
+  const draftPlaceholder = placeholder(draft.stack_id)
 
   if (!canEdit) {
     return (
@@ -68,6 +71,8 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
       }
       // A target role is what the candidate is aiming for: no resume verifies it.
       if (key === 'basis' && value === 'target' && next.status === 'verified') next.status = 'provisional'
+      if ((key === 'stack_id' || key === 'designation_id') && next.status === 'verified'
+        && /not recorded/i.test(stacks.find((s) => s.value === next.stack_id)?.label || 'not recorded')) next.status = 'provisional'
       return next
     })
   }
@@ -145,7 +150,7 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
           Status
           <select className="cand-input" value={draft.status} onChange={set('status')} aria-label="Classification status">
             {(taxonomy?.statuses || []).map((s) => (
-              <option key={s.id} value={s.id} disabled={s.id === 'verified' && (!specific || draft.basis === 'target')}>{s.label}</option>
+              <option key={s.id} value={s.id} disabled={s.id === 'verified' && (!specific || draft.basis === 'target' || draftPlaceholder)}>{s.label}</option>
             ))}
           </select>
         </label>
@@ -181,6 +186,11 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
           <span>Also record on this person&apos;s {duplicates.length} other record(s) (records stay separate)</span>
         </label>
       )}
+      {specific && draftPlaceholder && draft.basis !== 'target' && (
+        <p className="desig-editor__hint">
+          Choose the stack the resume shows to verify: a stack that is not recorded is never verified.
+        </p>
+      )}
       {draft.basis === 'target' && (
         <p className="desig-editor__hint">
           A target role records what the candidate is aiming for. It is never verified and is shown as a target everywhere.
@@ -193,7 +203,8 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
       )}
       <div className="desig-editor__actions">
         <button type="button" className="cand-btn cand-btn--primary cand-btn--sm" onClick={save} disabled={busy}>Save designation</button>
-        {item?.classification_status !== 'verified' && item?.designation_specific && item?.designation_basis !== 'target' && (
+        {item?.classification_status !== 'verified' && item?.designation_specific && item?.designation_basis !== 'target'
+          && !/not recorded/i.test(item?.technology_stack || 'not recorded') && (
           <button type="button" className="cand-btn cand-btn--ghost cand-btn--sm" onClick={verify} disabled={busy}
             title={`Confirm ${item.designation} from the resume`}>
             Verify as shown

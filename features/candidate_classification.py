@@ -279,6 +279,11 @@ def _validated(
             raise ClassificationError(
                 "A classification is verified only from the resume, not from the technology field or a file name"
             )
+        if taxonomy.stack_is_placeholder(stack_id):
+            raise ClassificationError(
+                f"{taxonomy.stack_label(stack_id)} is a placeholder: a verified classification names the "
+                "stack the resume shows. Choose it before verifying."
+            )
     return {
         "candidate_id": cid,
         "designation_id": found["id"],
