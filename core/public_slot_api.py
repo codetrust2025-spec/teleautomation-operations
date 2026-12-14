@@ -1371,6 +1371,7 @@ def install_public_slot_routes(app) -> None:
             return _json_error(
                 "Upload and verify the payment screenshot to continue.",
                 payment_due=True,
+                payment_reason="payment_proof_missing",
                 balance_due=cs.baseline_for_service("round_wise"),
                 name=name.strip(),
             )
@@ -1411,6 +1412,9 @@ def install_public_slot_routes(app) -> None:
                 return _json_error(
                     shortfall,
                     payment_due=True,
+                    # The receipts are verified; the rest of the payment is
+                    # what is missing. The form says that, without the figures.
+                    payment_reason="verified_payment_short",
                     balance_due=required_amount - paid_total,
                     verified_total=paid_total,
                     amount_due=required_amount,

@@ -150,6 +150,10 @@ function uniqueNonEmptyTags(values) {
 
 const ROUND_OPTIONS = ['Screening', 'L1', 'L2', 'Final', 'HR']
 
+// Verified payments that fall short of what the booking needs. Names neither
+// the amount owed nor how it is set: round-wise pricing stays off this page.
+const PAYMENT_SHORT_TEXT = 'The verified payment does not cover this booking yet. Attach the screenshot of the remaining payment.'
+
 /**
  * The round option an invite clearly names ("L1 Technical", "Technical Round 1" -> L1), or '' when it names none
  * of them or more than one. Setting the reader's own words ("L1 Technical") left the select showing nothing while
@@ -1009,6 +1013,12 @@ export function SubmitSlotPage() {
   // agreed off this page. The backend still enforces its own floor through
   // payment_complete and /bookings/confirm; the page simply never repeats it.
   const needsPaymentProof = Boolean(paymentRequired && !paymentComplete)
+  // Verified screenshots that do not yet add up to what this booking needs.
+  // Those receipts are done: what is missing is the rest of the payment, never
+  // the screenshot. Telling a candidate whose receipt was verified to "Attach
+  // the payment screenshot" sent them to upload the same receipt again, which
+  // the duplicate check then refused.
+  const paymentShort = Boolean(paymentProofIds.length && !paymentComplete)
   // A proof is filed under the candidate it belongs to -- round-wise by phone --
   // and changing the name or phone afterwards discards it. Screenshots are
   // therefore taken only once those are known, which is also the moment their
@@ -1516,9 +1526,19 @@ export function SubmitSlotPage() {
       if (!res.ok) {
         // Every round-wise payment refusal but one names the fee, and the page
         // shows no pricing for round-wise, so it says what to do instead.
+        // Verified payments the server found short are not a missing
+        // screenshot: asking for one sent the payer to re-upload a receipt
+        // already verified. Say the rest of the payment is missing instead.
+        const short = data.payment_reason === 'verified_payment_short'
         const paymentMessage = roundWise
-          ? 'Upload and verify the payment screenshot to continue.'
+          ? (short ? PAYMENT_SHORT_TEXT : 'Upload and verify the payment screenshot to continue.')
           : (data.message || 'Payment required.')
+        // The server re-derives the total, and it decides. If it finds the
+        // payment short, the upload reopens so the remaining payment can be
+        // attached beside the receipts already verified.
+        if (data.payment_due && short) {
+          setPaymentTotals(current => ({ ...(current || {}), payment_complete: false }))
+        }
         setError(data.payment_due ? paymentMessage : (data.message || 'Could not book slot'))
         return
       }
@@ -1916,7 +1936,7 @@ export function SubmitSlotPage() {
                       {!paymentUploadReady && roundWise && (
                         <span className="sbs-hint">Enter the client name and phone number first.</span>
                       )}
-                      {missingField === 'payment' && <span className="sbs-hint sbs-hint--warn" role="alert">{paymentAnalysing ? 'Wait for the payment to finish verifying.' : roundWise ? 'Attach the payment screenshot.' : profileLocked ? lockedText : 'Attach a payment screenshot that covers the amount due.'}</span>}
+                      {missingField === 'payment' && <span className="sbs-hint sbs-hint--warn" role="alert">{paymentAnalysing ? 'Wait for the payment to finish verifying.' : profileLocked ? lockedText : paymentShort ? PAYMENT_SHORT_TEXT : roundWise ? 'Attach the payment screenshot.' : 'Attach a payment screenshot that covers the amount due.'}</span>}
                     </>
                   )}
                   {/* The node reading the screenshots, while they are read. */}
