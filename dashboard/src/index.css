@@ -19530,7 +19530,11 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   .cand-page--candidates > .cand-table-wrap .cand-table tbody td:last-child { padding-right: 12px; }
   .cand-page--candidates .cand-table thead th { white-space: nowrap; }
   .cand-page--candidates .cand-th--service { width: 112px; }
-  .cand-page--candidates .cand-th--tech { width: 11%; }
+  /* "Technical Designation" outgrew 11%: the column takes 15%, and on a
+     narrower table its heading wraps between its words instead of running
+     into Stage. */
+  .cand-page--candidates .cand-th--tech { width: 15%; }
+  .cand-page--candidates .cand-table thead th.cand-th--tech { white-space: normal; line-height: 1.25; }
   .cand-page--candidates .cand-th--stage { width: 96px; }
   .cand-page--candidates .cand-th--pay { width: 196px; }
   .cand-page--candidates .cand-th--date { width: 96px; }

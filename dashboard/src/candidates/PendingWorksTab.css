@@ -206,6 +206,8 @@
   .cand-pending-table { table-layout: fixed; }
   .cand-pending-th--cand { width: 26%; }
   .cand-pending-th--tech { width: 15%; }
+  /* The heading wraps between its words rather than run into the next one. */
+  .cand-page .cand-pending .cand-pending-table thead th.cand-pending-th--tech { white-space: normal; line-height: 1.25; }
   .cand-pending-th--prio { width: 92px; }
   .cand-pending-th--action { width: 150px; }
   .cand-pending-table thead th,
