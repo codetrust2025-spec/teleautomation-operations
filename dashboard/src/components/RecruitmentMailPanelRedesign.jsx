@@ -13,6 +13,7 @@ import { readMailboxHealth } from "../notifications/mailboxHealth.js";
 import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
 import { EmploymentRelationshipsReview } from "./EmploymentRelationshipsReview.jsx";
 import { designationName } from "../designations/designationsApi.js";
+import { ContactActions } from "./ui/ContactActions.jsx";
 
 const request = async (path, options = {}) => {
   const isGet = !options.method || options.method === "GET";
@@ -218,11 +219,16 @@ export function MailboxRow({ row, busy, onAction }) {
             <span className="sot-avatar">{initials(row.candidate.name)}</span>
             <div>
               <strong>{row.candidate.name}</strong>
-              {/* Phone and candidate id are shown on separate labelled lines.
+              {/* Call / WhatsApp and the candidate id are on separate lines.
                   This table is used to diagnose duplicate identities, so two
                   candidate rows that share a phone number must stay visually
                   distinguishable by their real candidate id. */}
-              <small>Phone: {row.candidate.phone || "Not added"}</small>
+              <ContactActions
+                className="sot-contact"
+                phone={row.candidate.phone}
+                name={row.candidate.name}
+                fallback={<small>Phone: Not added</small>}
+              />
               <small>Candidate ID: {row.candidate.id}</small>
             </div>
           </div>
@@ -332,7 +338,9 @@ export function PendingMailboxTable({ candidates, busy, onConnect }) {
                     </div>
                   </div>
                 </td>
-                <td data-label="Phone">{candidate.phone || "Not added"}</td>
+                <td data-label="Phone">
+                  <ContactActions phone={candidate.phone} name={candidate.name} fallback="Not added" />
+                </td>
                 <td data-label="Designation">
                   {designationName(candidate)}
                 </td>

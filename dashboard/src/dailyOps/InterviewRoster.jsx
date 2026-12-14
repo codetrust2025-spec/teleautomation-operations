@@ -15,7 +15,8 @@ import { Icon } from '../components/ui/Icon.jsx'
 import { CandidateSelectedBadge } from '../candidates/SelectedBadge.jsx'
 import { DEFAULT_ROSTER_SORT, sortRosterRows } from './rosterSort.js'
 import { rowCompanyName as companyOf } from './companyName.js'
-import { whatsappLink } from './whatsappMessage.js'
+import { whatsappMessage } from './whatsappMessage.js'
+import { ContactActions } from '../components/ui/ContactActions.jsx'
 import { appendFilterValues, describeFilterValues } from './filterParams.js'
 import { FeedbackStatusBadge } from './FeedbackStatusBadge.jsx'
 import { roundFilterLabel } from './ProfileRoundFilter.jsx'
@@ -55,32 +56,25 @@ function useFilterList(value) {
  * unchanged, and from screen readers, which read the cell's label.
  */
 /**
- * WhatsApp beside the candidate's number (owner, 24 Nov): opens a chat with a
- * short message from this card -- name, company and round -- asking for their
- * attendance while Pending, or their result once Attended. A link, so a click
- * never opens the row's Edit dialog. No usable number, no icon.
+ * Call and WhatsApp beside the candidate's name (owner, 24 Nov; one shared
+ * control since 15 Dec 2026): WhatsApp opens a chat with a short message from
+ * this card -- name, company and round -- asking for their attendance while
+ * Pending, or their result once Attended. Links, so a click never opens the
+ * row's Edit dialog. No number, no icons.
  */
-function WhatsAppLink({ row, status }) {
-  const href = whatsappLink({
-    name: row.name,
-    phone: row.phone,
-    company: companyOf(row),
-    round: knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : ''),
-    status,
-  })
-  if (!href) return null
+function CandidateContact({ row, status }) {
   return (
-    <a
-      className="ops-whatsapp"
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={`WhatsApp ${row.name}`}
-      aria-label={`WhatsApp ${row.name}`}
-      onClick={event => event.stopPropagation()}
-    >
-      <Icon name="whatsapp" size={15} strokeWidth={1.8} />
-    </a>
+    <ContactActions
+      className="ops-contact"
+      phone={row.phone}
+      name={row.name}
+      message={whatsappMessage({
+        name: row.name,
+        company: companyOf(row),
+        round: knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : ''),
+        status,
+      })}
+    />
   )
 }
 
@@ -1212,7 +1206,7 @@ export function InterviewRoster({
                     <InviteTimeMark row={row} />
                   </td>
                   <td data-label="Candidate">
-                    {/* Name and number are one thing to read, so they are one
+                    {/* Name and Call / WhatsApp are one thing to read, so they are one
                         box to lay out: on a phone they stay together and the
                         booking-source chip wraps under them instead of being
                         squeezed onto their line. `display:contents` keeps this
@@ -1220,8 +1214,7 @@ export function InterviewRoster({
                     <span className="ops-interview-identity">
                       <strong title={row.name}>{row.name}</strong>
                       <CandidateSelectedBadge row={row} />
-                      {row.phone && <span className="ops-interview-phone">{row.phone}</span>}
-                      <WhatsAppLink row={row} status={status} />
+                      <CandidateContact row={row} status={status} />
                     </span>
                     {/* Every row said "Candidate booked" on a line of its own.
                         The source is still here, as a small chip that names it

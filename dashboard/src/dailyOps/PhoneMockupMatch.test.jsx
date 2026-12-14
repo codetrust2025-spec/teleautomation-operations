@@ -59,8 +59,7 @@ describe('Daily Ops phone layout, second 24 Nov mockup', () => {
     expect(BLOCK).toMatch(/\.ops-filter-trigger:not\(\.ops-filter-trigger--active\):not\(\.ops-filter-trigger--open\) \{\s*border: 1px solid #3b82f6;/)
   })
 
-  it('centres the green outlined WhatsApp circle beside the number', () => {
+  it('centres Call / WhatsApp on the name line', () => {
     expect(BLOCK).toContain('.ops-interview-identity { align-items: center; column-gap: 10px; }')
-    expect(BLOCK).toMatch(/\.ops-whatsapp \{\s*width: 30px; height: 30px; margin-left: 0; align-self: center;\s*background: rgba\(37, 211, 102, \.08\); border: 1\.5px solid rgba\(37, 211, 102, \.6\);/)
   })
 })

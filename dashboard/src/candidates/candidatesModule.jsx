@@ -20,6 +20,7 @@ import { isSelectedCandidate, stageLabel } from "./candidateOutcome.js";
 import { consumePendingWorkOpenIntent } from "../dailyOps/PendingWorksProvider.jsx";
 import { PendingWorksTab } from "./PendingWorksTab.jsx";
 import { Icon } from "../components/ui/Icon.jsx";
+import { ContactActions } from "../components/ui/ContactActions.jsx";
 import { CandidatesFilterBar, countActiveFilters, sortCandidates } from "./CandidatesFilterBar.jsx";
 import { useFilterReset } from "../components/ui/ResetFilters.jsx";
 import { CandidatesMoreMenu, HeaderAction } from "./CandidatesMoreMenu.jsx";
@@ -2049,115 +2050,6 @@ export function ResumeSummary({ candidate }) {
   );
 }
 
-/** "90000 00998" / "+91 90000 00998" for reading; anything else as stored. */
-export function formatPhoneDisplay(raw) {
-  const text = String(raw || "").trim();
-  const digits = text.replace(/\D/g, "");
-  if (digits.length === 10) return `${digits.slice(0, 5)} ${digits.slice(5)}`;
-  if (digits.length === 12 && digits.startsWith("91")) {
-    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
-  }
-  return text;
-}
-function _Component23({
-  phone: e,
-  defaultCountry: t = "91",
-  inline: r = false,
-}) {
-  const n = (e || "").trim();
-  if (!n) {
-    return <span className="cand-phone-empty">—</span>;
-  }
-  const [a, i] = w.useState(false);
-  const [l, c] = w.useState("");
-  const o = w.useRef(null);
-  w.useEffect(() => {
-    if (!a) {
-      return;
-    }
-    function p(_) {
-      if (o.current && !o.current.contains(_.target)) {
-        i(false);
-      }
-    }
-    function m(_) {
-      if (_.key === "Escape") {
-        i(false);
-      }
-    }
-    document.addEventListener("mousedown", p);
-    document.addEventListener("keydown", m);
-    return () => {
-      document.removeEventListener("mousedown", p);
-      document.removeEventListener("keydown", m);
-    };
-  }, [a]);
-  w.useEffect(() => {
-    if (!l) {
-      return;
-    }
-    const p = setTimeout(() => c(""), 1600);
-    return () => clearTimeout(p);
-  }, [l]);
-  const u = n.replace(/[^\d+]/g, "");
-  const d = u.startsWith("+") ? u : u.length === 10 ? `+${t}${u}` : `+${u}`;
-  const f = d.replace(/^\+/, "");
-  const h = d;
-  const x = `https://wa.me/${f}`;
-  async function v(p) {
-    if (p != null) {
-      p.stopPropagation();
-    }
-    try {
-      await navigator.clipboard.writeText(n);
-      c("Copied");
-    } catch {
-      try {
-        const m = document.createElement("textarea");
-        m.value = n;
-        m.style.position = "fixed";
-        m.style.opacity = "0";
-        document.body.appendChild(m);
-        m.select();
-        document.execCommand("copy");
-        document.body.removeChild(m);
-        c("Copied");
-      } catch {
-        c("Copy failed");
-      }
-    }
-    i(false);
-  }
-  function g(p) {
-    p.stopPropagation();
-  }
-  return (
-    <span
-      className={`cand-phone-cell${r ? " cand-phone-cell--inline" : ""}`}
-      ref={o}
-      onClick={g}
-    >
-      <a
-        href={x}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="cand-phone-trigger"
-        title={`Open WhatsApp chat with ${n}`}
-        onClick={(p) => p.stopPropagation()}
-      >
-        <span className="cand-phone-icon" aria-hidden={true}>
-          <Icon name="phone" size={12} />
-        </span>
-        <span className="cand-phone-num">{formatPhoneDisplay(n)}</span>
-      </a>
-      {l && (
-        <span className="cand-phone-toast" role="status">
-          {l}
-        </span>
-      )}
-    </span>
-  );
-}
 const Cu = 20000;
 const k_ = 15000;
 const wi = 5000;
@@ -7198,7 +7090,7 @@ function CandidatesPanelImpl() {
                               className={`cand-name-meta${duplicateNames.has(String(ge.name || "").trim().toLowerCase()) ? " cand-name-meta--dup" : ""}`}
                               onClick={(Ze) => Ze.stopPropagation()}
                             >
-                              {ge.phone && <_Component23 phone={ge.phone} inline={true} />}
+                              {ge.phone && <ContactActions phone={ge.phone} name={ge.name} />}
                               {a && ge.reference && (
                                 <span className="cand-name-meta__ref" title={`Reference: ${ge.reference}`}>
                                   {ge.reference}
@@ -7267,7 +7159,7 @@ function CandidatesPanelImpl() {
                           className="cand-cell-mono cand-cell-phone"
                           onClick={(Ze) => Ze.stopPropagation()}
                         >
-                          <_Component23 phone={ge.phone} />
+                          <ContactActions phone={ge.phone} name={ge.name} fallback={<span className="cand-phone-empty">—</span>} />
                         </td>
                       ),
                       ref: () => (

@@ -13,6 +13,7 @@ import { DataRoomDaybreakTab } from './DataRoomDaybreakTab.jsx'
 import { OPERATIONS_PUBLIC_URL } from '../config.js'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
 import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
+import { ContactActions } from './ui/ContactActions.jsx'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -56,42 +57,25 @@ const EMPTY_FORM = {
   inbox_ref: '',
 }
 
-function waHref(digits) {
-  const d = String(digits || '').replace(/\D/g, '')
-  if (d.length < 10) return null
-  const n = d.length > 10 && d.startsWith('91') ? d : d.length === 10 ? `91${d}` : d
-  return `https://wa.me/${n.replace(/\D/g, '')}`
-}
-
+/**
+ * How to reach a contact: Call and WhatsApp (the shared ContactActions, 15 Dec
+ * 2026; WhatsApp uses its own number when one is recorded), then the email.
+ */
 function ContactReach({ row }) {
-  const wa = row.whatsapp || (row.phone ? row.phone.replace(/\D/g, '').slice(-10) : '')
-  const waUrl = waHref(wa)
-  const lines = []
-  if (row.phone) {
-    lines.push(
-      <div key="phone" className="dr-reach-line">
-        <span className="dr-reach-label">Phone</span>
-        <a href={`tel:${String(row.phone).replace(/\s/g, '')}`}>{row.phone}</a>
-      </div>,
+  const hasNumber = Boolean(String(row.phone || '').trim() || String(row.whatsapp || '').trim())
+  if (hasNumber || row.email) {
+    return (
+      <div className="dr-contact">
+        {hasNumber && <ContactActions phone={row.phone} whatsapp={row.whatsapp} name={row.name || row.username} />}
+        {row.email && (
+          <div className="dr-reach-line">
+            <span className="dr-reach-label">Email</span>
+            <a href={`mailto:${row.email}`} onClick={(event) => event.stopPropagation()}>{row.email}</a>
+          </div>
+        )}
+      </div>
     )
   }
-  if (waUrl) {
-    lines.push(
-      <div key="wa" className="dr-reach-line">
-        <span className="dr-reach-label">WhatsApp</span>
-        <a href={waUrl} target="_blank" rel="noopener noreferrer">{row.whatsapp || row.phone}</a>
-      </div>,
-    )
-  }
-  if (row.email) {
-    lines.push(
-      <div key="email" className="dr-reach-line">
-        <span className="dr-reach-label">Email</span>
-        <a href={`mailto:${row.email}`}>{row.email}</a>
-      </div>,
-    )
-  }
-  if (lines.length) return <div className="dr-contact">{lines}</div>
   return (
     <span className="dr-needs-contact" title="Capture WhatsApp, phone, or email — not Telegram">
       Add contact details

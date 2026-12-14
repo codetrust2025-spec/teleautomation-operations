@@ -1096,6 +1096,8 @@
   font-weight: 650;
   color: #f1f5f9;
 }
+/* Call / WhatsApp on its own line between the name and the candidate id. */
+.sot-candidate .sot-contact { display: flex; margin-top: 4px; }
 .sot-candidate small,
 .sot-review-table td small {
   margin-top: 2px;

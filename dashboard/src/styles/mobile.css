@@ -429,8 +429,6 @@
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Candidate"] { order: 1; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity { column-gap: 8px; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity strong { font-size: 15px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-phone { font-size: 13px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp { width: 24px; height: 24px; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-source { position: static; height: 20px; padding: 0 7px; }
 
   /* Line 2: company, technology, round; the screenshot at its end. */
@@ -576,11 +574,6 @@
   .cand-page .cand-pending .cand-pending-action--row { min-height: 44px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
   .cand-page .cand-pending .cand-pending-refresh { min-height: 44px; }
   .cand-page .cand-pending .cand-pending__why { min-width: 44px; min-height: 44px; margin-left: 0; padding: 0 8px; font-size: 13px; }
-
-  /* A candidate's phone number (call / WhatsApp menu): a 44px tap height
-     without making the card taller. */
-  .cand-page .cand-phone-cell .cand-phone-trigger { position: relative; }
-  .cand-page .cand-phone-cell .cand-phone-trigger::after { content: ''; position: absolute; inset: -6px 0; }
 
   /* The Columns control (which fields the cards show) stays, one compact
      line under the list's controls. */
@@ -745,18 +738,10 @@
   .ba-table :is(th, td).ba-table__act { width: 46px; }
 
   /* ── Daily Ops cards ───────────────────────────────────────────────── */
-  /* WhatsApp: the 24px icon keeps its look inside a 44px target. */
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp {
-    position: relative; z-index: 1; overflow: visible;
-  }
-  /* The cell clips its overflow for the name's ellipsis; let the tap area
-     past that clip without letting text spill. */
+  /* The cell clips its overflow for the name's ellipsis; Call / WhatsApp's
+     44px targets reach past that clip without letting text spill. */
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] {
     overflow: clip; overflow-clip-margin: 12px;
-  }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp::after {
-    /* 2px more below: the card's own edge sits 9px above the icon. */
-    content: ''; position: absolute; inset: -11px -11px -13px;
   }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb { width: 44px; height: 44px; }
 

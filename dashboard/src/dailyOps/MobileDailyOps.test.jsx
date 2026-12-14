@@ -374,23 +374,25 @@ describe('the card is not a page in itself', () => {
 })
 
 describe('the candidate line', () => {
-  it('groups the name with the number', () => {
+  it('groups the name with Call / WhatsApp', () => {
     // One box to lay out, so a phone can keep them together and wrap the
     // booking source underneath instead of squeezing three things onto a line.
     // One table renders it now that Awaiting outcome is gone.
     expect((ROSTER.match(/ops-interview-identity/g) || []).length).toBe(1)
     const identity = ROSTER.indexOf('ops-interview-identity')
     expect(ROSTER.slice(identity, identity + 260)).toMatch(/<strong(?: title=\{row\.name\})?>\{row\.name\}<\/strong>/)
-    expect(ROSTER.slice(identity, identity + 260)).toMatch(/ops-interview-phone/)
+    expect(ROSTER.slice(identity, identity + 260)).toMatch(/<CandidateContact row=\{row\} status=\{status\} \/>/)
   })
 
-  it('renders that group around the name and phone', async () => {
+  it('renders that group around the name and Call / WhatsApp', async () => {
     await renderPanel()
     await waitFor(() => expect(screen.getByText('Asha Rao')).toBeInTheDocument())
 
     const identity = document.querySelector('.ops-interview-row .ops-interview-identity')
     expect(identity.querySelector('strong').textContent).toBe('Asha Rao')
-    expect(identity.querySelector('.ops-interview-phone').textContent).toBe('9000000001')
+    expect(identity.textContent).not.toContain('9000000001')
+    expect(identity.querySelector('a.contact-actions__btn--call').getAttribute('href')).toBe('tel:+919000000001')
+    expect(identity.querySelector('a.contact-actions__btn--whatsapp').getAttribute('href')).toMatch(/^https:\/\/wa\.me\/919000000001\?text=/)
     // The source chip is a sibling of the group, free to wrap below it.
     expect(identity.parentElement.querySelector('.ops-booking-source')).not.toBeNull()
     expect(identity.querySelector('.ops-booking-source')).toBeNull()

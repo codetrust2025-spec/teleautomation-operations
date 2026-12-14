@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
+import { ContactActions } from '../components/ui/ContactActions.jsx'
 import {
   fetchActiveRoster,
   triggerRosterDownload,
@@ -250,7 +251,9 @@ export function CandidatesActiveRoster({
                     {designationName(row)}
                   </td>
                   <td data-label="Task">{formatStage(row.task)}</td>
-                  <td className="cand-cell-mono" data-label="Phone">{row.phone || '—'}</td>
+                  <td className="cand-cell-contact" data-label="Phone">
+                    <ContactActions phone={row.phone} name={row.name} fallback="—" />
+                  </td>
                 </tr>
               ))}
             </tbody>
