@@ -3818,7 +3818,12 @@ function J8({
         const v = scopedPerf
           ? Number(scopedPerf.paid_out_total) || 0
           : (e.handler_paid_out_total ?? e.handler_deductions_total ?? 0);
-        const g = scopedPerf ? Number(scopedPerf.net_payable) || 0 : x - v;
+        // The same closing balance the handler list below shows: earned minus
+        // paid leaves out opening balances, recoveries and, in the all-time
+        // view, the months settled before the ledger.
+        const g = scopedPerf
+          ? Number(scopedPerf.net_payable) || 0
+          : Number(e.net_handler_payout ?? x - v) || 0;
         const salaryTotal = scopedPerf
           ? Number(scopedPerf.salary_total) || 0
           : e.handler_salary_total || 0;

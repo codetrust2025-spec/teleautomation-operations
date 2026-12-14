@@ -647,6 +647,39 @@ async def handler_salaries_upsert(body: dict):
     except ValueError as e:
         return {"status": "error", "message": str(e)}
     return {"status": "ok", "salary": row}
+@router.post("/handler-salaries/{reference}/end", dependencies=[Depends(_require_payroll_admin)])
+async def handler_salaries_end(reference: str, request: Request, body: dict = Body(...)):
+    """End a salary earlier: months after ``active_until`` stop counting.
+
+    Body: { active_until: "YYYY-MM", reason, expected: {monthly_salary,
+    active_from, active_until} }. ``expected`` is the record as reviewed; the
+    correction is refused if the stored record differs. The store is backed up
+    and the correction audited before anything changes; no payout, ledger or
+    candidate record is touched.
+    """
+    from fastapi import HTTPException
+    from core import dashboard_auth_vps as auth
+    from features import handler_salaries
+
+    profile = auth.operator_profile_from_cookies(dict(request.cookies)) or {}
+    try:
+        entry = await asyncio.to_thread(
+            handler_salaries.end_salary,
+            reference,
+            active_until=str(body.get("active_until") or ""),
+            reason=str(body.get("reason") or ""),
+            actor=str(profile.get("username") or ""),
+            expected=body.get("expected") if isinstance(body.get("expected"), dict) else {},
+        )
+    except handler_salaries.SalaryAuditUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except handler_salaries.SalaryCorrectionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"status": "ok", "audit": entry}
+@router.get("/handler-salaries/audit", dependencies=[Depends(_require_payroll_admin)])
+async def handler_salaries_audit(reference: str | None = Query(default=None)):
+    from features import handler_salaries
+    return {"status": "ok", "events": handler_salaries.salary_audit_events(reference)}
 @router.delete("/handler-salaries/{reference}", dependencies=[Depends(_require_payroll_admin)])
 async def handler_salaries_delete(reference: str):
     from features import handler_salaries

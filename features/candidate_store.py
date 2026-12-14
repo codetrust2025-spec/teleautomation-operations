@@ -3347,6 +3347,22 @@ def _drop_inactive_referrer_rows(rows: list[dict], month: str | None) -> list[di
     return kept
 
 
+def _drop_rows_after_leaving(rows: list[dict]) -> list[dict]:
+    """Keep each row whose referrer was still active in the row's own month."""
+    index, current_month = _lifecycle_index()
+    if not index:
+        return rows
+    return [
+        row for row in rows
+        if _reference_active_now(
+            row.get("reference") or "",
+            _row_display_month(row) or None,
+            index=index,
+            current_month=current_month,
+        )
+    ]
+
+
 @reads_one_snapshot
 def active_roster(
     *,
@@ -8661,6 +8677,29 @@ def available_months(rows: list[dict] | None = None) -> list[dict]:
     return out
 
 
+def _month_add(month: str, delta: int) -> str:
+    year, mon = (int(part) for part in month[:7].split("-"))
+    index = year * 12 + (mon - 1) + delta
+    return f"{index // 12:04d}-{index % 12 + 1:02d}"
+
+
+def _salary_months_before(records: list[dict], target_month: str) -> list[str]:
+    """Every calendar month from the earliest salary start up to ``target_month`` (exclusive)."""
+    starts = sorted(
+        str(r.get("active_from") or "")[:7]
+        for r in records
+        if re.fullmatch(r"\d{4}-\d{2}", str(r.get("active_from") or "")[:7])
+    )
+    if not starts or starts[0] >= target_month:
+        return []
+    months: list[str] = []
+    month = starts[0]
+    while month < target_month and len(months) < 600:
+        months.append(month)
+        month = _month_add(month, 1)
+    return months
+
+
 def _carry_forward_balances(
     target_month: str,
     scope_key: str | None = None,
@@ -8747,12 +8786,11 @@ def _carry_forward_balances(
         from features import handler_salaries as _hs
         if not _hs.store_available():
             raise AccountingSourceUnavailable("handler_salaries")
-        # Compute salary for each prior month individually
-        # salary_owed_by_handler with month=None returns all-time; we need per-month
-        # We'll estimate: if a handler has a monthly salary, multiply by # of prior months
-        # Actually safer to call with each prior month, but that's expensive.
-        # Instead, gather the distinct prior months and sum salary for each.
-        prior_month_set = sorted(set(_row_display_month(r) for r in prior_rows if _row_display_month(r)))
+        # Salary is owed for every calendar month a record covers, whether or
+        # not anyone registered a candidate that month. Walking only the months
+        # that had candidates dropped a salaried month with none from every
+        # later opening balance, so the ledger stopped chaining.
+        prior_month_set = _salary_months_before(_hs.list_salaries(), target_month)
         for pm in prior_month_set:
             if pm >= target_month:
                 continue
@@ -8926,8 +8964,15 @@ def stats(
     # view (`reference` set) is left alone so a departed referrer can still open
     # their own historical earnings.
     if not scope_key:
-        _earn_month = month if month and month != "all" else None
-        rows = _drop_inactive_referrer_rows(rows, _earn_month)
+        if month and month != "all":
+            rows = _drop_inactive_referrer_rows(rows, month)
+        else:
+            # All-time is history, not a current view: a former member's
+            # months before they left stay in it, and only rows dated in or
+            # after their leaving month drop out. Judging every row against
+            # the current month removed their commission but kept their
+            # payouts, which turned settled history into a false recovery.
+            rows = _drop_rows_after_leaving(rows)
 
     # Thrilok's admin complimentary amount is earned on every completed
     # profile, including profiles referred by someone else. Keep those rows
@@ -9419,6 +9464,61 @@ def stats(
     # Sum of all handlers' prior balances for the global net payout
     total_prior_balance = sum(int(p.get("prior_balance") or 0) for p in perf.values() if not p.get("payout_excluded"))
 
+    # ── All-time: the balance is the running ledger's, not a lifetime sum ──
+    # Lifetime earned minus lifetime paid also counts April and May 2026,
+    # which the ledger treats as settled outside it (no payouts were recorded
+    # for them). So the all-time balance is the ledger's closing balance at the
+    # end of the current month -- the same figure the current month shows --
+    # and the gap is reported, not hidden, as settled before the ledger.
+    total_settled_before_ledger = 0
+    if not month or month == "all":
+        try:
+            from features import referrer_registry as _rr
+            _closing_month = _month_add(_rr._current_month(), 1)
+        except Exception:
+            _closing_month = _month_add(datetime.now(timezone.utc).strftime("%Y-%m"), 1)
+        ledger = _carry_forward_balances(
+            target_month=_closing_month,
+            scope_key=scope_key,
+            service_type_filter=_service_type_param if _service_type_param and _service_type_param != "all" else None,
+        )
+        for key, cf_data in ledger.items():
+            if int(cf_data.get("prior_balance") or 0) and key not in perf and not _payout_excluded_handler(key):
+                # A balance is never dropped for want of a row in this view.
+                perf[key] = {
+                    "ref_key": key,
+                    "name": _canonical_reference_name(key) or key.title(),
+                    "count": 0, "completed": 0, "in_progress": 0,
+                    "fail": 0, "dropped": 0, "revenue_total": 0, "revenue_completed": 0,
+                    "pending_total": 0, "pending_count": 0,
+                    "auto_earnings_total": 0, "auto_earnings_completed": 0,
+                    "commission_total": 0, "base_commission_total": 0,
+                    "referrer_complimentary_total": 0, "admin_complimentary_total": 0,
+                    "referrer_complimentary_count": 0, "admin_complimentary_count": 0,
+                    "complimentary_total": 0, "salary_total": 0, "salary_monthly": 0,
+                    "salary_active": False, "paid_out_total": 0, "paid_out_count": 0,
+                    "recoveries_total": 0, "recoveries_count": 0, "prior_balance": 0,
+                    "company_revenue_total": 0, "company_revenue_completed": 0,
+                    "consultancy_count": 0, "conversion_pct": 0,
+                }
+        for p in perf.values():
+            if p.get("payout_excluded"):
+                continue
+            key = (p.get("ref_key") or _reference_key(p.get("name"))).strip().lower()
+            lifetime_net = (
+                int(p.get("auto_earnings_total") or 0)
+                - int(p.get("recoveries_total") or 0)
+                - int(p.get("paid_out_total") or 0)
+            )
+            closing = int((ledger.get(key) or {}).get("prior_balance") or 0)
+            settled = lifetime_net - closing
+            p["settled_before_ledger"] = settled
+            p["net_payable"] = closing
+            p["net_earning"] = closing
+            p["cash_payout"] = max(0, closing)
+            p["carry_forward_receivable"] = max(0, -closing)
+            total_settled_before_ledger += settled
+
     # ── April & May 2026: force global handler payout to settled ──
     if month in ("2026-04", "2026-05"):
         total_handler_auto_earnings = total_handler_paid_out
@@ -9477,19 +9577,22 @@ def stats(
         "recoverable_company_share_total": total_company_share_recoverable,
         "handler_approved_expenses_total": total_handler_paid_out,
         "month_end_commission_payout":   total_handler_commission - total_handler_recoveries - total_handler_paid_out,
-        "net_handler_payout":           (total_handler_auto_earnings - total_handler_recoveries - total_handler_paid_out) + total_prior_balance,
+        "net_handler_payout":           (total_handler_auto_earnings - total_handler_recoveries - total_handler_paid_out) + total_prior_balance - total_settled_before_ledger,
         "handler_cash_payout": max(
             0,
             (total_handler_auto_earnings - total_handler_recoveries - total_handler_paid_out)
-            + total_prior_balance,
+            + total_prior_balance - total_settled_before_ledger,
         ),
         "handler_carry_forward_receivable": max(
             0,
             -(
                 (total_handler_auto_earnings - total_handler_recoveries - total_handler_paid_out)
-                + total_prior_balance
+                + total_prior_balance - total_settled_before_ledger
             ),
         ),
+        # All-time only: earned minus paid for months the ledger counts as
+        # settled outside it (April and May 2026). Zero for a month view.
+        "handler_settled_before_ledger_total": total_settled_before_ledger,
         # When a required accounting store cannot be read, every payable figure
         # above is arithmetically sound and factually incomplete. Say so, so no
         # caller presents it as a settled amount owed.
