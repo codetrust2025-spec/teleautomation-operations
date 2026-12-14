@@ -33,8 +33,15 @@ export function pick(triggerName, optionText) {
   fireEvent.mouseDown(screen.getByRole('option', { name: optionText }))
 }
 
+/** The dialog's save: "Save changes", or "Update Status" while a phone shows only the outcome (14 Dec). */
 export function saveButton() {
-  return within(editDialog()).getByRole('button', { name: 'Save changes' })
+  return within(editDialog()).getByRole('button', { name: /^(Save changes|Update Status)$/ })
+}
+
+/** On a phone the slot's own fields (date, times, round, technology) sit behind a pencil; above 767px they always show. */
+export function openSlotFields() {
+  const pencil = within(editDialog()).queryByRole('button', { name: 'Edit date, time, round and technology' })
+  if (pencil) fireEvent.click(pencil)
 }
 
 /** Open the row, set its attendance (with a note, and feedback for Attended) and Save. */
