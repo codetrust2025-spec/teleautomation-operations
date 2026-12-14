@@ -2979,12 +2979,6 @@ tr.row-edit :is(button,a){cursor:pointer}
   font-variant-numeric: tabular-nums;
 }
 
-/* The technology as entered, under the interview's designation (features/designation_taxonomy.json). */
-.ops-interview-designation { display: block; margin-top: 2px; font-size: 11px; color: var(--text-dim, #94a3b8); overflow-wrap: anywhere; }
-/* Phone cards keep their one-line designation (phone-only trim, 13 Dec). */
-@media (max-width: 767px) {
-  .daily-ops-page .ops-interview-designation { display: none; }
-}
 
 /* ── Profile + Round (Nov 2026) ───────────────────────────────────────────
    Booking type (Profile-wise / Round-wise) above the six interview rounds,

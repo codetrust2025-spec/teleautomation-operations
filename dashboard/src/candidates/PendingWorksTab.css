@@ -244,5 +244,3 @@
   overflow-wrap: anywhere;
 }
 
-/* The designation under the technology as entered. */
-.cand-pending__designation { display: block; margin-top: 2px; font-size: 11px; opacity: 0.8; }

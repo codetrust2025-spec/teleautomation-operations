@@ -15,6 +15,7 @@ import { aliasKey, cleanDesignation, designationName, designationOptionsFromRows
 import { ClassificationBadge } from './ClassificationBadge.jsx'
 import { DesignationReviewPanel } from './DesignationReviewPanel.jsx'
 import { CandidateDesignationField, classificationDraft } from './CandidateDesignationField.jsx'
+import { StackSelect } from './DesignationPickers.jsx'
 import { buildRosterCsv } from '../candidates/candidatesRosterUtils.js'
 import { buildReport } from '../bookingsAnalytics/analyticsData.js'
 import { DailyOpsFilterMenu } from '../dailyOps/DailyOpsFilterMenu.jsx'
@@ -326,20 +327,21 @@ describe('Add / Edit candidate: one Technical Designation field', () => {
     expect(onChange).toHaveBeenLastCalledWith({ designation_id: 'servicenow_developer', stack_id: 'servicenow', secondary_skills: [] })
   })
 
-  it('offers each designation its own stacks only', () => {
-    field({ candidateId: null, row: null, canEdit: false,
-      value: { designation_id: 'servicenow_developer', stack_id: 'servicenow', secondary_skills: [] } })
+  it('the audit panel offers each designation its own stacks only', () => {
+    render(<StackSelect taxonomy={TAXONOMY} designationId="servicenow_developer" value="servicenow" onChange={() => {}} />)
     expect(optionsOf(document.body, 'Technology stack')).toEqual([
       'ServiceNow (modules not recorded)', 'ServiceNow ITSM', 'ServiceNow ITSM + ITOM + CMDB', 'Not recorded',
     ].filter((name) => TAXONOMY.stacks.some((s) => s.label === name)))
   })
 
-  it('opens a saved candidate on the designation, stack and skills it holds, with no status badge or as-entered text', () => {
+  it('opens a saved candidate on its designation and shows only that: no stack, skills, badge or as-entered text', () => {
     const saved = row({ technology: 'React JS', secondary_skills: ['Redux'] })
-    field({ candidateId: 'c-1', row: saved, canEdit: false, value: classificationDraft(saved) })
+    field({ candidateId: 'c-1', row: saved, canEdit: true, value: classificationDraft(saved) })
     expect(shown(document.body, 'Technical Designation')).toBe('React.js Developer')
-    expect(shown(document.body, 'Technology stack')).toBe('React.js')
-    expect(screen.getByRole('list', { name: 'Secondary skills chosen' }).textContent).toContain('Redux')
+    expect(screen.queryByRole('button', { name: 'Technology stack' })).toBeNull()
+    expect(screen.queryByLabelText('Add a secondary skill')).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Secondary skills chosen' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Review and verify' })).toBeNull()
     expect(screen.queryByText(/as entered/i)).toBeNull()
     expect(document.querySelector('.desig-badge')).toBeNull()
   })
@@ -348,14 +350,14 @@ describe('Add / Edit candidate: one Technical Designation field', () => {
     const verified = row({ classification_status: 'verified', classification_status_label: 'Verified' })
     const { view } = field({ candidateId: 'c-1', row: verified, canEdit: false, value: classificationDraft(verified) })
     expect(screen.getByRole('button', { name: 'Technical Designation' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Technology stack' })).toBeDisabled()
     expect(screen.getByText('Only an administrator can change this designation.')).toBeInTheDocument()
     expect(screen.queryByText(/Verified/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Review and verify' })).toBeNull()
     view.unmount()
     field({ candidateId: 'c-1', row: verified, canEdit: true, value: classificationDraft(verified) })
     expect(screen.getByRole('button', { name: 'Technical Designation' })).not.toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Review and verify' })).toBeInTheDocument()
+    // Verifying is the administrators' audit panel, not this form.
+    expect(screen.queryByRole('button', { name: 'Review and verify' })).toBeNull()
   })
 
   it('an unclassified record opens with nothing chosen, never a guess', () => {
