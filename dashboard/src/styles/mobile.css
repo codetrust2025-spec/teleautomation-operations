@@ -569,7 +569,9 @@
   .earn-section .earn-filter { flex: 1 1 auto; }
 
   /* Pending Works: cards read left to right; actions are finger-sized. */
-  .cand-page .cand-pending .cand-pending-table tbody td { align-items: flex-start; text-align: left; }
+  /* Each value sits right under its label, even beside a taller cell: the
+     column used space-between, which pushed a short designation to the bottom. */
+  .cand-page .cand-pending .cand-pending-table tbody td { align-items: flex-start; justify-content: flex-start; text-align: left; }
   .cand-page .cand-pending .cand-pending-table tbody td .cand-pending__detail { max-width: none; }
   .cand-page .cand-pending .cand-pending-action--row { min-height: 44px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
   .cand-page .cand-pending .cand-pending-refresh { min-height: 44px; }
