@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from api.routers.candidates import router as candidates_router
 from api.routers.attendance import router as attendance_router
 from api.routers.data_room import router as data_room_router
+from api.routers.designations import router as designations_router
 from api.routers.expenses import router as expenses_router
 from api.routers.operations_ai import router as operations_ai_router
 from api.routers.daybreak_integration import router as daybreak_integration_router
@@ -37,6 +38,7 @@ install_dashboard_auth(app)
 install_public_slot_routes(app)
 install_recruitment_mail_routes(app)
 app.include_router(candidates_router)
+app.include_router(designations_router)
 app.include_router(attendance_router)
 app.include_router(expenses_router)
 # Before the Data Room router: its GET /data-room/{oid} would otherwise answer /data-room/daybreak as an opportunity.

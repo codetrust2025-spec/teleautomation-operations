@@ -174,6 +174,7 @@ export function PendingWorksTab({ onOpenCandidate }) {
           key,
           name: work.candidate_name || "Unnamed candidate",
           technology: work.technology || "",
+          designation: work.designation || "",
           reference: work.reference || "",
           tasks: [],
         });
@@ -183,6 +184,7 @@ export function PendingWorksTab({ onOpenCandidate }) {
       // Technology is per-row and a merged profile may leave it blank on one
       // of them; keep the first real value rather than showing a dash.
       if (!group.technology && work.technology) group.technology = work.technology;
+      if (!group.designation && work.designation) group.designation = work.designation;
     }
     return Array.from(byCandidate.values()).sort((a, b) => {
       const byPriority =
@@ -299,6 +301,9 @@ export function PendingWorksTab({ onOpenCandidate }) {
                         </td>
                         <td data-label="Technology" rowSpan={group.tasks.length}>
                           {group.technology || "—"}
+                          {group.designation && (
+                            <span className="cand-pending__designation">{group.designation}</span>
+                          )}
                         </td>
                       </>
                     ) : null}

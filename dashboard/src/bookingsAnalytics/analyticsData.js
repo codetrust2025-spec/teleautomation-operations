@@ -231,7 +231,7 @@ function csvRows(rows) {
  * their comparison, every candidate with their outcome counts, and the level
  * and technology breakdowns -- all from the summaries on screen.
  */
-export function buildReport({ range, comparison, filters, summary, previous, candidates, levels, technologies }) {
+export function buildReport({ range, comparison, filters, summary, previous, candidates, levels, technologies, designations = [] }) {
   const interviews = summary?.interviews || {}
   const before = previous?.interviews || null
   const statuses = INTERVIEW_STATUSES
@@ -241,6 +241,7 @@ export function buildReport({ range, comparison, filters, summary, previous, can
     ['Candidate', filters?.candidate || 'All candidates'],
     ['Technology', filters?.technology || 'All technologies'],
     ['Interview level', filters?.round || 'All levels'],
+    ['Designation', filters?.designation || 'All designations'],
     [],
     ['Metric', 'Count', comparison ? `Previous period (${formatRange(comparison.range)})` : 'Previous period', 'Change %'],
     ...[{ label: 'Total bookings', countKey: 'count' }, ...statuses].map(({ label, countKey }) => {
@@ -262,6 +263,10 @@ export function buildReport({ range, comparison, filters, summary, previous, can
   for (const item of levels) rows.push([item.name, item.count, item.percent])
   rows.push([], ['Technology', 'Bookings', 'Share %'])
   for (const item of technologies) rows.push([item.name, item.count, item.percent])
+  if (designations.length) {
+    rows.push([], ['Designation', 'Bookings', 'Share %'])
+    for (const item of designations) rows.push([item.name, item.count, item.percent])
+  }
   return `﻿${csvRows(rows)}\r\n`
 }
 

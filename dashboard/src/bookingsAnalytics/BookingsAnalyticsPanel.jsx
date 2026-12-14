@@ -64,7 +64,8 @@ const TECH_LIMIT = 6
 // while someone can see it, and fresh the moment they come back to it.
 const POLL_MS = 60000
 
-const EMPTY_FILTERS = { candidate: '', technology: '', round: '' }
+// `designation` is a taxonomy id (features/designation_taxonomy.json).
+const EMPTY_FILTERS = { candidate: '', technology: '', round: '', designation: '' }
 
 const STATUS_TONE = {
   '': 'amber',
@@ -96,6 +97,7 @@ function queryFor(range, filters) {
   if (filters.candidate) params.set('candidate', filters.candidate)
   if (filters.technology) params.set('technology', filters.technology)
   if (filters.round) params.set('round', filters.round)
+  if (filters.designation) params.set('designation', filters.designation)
   return params
 }
 
@@ -479,7 +481,7 @@ function InterviewsView({ range, filters, initialStatus, period, onClose }) {
         .some(value => String(value || '').toLowerCase().includes(needle))
     })
   }, [state.rows, status, query])
-  const scope = [filters.candidate, filters.round, filters.technology].filter(Boolean).join(' · ')
+  const scope = [filters.candidate, filters.round, filters.technology, filters.designation && filters.designation.replace(/_/g, ' ')].filter(Boolean).join(' · ')
   return (
     <View title={filters.candidate ? `${filters.candidate}: interviews` : 'Interviews'} subtitle={`${scope ? `${scope} · ` : ''}${period}`} onClose={onClose} wide>
       <div className="ba-view__tools">
@@ -536,7 +538,8 @@ export function BookingsAnalyticsPanel() {
       /^\d{4}-\d{2}-\d{2}$/.test(value.from) && /^\d{4}-\d{2}-\d{2}$/.test(value.to) && value.from <= value.to),
   )
   const [filters, setFilters] = useState(EMPTY_FILTERS)
-  const [data, setData] = useState({ summary: null, previous: null, techFacet: null, levelFacet: null })
+  const [data, setData] = useState({ summary: null, previous: null, techFacet: null, levelFacet: null, designationFacet: null })
+  const [techCard, setTechCard] = useState('technology')
   const [status, setStatus] = useState({ loading: true, refreshing: false, error: '', updatedAt: '' })
   const [search, setSearch] = useState('')
   const [view, setView] = useState(null)
@@ -551,14 +554,15 @@ export function BookingsAnalyticsPanel() {
     try {
       // A facet list (technologies, levels) is read without its own filter, so
       // choosing one leaves the rest on screen to switch to.
-      const [summary, previous, techFacet, levelFacet] = await Promise.all([
+      const [summary, previous, techFacet, levelFacet, designationFacet] = await Promise.all([
         loadSummary(range, filters),
         comparison ? loadSummary(comparison.range, filters) : null,
         filters.technology ? loadSummary(range, { ...filters, technology: '' }) : null,
         filters.round ? loadSummary(range, { ...filters, round: '' }) : null,
+        filters.designation ? loadSummary(range, { ...filters, designation: '' }) : null,
       ])
       if (id !== requestRef.current) return
-      setData({ summary, previous, techFacet, levelFacet })
+      setData({ summary, previous, techFacet, levelFacet, designationFacet })
       setStatus({ loading: false, refreshing: false, error: '', updatedAt: clockNow() })
     } catch (error) {
       if (id !== requestRef.current) return
@@ -577,7 +581,7 @@ export function BookingsAnalyticsPanel() {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
-  const { summary, previous, techFacet, levelFacet } = data
+  const { summary, previous, techFacet, levelFacet, designationFacet } = data
   const interviews = summary?.interviews || {}
   const total = Number(interviews.count) || 0
   const loading = status.loading && !summary
@@ -592,6 +596,9 @@ export function BookingsAnalyticsPanel() {
   const levels = useMemo(() => orderedLevels(levelSource?.by_level, levelSource?.total), [levelSource])
   const techSource = (techFacet || summary)?.booking_overview
   const technologies = useMemo(() => ranked(techSource?.by_technology, techSource?.total), [techSource])
+  const designationSource = (designationFacet || summary)?.booking_overview
+  const designations = useMemo(() => ranked(designationSource?.by_designation, designationSource?.total), [designationSource])
+  const designationLabel = designations.find(item => item.id === filters.designation)?.name || filters.designation
   const topTechnologies = useMemo(() => {
     const head = technologies.slice(0, TECH_LIMIT)
     const chosen = technologies.find(item => item.name === filters.technology)
@@ -611,6 +618,11 @@ export function BookingsAnalyticsPanel() {
   }
   const candidateOptions = useMemo(() => option('All candidates', candidates.map(row => row.name), filters.candidate), [candidates, filters.candidate])
   const technologyOptions = useMemo(() => option('All technologies', technologies.map(item => item.name), filters.technology), [technologies, filters.technology])
+  const designationOptions = useMemo(() => [
+    { value: '', label: 'All designations' },
+    ...designations.map(item => ({ value: item.id, label: item.name })),
+    ...(filters.designation && !designations.some(item => item.id === filters.designation) ? [{ value: filters.designation, label: filters.designation }] : []),
+  ], [designations, filters.designation])
   const levelOptions = useMemo(() => [{ value: '', label: 'All levels' }, ...levels.map(item => ({ value: item.name, label: item.name })), ...(filters.round && !levels.some(item => item.name === filters.round) ? [{ value: filters.round, label: filters.round }] : [])], [levels, filters.round])
 
   const toggle = (key, value) => setFilters(current => ({ ...current, [key]: current[key] === value ? '' : value }))
@@ -632,7 +644,7 @@ export function BookingsAnalyticsPanel() {
 
   function exportReport() {
     if (!summary) return
-    const csv = buildReport({ range, comparison, filters, summary, previous, candidates, levels, technologies })
+    const csv = buildReport({ range, comparison, filters: { ...filters, designation: designationLabel }, summary, previous, candidates, levels, technologies, designations })
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -674,6 +686,7 @@ export function BookingsAnalyticsPanel() {
         <FilterSelect icon="user" label="Candidate" value={filters.candidate} options={candidateOptions} onChange={value => setFilter('candidate', value)} />
         <FilterSelect icon="code" label="Technology" value={filters.technology} options={technologyOptions} onChange={value => setFilter('technology', value)} />
         <FilterSelect icon="filter" label="Interview level" value={filters.round} options={levelOptions} onChange={value => setFilter('round', value)} />
+        <FilterSelect icon="layers" label="Designation" value={filters.designation} options={designationOptions} onChange={value => setFilter('designation', value)} />
         <ResetFilters filters={filterReset} showCount className="ba-reset" />
         </FilterDisclosure>
         <div className="ba-toolbar__end">
@@ -793,12 +806,22 @@ export function BookingsAnalyticsPanel() {
 
           <section className="ui-card ba-card ba-card--tech" aria-labelledby="ba-tech-title">
             <header className="ba-card__head">
-              <h2 id="ba-tech-title" className="ui-card__title">Tech stack</h2>
-              <Button variant="link" onClick={() => setView({ kind: 'technologies' })} disabled={!technologies.length}>
-                View all{technologies.length ? ` ${technologies.length}` : ''}<Icon name="arrow-right" size={14} />
-              </Button>
+              <h2 id="ba-tech-title" className="ui-card__title">{techCard === 'designation' ? 'Designation' : 'Tech stack'}</h2>
+              <span className="ba-card__switch" role="group" aria-label="Group bookings by">
+                <button type="button" className={`ba-card__switch-btn${techCard === 'technology' ? ' is-active' : ''}`} aria-pressed={techCard === 'technology'} onClick={() => setTechCard('technology')}>Technology</button>
+                <button type="button" className={`ba-card__switch-btn${techCard === 'designation' ? ' is-active' : ''}`} aria-pressed={techCard === 'designation'} onClick={() => setTechCard('designation')}>Designation</button>
+              </span>
+              {techCard === 'technology' && (
+                <Button variant="link" onClick={() => setView({ kind: 'technologies' })} disabled={!technologies.length}>
+                  View all{technologies.length ? ` ${technologies.length}` : ''}<Icon name="arrow-right" size={14} />
+                </Button>
+              )}
             </header>
-            <BarList items={topTechnologies} active={filters.technology} onPick={item => toggle('technology', item.name)} colorFor={() => '#14b8a6'} label="Technologies" />
+            {techCard === 'technology' ? (
+              <BarList items={topTechnologies} active={filters.technology} onPick={item => toggle('technology', item.name)} colorFor={() => '#14b8a6'} label="Technologies" />
+            ) : (
+              <BarList items={designations} active={designationLabel} onPick={item => toggle('designation', item.id)} colorFor={() => '#0ea5e9'} label="Designations" />
+            )}
             {!technologies.length && !loading && <p className="ba-empty">No bookings in this period.</p>}
           </section>
         </div>

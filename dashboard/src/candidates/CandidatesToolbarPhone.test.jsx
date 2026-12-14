@@ -80,11 +80,12 @@ describe("what the toolbar holds", () => {
     expect(toolbar.querySelectorAll("select")).toHaveLength(1);
     // Outside the app shell there is no header slot, so Add stays on the toolbar.
     expect(actions(toolbar)).toEqual(["Active list", "Add candidate"]);
-    expect(moreItems(toolbar)).toEqual(["Download active CSV", "Total expenditure", "Placement fees"]);
+    expect(moreItems(toolbar)).toEqual(["Download active CSV", "Designations", "Total expenditure", "Placement fees"]);
     fireEvent.click(within(toolbar).getByRole("button", { name: "Filters" }));
     const popup = screen.getByRole("dialog", { name: "Filters" });
     expect([...popup.querySelectorAll("select")].map((s) => s.getAttribute("aria-label"))).toEqual(
-      ["Filter by service type", "Filter by handler / reference", "Filter by month", "Filter by stage"],
+      ["Filter by service type", "Filter by handler / reference", "Filter by month", "Filter by stage",
+        "Filter by designation", "Filter by verification status"],
     );
     expect(within(popup).getByText("Pending payments only").closest("label").querySelector(".cand-toggle-badge").textContent).toBe("3");
     expect(within(popup).getByRole("button", { name: "Reset Filters" })).toBeDisabled();
@@ -92,13 +93,15 @@ describe("what the toolbar holds", () => {
     captureLayout("candidates-toolbar-admin");
   });
 
-  it("gives a handler Active, More (CSV only) and Add, and no referrer filter (they are held to their own)", async () => {
+  it("gives a handler Active, More (CSV and Designations) and Add, and no referrer filter (they are held to their own)", async () => {
     auth.current = { role: "handler", reference: "Karthik", enabled: true };
     const toolbar = await renderToolbar();
     expect(actions(toolbar)).toEqual(["Active list", "Add candidate"]);
-    expect(moreItems(toolbar)).toEqual(["Download active CSV"]);
+    // Designations opens read-only for a handler: changing one is the administrator's.
+    expect(moreItems(toolbar)).toEqual(["Download active CSV", "Designations"]);
     fireEvent.click(within(toolbar).getByRole("button", { name: "Filters" }));
-    expect(screen.getByRole("dialog", { name: "Filters" }).querySelectorAll("select")).toHaveLength(3);
+    // Type, month, stage, designation and verification; no referrer.
+    expect(screen.getByRole("dialog", { name: "Filters" }).querySelectorAll("select")).toHaveLength(5);
     // Reset Filters keeps the handler's own referrer.
     fireEvent.change(screen.getByLabelText("Filter by stage"), { target: { value: "dropped" } });
     fireEvent.click(screen.getByRole("button", { name: /^Apply/ }));

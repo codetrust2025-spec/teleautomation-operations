@@ -569,28 +569,13 @@ def _today_iso_date() -> str:
 
 
 def canonical_technology(tech: str) -> str:
-    """Merge spelling variants (e.g. React Js vs React JS) for roster grouping."""
-    raw = (tech or "").strip()
-    if not raw:
-        return "Unspecified"
-    key = " ".join(raw.lower().replace("_", " ").replace("-", " ").replace(".", " ").split())
-    aliases = {
-        "react js": "React JS",
-        "reactjs": "React JS",
-        "node js": "Node JS",
-        "nodejs": "Node JS",
-        "angular": "Angular",
-        "angularjs": "Angular",
-        "mern stack": "MERN stack",
-        "aws devops": "AWS DevOps",
-        "automation testing": "Automation Testing",
-        "testing": "Testing",
-        "etl": "ETL",
-        "sap basis": "SAP BASIS",
-        "unspecified": "Unspecified",
-        "data analyst": "Data Analyst",
-    }
-    return aliases.get(key, raw)
+    """Merge spelling variants (e.g. React Js vs React JS) for roster grouping.
+
+    The variants live in features/designation_taxonomy.json with the
+    designations and stacks, so the dashboard reads the same list."""
+    from features import designation_taxonomy
+
+    return designation_taxonomy.canonical_technology(tech)
 
 
 # Who supported the interview (set when marking attendance).
@@ -2325,6 +2310,12 @@ def _compute_row(row: dict) -> dict:
     enriched["interview_attendee_resolved"] = row_interview_attendee(enriched)
     enriched["interview_attendance_status_resolved"] = row_interview_attendance_status(enriched)
     enriched["technology_resolved"] = row_candidate_technology(enriched)
+    # Designation, technology stack and skills: computed from the separate
+    # classification store, never written to the row (the stored technology
+    # keeps exactly what was entered).
+    from features import candidate_classification
+
+    enriched.update(candidate_classification.row_fields(enriched))
     # No round its evidence states: Daily Ops shows "Needs Review" (23 Nov).
     enriched["interview_round_needs_review"] = interview_round_needs_review(enriched)
     return enriched
@@ -2484,6 +2475,8 @@ def _apply_list_filters(
     pending_only: bool = False,
     reference: str | None = None,
     service_type: str | None = None,
+    designation: str | list[str] | None = None,
+    classification_status: str | list[str] | None = None,
 ) -> list[dict]:
     if stage and stage != "all":
         # Two filters split the stored "completed" by outcome, as the page
@@ -2509,6 +2502,12 @@ def _apply_list_filters(
         rows = [r for r in rows if (r.get("reference") or "").strip().lower() == needle]
     if service_type and service_type != "all":
         rows = [r for r in rows if _normalise_service_type(r.get("service_type"), r) == service_type]
+    designations = _filter_id_values(designation)
+    if designations:
+        rows = [r for r in rows if (r.get("designation_id") or "") in designations]
+    statuses = _filter_id_values(classification_status)
+    if statuses:
+        rows = [r for r in rows if (r.get("classification_status") or "") in statuses]
     if search:
         q = search.strip().lower()
         if q:
@@ -2518,13 +2517,38 @@ def _apply_list_filters(
                 # The status a row is shown with is searchable by its word.
                 if q.lstrip("★ ").strip() == "selected" and candidate_is_selected(r):
                     return True
-                for k in ("name", "technology", "reference", "phone", "notes", "follow_up"):
+                for k in ("name", "technology", "reference", "phone", "notes", "follow_up",
+                          "designation", "technology_stack"):
                     if q in (r.get(k) or "").lower():
                         return True
+                # Secondary skills are searchable too ("terraform" finds the
+                # DevOps engineers whose classification lists it).
+                if any(q in str(skill).lower() for skill in (r.get("secondary_skills") or [])):
+                    return True
                 return False
             rows = [r for r in rows if _hit(r)]
     rows.sort(key=lambda r: (r.get("date") or "", r.get("updated_at") or ""), reverse=True)
     return rows
+
+
+def _filter_id_values(value: str | list[str] | None) -> set[str]:
+    """Designation / status filter values: repeated or comma-separated ids; "all" is none.
+
+    Anything that is not a string or a list of strings (a route called as a
+    plain function hands over its unfilled `Query(...)` default) is no choice."""
+    if isinstance(value, str):
+        items = [value]
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        items = [item for item in value if isinstance(item, str)]
+    else:
+        return set()
+    out: set[str] = set()
+    for item in items:
+        for part in item.split(","):
+            part = part.strip()
+            if part and part != "all":
+                out.add(part)
+    return out
 
 
 def _slim_list_row(row: dict) -> dict:
@@ -2851,7 +2875,9 @@ def list_candidates(*, stage: str | None = None, task: str | None = None,
                     pending_only: bool = False,
                     reference: str | None = None,
                     service_type: str | None = None,
-                    include_test_records: bool = True) -> list[dict]:
+                    include_test_records: bool = True,
+                    designation: str | list[str] | None = None,
+                    classification_status: str | list[str] | None = None) -> list[dict]:
     """Return candidates sorted by most-recent first.
     Optional filters: by stage, by task, by free-text search across
     name / technology / reference / phone / notes / follow_up, by month
@@ -2886,6 +2912,8 @@ def list_candidates(*, stage: str | None = None, task: str | None = None,
         pending_only=pending_only,
         reference=reference,
         service_type=service_type,
+        designation=designation,
+        classification_status=classification_status,
     )
 
 
@@ -2948,6 +2976,8 @@ def _pending_work_item(*, kind: str, row: dict, detail: str = "", priority: int 
         "candidate_name": row.get("name") or "",
         "reference": row.get("reference") or "",
         "technology": row.get("technology") or "",
+        "designation": row.get("designation") or "",
+        "classification_status": row.get("classification_status") or "",
         "service_type": row.get("service_type") or "profile_service",
         "date": _clean_str(row.get("date"))[:10],
     }
@@ -3387,11 +3417,14 @@ def active_roster(
         by_technology.keys(),
         key=lambda t: (-len(by_technology[t]), t.lower()),
     )
+    from features import candidate_classification
+
     return {
         "candidates": rows,
         "count": len(rows),
         "by_technology": tech_counts,
         "groups": {tech: by_technology[tech] for tech in sorted_techs},
+        "designation_summary": candidate_classification.summary(rows),
     }
 
 
@@ -3498,6 +3531,7 @@ def daily_interview_roster(
     filter_channel: str | None = None,
     filter_round: str | list[str] | None = None,
     filter_technology: str | list[str] | None = None,
+    filter_designation: str | list[str] | None = None,
     include_unconfirmed: bool = False,
     filter_candidate: str | list[str] | None = None,
 ) -> dict:
@@ -3519,6 +3553,7 @@ def daily_interview_roster(
         filter_channel=filter_channel,
         filter_round=filter_round,
         filter_technology=filter_technology,
+        filter_designation=filter_designation,
         filter_candidate=filter_candidate,
     )
     counts = _interview_attendance_counts(rows)
@@ -4651,6 +4686,7 @@ def _filter_interview_rows(
     filter_channel: str | None = None,
     filter_round: str | list[str] | None = None,
     filter_technology: str | list[str] | None = None,
+    filter_designation: str | list[str] | None = None,
     filter_candidate: str | list[str] | None = None,
 ) -> list[dict]:
     """Narrow interview rows by the Daily Ops filters.
@@ -4719,6 +4755,11 @@ def _filter_interview_rows(
             r for r in rows
             if row_candidate_technology(r).lower() in tech_keys
         ]
+    # Designation filter -- by taxonomy id (features/designation_taxonomy.json),
+    # matching the designation each row shows, provisional ones included.
+    designation_values = set(filter_values(filter_designation))
+    if designation_values:
+        rows = [r for r in rows if (r.get("designation_id") or "") in designation_values]
 
     rows.sort(key=_slot_chronological_sort_key)
     return rows
@@ -4780,6 +4821,7 @@ def interview_monitor(
     filter_channel: str | None = None,
     filter_round: str | list[str] | None = None,
     filter_technology: str | list[str] | None = None,
+    filter_designation: str | list[str] | None = None,
     include_unconfirmed: bool = False,
     upcoming_only: bool = False,
     unresolved_only: bool = False,
@@ -4815,6 +4857,7 @@ def interview_monitor(
             filter_channel=filter_channel,
             filter_round=filter_round,
             filter_technology=filter_technology,
+            filter_designation=filter_designation,
             filter_candidate=filter_candidate,
         )
 
@@ -5069,6 +5112,7 @@ def interview_global_summary(
     filter_channel: str | None = None,
     filter_round: str | list[str] | None = None,
     filter_technology: str | list[str] | None = None,
+    filter_designation: str | list[str] | None = None,
     include_unconfirmed: bool = False,
     upcoming_only: bool = False,
     unresolved_only: bool = False,
@@ -5121,6 +5165,7 @@ def interview_global_summary(
             filter_channel=filter_channel,
             filter_round=filter_round,
             filter_technology=filter_technology,
+            filter_designation=filter_designation,
             filter_candidate=filter_candidate,
         )
     )
@@ -5147,8 +5192,20 @@ def interview_global_summary(
         {row_candidate_technology(row) or "Unspecified" for row in profile_option_rows},
         key=lambda name: name.lower(),
     )
-    if filter_values(filter_round) or filter_values(filter_technology):
-        rows = _filter_interview_rows(rows, filter_round=filter_round, filter_technology=filter_technology)
+    designation_option_rows = rows
+    if filter_values(filter_candidate):
+        designation_option_rows = _filter_interview_rows(designation_option_rows, filter_candidate=filter_candidate)
+    from features import candidate_classification
+
+    designation_options = [
+        {"id": item["id"], "label": item["label"], "count": item["records"]}
+        for item in candidate_classification.summary(designation_option_rows)["by_designation"]
+    ]
+    if filter_values(filter_round) or filter_values(filter_technology) or filter_values(filter_designation):
+        rows = _filter_interview_rows(
+            rows, filter_round=filter_round, filter_technology=filter_technology,
+            filter_designation=filter_designation,
+        )
     # The Candidate dropdown is built from by_candidate, so that list is taken
     # before the candidate selection narrows the rows: choosing one person
     # must not remove everyone else from the list it was chosen from. Every
@@ -5170,6 +5227,8 @@ def interview_global_summary(
     overview_candidates: dict[str, dict] = {}
     overview_levels: dict[str, int] = {}
     overview_technologies: dict[str, int] = {}
+    # Designations by id, so a filter chosen from this list is exact.
+    overview_designations: dict[str, dict] = {}
     for overview_row in overview_rows:
         candidate_label = canonical_candidate_name((overview_row.get("name") or "").strip()) or "Unknown"
         level_label = normalise_interview_round(overview_row.get("interview_round")) or (
@@ -5183,6 +5242,11 @@ def interview_global_summary(
         candidate_bucket["technologies"][technology_label] = candidate_bucket["technologies"].get(technology_label, 0) + 1
         overview_levels[level_label] = overview_levels.get(level_label, 0) + 1
         overview_technologies[technology_label] = overview_technologies.get(technology_label, 0) + 1
+        designation_id = overview_row.get("designation_id") or "unclassified"
+        designation_bucket = overview_designations.setdefault(
+            designation_id, {"id": designation_id, "name": overview_row.get("designation") or designation_id, "count": 0},
+        )
+        designation_bucket["count"] += 1
 
     # Selected is the candidate's outcome, not the period's: read over every
     # stored interview (all_rows), so a name reads the same in any range.
@@ -5321,6 +5385,9 @@ def interview_global_summary(
                 {"name": name, "count": count}
                 for name, count in sorted(overview_technologies.items(), key=lambda item: (-item[1], item[0].lower()))
             ],
+            "by_designation": sorted(
+                overview_designations.values(), key=lambda item: (-item["count"], item["name"].lower()),
+            ),
         },
         "interviews": {
             "count": len(rows),
@@ -5335,6 +5402,8 @@ def interview_global_summary(
             # Every profile in the period under the other filters, whatever
             # profile or round is ticked: the Profile + Round control's list.
             "technology_options": technology_options,
+            # The same for designations (taxonomy ids and labels, with counts).
+            "designation_options": designation_options,
         },
         "tasks": {
             **task_totals,
@@ -5710,12 +5779,24 @@ def roster_csv_rows(rows: list[dict]) -> str:
         lineterminator="\r\n",
         quoting=csv.QUOTE_ALL,
     )
-    writer.writerow(["#", "Name", "Technology"])
+    # The first three columns are as they always were; the classification
+    # follows, so a sheet built on the old layout still reads.
+    writer.writerow([
+        "#", "Name", "Technology", "Designation", "Technology stack",
+        "Secondary skills", "Classification status",
+    ])
+    from features import candidate_classification
+
     for idx, row in enumerate(sorted_rows, start=1):
+        fields = row if "designation" in row else {**row, **candidate_classification.row_fields(row)}
         writer.writerow([
             idx,
             spreadsheet_text((row.get("name") or "").strip()),
             spreadsheet_text(canonical_technology(row.get("technology") or "")),
+            spreadsheet_text(fields.get("designation") or ""),
+            spreadsheet_text(fields.get("technology_stack") or ""),
+            spreadsheet_text(", ".join(fields.get("secondary_skills") or [])),
+            spreadsheet_text(fields.get("classification_status_label") or ""),
         ])
     return buf.getvalue()
 
@@ -9645,6 +9726,8 @@ def bootstrap_data(
     pending_only: bool = False,
     reference: str | None = None,
     include_global_stats: bool = False,
+    designation: str | list[str] | None = None,
+    classification_status: str | list[str] | None = None,
 ) -> dict:
     """Single-pass list + stats for the Candidates page (one DB read, one enrich pass)."""
     scope_key: str | None = None
@@ -9670,7 +9753,15 @@ def bootstrap_data(
         month=month,
         pending_only=pending_only,
         reference=reference,
+        designation=designation,
+        classification_status=classification_status,
     )
+    # Designation counts for the overview: every record in this month and
+    # scope, whatever the stage or designation filter, so a chip keeps showing
+    # what choosing it would give. Records and unique people (by phone).
+    from features import candidate_classification
+
+    designation_rows = _apply_list_filters(scoped_rows, month=month, reference=reference)
     stats_payload = stats(
         month=month,
         reference=reference,
@@ -9689,6 +9780,7 @@ def bootstrap_data(
         "candidates": [_slim_list_row(r) for r in list_rows],
         "count": len(list_rows),
         "stats": stats_payload,
+        "designation_summary": candidate_classification.summary(designation_rows),
     }
     if include_global_stats:
         global_stats = stats(

@@ -497,6 +497,7 @@ export function InterviewRoster({
   dashboardAttendeeFilter = '',
   dashboardRoundFilter = '',
   dashboardTechnologyFilter = '',
+  dashboardDesignationFilter = '',
   dashboardCandidateSearch = '',
   // The Candidate dropdown's choice. Exact, unlike the search text above.
   dashboardCandidate = '',
@@ -682,10 +683,11 @@ export function InterviewRoster({
   const effectiveChannel = isDashboard ? dashboardCandidateTypeFilter : channelFilter
   const effectiveRound = useFilterList(isDashboard ? dashboardRoundFilter : '')
   const effectiveTechnology = useFilterList(isDashboard ? dashboardTechnologyFilter : '')
+  const effectiveDesignation = useFilterList(isDashboard ? dashboardDesignationFilter : '')
   const effectiveFeedback = useFilterList(isDashboard ? dashboardFeedbackFilter : '')
   serverFiltered.current = Boolean(
     effectiveAttendee.length || effectiveCandidate.length || effectiveSearch.trim()
-    || effectiveChannel || effectiveRound.length || effectiveTechnology.length,
+    || effectiveChannel || effectiveRound.length || effectiveTechnology.length || effectiveDesignation.length,
   )
 
   // The Status filter works on the rows already loaded, so a tick applies at
@@ -735,6 +737,7 @@ export function InterviewRoster({
       if (effectiveChannel) params.set('channel', effectiveChannel)
       appendFilterValues(params, 'round', effectiveRound)
       appendFilterValues(params, 'technology', effectiveTechnology)
+      appendFilterValues(params, 'designation', effectiveDesignation)
       const read = async query => {
         const res = await fetch(`${url}?${query}`, { credentials: 'include', cache: 'no-store' })
         if (!(res.headers.get('content-type') || '').includes('application/json')) {
@@ -788,6 +791,7 @@ export function InterviewRoster({
     effectiveChannel,
     effectiveRound,
     effectiveTechnology,
+    effectiveDesignation,
     hasRange,
     isSingleDayRange,
     upcomingOnly,
@@ -964,6 +968,7 @@ export function InterviewRoster({
     (effectiveChannel === 'profile' || effectiveChannel === 'profile_service') && 'profile-wise bookings',
     effectiveRound.length > 0 && `round ${describeFilterValues(effectiveRound.map(roundFilterLabel))}`,
     effectiveTechnology.length > 0 && `profile ${describeFilterValues(effectiveTechnology)}`,
+    effectiveDesignation.length > 0 && `designation ${describeFilterValues(effectiveDesignation.map(v => v.replace(/_/g, ' ')))}`,
     effectiveCandidate.length > 0 && `candidate ${describeFilterValues(effectiveCandidate)}`,
     effectiveFeedback.length > 0 && `status ${describeFilterValues(effectiveFeedback.map(v => feedbackMeta(v)?.label || v))}`,
     effectiveSearch.trim() && `search "${effectiveSearch.trim()}"`,
@@ -1265,7 +1270,7 @@ export function InterviewRoster({
                           ? <span className="ops-interview-company__name" title={companyOf(row)}>{companyOf(row)}</span>
                           : <span className="ops-interview-company__none" title="The interview's original email and invite do not name the employer." aria-label={COMPANY_NOT_SPECIFIED}>{COMPANY_NOT_SPECIFIED}</span>}
                       </td>
-                      <td data-label="Technology"><CardIcon name="layers" />{row.technology || '—'}</td>
+                      <td data-label="Technology"><CardIcon name="layers" />{row.technology || '—'}{row.designation && row.designation_id !== 'unclassified' && <span className="ops-interview-designation" title={`${row.designation} · ${row.classification_status_label || ''}`}>{row.designation}</span>}</td>
                       <td data-label="Round"><CardIcon name="list" />{knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : isNonInterviewBooking(row) ? <NotAnInterview row={row} /> : <RoundNeedsReview row={row} />)}</td>
                       {showAttendeeColumn && (
                         <td data-label="Attendee"><CardIcon name="user" />{row.interview_attendee_resolved || row.interview_attendee || 'Bhavana'}</td>

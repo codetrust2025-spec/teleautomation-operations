@@ -334,6 +334,9 @@ export function PendingMailboxTable({ candidates, busy, onConnect }) {
                 <td data-label="Phone">{candidate.phone || "Not added"}</td>
                 <td data-label="Technology">
                   {candidate.technology || "Not specified"}
+                  {candidate.designation && candidate.designation_id !== "unclassified" && (
+                    <small className="rm-candidate-designation">{candidate.designation}</small>
+                  )}
                 </td>
                 <td data-label="Email on profile">
                   {candidate.email ||
@@ -906,7 +909,7 @@ export default function RecruitmentMailPanelRedesign() {
         !needle ||
         `${candidate.name || ""} ${candidate.phone || ""} ${
           candidate.technology || ""
-        } ${candidate.email || ""}`
+        } ${candidate.designation || ""} ${candidate.email || ""}`
           .toLowerCase()
           .includes(needle)
       );

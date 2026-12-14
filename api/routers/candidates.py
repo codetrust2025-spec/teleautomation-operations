@@ -33,6 +33,8 @@ async def candidates_list(
     service_type: str | None = Query(default=None),
     ai_filter: str | None = Query(default=None),
     view: str | None = Query(default=None),
+    designation: list[str] | None = Query(default=None),
+    classification_status: list[str] | None = Query(default=None),
 ):
     from core.dashboard_access import handler_reference_scope
     from features import candidate_store
@@ -43,6 +45,7 @@ async def candidates_list(
         stage=stage, task=task, search=search, month=month,
         pending_only=pending_only, reference=reference, service_type=service_type,
         include_test_records=False,
+        designation=designation, classification_status=classification_status,
     )
     if ai_filter and os.getenv("AI_INTERVIEW_OFFER_TRACKING_ENABLED", "false").lower() == "true":
         from core.recruitment_mail_store import candidate_filter_ids
@@ -52,6 +55,7 @@ async def candidates_list(
         fields = (
             "id", "name", "phone", "technology", "stage", "service_type",
             "email", "email_address", "gmail_address", "candidate_email",
+            "designation_id", "designation", "technology_stack", "classification_status",
         )
         rows = [{field: row[field] for field in fields if field in row} for row in rows]
     return {"status": "ok", "candidates": rows, "count": len(rows)}
@@ -139,6 +143,8 @@ async def candidates_bootstrap(
     pending_only: bool = Query(default=False),
     reference: str | None = Query(default=None),
     include_global_stats: bool = Query(default=False),
+    designation: list[str] | None = Query(default=None),
+    classification_status: list[str] | None = Query(default=None),
 ):
     from core.dashboard_access import handler_reference_scope
     from features import candidate_store
@@ -153,6 +159,8 @@ async def candidates_bootstrap(
         pending_only=pending_only,
         reference=reference,
         include_global_stats=include_global_stats,
+        designation=designation,
+        classification_status=classification_status,
     )
     return {"status": "ok", **payload}
 @router.get("/candidates/pending-works")
@@ -179,6 +187,7 @@ async def candidates_interviews_daily(
     channel: str | None = Query(default=None),
     round: list[str] | None = Query(default=None),
     technology: list[str] | None = Query(default=None),
+    designation: list[str] | None = Query(default=None),
     # Candidate selections: each person matched exactly, several allowed
     # (`candidate=A&candidate=B`). `search` stays the loose free-text match.
     # Repeated attendee/round/technology values are alternatives too; the
@@ -203,6 +212,7 @@ async def candidates_interviews_daily(
             filter_channel=channel,
             filter_round=round,
             filter_technology=technology,
+            filter_designation=designation,
             filter_candidate=candidate,
         )
     except ValueError as exc:
@@ -218,6 +228,7 @@ async def candidates_interviews_monitor(
     channel: str | None = Query(default=None),
     round: list[str] | None = Query(default=None),
     technology: list[str] | None = Query(default=None),
+    designation: list[str] | None = Query(default=None),
     # Candidate selections: each person matched exactly, several allowed
     # (`candidate=A&candidate=B`). `search` stays the loose free-text match.
     # Repeated attendee/round/technology values are alternatives too; the
@@ -252,6 +263,7 @@ async def candidates_interviews_monitor(
             filter_channel=channel,
             filter_round=round,
             filter_technology=technology,
+            filter_designation=designation,
             filter_candidate=candidate,
             upcoming_only=upcoming_only,
             unresolved_only=unresolved_only,
@@ -301,6 +313,7 @@ async def candidates_interviews_global(
     channel: str | None = Query(default=None),
     round: list[str] | None = Query(default=None),
     technology: list[str] | None = Query(default=None),
+    designation: list[str] | None = Query(default=None),
     # Candidate selections: each person matched exactly, several allowed
     # (`candidate=A&candidate=B`). `search` stays the loose free-text match.
     # Repeated attendee/round/technology values are alternatives too; the
@@ -331,6 +344,7 @@ async def candidates_interviews_global(
             filter_channel=channel,
             filter_round=round,
             filter_technology=technology,
+            filter_designation=designation,
             filter_candidate=candidate,
             upcoming_only=upcoming_only,
             unresolved_only=unresolved_only,

@@ -40,6 +40,8 @@ export function countActiveFilters(filters, defaults, { showReference = true } =
   if (filters.month !== defaults.month) count += 1;
   if (filters.stage !== defaults.stage) count += 1;
   if (Boolean(filters.pending) !== Boolean(defaults.pending)) count += 1;
+  if ((filters.designation ?? "all") !== (defaults.designation ?? "all")) count += 1;
+  if ((filters.classification ?? "all") !== (defaults.classification ?? "all")) count += 1;
   return count;
 }
 
@@ -64,6 +66,9 @@ export function CandidatesFilterBar({
   pendingCount = 0,
   summary,
   filterReset,
+  // More fields for the popup, rendered only while it is open:
+  // ({ field }) => elements, `field` being this bar's own select builder.
+  renderExtraFields = null,
   children,
 }) {
   const [open, setOpen] = useState(false);
@@ -200,6 +205,7 @@ export function CandidatesFilterBar({
                 {showReference && field("reference", "Referrer", "Filter by handler / reference", referenceOptions)}
                 {field("month", "Month", "Filter by month", monthOptions)}
                 {field("stage", "Stage", "Filter by stage", stageOptions)}
+                {renderExtraFields && renderExtraFields({ field })}
                 <label className={`cand-filter-check${draft.pending ? " cand-filter-check--on" : ""}`}>
                   <input type="checkbox" checked={Boolean(draft.pending)} onChange={set("pending")} />
                   <span>Pending payments only</span>

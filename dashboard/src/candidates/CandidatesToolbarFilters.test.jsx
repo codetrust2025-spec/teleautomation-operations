@@ -139,8 +139,8 @@ describe("Candidates toolbar — surviving filters", () => {
       popup.querySelector('input[type="checkbox"]'),
     ).not.toBeNull();
     expect(screen.getByRole("button", { name: "Active list" })).toBeTruthy();
-    // service + month + stage + reference, and nothing extra
-    expect(popup.querySelectorAll("select.cand-input")).toHaveLength(4);
+    // service + month + stage + reference, designation and verification, and nothing extra
+    expect(popup.querySelectorAll("select.cand-input")).toHaveLength(6);
   });
 
   it("still filters by service type", async () => {

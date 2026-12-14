@@ -508,3 +508,13 @@ button.ba-kpi:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .ba-donut__segment { transition: none; }
 }
+
+/* Tech stack card: group bookings by technology as entered, or by designation. */
+.ba-card__switch { display: inline-flex; gap: var(--space-1); padding: 2px; border: 1px solid var(--ui-control-border); border-radius: var(--radius-pill); background: var(--ui-control-bg); }
+.ba-card__switch-btn {
+  border: 1px solid transparent; background: transparent; color: var(--ui-text-subtle); font: inherit; font-size: var(--fs-xs);
+  padding: 2px var(--space-2); border-radius: var(--radius-pill); cursor: pointer; min-height: var(--control-h-sm);
+}
+.ba-card__switch-btn:hover { background: var(--ui-hover); }
+.ba-card__switch-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ba-card__switch-btn.is-active { border-color: var(--accent-border); background: var(--accent-soft); color: var(--ui-text-strong); }
