@@ -1,15 +1,10 @@
 import React from 'react'
-import { STATUS_LABELS, designationFilterOptions, useDesignationTaxonomy } from './designationsApi.js'
-
-const STATUS_OPTIONS = [
-  { value: 'all', label: 'Any status' },
-  ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
-]
+import { designationFilterOptions, useDesignationTaxonomy } from './designationsApi.js'
 
 /**
- * Designation and verification-status fields for the Candidates Filters
- * popup. Mounted only while the popup is open, so the taxonomy is asked for
- * then; its designations come from features/designation_taxonomy.json, so a
+ * The designation field for the Candidates Filters popup (verification status
+ * is the administrators' review, not a filter here). Mounted only while the
+ * popup is open, so the taxonomy is asked for then; its designations come from features/designation_taxonomy.json, so a
  * new one needs no change here.
  */
 export function DesignationFilterFields({ field }) {
@@ -20,8 +15,7 @@ export function DesignationFilterFields({ field }) {
   ]
   return (
     <>
-      {field('designation', 'Designation', 'Filter by designation', options)}
-      {field('classification', 'Verification', 'Filter by verification status', STATUS_OPTIONS)}
+      {field('designation', 'Technical Designation', 'Filter by Technical Designation', options)}
     </>
   )
 }

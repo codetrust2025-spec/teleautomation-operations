@@ -38,7 +38,7 @@ import {
 import './bookingsAnalytics.css'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
-import { designationFilterOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
+import { cleanDesignation, designationFilterOptions, designationName, useDesignationTaxonomy } from '../designations/designationsApi.js'
 
 /**
  * Bookings Analytics (21 Oct): the interview booking analytics that used to
@@ -518,7 +518,7 @@ function InterviewsView({ range, filters, initialStatus, period, onClose }) {
                   <td data-label="Time">{[row.time, row.time_end].filter(Boolean).map(formatClockTime).join(' – ') || '—'}</td>
                   <td data-label="Candidate" className="ba-table__strong">{row.name || '—'}<CandidateSelectedBadge row={row} /></td>
                   <td data-label="Level">{row.interview_round || (row.booking_type && row.booking_type !== 'Interview' ? row.booking_type : 'Round not specified')}</td>
-                  <td data-label="Designation">{row.designation_id && row.designation_id !== 'unclassified' ? (row.designation_display || row.designation) : 'Unclassified'}</td>
+                  <td data-label="Designation">{designationName(row)}</td>
                   <td data-label="Company">{companyName(row.interview_company, [row.name, row.interview_attendee]) || 'Company not specified'}</td>
                   <td data-label="Attendee">{row.interview_attendee_resolved || row.interview_attendee || '—'}</td>
                   <td data-label="Status"><span className={`ba-badge ba-tone--${STATUS_TONE[entry.value]}`}>{entry.label}</span></td>
@@ -599,7 +599,8 @@ export function BookingsAnalyticsPanel() {
   const levelSource = (levelFacet || summary)?.booking_overview
   const levels = useMemo(() => orderedLevels(levelSource?.by_level, levelSource?.total), [levelSource])
   const designationSource = (designationFacet || summary)?.booking_overview
-  const designations = useMemo(() => ranked(designationSource?.by_designation, designationSource?.total), [designationSource])
+  // One clean name per designation: "Unclassified (verification required)" reads "Unclassified".
+  const designations = useMemo(() => ranked((designationSource?.by_designation || []).map(item => ({ ...item, name: cleanDesignation(item.name) })), designationSource?.total), [designationSource])
   const master = useMemo(() => designationFilterOptions(taxonomy), [taxonomy])
   const designationLabel = designations.find(item => item.id === filters.designation)?.name
     || master.find(item => item.value === filters.designation)?.label || filters.designation

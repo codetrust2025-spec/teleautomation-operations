@@ -191,7 +191,7 @@ describe("an existing candidate: only an empty field is filled; every other diff
     expect(screen.getByText("Filled from this resume: email. Existing details were kept.")).toBeInTheDocument();
     // Nothing else changed by itself...
     expect(field("Phone")).toHaveValue("9000000901");
-    expect(asEntered()).toBe("Technology as entered: Salesforce");
+    expect(asEntered()).toBe(""); // only the designation shows; the technology stays on the record
     // ...but each difference is shown Existing -> Resume, with a warning at the field;
     // the technology as entered is history, never offered for replacement.
     expect(row("phone").textContent).toContain("9000000901 → 9000000999");
@@ -496,7 +496,7 @@ describe("after Save and reopen, the complete values stay; a save never cuts the
     expect(field("Candidate name *")).toHaveValue("Raghavendrarao Kolla");
     expect(field("Phone")).toHaveValue("9000000777");
     expect(field("Email")).toHaveValue("raghav.k@example.test");
-    expect(asEntered()).toBe("Technology as entered: React JS");
+    expect(asEntered()).toBe(""); // only the designation shows; the technology stays on the record
     await uploadResume(reopened.container);
     await readingDone();
     expect(field("Candidate name *")).toHaveValue("Raghavendrarao Kolla");

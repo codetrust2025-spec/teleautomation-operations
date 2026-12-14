@@ -6,6 +6,7 @@ import {
   stashPendingWorkOpenIntent,
 } from "../dailyOps/PendingWorksProvider.jsx";
 import "./PendingWorksTab.css";
+import { cleanDesignation } from "../designations/designationsApi.js";
 
 /**
  * The work behind the Candidates badge, on the page the badge names.
@@ -300,10 +301,7 @@ export function PendingWorksTab({ onOpenCandidate }) {
                           )}
                         </td>
                         <td data-label="Designation" rowSpan={group.tasks.length}>
-                          {group.designation || "Unclassified"}
-                          {group.technology && group.technology !== group.designation && (
-                            <span className="cand-pending__designation">As entered: {group.technology}</span>
-                          )}
+                          {cleanDesignation(group.designation) || "Unclassified"}
                         </td>
                       </>
                     ) : null}

@@ -109,11 +109,13 @@ describe("Edit candidate", () => {
     classification_status: "provisional", classification_status_label: "Provisional",
   };
 
-  it("opens on the designation the record holds, and keeps its technology as entered", async () => {
+  it("opens on the designation the record holds, shows no status or as-entered text, and keeps its technology", async () => {
     const onSave = open(SAVED);
     expect(picker("Technical Designation").textContent).toContain("React.js Developer");
     expect(picker("Technology stack").textContent).toContain("React.js");
-    expect(screen.getByTestId("technology-as-entered").textContent).toBe("Technology as entered: React JS");
+    expect(screen.queryByText(/as entered/i)).toBeNull();
+    expect(screen.queryByText(/^(Provisional|Verified|Verification required)$/)).toBeNull();
+    expect(document.querySelector(".desig-badge, .desig-badge__dot")).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
     submit();
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));

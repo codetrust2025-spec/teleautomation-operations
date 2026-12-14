@@ -41,7 +41,6 @@ export function countActiveFilters(filters, defaults, { showReference = true } =
   if (filters.stage !== defaults.stage) count += 1;
   if (Boolean(filters.pending) !== Boolean(defaults.pending)) count += 1;
   if ((filters.designation ?? "all") !== (defaults.designation ?? "all")) count += 1;
-  if ((filters.classification ?? "all") !== (defaults.classification ?? "all")) count += 1;
   return count;
 }
 

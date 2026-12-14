@@ -28,7 +28,7 @@ import {
 import { RecordStatusSheet } from './RecordStatusSheet.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { SearchSelect } from '../designations/DesignationPickers.jsx'
-import { designationOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
+import { designationName, designationOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
 // Everything that used to be defined here is still importable from here.
 export {
   INTERVIEW_ROUNDS, NON_INTERVIEW_BOOKING_TYPES, RESUME_MISSING_MESSAGE, RETIRED_INTERVIEW_ROUNDS,
@@ -218,21 +218,18 @@ const RESOLVED_SUPPRESSION_MS = 60000
 /**
  * The slot's Technical Designation choices: the designation master's names
  * (features/designation_taxonomy.json), the same list every page offers. A
- * value entered before the master is kept as it is, marked "as entered".
+ * value entered before the master is kept as it is, under its own name.
  */
 export function slotDesignationOptions(taxonomy, current) {
   const options = designationOptions(taxonomy).map((o) => ({ value: o.label, label: o.label, group: o.group }))
   const held = String(current || '').trim()
-  if (held && !options.some((o) => o.value === held)) options.unshift({ value: held, label: `${held} (as entered)` })
+  if (held && !options.some((o) => o.value === held)) options.unshift({ value: held, label: held })
   return options
 }
 
-/** A roster row's Technical Designation, and its technology as entered when that says something else. */
+/** A roster row's Technical Designation: one clean name. */
 export function rowDesignation(row) {
-  const unclassified = !row?.designation_id || row.designation_id === 'unclassified'
-  const main = unclassified ? 'Unclassified' : (row.designation_display || row.designation)
-  const entered = String(row?.technology || '').trim()
-  return { main, entered: entered && entered.toLowerCase() !== String(row?.designation || '').toLowerCase() ? entered : '' }
+  return { main: designationName(row) }
 }
 
 
@@ -1284,7 +1281,7 @@ export function InterviewRoster({
                           ? <span className="ops-interview-company__name" title={companyOf(row)}>{companyOf(row)}</span>
                           : <span className="ops-interview-company__none" title="The interview's original email and invite do not name the employer." aria-label={COMPANY_NOT_SPECIFIED}>{COMPANY_NOT_SPECIFIED}</span>}
                       </td>
-                      <td data-label="Designation"><CardIcon name="layers" /><span title={row.classification_status_label || undefined}>{rowDesignation(row).main}</span>{rowDesignation(row).entered && <span className="ops-interview-designation">As entered: {rowDesignation(row).entered}</span>}</td>
+                      <td data-label="Designation"><CardIcon name="layers" /><span>{rowDesignation(row).main}</span></td>
                       <td data-label="Round"><CardIcon name="list" />{knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : isNonInterviewBooking(row) ? <NotAnInterview row={row} /> : <RoundNeedsReview row={row} />)}</td>
                       {showAttendeeColumn && (
                         <td data-label="Attendee"><CardIcon name="user" />{row.interview_attendee_resolved || row.interview_attendee || 'Bhavana'}</td>

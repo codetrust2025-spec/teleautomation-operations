@@ -23,11 +23,10 @@ import { Icon } from "../components/ui/Icon.jsx";
 import { CandidatesFilterBar, countActiveFilters, sortCandidates } from "./CandidatesFilterBar.jsx";
 import { useFilterReset } from "../components/ui/ResetFilters.jsx";
 import { CandidatesMoreMenu, HeaderAction } from "./CandidatesMoreMenu.jsx";
-import { ClassificationBadge } from "../designations/ClassificationBadge.jsx";
 import { CandidateDesignationField, classificationDraft } from "../designations/CandidateDesignationField.jsx";
 import { DesignationOverviewCard } from "../designations/DesignationOverviewCard.jsx";
 import { DesignationReviewPanel } from "../designations/DesignationReviewPanel.jsx";
-import { STATUS_LABELS, designationLabel, fromTechnology, useDesignationTaxonomy } from "../designations/designationsApi.js";
+import { designationLabel, designationName, fromTechnology, useDesignationTaxonomy } from "../designations/designationsApi.js";
 import { DesignationFilterFields } from "../designations/DesignationFilterFields.jsx";
 import { useRowEdit, ROW_EDIT_CLASS } from "../utils/rowEdit.js";
 import PayoutModal from "./PayoutModal.jsx";
@@ -6313,9 +6312,9 @@ function CandidatesPanelImpl() {
   const [showExpenditure, setShowExpenditure] = w.useState(false);
   const [showPlacementFees, setShowPlacementFees] = w.useState(false);
   const [showDesignations, setShowDesignations] = w.useState(false);
-  // Designation and classification-status filters (taxonomy ids; "all" is none).
+  // The designation filter (a taxonomy id; "all" is none). Verification status
+  // is the administrators' review, not a filter here.
   const [designationFilter, setDesignationFilter] = w.useState("all");
-  const [classificationFilter, setClassificationFilter] = w.useState("all");
   const { confirm: U } = nc();
   const { gate: W, closeGate: H, runProtected: re } = cR();
   const ue = () =>
@@ -6370,9 +6369,6 @@ function CandidatesPanelImpl() {
       if (designationFilter !== "all") {
         ge.set("designation", designationFilter);
       }
-      if (classificationFilter !== "all") {
-        ge.set("classification_status", classificationFilter);
-      }
       const Ge = new URLSearchParams();
       if (m !== "all") {
         Ge.set("month", m);
@@ -6417,7 +6413,7 @@ function CandidatesPanelImpl() {
     } finally {
       h(false);
     }
-  }, [g, m, y, service, T, A, a, designationFilter, classificationFilter]);
+  }, [g, m, y, service, T, A, a, designationFilter]);
   w.useEffect(() => {
     fe();
   }, [fe]);
@@ -6904,13 +6900,13 @@ function CandidatesPanelImpl() {
   const defaultFilters = w.useMemo(
     () => ({
       service: "all", reference: n && t ? t : "all", month: mR(), stage: "all", pending: false,
-      designation: "all", classification: "all",
+      designation: "all",
     }),
     [n, t],
   );
   const appliedFilters = {
     service, reference: T, month: m, stage: g, pending: y,
-    designation: designationFilter, classification: classificationFilter,
+    designation: designationFilter,
   };
   const applyFilters = (next) => {
     setService(next.service);
@@ -6919,7 +6915,6 @@ function CandidatesPanelImpl() {
     p(next.stage);
     k(Boolean(next.pending));
     setDesignationFilter(next.designation || "all");
-    setClassificationFilter(next.classification || "all");
   };
 
   // Reset Filters (shared): the search and all five filters back to how the
@@ -6942,9 +6937,9 @@ function CandidatesPanelImpl() {
     if (a && T !== "all") parts.push(`Ref ${T}`);
     if (y) parts.push("Pending only");
     if (designationFilter !== "all") {
-      parts.push((i.find((r) => r.designation_id === designationFilter) || {}).designation || designationFilter.replace(/_/g, " "));
+      const named = i.find((r) => r.designation_id === designationFilter);
+      parts.push(named ? designationName(named) : designationFilter.replace(/_/g, " "));
     }
-    if (classificationFilter !== "all") parts.push(STATUS_LABELS[classificationFilter] || classificationFilter);
     return parts.join(" · ");
   })();
   // Two rows with one name (a repeat booking, or two people) read as the same
@@ -7051,7 +7046,9 @@ function CandidatesPanelImpl() {
               title: "Download CSV of all active (in-progress) candidates",
               onSelect: () => triggerRosterDownload({ month: "all", reference: T }),
             },
-            {
+            // The verification review is the administrators' audit; other
+            // screens show only the clean designation name.
+            a && {
               key: "designations",
               icon: "list",
               label: "Designations",
@@ -7104,7 +7101,7 @@ function CandidatesPanelImpl() {
           <DesignationOverviewCard
             month={m}
             reference={T}
-            onReview={() => setShowDesignations(true)}
+            onReview={a ? () => setShowDesignations(true) : undefined}
           />
         </>
       )}
@@ -7226,14 +7223,10 @@ function CandidatesPanelImpl() {
                       ),
                       tech: () => (
                         <td className="cand-cell-tech">
-                          {/* The Technical Designation and how sure it is; the
-                              technology as entered stays under it, as history. */}
-                          <span className="cand-tech-designation">
-                            <ClassificationBadge row={ge} />
-                          </span>
-                          {ge.technology && String(ge.technology).trim().toLowerCase() !== String(ge.designation || "").toLowerCase() && (
-                            <span className="cand-tech-as-entered">As entered: {ge.technology}</span>
-                          )}
+                          {/* One clean name: the verification status and the
+                              technology as entered stay on the record, for
+                              the administrators' review. */}
+                          <span className="cand-tech-designation">{designationName(ge)}</span>
                           {/* Shown only where the Service type column folds away. */}
                           <span
                             className={`cand-tech-service cand-channel-tag cand-channel-tag--${ge.service_type === "round_wise" ? "roundwise" : "profile"}`}
@@ -7376,7 +7369,7 @@ function CandidatesPanelImpl() {
         />
       )}
       <DesignationReviewPanel
-        open={showDesignations}
+        open={a && showDesignations}
         onClose={() => setShowDesignations(false)}
       />
       {showPlacementFees && (

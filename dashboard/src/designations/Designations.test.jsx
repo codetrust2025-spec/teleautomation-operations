@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
-import { aliasKey, designationOptionsFromRows, fromTechnology, resetTaxonomyCache } from './designationsApi.js'
+import { aliasKey, cleanDesignation, designationName, designationOptionsFromRows, fromTechnology, resetTaxonomyCache } from './designationsApi.js'
 import { ClassificationBadge } from './ClassificationBadge.jsx'
 import { DesignationReviewPanel } from './DesignationReviewPanel.jsx'
 import { CandidateDesignationField, classificationDraft } from './CandidateDesignationField.jsx'
@@ -334,13 +334,14 @@ describe('Add / Edit candidate: one Technical Designation field', () => {
     ].filter((name) => TAXONOMY.stacks.some((s) => s.label === name)))
   })
 
-  it('opens a saved candidate on the designation, stack and skills it holds, the technology as entered beside', () => {
+  it('opens a saved candidate on the designation, stack and skills it holds, with no status badge or as-entered text', () => {
     const saved = row({ technology: 'React JS', secondary_skills: ['Redux'] })
     field({ candidateId: 'c-1', row: saved, canEdit: false, value: classificationDraft(saved) })
     expect(shown(document.body, 'Technical Designation')).toBe('React.js Developer')
     expect(shown(document.body, 'Technology stack')).toBe('React.js')
     expect(screen.getByRole('list', { name: 'Secondary skills chosen' }).textContent).toContain('Redux')
-    expect(screen.getByTestId('technology-as-entered').textContent).toBe('Technology as entered: React JS')
+    expect(screen.queryByText(/as entered/i)).toBeNull()
+    expect(document.querySelector('.desig-badge')).toBeNull()
   })
 
   it('a verified record is read-only to a handler, open to an administrator', () => {
@@ -348,7 +349,8 @@ describe('Add / Edit candidate: one Technical Designation field', () => {
     const { view } = field({ candidateId: 'c-1', row: verified, canEdit: false, value: classificationDraft(verified) })
     expect(screen.getByRole('button', { name: 'Technical Designation' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Technology stack' })).toBeDisabled()
-    expect(screen.getByText(/only an administrator can change it/)).toBeInTheDocument()
+    expect(screen.getByText('Only an administrator can change this designation.')).toBeInTheDocument()
+    expect(screen.queryByText(/Verified/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Review and verify' })).toBeNull()
     view.unmount()
     field({ candidateId: 'c-1', row: verified, canEdit: true, value: classificationDraft(verified) })
@@ -407,5 +409,19 @@ describe('importing a reviewed audit', () => {
     fireEvent.change(await screen.findByLabelText('Audit seed file'), { target: { files: [file()] } })
     expect(await screen.findByText(/no such candidate record/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Apply import' })).toBeDisabled()
+  })
+})
+
+describe('the clean designation name regular screens show', () => {
+  it('drops the qualifier, never the name', () => {
+    expect(cleanDesignation('DevOps Engineer (cloud unverified)')).toBe('DevOps Engineer')
+    expect(cleanDesignation('Unclassified (verification required)')).toBe('Unclassified')
+    expect(cleanDesignation('Java Full Stack Developer')).toBe('Java Full Stack Developer')
+    expect(cleanDesignation('.NET Developer')).toBe('.NET Developer')
+  })
+  it('names an unclassified row Unclassified and reads nothing from its technology', () => {
+    expect(designationName({ technology: 'Cloud' })).toBe('Unclassified')
+    expect(designationName({ designation_id: 'unclassified', designation: 'Unclassified (verification required)' })).toBe('Unclassified')
+    expect(designationName({ designation_id: 'react_js_developer', designation: 'React.js Developer', classification_status: 'provisional' })).toBe('React.js Developer')
   })
 })

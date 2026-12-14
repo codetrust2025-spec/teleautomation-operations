@@ -111,14 +111,15 @@ describe('what each row shows', () => {
     }
   })
 
-  it('shows the designation (the technology as entered beside it), the missing item and a priority', async () => {
+  it('shows one clean designation name, the missing item and a priority', async () => {
     stub(LIVE)
     render(<PendingWorksTab />)
     await waitFor(() => expect(screen.getAllByText('Upload resume').length).toBe(7))
     expect(screen.getByText('Add phone number')).toBeInTheDocument()
     // These rows carry no designation: Unclassified, never a guess from "DevOps".
     expect(screen.getAllByText('Unclassified').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('As entered: DevOps').length).toBeGreaterThan(0)
+    // One clean name: no "As entered" line under it.
+    expect(screen.queryByText(/As entered/)).toBeNull()
     expect(screen.getAllByText('High').length).toBe(7)
     expect(screen.getByText('Low')).toBeInTheDocument()
   })

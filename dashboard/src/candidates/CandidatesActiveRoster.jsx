@@ -4,8 +4,7 @@ import {
   fetchActiveRoster,
   triggerRosterDownload,
 } from './candidatesRosterUtils.js'
-import { ClassificationBadge } from '../designations/ClassificationBadge.jsx'
-import { designationFilterOptions, designationOptionsFromRows, rowMatchesDesignation, useDesignationTaxonomy } from '../designations/designationsApi.js'
+import { designationFilterOptions, designationName, designationOptionsFromRows, rowMatchesDesignation, useDesignationTaxonomy } from '../designations/designationsApi.js'
 
 function formatStage(stage) {
   if (!stage) return '—'
@@ -248,8 +247,7 @@ export function CandidatesActiveRoster({
                     <span className="cand-name">{row.name}</span>
                   </td>
                   <td data-label="Designation">
-                    <ClassificationBadge row={row} />
-                    {row.technology && <span className="cand-roster-as-entered">As entered: {row.technology}</span>}
+                    {designationName(row)}
                   </td>
                   <td data-label="Task">{formatStage(row.task)}</td>
                   <td className="cand-cell-mono" data-label="Phone">{row.phone || '—'}</td>

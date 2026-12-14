@@ -139,8 +139,10 @@ describe("Candidates toolbar — surviving filters", () => {
       popup.querySelector('input[type="checkbox"]'),
     ).not.toBeNull();
     expect(screen.getByRole("button", { name: "Active list" })).toBeTruthy();
-    // service + month + stage + reference, designation and verification, and nothing extra
-    expect(popup.querySelectorAll("select.cand-input")).toHaveLength(6);
+    // service + month + stage + reference and designation, and nothing extra:
+    // verification status is the administrators' review, not a filter here.
+    expect(popup.querySelectorAll("select.cand-input")).toHaveLength(5);
+    expect(popup.querySelector('[aria-label="Filter by verification status"]')).toBeNull();
   });
 
   it("still filters by service type", async () => {

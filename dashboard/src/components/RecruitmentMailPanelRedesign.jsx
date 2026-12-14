@@ -12,6 +12,7 @@ import { useReconnectStatus } from "../hooks/useReconnectStatus.js";
 import { readMailboxHealth } from "../notifications/mailboxHealth.js";
 import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
 import { EmploymentRelationshipsReview } from "./EmploymentRelationshipsReview.jsx";
+import { designationName } from "../designations/designationsApi.js";
 
 const request = async (path, options = {}) => {
   const isGet = !options.method || options.method === "GET";
@@ -333,12 +334,7 @@ export function PendingMailboxTable({ candidates, busy, onConnect }) {
                 </td>
                 <td data-label="Phone">{candidate.phone || "Not added"}</td>
                 <td data-label="Designation">
-                  {candidate.designation && candidate.designation_id !== "unclassified"
-                    ? candidate.designation_display || candidate.designation
-                    : "Unclassified"}
-                  {candidate.technology && (
-                    <small className="rm-candidate-designation">As entered: {candidate.technology}</small>
-                  )}
+                  {designationName(candidate)}
                 </td>
                 <td data-label="Email on profile">
                   {candidate.email ||

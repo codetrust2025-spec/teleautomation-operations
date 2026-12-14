@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { ClassificationBadge } from './ClassificationBadge.jsx'
 import { ClassificationEditor } from './ClassificationEditor.jsx'
 import { DesignationSelect, SkillsPicker, StackSelect } from './DesignationPickers.jsx'
-import { fetchClassification } from './designationsApi.js'
+import { cleanDesignation, fetchClassification } from './designationsApi.js'
 import './designations.css'
 
 /** What Add / Edit candidate opens with: the classification the row shows. */
@@ -55,9 +54,6 @@ export function CandidateDesignationField({
     const found = (taxonomy?.designations || []).find((d) => d.id === id)
     onChange({ ...draft, designation_id: id, stack_id: found?.default_stack || '' })
   }
-  const asEntered = String(row?.technology ?? '').trim()
-  const chosenLabel = (taxonomy?.designations || []).find((d) => d.id === draft.designation_id)?.label || ''
-  const showAsEntered = Boolean(candidateId && asEntered && asEntered.toLowerCase() !== chosenLabel.toLowerCase())
 
   return (
     <div className="cand-designation-block">
@@ -69,7 +65,7 @@ export function CandidateDesignationField({
             value={draft.designation_id}
             onChange={setDesignation}
             onOpen={onWantTaxonomy}
-            heldLabel={draft.designation_id && draft.designation_id === row?.designation_id ? row?.designation : ''}
+            heldLabel={draft.designation_id && draft.designation_id === row?.designation_id ? cleanDesignation(row?.designation) : ''}
             disabled={locked}
             invalid={invalid}
           />
@@ -98,11 +94,11 @@ export function CandidateDesignationField({
           disabled={locked}
         />
       </div>
+      {(locked || (candidateId && canEdit)) && (
       <div className="cand-designation-block__meta">
-        {candidateId && row?.designation_id && <ClassificationBadge row={row} />}
-        {showAsEntered && <span data-testid="technology-as-entered">Technology as entered: {asEntered}</span>}
-        {locked && <span>Verified from the resume: only an administrator can change it.</span>}
-        {!locked && !candidateId && draft.designation_id && <span>Saved as provisional until verified from the resume.</span>}
+        {/* Only the designation shows here: its verification status and the
+            technology as entered stay on the record, for the review below. */}
+        {locked && <span>Only an administrator can change this designation.</span>}
         {candidateId && canEdit && (
           <button
             type="button"
@@ -114,6 +110,7 @@ export function CandidateDesignationField({
           </button>
         )}
       </div>
+      )}
       {open && error && <span className="desig-editor__error" role="alert">{error}</span>}
       {open && item && (
         <ClassificationEditor

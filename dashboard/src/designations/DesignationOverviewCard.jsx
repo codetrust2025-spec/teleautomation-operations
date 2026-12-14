@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { STATUS_ORDER, fetchDesignationSummary, statusLabel } from './designationsApi.js'
+import { cleanDesignation, fetchDesignationSummary } from './designationsApi.js'
 import './designations.css'
 
 /**
- * Candidates Overview: records and unique people under each designation, and
- * how many are verified. People are counted once across their records.
+ * Candidates Overview: unique people under each designation, by its clean
+ * name. People are counted once across their records; verification status is
+ * the administrators' review (Review designations), not shown here.
  */
 export function DesignationOverviewCard({ month = 'all', reference = 'all', onReview }) {
   const [summary, setSummary] = useState(null)
@@ -26,18 +27,10 @@ export function DesignationOverviewCard({ month = 'all', reference = 'all', onRe
       {error && <p className="cand-stat-list-empty">{error}</p>}
       {summary && (
         <>
-          <div className="desig-overview__statuses">
-            {STATUS_ORDER.slice().reverse().map((s) => (
-              <span key={s} className={`desig-badge desig-badge--${s}`}>
-                <span className="desig-badge__dot" aria-hidden="true" />
-                {statusLabel(s)}: {summary.people_by_status?.[s] ?? 0}
-              </span>
-            ))}
-          </div>
           <ul className="desig-overview__list">
             {summary.by_designation.slice(0, 8).map((d) => (
               <li key={d.id} className="desig-overview__row">
-                <span>{d.label}</span>
+                <span>{cleanDesignation(d.label)}</span>
                 <span className="desig-overview__value">{d.people}</span>
               </li>
             ))}

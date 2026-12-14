@@ -222,6 +222,23 @@ export function designationLabel(taxonomy, designationId) {
 }
 
 /**
+ * The plain designation name regular screens show: the master's label without
+ * its qualifier -- "DevOps Engineer (cloud unverified)" reads "DevOps
+ * Engineer", "Unclassified (verification required)" reads "Unclassified".
+ * Verification status, target-role basis and the technology as entered stay
+ * on the record for the administrators' review; they are not shown here.
+ */
+export function cleanDesignation(label) {
+  return String(label || '').replace(/\s*\([^()]*\)\s*$/, '').trim()
+}
+
+/** A row's designation as regular screens show it: one clean name. */
+export function designationName(row) {
+  if (!row?.designation_id || row.designation_id === 'unclassified') return 'Unclassified'
+  return cleanDesignation(row.designation) || 'Unclassified'
+}
+
+/**
  * The options every designation FILTER offers (Candidates, Daily Ops,
  * Bookings Analytics, Active candidates): every designation in the master, in
  * its order, so each filter lists the same names and can find every record --
@@ -229,7 +246,7 @@ export function designationLabel(taxonomy, designationId) {
  * many rows hold each; without the master (not loaded yet) the rows' own.
  */
 export function designationFilterOptions(taxonomy, counts = null) {
-  const list = (taxonomy?.designations || []).map((d) => ({ value: d.id, label: d.label, count: counts ? counts[d.id] || 0 : undefined }))
+  const list = (taxonomy?.designations || []).map((d) => ({ value: d.id, label: cleanDesignation(d.label), count: counts ? counts[d.id] || 0 : undefined }))
   if (counts) {
     for (const [id, count] of Object.entries(counts)) {
       if (!list.some((o) => o.value === id)) list.push({ value: id, label: id, count })
