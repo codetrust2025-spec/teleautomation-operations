@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { aliasKey, designationOptions, skillOptions, stacksFor } from './designationsApi.js'
+import { aliasKey, designationOptions, stacksFor } from './designationsApi.js'
 import './designations.css'
 
 /**
@@ -265,70 +265,5 @@ export function StackSelect({ taxonomy, designationId, value, onChange, heldLabe
       {...rest}
       disabled={!designationId || rest.disabled}
     />
-  )
-}
-
-/**
- * Secondary skills: chosen one by one from the master's skills, or typed when
- * the master does not name one. Nothing is added unless someone adds it.
- */
-export function SkillsPicker({ taxonomy, value, onChange, onFocus, disabled = false }) {
-  const skills = value || []
-  const [typed, setTyped] = useState('')
-  const listId = useId()
-  const options = useMemo(() => skillOptions(taxonomy), [taxonomy])
-  const add = (raw) => {
-    const text = String(raw || '').trim().slice(0, 60)
-    if (!text) return
-    const match = options.find((o) => aliasKey(o.label) === aliasKey(text))
-    const label = match ? match.label : text
-    if (!skills.some((s) => aliasKey(s) === aliasKey(label))) onChange([...skills, label])
-    setTyped('')
-  }
-  return (
-    <div className="desig-skills">
-      {skills.length > 0 && (
-        <ul className="desig-skills__chips" aria-label="Secondary skills chosen">
-          {skills.map((skill) => (
-            <li key={skill} className="desig-skills__chip">
-              <span>{skill}</span>
-              {!disabled && (
-                <button type="button" aria-label={`Remove ${skill}`} onClick={() => onChange(skills.filter((s) => s !== skill))}>×</button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {!disabled && (
-        <div className="desig-skills__add">
-          <input
-            className="cand-input"
-            list={listId}
-            aria-label="Add a secondary skill"
-            placeholder="Add a skill"
-            onFocus={onFocus}
-            value={typed}
-            onChange={(event) => {
-              const next = event.target.value
-              // A choice from the list adds at once; typing waits for Enter or Add.
-              if (options.some((o) => o.label === next)) add(next)
-              else setTyped(next)
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                add(typed)
-              }
-            }}
-          />
-          <datalist id={listId}>
-            {options.filter((o) => !skills.includes(o.label)).map((o) => <option key={o.value} value={o.label} />)}
-          </datalist>
-          <button type="button" className="cand-btn cand-btn--ghost cand-btn--xs" onClick={() => add(typed)} disabled={!typed.trim()}>
-            Add
-          </button>
-        </div>
-      )}
-    </div>
   )
 }

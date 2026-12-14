@@ -211,10 +211,6 @@ export function designationOptions(taxonomy, { keep = '', withUnclassified = fal
     .map((d) => ({ value: d.id, label: d.label, group: d.family || 'Other' }))
 }
 
-/** The skills the master names, for the secondary-skills picker. */
-export function skillOptions(taxonomy) {
-  return (taxonomy?.skills || []).map((s) => ({ value: s.label, label: s.label }))
-}
 
 /** A designation's name, or '' when it is not in the master. */
 export function designationLabel(taxonomy, designationId) {

@@ -3564,5 +3564,3 @@
   .mail-alerts .mail-alerts__rows > select:not([type='checkbox']) { font-size: 14px; }
 }
 
-/* Candidate Gmail table: the designation under the technology as entered. */
-.rm-candidate-designation { display: block; margin-top: 2px; font-size: 11px; opacity: 0.75; }
