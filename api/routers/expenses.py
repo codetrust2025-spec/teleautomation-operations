@@ -618,35 +618,56 @@ async def company_expenses_total(month: str | None = Query(default=None)):
     result = company_expenses.total_expenditure(month=month)
     return {"status": "ok", **result}
 @router.get("/handler-salaries")
-async def handler_salaries_list(month: str | None = Query(default=None)):
+async def handler_salaries_list(request: Request, month: str | None = Query(default=None)):
+    """Salary records and what each is owed.
+
+    The payroll administrator sees everyone; anyone else sees only their own
+    salary. Change history is never listed here: it is in the audit, which only
+    the payroll administrator can read.
+    """
+    from core import dashboard_auth_vps as auth
     from features import handler_salaries
-    rows = handler_salaries.list_salaries()
+
+    profile = auth.operator_profile_from_cookies(dict(request.cookies)) or {}
+    rows = handler_salaries.public_salaries()
     by_handler = handler_salaries.salary_owed_by_handler(month=month)
+    if not auth.is_payroll_admin_profile(profile):
+        own = str(profile.get("reference") or "").strip().casefold()
+        rows = [row for row in rows if own and row["reference"].casefold() == own]
+        by_handler = {key: row for key, row in by_handler.items() if own and key.casefold() == own}
     return {
         "status": "ok",
         "salaries": rows,
         "by_handler": by_handler,
-        "total_for_view": handler_salaries.total_salary_owed(month=month),
+        "total_for_view": sum(int(row.get("owed") or 0) for row in by_handler.values()),
         "month": month or "all",
     }
 @router.post("/handler-salaries", dependencies=[Depends(_require_payroll_admin)])
-async def handler_salaries_upsert(body: dict):
-    """Create or update one handler's monthly salary.
+async def handler_salaries_upsert(request: Request, body: dict):
+    """Create or update one handler's monthly salary; backed up and audited.
 
-    Body: { reference, monthly_salary, active_from?, active_until? }
-    Passing monthly_salary <= 0 clears the entry (same as DELETE).
+    Body: { reference, monthly_salary, active_from?, active_until?, reason? }
     """
+    from fastapi import HTTPException
+    from core import dashboard_auth_vps as auth
     from features import handler_salaries
+
+    profile = auth.operator_profile_from_cookies(dict(request.cookies)) or {}
     try:
-        row = handler_salaries.set_salary(
-            reference     = body.get("reference") or "",
-            monthly_salary= body.get("monthly_salary") or 0,
-            active_from   = body.get("active_from"),
-            active_until  = body.get("active_until"),
+        row = await asyncio.to_thread(
+            handler_salaries.set_salary,
+            body.get("reference") or "",
+            body.get("monthly_salary") or 0,
+            body.get("active_from"),
+            body.get("active_until") or "",
+            actor=str(profile.get("username") or ""),
+            reason=str(body.get("reason") or ""),
         )
+    except handler_salaries.SalaryAuditUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as e:
         return {"status": "error", "message": str(e)}
-    return {"status": "ok", "salary": row}
+    return {"status": "ok", "salary": handler_salaries._public(row)}
 @router.post("/handler-salaries/{reference}/end", dependencies=[Depends(_require_payroll_admin)])
 async def handler_salaries_end(reference: str, request: Request, body: dict = Body(...)):
     """End a salary earlier: months after ``active_until`` stop counting.
@@ -679,9 +700,22 @@ async def handler_salaries_end(reference: str, request: Request, body: dict = Bo
 @router.get("/handler-salaries/audit", dependencies=[Depends(_require_payroll_admin)])
 async def handler_salaries_audit(reference: str | None = Query(default=None)):
     from features import handler_salaries
-    return {"status": "ok", "events": handler_salaries.salary_audit_events(reference)}
+    return {
+        "status": "ok",
+        "events": handler_salaries.salary_audit_events(reference),
+        "verification": await asyncio.to_thread(handler_salaries.verify_salary_audit),
+    }
 @router.delete("/handler-salaries/{reference}", dependencies=[Depends(_require_payroll_admin)])
-async def handler_salaries_delete(reference: str):
+async def handler_salaries_delete(reference: str, request: Request):
+    from fastapi import HTTPException
+    from core import dashboard_auth_vps as auth
     from features import handler_salaries
-    removed = handler_salaries.delete_salary(reference)
+
+    profile = auth.operator_profile_from_cookies(dict(request.cookies)) or {}
+    try:
+        removed = await asyncio.to_thread(
+            handler_salaries.delete_salary, reference, actor=str(profile.get("username") or ""),
+        )
+    except handler_salaries.SalaryAuditUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"status": "ok" if removed else "not_found", "reference": reference}

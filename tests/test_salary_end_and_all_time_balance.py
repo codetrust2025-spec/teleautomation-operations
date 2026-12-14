@@ -15,7 +15,12 @@ Covered:
 * the all-time balance equals the running ledger's closing balance, keeps a
   former member's history from before they left, and never turns settled
   history into an amount to recover;
-* only the payroll administrator can reach the correction.
+* every salary write -- edit, removal, correction -- is backed up and audited
+  in a hash-chained log with a recorded outcome, a damaged store is never
+  overwritten, an edit cannot reopen an ended salary, and the audit can be
+  verified against the backups and the current records;
+* only the payroll administrator can reach the correction or the audit, and
+  anyone else sees only their own salary, without its change history.
 """
 from __future__ import annotations
 
@@ -166,7 +171,9 @@ def test_ending_the_salary_removes_only_the_months_after_it(books):
     assert entry["before"]["active_until"] == "" and entry["after"]["active_until"] == "2026-09"
     assert entry["payouts_or_ledger_changed"] is False
     # Recoverable: the backup is the store exactly as it was.
-    assert open(entry["backup_file"], "rb").read() == original
+    assert os.path.basename(entry["backup_file"]) == entry["backup_file"]  # no server path
+    assert (books["backups"] / entry["backup_file"]).read_bytes() == original
+    assert entry["outcome"] == "APPLIED"
     # Audited before the write, and readable back.
     assert handler_salaries.salary_audit_events("sam former")[0]["id"] == entry["id"]
     # The original stays on the record.
@@ -257,6 +264,113 @@ def test_later_salary_edits_keep_the_correction_history(books):
     assert handler_salaries.list_salaries()[0]["history"][0]["audit_id"] == entry["id"]
 
 
+# ── Audit consistency ──────────────────────────────────────────────────────
+
+def _lines(books) -> list[str]:
+    return books["audit"].read_text(encoding="utf-8").splitlines()
+
+
+def test_every_write_is_audited_in_one_verified_chain(books):
+    handler_salaries.set_salary("Ana Active", 30_000, "2026-11", actor="operations_admin")
+    _end()
+    handler_salaries.delete_salary("Ana Active", actor="operations_admin")
+
+    actions = [json.loads(line)["action"] for line in _lines(books)]
+    assert actions == ["SET_SALARY", "APPLIED", "END_SALARY", "APPLIED", "DELETE_SALARY", "APPLIED"]
+    events = handler_salaries.salary_audit_events()
+    assert [e["action"] for e in events] == ["DELETE_SALARY", "END_SALARY", "SET_SALARY"]
+    assert all(e["outcome"] == "APPLIED" and e["backup_sha256"] for e in events)
+    assert events[0]["before"]["reference"] == "Ana Active" and events[0]["after"] is None
+    result = handler_salaries.verify_salary_audit()
+    assert result == {"ok": True, "changes": 3, "problems": [],
+                      "references_checked": ["Ana Active", "Sam Former"]}
+
+
+@pytest.mark.parametrize("damage, problem", [
+    ("edit_line", "does not follow the line before it"),
+    ("drop_line", "does not follow the line before it"),
+    ("edit_backup", "no longer matches its sha256"),
+    ("remove_backup", "is missing"),
+    ("edit_record", "differs from its last audited change"),
+])
+def test_verification_reports_any_divergence(books, damage, problem):
+    entry = _end()
+    lines = _lines(books)
+    backup = books["backups"] / entry["backup_file"]
+    if damage == "edit_line":
+        lines[0] = lines[0].replace("120000", "80000")
+        books["audit"].write_text("\n".join(lines) + "\n", encoding="utf-8")
+    elif damage == "drop_line":
+        books["audit"].write_text(lines[1] + "\n", encoding="utf-8")
+    elif damage == "edit_backup":
+        backup.write_text("{}", encoding="utf-8")
+    elif damage == "remove_backup":
+        backup.unlink()
+    else:  # a change made to the store outside the audit
+        payload = json.loads(books["salaries"].read_text(encoding="utf-8"))
+        payload["salaries"]["sam former"]["active_until"] = ""
+        books["salaries"].write_text(json.dumps(payload), encoding="utf-8")
+    result = handler_salaries.verify_salary_audit()
+    assert result["ok"] is False
+    assert any(problem in item for item in result["problems"]), result
+
+
+def test_an_edit_cannot_reopen_an_ended_salary(books):
+    entry = _end()
+    original = books["salaries"].read_bytes()
+    for until in ("", "2026-12"):
+        with pytest.raises(handler_salaries.SalaryCorrectionError, match=entry["id"]):
+            handler_salaries.set_salary("Sam Former", 40_000, "2026-09", until)
+    assert books["salaries"].read_bytes() == original
+    assert handler_salaries.salary_owed_by_handler("2026-10") == {}
+
+
+def test_a_damaged_store_is_never_overwritten(books):
+    books["salaries"].write_text("{not json", encoding="utf-8")
+    with pytest.raises(handler_salaries.SalaryAuditUnavailable):
+        handler_salaries.set_salary("Ana Active", 30_000, "2026-11")
+    with pytest.raises(handler_salaries.SalaryAuditUnavailable):
+        handler_salaries.delete_salary("Sam Former")
+    assert books["salaries"].read_text(encoding="utf-8") == "{not json"
+
+
+def test_a_failed_store_write_is_audited_as_not_applied(books, monkeypatch):
+    original = books["salaries"].read_bytes()
+
+    def disk_full(_rows):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(handler_salaries, "_save_records", disk_full)
+    with pytest.raises(handler_salaries.SalaryAuditUnavailable, match="could not be written"):
+        _end()
+    assert books["salaries"].read_bytes() == original
+    assert [json.loads(line)["action"] for line in _lines(books)] == ["END_SALARY", "NOT_APPLIED"]
+    assert handler_salaries.salary_audit_events()[0]["outcome"] == "NOT_APPLIED"
+    assert handler_salaries.verify_salary_audit()["ok"] is True
+
+
+def test_a_write_that_does_not_land_as_audited_is_put_back(books, monkeypatch):
+    original = books["salaries"].read_bytes()
+    real_save = handler_salaries._save_records
+
+    def wrong_write(rows):
+        real_save([dict(row, monthly_salary=1) for row in rows])
+
+    monkeypatch.setattr(handler_salaries, "_save_records", wrong_write)
+    with pytest.raises(handler_salaries.SalaryAuditUnavailable):
+        _end()
+    assert books["salaries"].read_bytes() == original
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no POSIX file modes")
+def test_the_audit_and_backups_are_private(books):
+    entry = _end()
+    assert books["audit"].stat().st_mode & 0o077 == 0
+    assert (books["backups"] / entry["backup_file"]).stat().st_mode & 0o077 == 0
+    assert books["backups"].stat().st_mode & 0o077 == 0
+    assert books["salaries"].stat().st_mode & 0o077 == 0
+
+
 # ── Who can reach it ───────────────────────────────────────────────────────
 
 @pytest.fixture()
@@ -295,6 +409,40 @@ def test_handlers_cannot_end_a_salary_or_read_its_audit(books, client):
     assert books["salaries"].read_bytes() == original
 
 
+def test_salaries_are_private_to_their_owner(books, client):
+    _end()
+    handler_salaries.set_salary("Ana Active", 30_000, "2026-11")
+
+    ana = client("ana", "handler", "Ana Active").get("/handler-salaries").json()
+    assert [row["reference"] for row in ana["salaries"]] == ["Ana Active"]
+    assert list(ana["by_handler"]) == ["ana active"]
+    assert ana["total_for_view"] == 30_000 * 2      # Nov + Dec
+
+    nobody = client("viewer", "viewer").get("/handler-salaries").json()
+    assert nobody["salaries"] == [] and nobody["by_handler"] == {} and nobody["total_for_view"] == 0
+
+    admin = client("operations_admin", "admin").get("/handler-salaries").json()
+    assert {row["reference"] for row in admin["salaries"]} == {"Sam Former", "Ana Active"}
+    # Change history (who, why) is only in the audit.
+    assert all("history" not in row for row in admin["salaries"] + ana["salaries"])
+
+
+def test_salary_edits_through_the_route_are_audited_with_the_actor(books, client):
+    admin = client("operations_admin", "admin")
+    response = admin.post("/handler-salaries", json={
+        "reference": "Ana Active", "monthly_salary": 30_000, "active_from": "2026-11",
+        "reason": "Joined payroll in November",
+    })
+    assert response.json() == {"status": "ok", "salary": {
+        "reference": "Ana Active", "monthly_salary": 30_000,
+        "active_from": "2026-11", "active_until": ""}}
+    assert admin.delete("/handler-salaries/Ana Active").json()["status"] == "ok"
+    events = handler_salaries.salary_audit_events("Ana Active")
+    assert [(e["action"], e["actor"]) for e in events] == [
+        ("DELETE_SALARY", "operations_admin"), ("SET_SALARY", "operations_admin")]
+    assert events[1]["reason"] == "Joined payroll in November"
+
+
 def test_the_payroll_admin_ends_a_salary_through_the_route(books, client):
     admin = client("operations_admin", "admin")
     stale = admin.post("/handler-salaries/Sam Former/end",
@@ -305,6 +453,8 @@ def test_the_payroll_admin_ends_a_salary_through_the_route(books, client):
     audit = response.json()["audit"]
     assert audit["actor"] == "operations_admin"
     assert audit["amount_no_longer_counted"] == 120_000
-    assert os.path.exists(audit["backup_file"])
-    events = admin.get("/handler-salaries/audit", params={"reference": "Sam Former"}).json()["events"]
-    assert [e["id"] for e in events] == [audit["id"]]
+    assert (books["backups"] / audit["backup_file"]).exists()
+    body = admin.get("/handler-salaries/audit", params={"reference": "Sam Former"}).json()
+    assert [e["id"] for e in body["events"]] == [audit["id"]]
+    assert body["events"][0]["outcome"] == "APPLIED"
+    assert body["verification"]["ok"] is True, body["verification"]
