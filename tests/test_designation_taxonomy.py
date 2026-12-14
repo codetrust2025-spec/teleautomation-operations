@@ -50,9 +50,84 @@ def test_every_audit_category_has_a_place():
     ]
     for label in audit:
         assert t.designation_from_name(label), label
-    # The 25 audit categories plus Selenium with the language unverified (review, 14 Dec 2026).
+    # The 25 audit categories plus Selenium with the language unverified (review, 14 Dec 2026),
+    # plus 16 precise roles the old hand-kept technology lists offered (standardisation, 14 Dec 2026).
     assert t.designation_from_name("Selenium Automation Test Engineer (language unverified)")
-    assert len(t.designation_ids()) == 26
+    assert len(t.designation_ids()) == 42
+
+
+# The options the hand-kept lists offered before the designation master replaced
+# them (Add/Edit candidate and the Daily Ops slot editor, to 14 Dec 2026), split
+# by the owner's rule: a precise role keeps a precise designation; a vague value
+# ("Cloud", "Testing", "Java", "Python", "Other"...) is assigned none.
+OLD_PRECISE_OPTIONS = {
+    "SAP BASIS": "sap_basis_consultant", "SAP Sales": "sap_sd_consultant", "SAP MM": "sap_mm_consultant",
+    "SAP HANA": "sap_hana_consultant", "ServiceNow": "servicenow_developer", "React JS": "react_js_developer",
+    "Angular": "angular_developer", "Java Backend": "java_developer", "Node JS": "node_js_developer",
+    "AWS Admin": "aws_cloud_engineer", "AWS Cloud": "aws_cloud_engineer", "AWS DevOps": "aws_devops_engineer",
+    "Azure DevOps": "azure_devops_engineer", "Azure Admin": "azure_cloud_engineer",
+    "Oracle Fusion (Tech Con)": "oracle_fusion_technical_consultant",
+    "Oracle Fusion (Func)": "oracle_fusion_functional_consultant", "Data Analyst": "data_analyst",
+    "ML Engineer": "ml_engineer", ".NET": "dotnet_developer", "Business Analyst": "business_analyst",
+    "MERN stack": "mern_stack_developer", "Power BI": "power_bi_developer",
+}
+OLD_VAGUE_OPTIONS = ["Cloud", "Cloud DevOps", "Testing", "Java", "Python", "Other", "ETL", "SQL", "Full Stack",
+                     "Data Engineer", "Databricks", "Snowflake"]
+
+
+@pytest.mark.parametrize("value, designation", sorted(OLD_PRECISE_OPTIONS.items()))
+def test_a_precise_old_option_keeps_a_precise_designation(value, designation):
+    assert t.from_technology(value)["designation_id"] == designation
+    assert t.designation(designation)["specific"] is True
+
+
+@pytest.mark.parametrize("value", OLD_VAGUE_OPTIONS)
+def test_a_vague_old_option_is_assigned_no_designation(value):
+    """The owner, 14 Dec 2026: no unsupported designation is assigned automatically."""
+    assert t.from_technology(value)["designation_id"] is None, value
+
+
+def test_a_designation_name_reads_back_as_that_designation():
+    """A candidate added from the designation list stores its name as the technology."""
+    for designation_id in t.designation_ids():
+        assert t.from_technology(t.designation_label(designation_id))["designation_id"] == designation_id
+
+
+def test_each_designation_offers_its_stacks_and_every_stack_is_offered():
+    offered_anywhere = set()
+    for designation_id in t.designation_ids():
+        offered = t.stacks_for(designation_id)
+        assert offered[0] == t.designation(designation_id)["default_stack"]
+        assert "not_recorded" in offered and len(offered) == len(set(offered))
+        offered_anywhere.update(offered)
+    assert offered_anywhere == set(t.stack_ids())
+    assert t.stacks_for("servicenow_developer")[:3] == ["servicenow", "servicenow_itsm", "servicenow_itsm_itom_cmdb"]
+    assert "salesforce_apex_lwc" not in t.stacks_for("react_js_developer")
+    assert t.stacks_for("no_such_role") == []
+
+
+@pytest.mark.parametrize("designation_id, stack_id", [
+    # Every designation and stack pair the approved production mapping holds (14 Dec 2026).
+    ("aws_devops_engineer", "aws_devops"), ("azure_data_engineer", "azure_data"),
+    ("azure_devops_engineer", "azure_devops_terraform_aks"), ("data_analyst", "data_analytics"),
+    ("data_analyst", "python_sql_analytics"), ("devops_engineer", "devops"),
+    ("etl_test_engineer", "informatica_etl_testing"), ("gcp_data_engineer", "gcp_data"),
+    ("java_developer", "java_aws"), ("java_full_stack_developer", "java_full_stack"),
+    ("java_full_stack_developer", "java_react_spring_boot"), ("java_selenium_automation_test_engineer", "selenium_java"),
+    ("manual_test_engineer", "manual_testing"), ("mern_stack_developer", "mern"),
+    ("oracle_apps_technical_consultant", "oracle_apps"), ("playwright_automation_test_engineer", "playwright_typescript_java"),
+    ("power_bi_developer", "power_bi"), ("power_bi_developer", "power_bi_sql"),
+    ("python_automation_test_engineer", "python_test_automation"), ("qa_automation_test_engineer", "test_automation"),
+    ("react_js_developer", "react"), ("salesforce_developer", "salesforce_apex_lwc"),
+    ("salesforce_professional", "salesforce"), ("salesforce_qa_engineer", "salesforce_testing"),
+    ("sap_abap_developer", "not_recorded"), ("sap_fico_consultant", "sap_fico"),
+    ("selenium_automation_test_engineer", "selenium"), ("servicenow_developer", "servicenow"),
+    ("servicenow_developer", "servicenow_itsm"), ("servicenow_developer", "servicenow_itsm_itom_cmdb"),
+    ("unclassified", "not_recorded"),
+])
+def test_every_stored_production_pair_is_offered(designation_id, stack_id):
+    """Editing a record never shows its own stack as outside the choices."""
+    assert stack_id in t.stacks_for(designation_id)
 
 
 @pytest.mark.parametrize("value, designation, stack", [
@@ -138,6 +213,8 @@ def _write(tmp_path, mutate):
     (lambda d: d["designations"][1]["technology_aliases"].append("React JS"), "maps to both"),
     (lambda d: d["designations"][0]["evidence_rules"][0]["all_of"].append(["no_such_skill"]), "unknown skill"),
     (lambda d: d.update(designations=[x for x in d["designations"] if x["id"] != "unclassified"]), "unclassified"),
+    (lambda d: d["designations"][0]["stacks"].append("no_such_stack"), "offers an unknown stack"),
+    (lambda d: d["designations"][0].update(stacks=["mern"]), "must offer its default stack"),
 ])
 def test_a_self_contradicting_file_is_refused(tmp_path, monkeypatch, mutate, message):
     monkeypatch.setattr(t, "TAXONOMY_PATH", _write(tmp_path, mutate))
@@ -216,3 +293,20 @@ def test_the_old_overclaiming_labels_are_gone():
     assert t.designation("python_automation_test_engineer")["default_stack"] == "python_test_automation"
     assert t.from_technology("Selenium") == {"designation_id": "selenium_automation_test_engineer", "stack_id": "selenium"}
     assert not t.designation("selenium_automation_test_engineer")["specific"]
+
+
+def test_the_booking_form_offers_only_the_precise_designation_names():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from core.public_slot_api import install_public_slot_routes
+
+    app = FastAPI()
+    install_public_slot_routes(app)
+    body = TestClient(app).get("/public/slots/designations").json()
+    names = body["designations"]
+    assert names == t.standard_designation_names()
+    assert "React.js Developer" in names and "Java Full Stack Developer" in names
+    assert "Unclassified" not in names
+    assert not [n for n in names if "unverified" in n.lower() or "not recorded" in n.lower()]
+    assert set(body) == {"status", "designations"}

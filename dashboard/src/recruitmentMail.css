@@ -2804,14 +2804,14 @@
   .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label]::before,
   .sot-mailboxes-page .sot-reconnect-table tbody tr > td[data-label]::before { display: none; }
   .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label="Phone"]::before,
-  .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label="Technology"]::before,
+  .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label="Designation"]::before,
   .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label="Email on profile"]::before,
   .sot-mailboxes-page .sot-reconnect-table tbody tr > td[data-label="Grant"]::before,
   .sot-mailboxes-page .sot-reconnect-table tbody tr > td[data-label="Reminders"]::before { display: inline; content: attr(data-label) " "; font-size: 11px; font-weight: 600; }
   .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label="Candidate"] { grid-area: candidate; }
   .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label="Action"] { grid-area: action; justify-self: end; }
   .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label="Phone"] { grid-area: phone; }
-  .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label="Technology"] { grid-area: tech; justify-self: end; text-align: right; }
+  .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label="Designation"] { grid-area: tech; justify-self: end; text-align: right; }
   .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label="Email on profile"] { grid-area: email; }
   .sot-mailboxes-page .sot-reconnect-table tbody tr > td[data-label="Candidate"] { grid-area: candidate; font-size: 14px; font-weight: 650; }
   .sot-mailboxes-page .sot-reconnect-table tbody tr > td[data-label="Grant"] { grid-area: grant; }

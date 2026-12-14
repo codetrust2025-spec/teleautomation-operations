@@ -71,7 +71,7 @@ describe('a row opens its Edit dialog', () => {
     await screen.findByText('Row A Candidate')
     fireEvent.click(rowEl('Row A Candidate').querySelector('td[data-label="Date"]'))
     expect(await screen.findByText('Edit interview slot')).toBeTruthy()
-    expect(screen.getByText('Technology *')).toBeTruthy()
+    expect(screen.getByText('Technical Designation *')).toBeTruthy()
     expect(screen.queryByRole('menuitem')).toBeNull()
     expect(screen.queryByRole('menu')).toBeNull()
   })

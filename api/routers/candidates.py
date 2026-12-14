@@ -718,11 +718,53 @@ def _phone_taken_by_another_person(candidate_store, *, phone, name, service_type
         ),
         "phone_taken": True,
     }
+def _classification_form(body: dict) -> tuple[dict | None, dict | None]:
+    """Take the Technical Designation fields out of a candidate body.
+
+    Returns (form, refusal). The form is checked before the candidate is saved,
+    so an unknown designation never leaves a saved candidate half-recorded."""
+    from features import candidate_classification
+
+    form = body.pop("classification", None)
+    if not isinstance(form, dict) or not str(form.get("designation_id") or "").strip():
+        return None, None
+    problem = candidate_classification.form_problem(form)
+    if problem:
+        return None, {"status": "error", "message": problem}
+    return form, None
+
+
+def _record_classification(request: Request, row: dict, form: dict | None) -> dict:
+    """Record the chosen designation, stack and skills for a saved candidate and
+    return the response. Never marks it verified: that stays an administrator's
+    decision from the resume. A refusal (a handler changing a verified record)
+    is returned beside the saved candidate, which is not undone."""
+    from api.routers.designations import _actor, _can_edit
+    from features import candidate_classification, candidate_store
+
+    if not form:
+        return {"status": "ok", "candidate": row}
+    cid = str(row.get("id") or "")
+    try:
+        candidate_classification.apply_form(
+            cid, form, by=_actor(request), admin=_can_edit(request),
+            source_technology=str(row.get("technology") or ""),
+            current=candidate_store.classification_record(row),
+        )
+    except candidate_classification.ClassificationError as exc:
+        return {"status": "ok", "candidate": row, "classification_error": str(exc)}
+    return {"status": "ok", "candidate": candidate_store.get_candidate(cid) or row}
+
+
 @router.post("/candidates")
 async def candidates_create(request: Request, body: dict):
     from core.dashboard_access import prepare_candidate_body
     from features import candidate_store
 
+    body = dict(body or {})
+    form, refusal = _classification_form(body)
+    if refusal:
+        return refusal
     body = prepare_candidate_body(request, body)
     if not (body.get("name") or "").strip():
         return {"status": "error", "message": "Name is required"}
@@ -740,7 +782,7 @@ async def candidates_create(request: Request, body: dict):
         row = candidate_store.create_candidate(body)
     except ValueError as exc:
         return {"status": "error", "message": str(exc), "duplicate_candidate": "already exists" in str(exc).lower()}
-    return {"status": "ok", "candidate": row}
+    return _record_classification(request, row, form)
 @router.patch("/candidates/{cid}")
 async def candidates_update(cid: str, request: Request, body: dict):
     from core.dashboard_access import assert_candidate_row_access, prepare_candidate_body
@@ -752,6 +794,9 @@ async def candidates_update(cid: str, request: Request, body: dict):
     assert_candidate_row_access(request, existing)
     body = dict(body or {})
     allow_shorter_name = bool(body.pop("allow_shorter_name", False))
+    form, refusal = _classification_form(body)
+    if refusal:
+        return refusal
     # The placement fee is company money: only an admin sets its CTC or the
     # amount received. Re-sending the stored value is not a change.
     for field in ("placement_ctc", "placement_fee_received"):
@@ -795,7 +840,7 @@ async def candidates_update(cid: str, request: Request, body: dict):
         return {"status": "error", "message": str(exc), "duplicate_phone": "already belongs" in str(exc).lower()}
     if not row:
         return {"status": "error", "message": "Candidate not found"}
-    return {"status": "ok", "candidate": row}
+    return _record_classification(request, row, form)
 @router.delete("/candidates/{cid}")
 async def candidates_delete(cid: str, request: Request):
     from core.dashboard_access import assert_candidate_row_access

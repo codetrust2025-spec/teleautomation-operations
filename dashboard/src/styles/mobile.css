@@ -435,7 +435,7 @@
 
   /* Line 2: company, technology, round; the screenshot at its end. */
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Company"] { order: 2; flex: 0 1 auto; max-width: 100%; align-items: center; color: #cbd5e1; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Technology"] { order: 3; flex: 0 1 auto; align-items: center; padding-left: 12px; color: #cbd5e1; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"] { order: 3; flex: 0 1 auto; align-items: center; padding-left: 12px; color: #cbd5e1; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] { order: 4; flex: 0 0 auto; align-items: center; padding-left: 12px; color: #cbd5e1; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"] { order: 5; margin-left: auto; padding-left: 8px; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb { width: 36px; height: 28px; border-radius: 6px; }

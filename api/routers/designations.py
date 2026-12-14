@@ -181,7 +181,7 @@ async def designations_export(request: Request):
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\r\n", quoting=csv.QUOTE_ALL)
     writer.writerow([
-        "Record ID", "Name", "Stage", "Service", "Technology (as entered)", "Designation",
+        "Record ID", "Name", "Stage", "Service", "Technology (as entered)", "Technical Designation",
         "Basis", "Technology stack", "Secondary skills", "Status", "Evidence", "Interview role (from the invite)",
         "Verified by", "Verified at",
     ])
@@ -221,14 +221,14 @@ async def designations_suggest(body: dict = Body(default={})):
 
 @router.get("/candidates/{cid}/classification")
 async def candidate_classification_get(cid: str, request: Request):
-    from features import candidate_classification
+    from features import candidate_classification, candidate_store
 
     row = await asyncio.to_thread(_row, cid)
     rows = await asyncio.to_thread(_all_rows)
     return {
         "status": "ok",
         "classification": _review_item(row, rows),
-        "stored": candidate_classification.stored(cid),
+        "stored": await asyncio.to_thread(candidate_store.classification_record, row),
         "history": await asyncio.to_thread(candidate_classification.history, cid),
         "can_edit": _can_edit(request),
     }
@@ -282,7 +282,7 @@ async def candidate_classification_put(cid: str, request: Request, body: dict = 
 @router.post("/candidates/{cid}/classification/verify")
 async def candidate_classification_verify(cid: str, request: Request, body: dict = Body(default={})):
     """Confirm the designation the record shows, from the candidate's resume."""
-    from features import candidate_classification
+    from features import candidate_classification, candidate_store
 
     _require_admin(request)
     row = await asyncio.to_thread(_row, cid)
@@ -290,6 +290,7 @@ async def candidate_classification_verify(cid: str, request: Request, body: dict
         saved = await asyncio.to_thread(
             candidate_classification.verify, cid, by=_actor(request), note=str((body or {}).get("note") or ""),
             resume_id=str((body or {}).get("resume_id") or ""), source_technology=row.get("technology") or "", row=row,
+            record=candidate_store.classification_record(row),
         )
     except candidate_classification.ClassificationError as exc:
         return {"status": "error", "message": str(exc)}

@@ -332,13 +332,16 @@ def set_classification(
 
 
 def verify(candidate_id: str, *, by: str, note: str = "", resume_id: str = "", source_technology: str = "",
-           row: dict | None = None) -> dict:
-    """Confirm the classification the record currently shows, from the resume."""
-    current = resolve(row or {"id": candidate_id})
+           row: dict | None = None, record: dict | None = None) -> dict:
+    """Confirm the classification the record currently shows, from the resume.
+
+    `record` is what the row shows when it has no record of its own (its
+    profile candidate's, `candidate_store.classification_record`)."""
+    previous = stored(candidate_id) or record or {}
+    current = resolve(row or {"id": candidate_id}, previous or None)
     evidence = {"source": "resume"}
     if resume_id:
         evidence["resume_id"] = str(resume_id)
-    previous = stored(candidate_id) or {}
     return set_classification(
         candidate_id,
         designation_id=current["designation_id"],
@@ -351,6 +354,68 @@ def verify(candidate_id: str, *, by: str, note: str = "", resume_id: str = "", s
         basis=previous.get("basis") or BASIS_EXPERIENCE,
         by=by,
         action="verify",
+    )
+
+
+# ── Add / Edit candidate ───────────────────────────────────────────────────
+
+def form_problem(form: dict | None) -> str:
+    """Why the designation fields of Add / Edit candidate cannot be saved, or "".
+
+    Checked before the candidate is saved, so a bad value never leaves a saved
+    candidate without the classification the operator chose.
+    """
+    form = form or {}
+    designation_id = str(form.get("designation_id") or "").strip()
+    if not designation_id:
+        return ""
+    found = taxonomy.designation(designation_id)
+    if not found:
+        return f"Unknown designation {designation_id!r}"
+    stack_id = str(form.get("stack_id") or "").strip()
+    if stack_id and not taxonomy.stack(stack_id):
+        return f"Unknown technology stack {stack_id!r}"
+    return ""
+
+
+def apply_form(candidate_id: str, form: dict | None, *, by: str, admin: bool,
+               source_technology: str = "", current: dict | None = None) -> dict | None:
+    """Record the designation, stack and skills chosen in Add / Edit candidate.
+
+    What is saved here is never verified: verifying stays an administrator's
+    decision from the resume (`verify`). The fields as they were opened change
+    nothing, so a verified record saved unchanged stays verified. Changing a
+    verified record is for an administrator; it then becomes provisional again.
+    `current` is the record the row shows (its own, or its profile
+    candidate's); by default the row's own.
+    Returns what was stored, or None when nothing changed.
+    """
+    form = form or {}
+    designation_id = str(form.get("designation_id") or "").strip()
+    if not designation_id:
+        return None
+    problem = form_problem(form)
+    if problem:
+        raise ClassificationError(problem)
+    found = taxonomy.designation(designation_id)
+    stack_id = str(form.get("stack_id") or "").strip() or found["default_stack"]
+    skills = taxonomy.normalise_skills(form.get("secondary_skills"))
+    previous = (current if current is not None else stored(candidate_id)) or {}
+    basis = str(form.get("basis") or previous.get("basis") or BASIS_EXPERIENCE)
+    if previous and (
+        previous.get("designation_id"), previous.get("stack_id"),
+        list(previous.get("secondary_skills") or []), previous.get("basis") or BASIS_EXPERIENCE,
+    ) == (found["id"], stack_id, skills, basis):
+        return None
+    if previous.get("status") == taxonomy.STATUS_VERIFIED and not admin:
+        raise ClassificationError(
+            "This designation is verified from the resume: only an administrator can change it."
+        )
+    status = taxonomy.STATUS_PROVISIONAL if found.get("specific") else taxonomy.STATUS_VERIFICATION_REQUIRED
+    return set_classification(
+        candidate_id, designation_id=found["id"], stack_id=stack_id, secondary_skills=skills,
+        status=status, evidence={"source": "review"}, note=previous.get("note") or "",
+        source_technology=source_technology, basis=basis, by=by, action="candidate_form",
     )
 
 
@@ -423,10 +488,28 @@ def resolve(row: dict, record: dict | None = None) -> dict:
     }
 
 
-def row_fields(row: dict) -> dict:
-    """The computed fields a candidate row carries. Never written to the row."""
+def latest_of(candidate_ids: Iterable[str]) -> dict | None:
+    """The most recently recorded classification among these record ids, or None.
+
+    A profile candidate's interview slots are separate stored rows, and the
+    Candidates page shows the newest of them (`_collapse_profile_candidates`).
+    A classification is recorded on the row listed at the time, so the
+    person's other slot rows -- and a slot booked later -- read it from here.
+    """
+    every = stored_all()
+    found = [every[i] for i in candidate_ids if i in every]
+    if not found:
+        return None
+    return max(found, key=lambda record: str(record.get("updated_at") or ""))
+
+
+def row_fields(row: dict, record: dict | None = None) -> dict:
+    """The computed fields a candidate row carries. Never written to the row.
+
+    `record` is the classification to show when the row has none of its own
+    (its profile group's, see `latest_of`)."""
     try:
-        return resolve(row)
+        return resolve(row, record)
     except Exception:
         log.exception("Could not classify candidate %s", (row or {}).get("id"))
         return {}

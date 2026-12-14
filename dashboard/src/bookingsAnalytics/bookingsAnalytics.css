@@ -5,7 +5,7 @@
    page's own layout and its own controls: the counters, the donut, the bar
    lists, the sortable table, the status chips and the three list views.
 
-   The chart colours (candidate ranks, levels, technologies) are data, set in
+   The chart colours (candidate ranks, levels, designations) are data, set in
    the component; interview outcomes use the tones plus three --hue-* tokens.
 
    Desktop (>=1280px): one toolbar line, seven counters on one line, then
@@ -322,7 +322,7 @@ button.ba-kpi:disabled { cursor: default; }
   .ba-table__act { width: 34px; }
 }
 
-/* Bars: Interview levels, Tech stack, All technologies */
+/* Bars: Interview levels, Technical Designation, All designations */
 .ba-bars { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .ba-bar {
   display: grid;
@@ -357,7 +357,7 @@ button.ba-kpi:disabled { cursor: default; }
   .ba-card--levels .ba-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-2); }
 }
 
-/* ── Separate views: All candidates, All technologies, Interviews ──
+/* ── Separate views: All candidates, All designations, Interviews ──
    The kit dialog's scrim, surface and title, sized for long lists. */
 .ba-view {
   position: fixed;
@@ -509,12 +509,3 @@ button.ba-kpi:disabled { cursor: default; }
   .ba-donut__segment { transition: none; }
 }
 
-/* Tech stack card: group bookings by technology as entered, or by designation. */
-.ba-card__switch { display: inline-flex; gap: var(--space-1); padding: 2px; border: 1px solid var(--ui-control-border); border-radius: var(--radius-pill); background: var(--ui-control-bg); }
-.ba-card__switch-btn {
-  border: 1px solid transparent; background: transparent; color: var(--ui-text-subtle); font: inherit; font-size: var(--fs-xs);
-  padding: 2px var(--space-2); border-radius: var(--radius-pill); cursor: pointer; min-height: var(--control-h-sm);
-}
-.ba-card__switch-btn:hover { background: var(--ui-hover); }
-.ba-card__switch-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.ba-card__switch-btn.is-active { border-color: var(--accent-border); background: var(--accent-soft); color: var(--ui-text-strong); }

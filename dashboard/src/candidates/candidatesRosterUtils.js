@@ -56,16 +56,16 @@ export function activeRosterDownloadUrl({ month, reference } = {}) {
 /** Build Excel-friendly CSV from visible rows (matches server export format). */
 export function buildRosterCsv(rows) {
   const sorted = [...rows].sort((a, b) => {
-    const ta = rowTechnology(a).toLowerCase()
-    const tb = rowTechnology(b).toLowerCase()
+    const ta = String(a.designation || '').toLowerCase()
+    const tb = String(b.designation || '').toLowerCase()
     if (ta !== tb) return ta.localeCompare(tb)
     return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' })
   })
   const escape = (v) => `"${spreadsheetText(v).replace(/"/g, '""')}"`
-  // The first three columns keep their places; the classification follows
-  // (the same columns as the server's roster.csv).
+  // The same columns as the server's roster.csv: grouped by Technical
+  // Designation, the technology kept as it was entered.
   const lines = [[
-    '#', 'Name', 'Technology', 'Designation', 'Technology stack', 'Secondary skills', 'Classification status',
+    '#', 'Name', 'Technology (as entered)', 'Technical Designation', 'Technology stack', 'Secondary skills', 'Classification status',
   ].map(escape).join(',')]
   sorted.forEach((row, i) => {
     lines.push([

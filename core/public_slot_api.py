@@ -463,6 +463,17 @@ def install_public_slot_routes(app) -> None:
             headers={"Cache-Control": "no-store, max-age=0"},
         )
 
+    @app.get("/public/slots/designations")
+    async def public_slot_designations():
+        """The standard Technical Designation names the booking form suggests.
+        Names only: nothing about any candidate."""
+        from features import designation_taxonomy
+
+        return JSONResponse(
+            {"status": "ok", "designations": designation_taxonomy.standard_designation_names()},
+            headers={"Cache-Control": "public, max-age=300"},
+        )
+
     @app.get("/public/slots/profile-payment")
     async def public_profile_payment(request: Request, candidate_id: str, name: str, verify_phone: str = ""):
         row = await asyncio.to_thread(cs.eligible_profile_slot_candidate, name, candidate_id)

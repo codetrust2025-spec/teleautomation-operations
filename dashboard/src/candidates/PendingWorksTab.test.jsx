@@ -111,12 +111,14 @@ describe('what each row shows', () => {
     }
   })
 
-  it('shows the technology, the missing item and a priority', async () => {
+  it('shows the designation (the technology as entered beside it), the missing item and a priority', async () => {
     stub(LIVE)
     render(<PendingWorksTab />)
     await waitFor(() => expect(screen.getAllByText('Upload resume').length).toBe(7))
     expect(screen.getByText('Add phone number')).toBeInTheDocument()
-    expect(screen.getAllByText('DevOps').length).toBeGreaterThan(0)
+    // These rows carry no designation: Unclassified, never a guess from "DevOps".
+    expect(screen.getAllByText('Unclassified').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('As entered: DevOps').length).toBeGreaterThan(0)
     expect(screen.getAllByText('High').length).toBe(7)
     expect(screen.getByText('Low')).toBeInTheDocument()
   })

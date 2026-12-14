@@ -150,7 +150,7 @@ describe('dialogs and tables on a phone (second pass)', () => {
 
   it("labels Everyone's earnings, the roster, Daybreak and the payout history so each reads as cards", () => {
     labels('candidates/candidatesModule.jsx', ['Handler', 'Leads', 'Company', 'Salary', 'Earnings', 'Owed', 'Paid out', 'Status'])
-    labels('candidates/CandidatesActiveRoster.jsx', ['Name', 'Technology', 'Task', 'Phone'])
+    labels('candidates/CandidatesActiveRoster.jsx', ['Name', 'Designation', 'Task', 'Phone'])
     labels('components/DataRoomDaybreakTab.jsx', ['Select', 'Account', 'Status', 'Details', 'Actions'])
     labels('candidates/PayoutModal.jsx', ['Amount', 'Date', 'Classification', 'Note', 'Proof'])
     expect(rules).toMatch(/\.payout-modal__history \.payout-modal__table thead \{ display: none; \}/)

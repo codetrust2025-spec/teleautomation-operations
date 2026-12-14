@@ -74,6 +74,13 @@ def _validate(data: dict) -> None:
     for d in designations:
         if d.get("default_stack") not in stack_ids:
             raise TaxonomyError(f"designation {d['id']!r} names an unknown default stack {d.get('default_stack')!r}")
+        offered = d.get("stacks")
+        if offered is not None:
+            if not isinstance(offered, list) or d["default_stack"] not in offered:
+                raise TaxonomyError(f"designation {d['id']!r} must offer its default stack {d['default_stack']!r}")
+            for stack_id in offered:
+                if stack_id not in stack_ids:
+                    raise TaxonomyError(f"designation {d['id']!r} offers an unknown stack {stack_id!r}")
         for rule in d.get("evidence_rules") or []:
             for group in rule.get("all_of") or []:
                 for skill in group:
@@ -187,6 +194,28 @@ def stack_is_placeholder(stack_id: str | None) -> bool:
     return not found or "not recorded" in found["label"].lower()
 
 
+def stacks_for(designation_id: str | None) -> list[str]:
+    """The stacks offered when this designation is chosen: its default first,
+    then the others it lists, then "Not recorded" (the stack may not be known
+    yet). The dashboard offers the same list (designationsApi.stacksFor)."""
+    found = designation(designation_id)
+    if not found:
+        return []
+    offered = [s for s in (found.get("stacks") or []) if s != found["default_stack"]]
+    out = [found["default_stack"], *offered]
+    return out if NOT_RECORDED_STACK in out else [*out, NOT_RECORDED_STACK]
+
+
+def standard_designation_names() -> list[str]:
+    """The precise designation names, in the master's order: what a form offers
+    someone choosing a role. Leaves out Unclassified and the designations that
+    only hold records the audit could not place (specific=false)."""
+    return [
+        d["label"] for d in taxonomy()["designations"]
+        if d.get("specific") and d["id"] != UNCLASSIFIED
+    ]
+
+
 def stack_ids() -> list[str]:
     return list(_loaded()["stacks"])
 
@@ -230,7 +259,9 @@ def from_technology(technology: object) -> dict:
     """
     key = alias_key(technology)
     loaded = _loaded()
-    designation_id = loaded["tech_to_designation"].get(key)
+    # A designation's own name reads as that designation: a candidate added
+    # from the designation list stores it as their technology.
+    designation_id = loaded["tech_to_designation"].get(key) or loaded["designation_names"].get(key)
     stack_id = loaded["tech_to_stack"].get(key)
     if designation_id and not stack_id:
         stack_id = loaded["designations"][designation_id]["default_stack"]

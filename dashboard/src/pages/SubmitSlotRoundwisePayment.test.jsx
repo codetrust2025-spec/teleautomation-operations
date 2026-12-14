@@ -172,7 +172,7 @@ describe('Round-wise payment — upload carries correct service_type', () => {
     // Fill out all round-wise fields
     fireEvent.change(screen.getByPlaceholderText(/type client name/i), { target: { value: 'venkat' } })
     fireEvent.change(screen.getByPlaceholderText(/10-digit phone number/i), { target: { value: '9000000101' } })
-    const tech = screen.getByPlaceholderText(/choose or type the technology/i)
+    const tech = screen.getByPlaceholderText(/choose or type the designation/i)
     fireEvent.change(tech, { target: { value: 'Java' } })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'L1' } })
 
@@ -201,7 +201,7 @@ describe('Round-wise payment — upload carries correct service_type', () => {
 
     fireEvent.change(screen.getByPlaceholderText(/type client name/i), { target: { value: 'venkat' } })
     fireEvent.change(screen.getByPlaceholderText(/10-digit phone number/i), { target: { value: '9000000101' } })
-    fireEvent.change(screen.getByPlaceholderText(/choose or type the technology/i), { target: { value: 'Java' } })
+    fireEvent.change(screen.getByPlaceholderText(/choose or type the designation/i), { target: { value: 'Java' } })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'L1' } })
     expect(await screen.findByText(PAYMENT_UPLOAD)).toBeTruthy()
 
@@ -240,7 +240,7 @@ describe('Round-wise payment — upload carries correct service_type', () => {
 
     fireEvent.change(screen.getByPlaceholderText(/type client name/i), { target: { value: 'venkat' } })
     fireEvent.change(screen.getByPlaceholderText(/10-digit phone number/i), { target: { value: '9000000101' } })
-    fireEvent.change(screen.getByPlaceholderText(/choose or type the technology/i), { target: { value: 'Python' } })
+    fireEvent.change(screen.getByPlaceholderText(/choose or type the designation/i), { target: { value: 'Python' } })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'L2' } })
 
     // Upload payment
@@ -289,7 +289,7 @@ describe('Round-wise payment — upload carries correct service_type', () => {
     // Technology validation error on the field
     // Wording changed with sequential validation; the field-level
     // assertion is the point and is unchanged.
-    expect(await screen.findByText(/choose the technology for this interview/i)).toBeTruthy()
+    expect(await screen.findByText(/choose the Technical Designation for this interview/i)).toBeTruthy()
   })
 
   it('invite auto-fills technology', async () => {
@@ -312,7 +312,7 @@ describe('Round-wise payment — upload carries correct service_type', () => {
     attach(inviteInput, [screenshot('invite')])
 
     await waitFor(() =>
-      expect(screen.getByPlaceholderText(/choose or type the technology/i).value).toBe('React Native'))
+      expect(screen.getByPlaceholderText(/choose or type the designation/i).value).toBe('React Native'))
   })
 
   it('manually entered technology survives later invite re-read', async () => {
@@ -332,7 +332,7 @@ describe('Round-wise payment — upload carries correct service_type', () => {
     }))
 
     await chooseRoundWise()
-    const tech = screen.getByPlaceholderText(/choose or type the technology/i)
+    const tech = screen.getByPlaceholderText(/choose or type the designation/i)
     fireEvent.change(tech, { target: { value: 'Golang' } })
 
     // Now upload invite which tries to set a different technology
@@ -376,7 +376,7 @@ describe('Round-wise booking form — Confirm button gating and compact layout',
     fireEvent.change(screen.getByPlaceholderText(/10-digit phone number/i), { target: { value: '9876543210' } })
 
     // 3. Choose technology
-    fireEvent.change(screen.getByPlaceholderText(/choose or type the technology/i), { target: { value: 'Java Backend' } })
+    fireEvent.change(screen.getByPlaceholderText(/choose or type the designation/i), { target: { value: 'Java Backend' } })
 
     // 4. Choose interview round
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'L1' } })
@@ -456,7 +456,7 @@ describe('Round-wise booking form — Confirm button gating and compact layout',
 
     fireEvent.change(screen.getByPlaceholderText(/type client name/i), { target: { value: 'venkat' } })
     fireEvent.change(screen.getByPlaceholderText(/10-digit phone number/i), { target: { value: '9000000101' } })
-    fireEvent.change(screen.getByPlaceholderText(/choose or type the technology/i), { target: { value: 'Python' } })
+    fireEvent.change(screen.getByPlaceholderText(/choose or type the designation/i), { target: { value: 'Python' } })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'L1' } })
 
     fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'Contoso Ltd' } })
@@ -537,7 +537,7 @@ describe('Round-wise payment — no pricing is shown', () => {
 
     fireEvent.change(screen.getByPlaceholderText(/type client name/i), { target: { value: 'venkat' } })
     fireEvent.change(screen.getByPlaceholderText(/10-digit phone number/i), { target: { value: '9000000101' } })
-    fireEvent.change(screen.getByPlaceholderText(/choose or type the technology/i), { target: { value: 'Java' } })
+    fireEvent.change(screen.getByPlaceholderText(/choose or type the designation/i), { target: { value: 'Java' } })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'L1' } })
 
     attach([...document.querySelectorAll('input[type="file"]')].find(input => input.multiple), [screenshot('pay')])

@@ -2315,7 +2315,9 @@ def _compute_row(row: dict) -> dict:
     # keeps exactly what was entered).
     from features import candidate_classification
 
-    enriched.update(candidate_classification.row_fields(enriched))
+    # A slot row of a profile candidate shows the person's classification:
+    # it is recorded on whichever of their rows the Candidates page listed.
+    enriched.update(candidate_classification.row_fields(enriched, classification_record(enriched)))
     # No round its evidence states: Daily Ops shows "Needs Review" (23 Nov).
     enriched["interview_round_needs_review"] = interview_round_needs_review(enriched)
     return enriched
@@ -2649,6 +2651,49 @@ def _recompute_group_payment(merged: dict, group: list[dict]) -> dict:
     raw["payment"] = recorded
     raw["payment_proof_controlled"] = controlled
     return _with_computed(raw)
+
+
+_PROFILE_GROUPS: tuple = (None, {})
+
+
+def classification_record(row: dict) -> dict | None:
+    """The stored classification a row shows: its own, else its profile
+    candidate's latest (another slot row of the same person), else None."""
+    from features import candidate_classification
+
+    record = candidate_classification.stored(str(row.get("id") or ""))
+    if record is None:
+        record = candidate_classification.latest_of(_profile_group_members(row))
+    return record
+
+
+def _profile_group_members(row: dict) -> list[str]:
+    """Ids of every stored slot row of the same profile candidate as `row`.
+
+    The same grouping `_collapse_profile_candidates` shows as one Candidates
+    record (phone first, then name). Round-wise rows stay their own: [].
+    Nothing is merged; this only says which rows are one person's slots.
+    """
+    global _PROFILE_GROUPS
+    if _normalise_service_type(row.get("service_type"), row) == "round_wise":
+        return []
+    data = _load()
+    seen, groups = _PROFILE_GROUPS
+    if seen is not data:
+        profile_rows = [
+            r for r in data.get("candidates") or []
+            if isinstance(r, dict) and r.get("id")
+            and _normalise_service_type(r.get("service_type"), r) != "round_wise"
+        ]
+        phones_by_name = _phones_by_name_key(profile_rows)
+        by_key: dict[str, list[str]] = {}
+        for r in profile_rows:
+            key = _profile_group_key(r, phones_by_name)
+            if key:
+                by_key.setdefault(key, []).append(str(r["id"]))
+        groups = {member: ids for ids in by_key.values() for member in ids}
+        _PROFILE_GROUPS = (data, groups)
+    return groups.get(str(row.get("id") or ""), [])
 
 
 def _collapse_profile_candidates(rows: list[dict], *, month: str | None = None) -> list[dict]:
@@ -5766,10 +5811,16 @@ def roster_csv_rows(rows: list[dict]) -> str:
 
     from core.spreadsheet_text import spreadsheet_text
 
+    from features import candidate_classification
+
+    def fields_of(row):
+        return row if "designation" in row else {**row, **candidate_classification.row_fields(row)}
+
+    # Grouped by Technical Designation, the one classification (14 Dec 2026).
     sorted_rows = sorted(
         rows,
         key=lambda r: (
-            canonical_technology(r.get("technology") or "").lower(),
+            str(fields_of(r).get("designation") or "").lower(),
             (r.get("name") or "").strip().lower(),
         ),
     )
@@ -5779,16 +5830,14 @@ def roster_csv_rows(rows: list[dict]) -> str:
         lineterminator="\r\n",
         quoting=csv.QUOTE_ALL,
     )
-    # The first three columns are as they always were; the classification
-    # follows, so a sheet built on the old layout still reads.
+    # The columns keep their places, so a sheet built on the old layout still
+    # reads; the technology is the value entered, the designation the master's.
     writer.writerow([
-        "#", "Name", "Technology", "Designation", "Technology stack",
+        "#", "Name", "Technology (as entered)", "Technical Designation", "Technology stack",
         "Secondary skills", "Classification status",
     ])
-    from features import candidate_classification
-
     for idx, row in enumerate(sorted_rows, start=1):
-        fields = row if "designation" in row else {**row, **candidate_classification.row_fields(row)}
+        fields = fields_of(row)
         writer.writerow([
             idx,
             spreadsheet_text((row.get("name") or "").strip()),

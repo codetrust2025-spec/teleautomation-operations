@@ -307,7 +307,7 @@ describe("1. the header stays visible without a second scrollbar; mobile keeps i
       return m && m[1];
     };
     const cell = (n) => label(`.cand-page .cand-table tbody td:nth-child(${n})`);
-    expect([2, 3, 4, 5, 6].map(cell)).toEqual(["Service", "Technology", "Stage", "Payment", "Date"]);
+    expect([2, 3, 4, 5, 6].map(cell)).toEqual(["Service", "Designation", "Stage", "Payment", "Date"]);
     expect(label(".cand-page .cand-table tbody td.cand-cell-phone")).toBe("Phone");
     expect(label(".cand-page .cand-table tbody td.cand-cell-ref")).toBe("Reference");
     expect(label(".cand-page .cand-table tbody td.cand-cell-resume")).toBe("Resume");

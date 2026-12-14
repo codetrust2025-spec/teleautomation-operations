@@ -184,3 +184,56 @@ export function previewImport(seed) {
 export function applyImport(seed) {
   return sendJson('/designations/import/apply', 'POST', { seed, confirm: 'APPLY' })
 }
+
+/**
+ * The stacks offered once a designation is chosen, in the order the master
+ * lists them: its default first, then the others it names, and "not recorded"
+ * last (features/designation_taxonomy.stacks_for).
+ */
+export function stacksFor(taxonomy, designationId) {
+  const designation = (taxonomy?.designations || []).find((d) => d.id === designationId)
+  if (!designation) return []
+  const ids = [designation.default_stack, ...(designation.stacks || [])]
+  if (!ids.includes('not_recorded')) ids.push('not_recorded')
+  const known = new Map((taxonomy?.stacks || []).map((s) => [s.id, s]))
+  return [...new Set(ids)].filter((id) => known.has(id)).map((id) => ({ value: id, label: known.get(id).label }))
+}
+
+/**
+ * The designation options every form and filter offers: the precise roles,
+ * grouped by family. A designation the master keeps only for records the audit
+ * could not place (specific=false) is offered only to show the value already
+ * held (`keep`); "unclassified" only where `withUnclassified` is asked.
+ */
+export function designationOptions(taxonomy, { keep = '', withUnclassified = false } = {}) {
+  return (taxonomy?.designations || [])
+    .filter((d) => (d.id === 'unclassified' ? withUnclassified || keep === d.id : d.specific || d.id === keep))
+    .map((d) => ({ value: d.id, label: d.label, group: d.family || 'Other' }))
+}
+
+/** The skills the master names, for the secondary-skills picker. */
+export function skillOptions(taxonomy) {
+  return (taxonomy?.skills || []).map((s) => ({ value: s.label, label: s.label }))
+}
+
+/** A designation's name, or '' when it is not in the master. */
+export function designationLabel(taxonomy, designationId) {
+  return (taxonomy?.designations || []).find((d) => d.id === designationId)?.label || ''
+}
+
+/**
+ * The options every designation FILTER offers (Candidates, Daily Ops,
+ * Bookings Analytics, Active candidates): every designation in the master, in
+ * its order, so each filter lists the same names and can find every record --
+ * a record the audit could not place included. `counts` ({ id: n }) adds how
+ * many rows hold each; without the master (not loaded yet) the rows' own.
+ */
+export function designationFilterOptions(taxonomy, counts = null) {
+  const list = (taxonomy?.designations || []).map((d) => ({ value: d.id, label: d.label, count: counts ? counts[d.id] || 0 : undefined }))
+  if (counts) {
+    for (const [id, count] of Object.entries(counts)) {
+      if (!list.some((o) => o.value === id)) list.push({ value: id, label: id, count })
+    }
+  }
+  return list
+}

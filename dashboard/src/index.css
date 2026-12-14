@@ -12960,7 +12960,7 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   }
   .cand-table tbody td:nth-child(1) { grid-column: 1 / -1; }
   .cand-table tbody td:nth-child(1)::before { content: 'Candidate'; }
-  .cand-table tbody td:nth-child(2)::before { content: 'Technology'; }
+  .cand-table tbody td:nth-child(2)::before { content: 'Designation'; }
   .cand-table tbody td:nth-child(3)::before { content: 'Stage'; }
   .cand-table tbody td:nth-child(4)::before { content: 'Payment'; }
   .cand-table tbody td:nth-child(5)::before { content: 'Interview date'; }
@@ -18805,7 +18805,7 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
      payment amount. Cells with a class are labelled by class, the rest by their
      fixed place (the first six columns never move). */
   .cand-page .cand-table tbody td:nth-child(2)::before { content: 'Service'; }
-  .cand-page .cand-table tbody td:nth-child(3)::before { content: 'Technology'; }
+  .cand-page .cand-table tbody td:nth-child(3)::before { content: 'Designation'; }
   .cand-page .cand-table tbody td:nth-child(4)::before { content: 'Stage'; }
   .cand-page .cand-table tbody td:nth-child(5)::before { content: 'Payment'; }
   .cand-page .cand-table tbody td:nth-child(6)::before { content: 'Date'; }

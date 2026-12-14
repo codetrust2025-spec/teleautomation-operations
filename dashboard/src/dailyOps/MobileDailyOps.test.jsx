@@ -427,7 +427,7 @@ describe('on an iPhone (390-430px)', () => {
 
   it('puts every cell in its mockup place', () => {
     const area = label => /grid-area\s*:\s*([a-z]+)/.exec(cellRule(label)?.body || '')?.[1]
-    expect(['Date', 'Time', 'Candidate', 'Company', 'Technology', 'Attendee', 'Round', 'Screenshot', 'Attendance', 'Status'].map(area))
+    expect(['Date', 'Time', 'Candidate', 'Company', 'Designation', 'Attendee', 'Round', 'Screenshot', 'Attendance', 'Status'].map(area))
       .toEqual(['date', 'time', 'cand', 'comp', 'tech', 'attd', 'round', 'shot', 'attn', 'feed'])
   })
 
@@ -443,7 +443,7 @@ describe('on an iPhone (390-430px)', () => {
   it('names every value with an icon instead of a caption (24 Nov mockup)', () => {
     const hidesAll = ALL.filter(r => phoneOnly(r.media) && r.selector.trim() === `${CARD} > td::before`).at(-1)
     expect(hidesAll.body).toMatch(/display\s*:\s*none/)
-    for (const label of ['Date', 'Company', 'Technology', 'Round', 'Attendee']) {
+    for (const label of ['Date', 'Company', 'Designation', 'Round', 'Attendee']) {
       const at = ROSTER.indexOf(`data-label="${label}"`)
       expect(ROSTER.slice(at, at + 200), `${label} has no icon`).toMatch(/<CardIcon name="[a-z-]+" \/>/)
     }

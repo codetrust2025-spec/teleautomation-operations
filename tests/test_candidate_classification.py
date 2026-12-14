@@ -189,7 +189,7 @@ def test_daily_ops_and_analytics_filter_and_break_down_by_designation(store, mon
 
 def test_roster_csv_carries_the_classification_after_the_old_columns(store):
     rows = list(csv.reader(io.StringIO(cs.roster_csv_rows(cs.list_candidates(stage="all", month="all")))))
-    assert rows[0] == ["#", "Name", "Technology", "Designation", "Technology stack",
+    assert rows[0] == ["#", "Name", "Technology (as entered)", "Technical Designation", "Technology stack",
                        "Secondary skills", "Classification status"]
     by_name = {r[1]: r for r in rows[1:]}
     assert by_name["Asha Example"][3:] == ["React.js Developer", "React.js", "", "Provisional"]
@@ -315,7 +315,7 @@ def test_import_apply_needs_the_explicit_confirmation(client):
 def test_export_and_suggestion(client):
     text = client.get("/designations/export.csv").text.lstrip("﻿")
     rows = list(csv.reader(io.StringIO(text)))
-    assert rows[0][:6] == ["Record ID", "Name", "Stage", "Service", "Technology (as entered)", "Designation"]
+    assert rows[0][:6] == ["Record ID", "Name", "Stage", "Service", "Technology (as entered)", "Technical Designation"]
     assert len(rows) == 7
     suggestion = client.post("/designations/suggest", json={"skills": "Java, Spring Boot, React"}).json()
     assert suggestion["designation_id"] == "java_full_stack_developer"

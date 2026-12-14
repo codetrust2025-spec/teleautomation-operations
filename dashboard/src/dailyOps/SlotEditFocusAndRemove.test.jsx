@@ -20,7 +20,7 @@ import { ConfirmProvider } from '../context/ConfirmContext.jsx'
 import { InterviewRoster } from './InterviewRoster.jsx'
 
 const TODAY = '2026-09-15'
-const PENCIL = 'Edit date, time, round and technology'
+const PENCIL = 'Edit date, time, round and designation'
 
 function jsonResponse(body) {
   return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => body }

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { DesignationSelect, StackSelect } from './DesignationPickers.jsx'
 import {
-  designationGroups,
   saveClassification,
   stackOptions,
   statusLabel,
@@ -45,7 +45,6 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
   const designations = taxonomy?.designations || []
   const chosen = designations.find((d) => d.id === draft.designation_id)
   const specific = Boolean(chosen?.specific)
-  const groups = useMemo(() => designationGroups(taxonomy), [taxonomy])
   const stacks = useMemo(() => stackOptions(taxonomy), [taxonomy])
   const duplicates = item?.duplicates || []
   // A stack saying "not recorded" stands in until a resume shows the stack; it is never verified.
@@ -60,8 +59,8 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
     )
   }
 
-  const set = (key) => (event) => {
-    const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value
+  const set = (key) => (event) => setValue(key, event.target.type === 'checkbox' ? event.target.checked : event.target.value)
+  const setValue = (key, value) => {
     setDraft((current) => {
       const next = { ...current, [key]: value }
       if (key === 'designation_id') {
@@ -123,16 +122,16 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
   return (
     <div className="desig-editor" aria-label="Edit classification">
       <div className="desig-editor__grid">
-        <label>
-          Designation
-          <select className="cand-input" value={draft.designation_id} onChange={set('designation_id')} aria-label="Designation">
-            {groups.map((group) => (
-              <optgroup key={group.family} label={group.family}>
-                {group.items.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-              </optgroup>
-            ))}
-          </select>
-        </label>
+        <div className="desig-editor__field">
+          <span>Designation</span>
+          <DesignationSelect
+            taxonomy={taxonomy}
+            value={draft.designation_id}
+            onChange={(value) => setValue('designation_id', value)}
+            withUnclassified
+            ariaLabel="Designation"
+          />
+        </div>
         <label>
           Basis
           <select className="cand-input" value={draft.basis} onChange={set('basis')} aria-label="Designation basis">
@@ -140,12 +139,15 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
             <option value="target">Target role (aiming for it)</option>
           </select>
         </label>
-        <label>
-          Technology stack
-          <select className="cand-input" value={draft.stack_id} onChange={set('stack_id')} aria-label="Technology stack">
-            {stacks.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
-        </label>
+        <div className="desig-editor__field">
+          <span>Technology stack</span>
+          <StackSelect
+            taxonomy={taxonomy}
+            designationId={draft.designation_id}
+            value={draft.stack_id}
+            onChange={(value) => setValue('stack_id', value)}
+          />
+        </div>
         <label>
           Status
           <select className="cand-input" value={draft.status} onChange={set('status')} aria-label="Classification status">

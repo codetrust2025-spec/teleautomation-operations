@@ -20,7 +20,7 @@ vi.mock('../context/ConfirmContext.jsx', () => ({
 import { InterviewRoster } from './InterviewRoster.jsx'
 
 const TODAY = '2026-09-15'
-const PENCIL = 'Edit date, time, round and technology'
+const PENCIL = 'Edit date, time, round and designation'
 
 function jsonResponse(body) {
   return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => body }
@@ -89,7 +89,7 @@ describe('above 767px the dialog is the full form, as before', () => {
   it('shows every field, Save changes and the Remove slot text button; no pencil', async () => {
     phoneWidth(false)
     const dialog = await openEdit('Phone Person')
-    expect(fieldLabels(dialog)).toEqual(['Date', 'Start time', 'End time', 'Interview round', 'Technology *', 'Attendance', 'Notes'])
+    expect(fieldLabels(dialog)).toEqual(['Date', 'Start time', 'End time', 'Interview round', 'Technical Designation *', 'Attendance', 'Notes'])
     expect(submitButton(dialog).textContent).toBe('Save changes')
     expect(within(dialog).getByRole('button', { name: 'Remove slot' }).textContent).toBe('Remove slot')
     expect(within(dialog).queryByRole('button', { name: PENCIL })).toBeNull()
@@ -159,7 +159,7 @@ describe('on a phone the dialog opens on the outcome', () => {
     const dialog = await openEdit('Phone Person')
     fireEvent.change(screen.getByLabelText('Attendance'), { target: { value: 'cancelled' } })
     fireEvent.click(within(dialog).getByRole('button', { name: PENCIL }))
-    expect(fieldLabels(dialog)).toEqual(['Date', 'Start time', 'End time', 'Interview round', 'Technology *', 'Attendance', 'Notes'])
+    expect(fieldLabels(dialog)).toEqual(['Date', 'Start time', 'End time', 'Interview round', 'Technical Designation *', 'Attendance', 'Notes'])
     expect(screen.getByLabelText('Attendance').value).toBe('cancelled')
     expect(submitButton(dialog).textContent).toBe('Save changes')
   })

@@ -374,12 +374,13 @@ function dedupeCandidates(rows) {
   return [...byIdentity.values()].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
 }
 
-/** Technology for a round-wise booking.
+/** Technical Designation for a round-wise booking.
  *
  * /bookings/confirm refuses a round-wise booking without one, and the invite
- * only sometimes names it, so it has to be askable. The vocabulary is whatever
- * the roster already uses, but anything can be typed — a booking must never be
- * blocked because a technology is missing from a list.
+ * only sometimes names it, so it has to be askable. The suggestions are the
+ * standard designation names (`/public/slots/designations`, the designation
+ * master), but anything can be typed — a booking must never be blocked
+ * because a role is missing from a list.
  */
 function SlotTechnologyPicker({ options, value, onChange, disabled }) {
   const [open, setOpen] = useState(false)
@@ -403,9 +404,9 @@ function SlotTechnologyPicker({ options, value, onChange, disabled }) {
         <input className="sbs-input sbs-name-input" value={value}
           onChange={e => { onChange(e.target.value); setOpen(true) }}
           onFocus={() => setOpen(true)}
-          placeholder="Choose or type the technology" disabled={disabled}
+          placeholder="Choose or type the designation" disabled={disabled}
           aria-autocomplete="list" aria-expanded={open} aria-controls="sbs-technology-options" />
-        <button type="button" className="sbs-picker__toggle" onClick={() => setOpen(v => !v)} disabled={disabled} aria-label="Show technologies" aria-expanded={open}>
+        <button type="button" className="sbs-picker__toggle" onClick={() => setOpen(v => !v)} disabled={disabled} aria-label="Show designations" aria-expanded={open}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6"/></svg>
         </button>
       </div>
@@ -868,17 +869,17 @@ export function SubmitSlotPage() {
     setProfileKey(candidateOptionKey(inviteMatch.candidate))
   }, [name, loading, readErrors.book, inviteMatch])
 
-  // Suggestions only — the roster's existing technologies, offered so the common
-  // ones are one tap away. Anything else can still be typed.
-  const technologyOptions = useMemo(() => {
-    const seen = new Map()
-    for (const row of candidates || []) {
-      const value = String(row?.technology || '').trim()
-      if (!value || value.toLowerCase() === 'unspecified') continue
-      if (!seen.has(value.toLowerCase())) seen.set(value.toLowerCase(), value)
-    }
-    return [...seen.values()].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }))
-  }, [candidates])
+  // Suggestions only — the standard designation names from the designation
+  // master, the same names every page offers. Anything else can still be typed.
+  const [technologyOptions, setTechnologyOptions] = useState([])
+  useEffect(() => {
+    let live = true
+    fetch(`${API_BASE}/public/slots/designations`)
+      .then(response => (response.ok ? response.json() : null))
+      .then(data => { if (live && Array.isArray(data?.designations)) setTechnologyOptions(data.designations) })
+      .catch(() => {})
+    return () => { live = false }
+  }, [])
 
   const effectiveTechnology = (technology || parsedSlot?.technology || '').trim()
 
@@ -1794,14 +1795,14 @@ export function SubmitSlotPage() {
                 // has to be somewhere to select it. The invite fills it in when
                 // it names the technology; often it does not.
                 <label ref={technologyRef} className="sbs-field">
-                  <span className="sbs-label">Technology <span className="sbs-required" aria-hidden="true">*</span></span>
+                  <span className="sbs-label">Technical Designation <span className="sbs-required" aria-hidden="true">*</span></span>
                   <SlotTechnologyPicker
                     options={technologyOptions}
                     value={technology}
                     onChange={value => { setTechnology(value); setUserEditedFields(prev => ({ ...prev, technology: true })) }}
                     disabled={busy || parsing}
                   />
-                  {missingField === 'technology' && <span className="sbs-hint sbs-hint--warn" role="alert">Choose the technology for this interview.</span>}
+                  {missingField === 'technology' && <span className="sbs-hint sbs-hint--warn" role="alert">Choose the Technical Designation for this interview.</span>}
                 </label>
               )}
 

@@ -27,6 +27,8 @@ import {
 } from './rosterRules.js'
 import { RecordStatusSheet } from './RecordStatusSheet.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
+import { SearchSelect } from '../designations/DesignationPickers.jsx'
+import { designationOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
 // Everything that used to be defined here is still importable from here.
 export {
   INTERVIEW_ROUNDS, NON_INTERVIEW_BOOKING_TYPES, RESUME_MISSING_MESSAGE, RETIRED_INTERVIEW_ROUNDS,
@@ -213,15 +215,25 @@ function feedbackOptionsFor(current) {
 // is a moment behind, short enough that it can never look like data loss.
 const RESOLVED_SUPPRESSION_MS = 60000
 
-const TECHNOLOGIES = [
-  '.NET', 'Angular', 'Automation Testing', 'AWS Admin', 'AWS Cloud', 'AWS DevOps',
-  'Azure Admin', 'Azure DevOps', 'Business Analyst', 'Cloud', 'Cloud DevOps',
-  'Data Analyst', 'Data Engineer', 'Databricks', 'DevOps', 'ETL', 'Full Stack',
-  'Java Backend', 'ML Engineer', 'MERN stack', 'Node JS', 'Oracle Fusion (Func)',
-  'Oracle Fusion (Tech Con)', 'Power BI', 'Python', 'React JS', 'Salesforce',
-  'SAP BASIS', 'SAP HANA', 'SAP MM', 'SAP Sales', 'ServiceNow', 'Snowflake',
-  'SQL', 'Testing',
-].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+/**
+ * The slot's Technical Designation choices: the designation master's names
+ * (features/designation_taxonomy.json), the same list every page offers. A
+ * value entered before the master is kept as it is, marked "as entered".
+ */
+export function slotDesignationOptions(taxonomy, current) {
+  const options = designationOptions(taxonomy).map((o) => ({ value: o.label, label: o.label, group: o.group }))
+  const held = String(current || '').trim()
+  if (held && !options.some((o) => o.value === held)) options.unshift({ value: held, label: `${held} (as entered)` })
+  return options
+}
+
+/** A roster row's Technical Designation, and its technology as entered when that says something else. */
+export function rowDesignation(row) {
+  const unclassified = !row?.designation_id || row.designation_id === 'unclassified'
+  const main = unclassified ? 'Unclassified' : (row.designation_display || row.designation)
+  const entered = String(row?.technology || '').trim()
+  return { main, entered: entered && entered.toLowerCase() !== String(row?.designation || '').toLowerCase() ? entered : '' }
+}
 
 
 // `todayIso` comes from calendarDates.js: the roster, the period presets and
@@ -315,6 +327,8 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
   const [slotStatus, setSlotStatus] = useState(storedStatus)
   const [round, setRound] = useState(() => knownRound(row))
   const [technology, setTechnology] = useState((row.technology || '').trim())
+  const { taxonomy: designationTaxonomy } = useDesignationTaxonomy()
+  const technologyOptions = useMemo(() => slotDesignationOptions(designationTaxonomy, (row.technology || '').trim()), [designationTaxonomy, row.technology])
   const [error, setError] = useState('')
   // Phones open on the outcome (owner, 14 Dec): Attendance and the fields the
   // chosen outcome asks for. The slot's own fields (date, times, round,
@@ -441,10 +455,10 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
       // phone those fields are behind the pencil, so the same rule opens them.
       if (statusMode && slotFieldsRequired && (!date || !time || !timeEnd || !technology)) {
         setMode('edit')
-        setError(!technology ? 'Please select the interview technology.' : 'Please complete the date, start time and end time.')
+        setError(!technology ? 'Please choose the Technical Designation.' : 'Please complete the date, start time and end time.')
         return
       }
-      if (slotFieldsRequired && !technology) { setError('Please select the interview technology.'); return }
+      if (slotFieldsRequired && !technology) { setError('Please choose the Technical Designation.'); return }
       if (statusBlocked) { setError(roundLocked ? ROUND_MISSING_HANDLER_MESSAGE : ROUND_MISSING_MESSAGE); return }
       if (resumeBlocked) { setError(RESUME_MISSING_MESSAGE); return }
       if (gmailBlocked) { setError(gmailMessage); return }
@@ -470,8 +484,8 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
       <form className={`cand-modal ops-slot-modal${phone ? ` ops-slot-modal--phone ops-slot-modal--${statusMode ? 'status' : 'edit'}` : ''}`} onSubmit={submit} ref={formRef} tabIndex={-1} onKeyDown={trapFocus}>
         <header className="cand-modal-header"><div><h3 className="cand-modal-title">Edit interview slot</h3><p className="cand-modal-sub">{row.name}</p></div><button type="button" className="cand-modal-close" onClick={onClose} aria-label="Close">×</button></header>
         <div className="cand-modal-body">
-          {!statusMode && <><label className="cand-field"><span className="cand-field-label">Date</span><input className="cand-input" type="date" value={date} onChange={event => setDate(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">Start time</span><input className="cand-input" type="time" value={time} onChange={event => setTime(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">End time</span><input className="cand-input" type="time" value={timeEnd} onChange={event => setTimeEnd(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field ops-slot-round-field"><span className="cand-field-label">Interview round</span><select className={`cand-input${roundMissing ? ' ops-slot-round-select--missing' : ''}`} value={round} onChange={event => setRound(event.target.value)} aria-label="Interview round" disabled={roundLocked}><option value="">{storedRound ? 'Select round' : (isNonInterviewBooking(row) ? 'No round (not an interview)' : ROUND_NEEDS_REVIEW)}</option>{RETIRED_INTERVIEW_ROUNDS.includes(storedRound) && <option value={storedRound}>{storedRound}</option>}{INTERVIEW_ROUNDS.map(name => <option key={name} value={name}>{name}</option>)}</select></label><label className="cand-field cand-field--span2"><span className="cand-field-label">Technology *</span><select className="cand-input" value={technology} onChange={event => setTechnology(event.target.value)} required={slotFieldsRequired}><option value="">Select technology</option>{technology && !TECHNOLOGIES.includes(technology) && <option value={technology}>{technology}</option>}{TECHNOLOGIES.map(name => <option key={name} value={name}>{name}</option>)}</select></label></>}
-          {statusMode && <div className="cand-field cand-field--span2 ops-slot-summary"><span className="cand-field-label">Slot</span><div className="ops-slot-summary__row"><p className="ops-slot-summary__text"><span>{formatDayLabel(date)} · {[time, timeEnd].filter(Boolean).map(formatClockTime).join(' – ') || 'No time'}</span><span>{round || (bookingHasNoRound(row) ? 'No round' : ROUND_NEEDS_REVIEW)} · {technology || 'No technology'}</span></p><button type="button" className="cand-btn cand-btn--ghost ops-slot-summary__edit" onClick={() => setMode('edit')} aria-label="Edit date, time, round and technology"><Icon name="pencil" size={16} /><span>Edit</span></button></div></div>}
+          {!statusMode && <><label className="cand-field"><span className="cand-field-label">Date</span><input className="cand-input" type="date" value={date} onChange={event => setDate(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">Start time</span><input className="cand-input" type="time" value={time} onChange={event => setTime(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">End time</span><input className="cand-input" type="time" value={timeEnd} onChange={event => setTimeEnd(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field ops-slot-round-field"><span className="cand-field-label">Interview round</span><select className={`cand-input${roundMissing ? ' ops-slot-round-select--missing' : ''}`} value={round} onChange={event => setRound(event.target.value)} aria-label="Interview round" disabled={roundLocked}><option value="">{storedRound ? 'Select round' : (isNonInterviewBooking(row) ? 'No round (not an interview)' : ROUND_NEEDS_REVIEW)}</option>{RETIRED_INTERVIEW_ROUNDS.includes(storedRound) && <option value={storedRound}>{storedRound}</option>}{INTERVIEW_ROUNDS.map(name => <option key={name} value={name}>{name}</option>)}</select></label><div className="cand-field cand-field--span2"><span className="cand-field-label">Technical Designation *</span><SearchSelect ariaLabel="Technical Designation" placeholder={designationTaxonomy ? 'Choose a designation' : 'Loading designations…'} options={technologyOptions} value={technology} onChange={setTechnology} /></div></>}
+          {statusMode && <div className="cand-field cand-field--span2 ops-slot-summary"><span className="cand-field-label">Slot</span><div className="ops-slot-summary__row"><p className="ops-slot-summary__text"><span>{formatDayLabel(date)} · {[time, timeEnd].filter(Boolean).map(formatClockTime).join(' – ') || 'No time'}</span><span>{round || (bookingHasNoRound(row) ? 'No round' : ROUND_NEEDS_REVIEW)} · {technology || 'No designation'}</span></p><button type="button" className="cand-btn cand-btn--ghost ops-slot-summary__edit" onClick={() => setMode('edit')} aria-label="Edit date, time, round and designation"><Icon name="pencil" size={16} /><span>Edit</span></button></div></div>}
           {statusMode && !storedRound && !bookingHasNoRound(row) && <label className="cand-field ops-slot-round-field"><span className="cand-field-label">Interview round</span><select className={`cand-input${roundMissing ? ' ops-slot-round-select--missing' : ''}`} value={round} onChange={event => setRound(event.target.value)} aria-label="Interview round" disabled={roundLocked}><option value="">{storedRound ? 'Select round' : (isNonInterviewBooking(row) ? 'No round (not an interview)' : ROUND_NEEDS_REVIEW)}</option>{RETIRED_INTERVIEW_ROUNDS.includes(storedRound) && <option value={storedRound}>{storedRound}</option>}{INTERVIEW_ROUNDS.map(name => <option key={name} value={name}>{name}</option>)}</select></label>}
           <><label className="cand-field cand-field--span2"><span className="cand-field-label">Attendance</span><select className="cand-input ops-slot-status-select" value={slotStatus} onChange={event => setSlotStatus(event.target.value)} aria-label="Attendance" disabled={roundMissing} aria-describedby={roundMissing ? 'ops-slot-round-missing' : undefined}>{STATUS_OPTIONS.map(opt => <option key={opt.value || 'pending'} value={opt.value}>{opt.label}</option>)}</select>{roundMissing && <small id="ops-slot-round-missing" className="cand-field-hint ops-slot-round-hint" role="alert">{roundLocked ? ROUND_MISSING_HANDLER_MESSAGE : ROUND_MISSING_MESSAGE}</small>}{statusChanged && !roundMissing && !phone && <small className="cand-field-hint">{slotStatus ? `Saving marks this interview "${statusLabel(slotStatus)}".` : 'Saving returns this interview to Pending.'}</small>}{gmailGated && !roundMissing && (gmailCheck?.loading ? <small className="cand-field-hint ops-slot-gmail-hint">Checking the candidate's Gmail monitoring…</small> : gmailBlocked && <small className="cand-field-hint ops-slot-round-hint ops-slot-gmail-hint" role="alert">{gmailMessage}</small>)}</label>{changeNeedsAttendee && <div className="cand-field cand-field--span2"><span className="cand-field-label">Attendee</span><DarkSelect ariaLabel="Attendee (who attended the interview?)" value={attendee} options={ATTENDEES.map(name => ({ value: name, label: name }))} onChange={setAttendee} placeholder="Select attendee" required /></div>}{changeNeedsFeedback ? <div className="cand-field cand-field--span2"><span className="cand-field-label">Interview feedback <span className="cand-field-required-tag">Required</span></span><DarkSelect ariaLabel="Interview feedback" value={feedback} options={feedbackOptionsFor(feedback)} onChange={setFeedback} placeholder="Select feedback" required /></div> : (slotNoteFeedback && !statusChanged && <div className="cand-field cand-field--span2"><span className="cand-field-label">Interview feedback</span><span className={`ops-feedback-pill ops-feedback-pill--${slotNoteFeedback.tone}`} data-feedback={slotNoteFeedback.value} title={`Interview feedback: ${slotNoteFeedback.label}`}>{slotNoteFeedback.label}</span></div>)}{(!statusMode || canEditNote || !!remarkNote) && <label className="cand-field cand-field--span2"><span className="cand-field-label">Notes{changeNeedsNote && <> <span className="cand-field-required-tag">Required</span></>}</span><input className="cand-input ops-slot-notes-input" value={remarkNote} onChange={event => setRemarkNote(event.target.value)} disabled={!canEditNote} aria-label="Notes" placeholder={canEditNote ? notePlaceholder : 'Available once attendance is recorded'} onFocus={event => { const el = event.target; const end = el.value.length; try { el.setSelectionRange(end, end) } catch { /* non-text inputs */ } }} /></label>}</>
           {(resumeMissing || resumeUpload.state === 'done') && <div className="cand-field cand-field--span2 ops-slot-resume"><span className="cand-field-label">Resume</span>{resumeUpload.state === 'done' ? <span className="ops-slot-resume__done" role="status">✓ {resumeUpload.message}</span> : <label className="cand-btn cand-btn--sm ops-slot-resume__pick">{resumeUpload.state === 'uploading' ? 'Uploading…' : 'Upload resume'}<input type="file" hidden accept=".pdf,.doc,.docx,application/pdf" aria-label="Upload resume" disabled={resumeUpload.state === 'uploading'} onChange={event => { uploadResume(event.target.files?.[0]); event.target.value = '' }} /></label>}{resumeBlocked && <small className="cand-field-hint ops-slot-round-hint" role="alert">{RESUME_MISSING_MESSAGE}</small>}{resumeUpload.state === 'error' && <small className="cand-field-hint ops-slot-round-hint" role="alert">{resumeUpload.message}</small>}</div>}
@@ -1155,7 +1169,7 @@ export function InterviewRoster({
               <th>Time</th>
               <th>Candidate</th>
               <th>Company</th>
-              <th>Technology</th>
+              <th>Designation</th>
               <th>Round</th>
               {showAttendeeColumn && <th>Attendee</th>}
               <th>Attendance</th>
@@ -1270,7 +1284,7 @@ export function InterviewRoster({
                           ? <span className="ops-interview-company__name" title={companyOf(row)}>{companyOf(row)}</span>
                           : <span className="ops-interview-company__none" title="The interview's original email and invite do not name the employer." aria-label={COMPANY_NOT_SPECIFIED}>{COMPANY_NOT_SPECIFIED}</span>}
                       </td>
-                      <td data-label="Technology"><CardIcon name="layers" />{row.technology || '—'}{row.designation && row.designation_id !== 'unclassified' && <span className="ops-interview-designation" title={`${row.designation_display || row.designation} · ${row.classification_status_label || ''}`}>{row.designation_display || row.designation}</span>}</td>
+                      <td data-label="Designation"><CardIcon name="layers" /><span title={row.classification_status_label || undefined}>{rowDesignation(row).main}</span>{rowDesignation(row).entered && <span className="ops-interview-designation">As entered: {rowDesignation(row).entered}</span>}</td>
                       <td data-label="Round"><CardIcon name="list" />{knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : isNonInterviewBooking(row) ? <NotAnInterview row={row} /> : <RoundNeedsReview row={row} />)}</td>
                       {showAttendeeColumn && (
                         <td data-label="Attendee"><CardIcon name="user" />{row.interview_attendee_resolved || row.interview_attendee || 'Bhavana'}</td>

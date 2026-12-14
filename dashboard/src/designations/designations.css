@@ -93,6 +93,7 @@
    (The compact modal places its fields with a long :not() chain, hence !important.) */
 .cand-modal--compact .cand-panel--left > .cand-field.cand-designation-field--open { grid-column: 1 / -1 !important; }
 .desig-editor label { display: grid; gap: 3px; font-size: 12px; color: var(--text-secondary, #4b5563); }
+.desig-editor__field { display: grid; gap: 3px; font-size: 12px; color: var(--text-secondary, #4b5563); min-width: 0; }
 .desig-editor .cand-input { width: 100%; box-sizing: border-box; }
 .desig-editor__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .desig-editor__hint { font-size: 12px; color: var(--text-secondary, #4b5563); }
@@ -114,8 +115,9 @@
   .desig-review__toolbar > * { flex: 1 1 140px; }
 }
 
-/* Candidates table: the designation sits under the Technology value. */
-.cand-tech-designation { display: block; margin-top: 3px; }
+/* Candidates table: the Technical Designation, the technology as entered under it. */
+.cand-tech-designation { display: block; }
+.cand-tech-as-entered { display: block; margin-top: 2px; font-size: 11px; color: #94a3b8; overflow-wrap: anywhere; }
 .cand-tech-designation .desig-badge { font-size: 11px; }
 .cand-tech-designation .desig-badge__status { font-size: 10px; padding: 0 5px; }
 @media (max-width: 599px) {
@@ -124,6 +126,7 @@
   .cand-page.cand-page--candidates .cand-table tbody tr.cand-row > td.cand-cell-tech > .cand-tech-designation {
     flex-basis: 100%;
   }
+  .cand-page.cand-page--candidates .cand-table tbody tr.cand-row > td.cand-cell-tech > .cand-tech-as-entered { flex-basis: 100%; }
 }
 
 /* Audit import (administrator) */
@@ -132,3 +135,80 @@
 .desig-import label { display: grid; gap: 4px; margin-top: 8px; }
 .desig-import__preview { display: grid; gap: 4px; margin-top: 8px; }
 .desig-import__preview p { margin: 0; }
+
+/* Searchable dropdown (DesignationPickers.jsx) */
+.desig-select { position: relative; min-width: 0; width: 100%; }
+.desig-select__button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.desig-select__button:disabled { cursor: not-allowed; opacity: 0.75; }
+.desig-select__value, .desig-select__placeholder { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desig-select__placeholder { color: #94a3b8; }
+.desig-select__caret { flex: none; font-size: 11px; opacity: 0.7; }
+.desig-select__panel {
+  position: fixed;
+  z-index: 3200;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: #0f172a;
+  color: var(--text, #e5e7eb);
+  box-shadow: 0 18px 48px rgba(2, 6, 23, 0.6);
+}
+.desig-select__search { width: 100%; margin-bottom: 4px; }
+.desig-select__list { list-style: none; margin: 0; padding: 0; min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+.desig-select__group {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #94a3b8;
+}
+.desig-select__option { padding: 7px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
+.desig-select__option--active { background: rgba(99, 102, 241, 0.22); }
+.desig-select__option[aria-selected='true'] { font-weight: 600; color: #c7d2fe; }
+.desig-select__empty { padding: 8px; font-size: 13px; color: #94a3b8; }
+@media (max-width: 767px) {
+  .desig-select__option { padding: 10px 8px; }
+}
+
+/* Secondary skills */
+.desig-skills { display: grid; gap: 6px; min-width: 0; }
+.desig-skills__chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.desig-skills__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.22);
+  color: #c7d2fe;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.desig-skills__chip button { border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; color: inherit; }
+.desig-skills__add { display: flex; gap: 6px; min-width: 0; }
+.desig-skills__add .cand-input { flex: 1 1 auto; min-width: 0; }
+
+/* The Technical Designation block of Add / Edit candidate */
+.cand-designation-block { grid-column: 1 / -1; display: grid; gap: 8px; min-width: 0; }
+.cand-designation-block__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.cand-designation-block__row > .cand-field { min-width: 0; }
+.cand-designation-block__meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12px; color: var(--text-secondary, #6b7280); min-width: 0; }
+.cand-designation-block__meta > * { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .cand-designation-block__row { grid-template-columns: minmax(0, 1fr); }
+}
+.cand-roster-as-entered { display: block; margin-top: 2px; font-size: 11px; color: #94a3b8; overflow-wrap: anywhere; }

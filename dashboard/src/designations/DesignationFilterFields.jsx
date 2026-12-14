@@ -1,5 +1,5 @@
 import React from 'react'
-import { STATUS_LABELS, useDesignationTaxonomy } from './designationsApi.js'
+import { STATUS_LABELS, designationFilterOptions, useDesignationTaxonomy } from './designationsApi.js'
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Any status' },
@@ -16,7 +16,7 @@ export function DesignationFilterFields({ field }) {
   const { taxonomy } = useDesignationTaxonomy()
   const options = [
     { value: 'all', label: 'All designations' },
-    ...(taxonomy?.designations || []).map((d) => ({ value: d.id, label: d.label })),
+    ...designationFilterOptions(taxonomy).map((d) => ({ value: d.value, label: d.label })),
   ]
   return (
     <>

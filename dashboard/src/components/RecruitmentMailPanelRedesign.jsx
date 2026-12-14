@@ -311,7 +311,7 @@ export function PendingMailboxTable({ candidates, busy, onConnect }) {
           <tr>
             <th>Candidate</th>
             <th>Phone</th>
-            <th>Technology</th>
+            <th>Technical Designation</th>
             <th>Email on profile</th>
             <th>Action</th>
           </tr>
@@ -332,10 +332,12 @@ export function PendingMailboxTable({ candidates, busy, onConnect }) {
                   </div>
                 </td>
                 <td data-label="Phone">{candidate.phone || "Not added"}</td>
-                <td data-label="Technology">
-                  {candidate.technology || "Not specified"}
-                  {candidate.designation && candidate.designation_id !== "unclassified" && (
-                    <small className="rm-candidate-designation">{candidate.designation_display || candidate.designation}</small>
+                <td data-label="Designation">
+                  {candidate.designation && candidate.designation_id !== "unclassified"
+                    ? candidate.designation_display || candidate.designation
+                    : "Unclassified"}
+                  {candidate.technology && (
+                    <small className="rm-candidate-designation">As entered: {candidate.technology}</small>
                   )}
                 </td>
                 <td data-label="Email on profile">

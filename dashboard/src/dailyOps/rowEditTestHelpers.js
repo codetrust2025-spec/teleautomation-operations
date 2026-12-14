@@ -38,9 +38,9 @@ export function saveButton() {
   return within(editDialog()).getByRole('button', { name: /^(Save changes|Update Status)$/ })
 }
 
-/** On a phone the slot's own fields (date, times, round, technology) sit behind a pencil; above 767px they always show. */
+/** On a phone the slot's own fields (date, times, round, designation) sit behind a pencil; above 767px they always show. */
 export function openSlotFields() {
-  const pencil = within(editDialog()).queryByRole('button', { name: 'Edit date, time, round and technology' })
+  const pencil = within(editDialog()).queryByRole('button', { name: 'Edit date, time, round and designation' })
   if (pencil) fireEvent.click(pencil)
 }
 

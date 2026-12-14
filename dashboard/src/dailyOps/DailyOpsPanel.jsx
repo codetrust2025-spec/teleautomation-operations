@@ -22,6 +22,7 @@ import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { MobileSheet, MobileSheetSection } from '../components/mobile/MobileSheet.jsx'
 import { MobileSectionBar } from '../components/mobile/MobileSectionBar.jsx'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
+import { designationFilterOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
 
 // Phones (14 Dec 2026, owner): every status is a card in one strip that
 // scrolls sideways, in the desktop order, so none of the nine is reachable only
@@ -200,6 +201,9 @@ export function DailyOpsPanel({
   const [roundFilter, setRoundFilter] = useState([])
   // Designation (taxonomy ids from features/designation_taxonomy.json), any of them.
   const [designationFilter, setDesignationFilter] = useState([])
+  // The designation filter lists the master's designations, the same names
+  // every page's filter offers, each with its bookings in the range.
+  const { taxonomy: designationTaxonomy } = useDesignationTaxonomy()
   // Booking type (Profile + Round's Profile-wise / Round-wise): both ticked
   // means the whole roster, one ticked sends it as `channel`.
   const [bookingTypeFilter, setBookingTypeFilter] = useState(ALL_BOOKING_TYPES)
@@ -531,7 +535,7 @@ export function DailyOpsPanel({
         candidateOptions={candidateOptions}
         attendeeOptions={ATTENDEES}
         designationFilter={designationFilter}
-        designationOptions={rangeInterviews.designation_options || []}
+        designationOptions={dailyOpsDesignations(designationTaxonomy, rangeInterviews.designation_options)}
         onApply={({ candidate, attendee, sort, designation }) => {
           // A field whose values did not change keeps its list, so Apply
           // with only a new sort order does not reload from the server.
@@ -756,4 +760,16 @@ export function DailyOpsPanel({
       </div>
     </div>
   )
+}
+
+
+/** The Daily Ops designation filter's options: the master's, with each one's bookings in the range. */
+export function dailyOpsDesignations(taxonomy, present) {
+  const counts = Object.fromEntries((present || []).map(item => [item.id, item.count || 0]))
+  if (!taxonomy) return present || []
+  return designationFilterOptions(taxonomy, counts).map(item => ({
+    id: item.value,
+    label: (present || []).find(p => p.id === item.value)?.label || item.label,
+    count: item.count,
+  }))
 }

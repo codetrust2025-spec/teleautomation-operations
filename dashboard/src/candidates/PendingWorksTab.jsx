@@ -257,7 +257,7 @@ export function PendingWorksTab({ onOpenCandidate }) {
           <thead>
             <tr>
               <th className="cand-pending-th--cand">Candidate</th>
-              <th className="cand-pending-th--tech">Technology</th>
+              <th className="cand-pending-th--tech">Technical Designation</th>
               <th className="cand-pending-th--item">Missing item</th>
               <th className="cand-pending-th--prio">Priority</th>
               <th className="cand-pending-th--action">Action</th>
@@ -299,10 +299,10 @@ export function PendingWorksTab({ onOpenCandidate }) {
                             </span>
                           )}
                         </td>
-                        <td data-label="Technology" rowSpan={group.tasks.length}>
-                          {group.technology || "—"}
-                          {group.designation && (
-                            <span className="cand-pending__designation">{group.designation}</span>
+                        <td data-label="Designation" rowSpan={group.tasks.length}>
+                          {group.designation || "Unclassified"}
+                          {group.technology && group.technology !== group.designation && (
+                            <span className="cand-pending__designation">As entered: {group.technology}</span>
                           )}
                         </td>
                       </>

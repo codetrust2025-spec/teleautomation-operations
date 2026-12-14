@@ -14,7 +14,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { aliasKey, designationOptionsFromRows, fromTechnology, resetTaxonomyCache } from './designationsApi.js'
 import { ClassificationBadge } from './ClassificationBadge.jsx'
 import { DesignationReviewPanel } from './DesignationReviewPanel.jsx'
-import { CandidateDesignationField } from './CandidateDesignationField.jsx'
+import { CandidateDesignationField, classificationDraft } from './CandidateDesignationField.jsx'
 import { buildRosterCsv } from '../candidates/candidatesRosterUtils.js'
 import { buildReport } from '../bookingsAnalytics/analyticsData.js'
 import { DailyOpsFilterMenu } from '../dailyOps/DailyOpsFilterMenu.jsx'
@@ -60,6 +60,20 @@ function mockFetch(routes) {
 }
 
 beforeEach(() => resetTaxonomyCache())
+
+// The searchable dropdowns (DesignationPickers.jsx): a button named for the
+// field opens a list, portaled to <body>, of options to click.
+function choose(scope, field, option) {
+  fireEvent.click(within(scope).getByRole('button', { name: field }))
+  fireEvent.click(within(screen.getByRole('listbox', { name: field })).getByRole('option', { name: option }))
+}
+const shown = (scope, field) => within(scope).getByRole('button', { name: field }).textContent.replace('▾', '').trim()
+const optionsOf = (scope, field) => {
+  fireEvent.click(within(scope).getByRole('button', { name: field }))
+  const names = within(screen.getByRole('listbox', { name: field })).getAllByRole('option').map((o) => o.textContent)
+  fireEvent.click(within(scope).getByRole('button', { name: field }))
+  return names
+}
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe('the taxonomy, read in the browser exactly as on the server', () => {
@@ -124,7 +138,7 @@ describe('exports and filters carry the designation', () => {
   it('Active candidates CSV keeps its first columns and adds the classification', () => {
     const csv = buildRosterCsv([row({ technology_canonical: 'React JS', secondary_skills: ['Redux'] })])
     const [head, first] = csv.replace('﻿', '').trim().split('\r\n')
-    expect(head).toBe('"#","Name","Technology","Designation","Technology stack","Secondary skills","Classification status"')
+    expect(head).toBe('"#","Name","Technology (as entered)","Technical Designation","Technology stack","Secondary skills","Classification status"')
     expect(first).toBe('"1","Asha Example","React JS","React.js Developer","React.js","Redux","Provisional"')
   })
 
@@ -137,11 +151,11 @@ describe('exports and filters carry the designation', () => {
       previous: null,
       candidates: [],
       levels: [],
-      technologies: [],
       designations: [{ id: 'react_js_developer', name: 'React.js Developer', count: 2, percent: 100 }],
     })
-    expect(csv).toContain('\r\nDesignation,React.js Developer\r\n')
-    expect(csv).toContain('Designation,Bookings,Share %\r\nReact.js Developer,2,100')
+    expect(csv).toContain('\r\nTechnical Designation,React.js Developer\r\n')
+    expect(csv).toContain('Technical Designation,Bookings,Share %\r\nReact.js Developer,2,100')
+    expect(csv).not.toMatch(/\r\nTechnology,/)
   })
 
   it('Daily Ops Filters offers designations and applies them with the rest', () => {
@@ -192,12 +206,14 @@ describe('the verification workflow', () => {
     const item = await screen.findByRole('article', { name: 'Bina Example' })
     expect(within(item).getByText('Azure')).toBeInTheDocument() // the value as entered
     fireEvent.click(within(item).getByRole('button', { name: 'Review' }))
-    await waitFor(() => expect(within(item).getByLabelText('Designation')).toBeInTheDocument())
-    fireEvent.change(within(item).getByLabelText('Designation'), { target: { value: 'azure_data_engineer' } })
+    await waitFor(() => expect(within(item).getByRole('button', { name: 'Designation' })).toBeInTheDocument())
+    choose(item, 'Designation', 'Azure Data Engineer')
     // Choosing a designation fills in a stack that claims nothing more than its name...
-    expect(within(item).getByLabelText('Technology stack')).toHaveValue('azure_data_platform')
+    expect(shown(item, 'Technology stack')).toBe('Azure data engineering (services not recorded)')
+    // ...offers only the stacks that designation has...
+    expect(optionsOf(item, 'Technology stack')).not.toContain('React.js')
     // ...and the reviewer picks the stack the resume shows.
-    fireEvent.change(within(item).getByLabelText('Technology stack'), { target: { value: 'azure_data' } })
+    choose(item, 'Technology stack', 'Azure Data Factory + Databricks + PySpark')
     fireEvent.change(within(item).getByLabelText('Classification status'), { target: { value: 'verified' } })
     fireEvent.click(within(item).getByRole('checkbox'))
     fireEvent.click(within(item).getByRole('button', { name: 'Save designation' }))
@@ -222,14 +238,14 @@ describe('the verification workflow', () => {
     render(<DesignationReviewPanel open onClose={() => {}} />)
     const item = await screen.findByRole('article', { name: 'Bina Example' })
     fireEvent.click(within(item).getByRole('button', { name: 'Review' }))
-    await waitFor(() => expect(within(item).getByLabelText('Designation')).toBeInTheDocument())
-    fireEvent.change(within(item).getByLabelText('Designation'), { target: { value: 'sap_abap_developer' } })
+    await waitFor(() => expect(within(item).getByRole('button', { name: 'Designation' })).toBeInTheDocument())
+    choose(item, 'Designation', 'SAP ABAP Developer')
     fireEvent.change(within(item).getByLabelText('Classification status'), { target: { value: 'verified' } })
     fireEvent.change(within(item).getByLabelText('Designation basis'), { target: { value: 'target' } })
     expect(within(item).getByLabelText('Classification status')).toHaveValue('provisional')
     const verified = within(item).getByRole('option', { name: 'Verified' })
     expect(verified).toBeDisabled()
-    fireEvent.change(within(item).getByLabelText('Technology stack'), { target: { value: 'not_recorded' } })
+    choose(item, 'Technology stack', 'Not recorded')
     fireEvent.click(within(item).getByRole('button', { name: 'Save designation' }))
     await screen.findByText('Saved.')
     expect(calls.find((c) => c.method === 'PUT').body).toMatchObject({
@@ -246,12 +262,12 @@ describe('the verification workflow', () => {
     render(<DesignationReviewPanel open onClose={() => {}} />)
     const item = await screen.findByRole('article', { name: 'Bina Example' })
     fireEvent.click(within(item).getByRole('button', { name: 'Review' }))
-    await waitFor(() => expect(within(item).getByLabelText('Designation')).toBeInTheDocument())
-    fireEvent.change(within(item).getByLabelText('Designation'), { target: { value: 'servicenow_developer' } })
-    expect(within(item).getByLabelText('Technology stack')).toHaveValue('servicenow')
+    await waitFor(() => expect(within(item).getByRole('button', { name: 'Designation' })).toBeInTheDocument())
+    choose(item, 'Designation', 'ServiceNow Developer')
+    expect(shown(item, 'Technology stack')).toBe('ServiceNow (modules not recorded)')
     expect(within(item).getByRole('option', { name: 'Verified' })).toBeDisabled()
     expect(within(item).getByText(/a stack that is not recorded is never verified/)).toBeInTheDocument()
-    fireEvent.change(within(item).getByLabelText('Technology stack'), { target: { value: 'servicenow_itsm_itom_cmdb' } })
+    choose(item, 'Technology stack', 'ServiceNow ITSM + ITOM + CMDB')
     expect(within(item).getByRole('option', { name: 'Verified' })).not.toBeDisabled()
   })
 
@@ -283,21 +299,70 @@ describe('the verification workflow', () => {
   })
 })
 
-describe('Add / Edit candidate', () => {
-  it('a new candidate sees what the typed technology will read as, provisionally', async () => {
-    mockFetch({ '/designations/taxonomy': () => ({ status: 'ok', taxonomy: TAXONOMY, can_edit: true }) })
-    const { rerender } = render(<CandidateDesignationField candidateId={null} technology="React JS" row={null} />)
-    expect(await screen.findByText(/Will read as React.js Developer \(provisional/)).toBeInTheDocument()
-    rerender(<CandidateDesignationField candidateId={null} technology="Azure" row={null} />)
-    expect(screen.getByText(/Verification required: the technology does not name one designation/)).toBeInTheDocument()
+describe('Add / Edit candidate: one Technical Designation field', () => {
+  const field = (props) => {
+    const onChange = vi.fn()
+    const view = render(<CandidateDesignationField taxonomy={TAXONOMY} onChange={onChange} {...props} />)
+    return { onChange, view }
+  }
+
+  it('offers only precise designations: no Cloud, Testing, Java, Python or Other', () => {
+    field({ candidateId: null, row: null, canEdit: false, value: classificationDraft(null) })
+    const names = optionsOf(document.body, 'Technical Designation')
+    expect(names).toContain('React.js Developer')
+    expect(names).toContain('Java Full Stack Developer')
+    expect(names).toContain('ServiceNow Developer')
+    expect(names).toContain('Azure Data Engineer')
+    for (const vague of ['Cloud', 'Testing', 'Java', 'Python', 'Other', 'Other…', 'Unclassified']) expect(names).not.toContain(vague)
+    expect(names.filter((n) => /unverified|not recorded/i.test(n))).toEqual([])
   })
 
-  it('a saved candidate shows its stored classification', async () => {
-    mockFetch({ '/designations/taxonomy': () => ({ status: 'ok', taxonomy: TAXONOMY, can_edit: false }) })
-    render(<CandidateDesignationField candidateId="c-1" technology="React JS" row={row({ classification_status: 'verified' })} />)
-    expect(screen.getByText('React.js Developer')).toBeInTheDocument()
-    expect(screen.getByText('Verified')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Designation' })).toBeInTheDocument()
+  it('searches, and the stack list follows the designation chosen', () => {
+    const { onChange } = field({ candidateId: null, row: null, canEdit: false, value: classificationDraft(null) })
+    fireEvent.click(screen.getByRole('button', { name: 'Technical Designation' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search Technical Designation' }), { target: { value: 'servicenow' } })
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['ServiceNow Developer'])
+    fireEvent.click(screen.getByRole('option', { name: 'ServiceNow Developer' }))
+    expect(onChange).toHaveBeenLastCalledWith({ designation_id: 'servicenow_developer', stack_id: 'servicenow', secondary_skills: [] })
+  })
+
+  it('offers each designation its own stacks only', () => {
+    field({ candidateId: null, row: null, canEdit: false,
+      value: { designation_id: 'servicenow_developer', stack_id: 'servicenow', secondary_skills: [] } })
+    expect(optionsOf(document.body, 'Technology stack')).toEqual([
+      'ServiceNow (modules not recorded)', 'ServiceNow ITSM', 'ServiceNow ITSM + ITOM + CMDB', 'Not recorded',
+    ].filter((name) => TAXONOMY.stacks.some((s) => s.label === name)))
+  })
+
+  it('opens a saved candidate on the designation, stack and skills it holds, the technology as entered beside', () => {
+    const saved = row({ technology: 'React JS', secondary_skills: ['Redux'] })
+    field({ candidateId: 'c-1', row: saved, canEdit: false, value: classificationDraft(saved) })
+    expect(shown(document.body, 'Technical Designation')).toBe('React.js Developer')
+    expect(shown(document.body, 'Technology stack')).toBe('React.js')
+    expect(screen.getByRole('list', { name: 'Secondary skills chosen' }).textContent).toContain('Redux')
+    expect(screen.getByTestId('technology-as-entered').textContent).toBe('Technology as entered: React JS')
+  })
+
+  it('a verified record is read-only to a handler, open to an administrator', () => {
+    const verified = row({ classification_status: 'verified', classification_status_label: 'Verified' })
+    const { view } = field({ candidateId: 'c-1', row: verified, canEdit: false, value: classificationDraft(verified) })
+    expect(screen.getByRole('button', { name: 'Technical Designation' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Technology stack' })).toBeDisabled()
+    expect(screen.getByText(/only an administrator can change it/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Review and verify' })).toBeNull()
+    view.unmount()
+    field({ candidateId: 'c-1', row: verified, canEdit: true, value: classificationDraft(verified) })
+    expect(screen.getByRole('button', { name: 'Technical Designation' })).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Review and verify' })).toBeInTheDocument()
+  })
+
+  it('an unclassified record opens with nothing chosen, never a guess', () => {
+    const unplaced = row({ technology: 'Cloud', designation_id: 'unclassified', designation: 'Unclassified',
+      technology_stack_id: 'not_recorded' })
+    expect(classificationDraft(unplaced)).toEqual({ designation_id: '', stack_id: '', secondary_skills: [] })
+    expect(fromTechnology(TAXONOMY, 'Cloud').designation_id).toBeNull()
+    expect(fromTechnology(TAXONOMY, 'Testing').designation_id).toBeNull()
+    expect(fromTechnology(TAXONOMY, 'Python').designation_id).toBeNull()
   })
 })
 
