@@ -9,7 +9,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ContactActions } from './ContactActions.jsx'
-import { callHref, contactNumber, whatsappHref } from './contactNumber.js'
+import { callHref, contactEmail, contactNumber, mailtoHref, whatsappHref } from './contactNumber.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SRC = join(HERE, '..', '..')
@@ -50,6 +50,27 @@ describe('contactNumber', () => {
     expect(whatsappHref('9000000101')).toBe('https://wa.me/919000000101')
     expect(whatsappHref('9000000101', { message: 'Hi Asha, see you at 10' }))
       .toBe('https://wa.me/919000000101?text=Hi%20Asha%2C%20see%20you%20at%2010')
+  })
+})
+
+describe('contactEmail', () => {
+  it('reads an address, and the address out of a name or a list', () => {
+    expect(contactEmail('asha.rao@example.com')).toBe('asha.rao@example.com')
+    expect(contactEmail('  Asha.Rao+jobs@example.co.in ')).toBe('Asha.Rao+jobs@example.co.in')
+    expect(contactEmail('Asha Rao <asha@example.com>')).toBe('asha@example.com')
+    expect(contactEmail('asha@example.com, ravi@example.com')).toBe('asha@example.com')
+    expect(contactEmail('mailto:asha@example.com')).toBe('asha@example.com')
+  })
+
+  it('gives nothing for what is not an address', () => {
+    for (const raw of ['', null, undefined, 'not added', 'asha@', '@example.com', 'asha@example', 'asha@@example.com']) {
+      expect(contactEmail(raw)).toBeNull()
+    }
+    expect(mailtoHref('asha@example')).toBe('')
+  })
+
+  it('builds a mailto: link', () => {
+    expect(mailtoHref('asha.rao+jobs@example.com')).toBe('mailto:asha.rao+jobs@example.com')
   })
 })
 
@@ -108,6 +129,33 @@ describe('<ContactActions>', () => {
     for (const el of greyed) expect(el).toHaveAttribute('aria-disabled', 'true')
   })
 
+  it('adds Email after Call and WhatsApp, the same way', () => {
+    const { container } = render(<ContactActions phone="9000000101" email="asha@example.com" name="Asha Rao" />)
+    const links = screen.getAllByRole('link')
+    expect(links.map(link => link.getAttribute('aria-label'))).toEqual(['Call Asha Rao', 'WhatsApp Asha Rao', 'Email Asha Rao'])
+    const mail = screen.getByRole('link', { name: 'Email Asha Rao' })
+    expect(mail).toHaveAttribute('href', 'mailto:asha@example.com')
+    expect(mail).not.toHaveAttribute('target')
+    expect(mail.className).toBe(links[0].className.replace('--call', '--email'))
+    expect(mail.querySelector('.contact-actions__disc svg.ta-icon--mail')).not.toBeNull()
+    expect(mail.getAttribute('title')).toBe('Email Asha Rao · asha@example.com')
+    expect(container.textContent).toBe('')
+  })
+
+  it('shows Email alone when there is no phone, and Call / WhatsApp alone when there is no email', () => {
+    const { rerender } = render(<ContactActions email="asha@example.com" name="Asha" />)
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('aria-label'))).toEqual(['Email Asha'])
+    expect(screen.queryByRole('img')).toBeNull()
+    rerender(<ContactActions phone="9000000101" email="" name="Asha" />)
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('aria-label'))).toEqual(['Call Asha', 'WhatsApp Asha'])
+  })
+
+  it('greys Email out for an address that cannot be mailed', () => {
+    const { container } = render(<ContactActions email="asha@example" name="Asha" />)
+    expect(container.querySelector('[href]')).toBeNull()
+    expect(screen.getByRole('img', { name: 'Email Asha: no valid address' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
   it('names the links even without a name', () => {
     render(<ContactActions phone="9000000101" />)
     expect(screen.getByRole('link', { name: 'Call this contact' })).toBeInTheDocument()
@@ -158,11 +206,11 @@ describe('one shared control', () => {
     })
   }
 
-  it('builds every call and WhatsApp link in contactNumber.js', () => {
+  it('builds every call, WhatsApp and mailto link in contactNumber.js', () => {
     const offenders = sources(SRC)
       .map(path => relative(SRC, path).replace(/\\/g, '/'))
       .filter(rel => !ALLOWED.has(rel))
-      .filter(rel => /wa\.me\/|[`'"]tel:/.test(readFileSync(join(SRC, rel), 'utf8')))
+      .filter(rel => /wa\.me\/|[`'"](?:tel|mailto):/.test(readFileSync(join(SRC, rel), 'utf8')))
     expect(offenders).toEqual([])
   })
 })

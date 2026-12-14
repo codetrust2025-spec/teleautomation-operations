@@ -62,3 +62,21 @@ export function whatsappHref(raw, { message = '', defaultCountry } = {}) {
   const text = String(message || '').trim()
   return `https://wa.me/${number.digits}${text ? `?text=${encodeURIComponent(text)}` : ''}`
 }
+
+/**
+ * An email address a `mailto:` link can open, or null (15 Dec 2026). The first
+ * of several addresses in one field is used ("Asha <asha@example.com>" gives
+ * the address); anything without one `@`, a
+ * domain with a dot, or with spaces is no address, so no link is built.
+ */
+export function contactEmail(raw) {
+  const parts = String(raw ?? '').split(/[\s,;]+/).map(part => part.trim()).filter(Boolean)
+  const address = (parts.find(part => part.includes('@')) || '').replace(/^mailto:/i, '').replace(/^<|>$/g, '')
+  return /^[^\s@<>()"]+@[^\s@<>()"]+\.[^\s@<>()".]{2,}$/.test(address) ? address : null
+}
+
+/** `mailto:asha@example.com`, or '' when there is no address. */
+export function mailtoHref(raw) {
+  const address = contactEmail(raw)
+  return address ? `mailto:${encodeURIComponent(address).replace(/%40/g, '@').replace(/%2B/g, '+')}` : ''
+}

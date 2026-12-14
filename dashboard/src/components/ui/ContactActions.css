@@ -1,4 +1,4 @@
-/* Call + WhatsApp (ContactActions.jsx, 15 Dec 2026): one look on every screen.
+/* Call + WhatsApp + Email (ContactActions.jsx, 15 Dec 2026): one look on every screen.
    The link is the touch target; the disc inside it is what is drawn, so a
    phone gets a 44px target without the icons growing past the line they sit
    on. Selectors are doubled (.contact-actions .contact-actions__btn) so a
@@ -35,6 +35,11 @@
   --contact-tone: #25d366;
   --contact-tint: rgba(37, 211, 102, 0.12);
   --contact-tint-strong: rgba(37, 211, 102, 0.24);
+}
+.contact-actions .contact-actions__btn--email {
+  --contact-tone: #c4b5fd;
+  --contact-tint: rgba(196, 181, 253, 0.12);
+  --contact-tint-strong: rgba(196, 181, 253, 0.24);
 }
 .contact-actions .contact-actions__disc {
   display: inline-flex;

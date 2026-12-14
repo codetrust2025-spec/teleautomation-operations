@@ -273,7 +273,14 @@ describe("reading mail in the app", () => {
   it("tapping anywhere on the candidate's card opens their emails, and again closes it", async () => {
     renderPage();
     const candidate = await screen.findByRole("article", { name: "Ashok Rao" });
-    fireEvent.click(candidate.querySelector(".mcp-group__email"));
+    // The address is an Email icon (15 Dec 2026): it opens mail, not the card.
+    const email = within(candidate).getByRole("link", { name: "Email Ashok Rao" });
+    expect(email).toHaveAttribute("href", "mailto:ashok@example.com");
+    expect(candidate.textContent).not.toContain("ashok@example.com");
+    email.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(email);
+    expect(within(candidate).queryByRole("list", { name: "Emails, newest first" })).toBeNull();
+    fireEvent.click(candidate.querySelector(".mcp-group__meta"));
     expect(await within(candidate).findByRole("list", { name: "Emails, newest first" })).toBeInTheDocument();
     fireEvent.click(candidate.querySelector(".mcp-group__name"));
     await waitFor(() => expect(within(candidate).queryByRole("list", { name: "Emails, newest first" })).toBeNull());

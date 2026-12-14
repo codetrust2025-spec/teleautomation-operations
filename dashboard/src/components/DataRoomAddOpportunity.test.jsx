@@ -22,7 +22,7 @@ const MOBILE_CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '.
 const CREDENTIALS = { admin: null, handlers: [], service_accounts: [], prompts: [], resources: [], offer_letters: [] }
 const LEAD = {
   id: 'opp-0', opportunity_type: 'vendor', status: 'reviewing', name: 'Northwind Telecom',
-  whatsapp: '9876500000', tech_stack: 'SIP trunks', summary: 'Bulk minutes for the outbound team',
+  whatsapp: '9876500000', email: 'leads@northwind.example', tech_stack: 'SIP trunks', summary: 'Bulk minutes for the outbound team',
   contact_complete: true,
 }
 
@@ -106,6 +106,9 @@ describe('a lead on a phone card', () => {
     const reach = cells[2]
     expect(within(reach).getByRole('link', { name: 'WhatsApp Northwind Telecom' })).toHaveAttribute('href', 'https://wa.me/919876500000')
     expect(reach.textContent).not.toContain('9876500000')
+    // Email is the third icon (15 Dec 2026), not the address in text.
+    expect(within(reach).getByRole('link', { name: 'Email Northwind Telecom' })).toHaveAttribute('href', 'mailto:leads@northwind.example')
+    expect(reach.textContent).not.toContain('leads@northwind.example')
     expect(MOBILE_CSS).toMatch(/\.dr-table tbody td\[data-label\]::before,\n\s*\.cand-roster-table tbody td::before \{ content: attr\(data-label\) !important;/)
   })
 })

@@ -58,21 +58,15 @@ const EMPTY_FORM = {
 }
 
 /**
- * How to reach a contact: Call and WhatsApp (the shared ContactActions, 15 Dec
- * 2026; WhatsApp uses its own number when one is recorded), then the email.
+ * How to reach a contact: Call, WhatsApp and Email, the shared ContactActions
+ * (15 Dec 2026). WhatsApp uses its own number when one is recorded.
  */
 function ContactReach({ row }) {
-  const hasNumber = Boolean(String(row.phone || '').trim() || String(row.whatsapp || '').trim())
-  if (hasNumber || row.email) {
+  const hasContact = Boolean(String(row.phone || '').trim() || String(row.whatsapp || '').trim() || String(row.email || '').trim())
+  if (hasContact) {
     return (
       <div className="dr-contact">
-        {hasNumber && <ContactActions phone={row.phone} whatsapp={row.whatsapp} name={row.name || row.username} />}
-        {row.email && (
-          <div className="dr-reach-line">
-            <span className="dr-reach-label">Email</span>
-            <a href={`mailto:${row.email}`} onClick={(event) => event.stopPropagation()}>{row.email}</a>
-          </div>
-        )}
+        <ContactActions phone={row.phone} whatsapp={row.whatsapp} email={row.email} name={row.name || row.username} />
       </div>
     )
   }
