@@ -9,7 +9,7 @@ import { bookingSourceMeta as sharedBookingSourceMeta } from '../utils/bookingSo
 import { addDaysIso, todayIso } from './calendarDates.js'
 import { ALL_TIME_RANGE } from './dateRangePresets.js'
 import { publishPendingWorkChanged } from './PendingWorksProvider.jsx'
-import { SITTING_OUTCOMES, STATUS_OPTIONS, canonicalStatus, countStatusRows, emptyStatusCounts, matchesStatusFilter, statusLabel, statusTone } from './interviewStatuses.js'
+import { INTERVIEW_STATUSES, SITTING_OUTCOMES, STATUS_OPTIONS, canonicalStatus, countStatusRows, emptyStatusCounts, matchesStatusFilter, statusLabel, statusTone } from './interviewStatuses.js'
 import { DarkSelect } from './DarkSelect.jsx'
 import { Icon } from '../components/ui/Icon.jsx'
 import { CandidateSelectedBadge } from '../candidates/SelectedBadge.jsx'
@@ -92,7 +92,13 @@ export const ENDED_SECTION_TITLE = 'Ended — awaiting status update'
 // Upcoming, both at once.
 export const PENDING_SECTION_TITLE = 'Pending Status'
 export const PENDING_SECTION_EMPTY = 'All statuses are up to date.'
+/** The Status tab's token, named as its tab is ('pending' is Pending). */
+function interviewStatusFilterLabel(filterValue) {
+  return INTERVIEW_STATUSES.find(entry => entry.filterValue === filterValue)?.label || filterValue
+}
 export const UPCOMING_SECTION_EMPTY = 'No upcoming interviews.'
+/** What a finished read says when its filters leave nothing (owner, 14 Dec 2026). */
+export const FILTERED_EMPTY_HEADLINE = 'No interviews found'
 export const ENDED_AWAITING_STATUS = 'awaiting_status'
 /** How often an open roster re-reads when nothing has signalled a change. */
 export const ROSTER_POLL_MS = 30000
@@ -512,6 +518,11 @@ export function InterviewRoster({
   onAwaitingCountChange,
   onRosterMutate,
   onRosterCountsChange,
+  // Told how many interviews the list shows after every filter, the Status
+  // tab's included -- null while a read is out or after one failed, when the
+  // list has no number to give. The status counters are not this: they count
+  // the rows before the Status tab narrows them.
+  onResultCountChange,
   // Bumped by the panel's Refresh. The counters are tallied from these rows
   // now, so refreshing the summary alone would leave them on the old numbers.
   refreshNonce = 0,
@@ -566,6 +577,8 @@ export function InterviewRoster({
 
   const rosterCountsRef = useRef(onRosterCountsChange)
   rosterCountsRef.current = onRosterCountsChange
+  const resultCountRef = useRef(onResultCountChange)
+  resultCountRef.current = onResultCountChange
   const feedbackCountsRef = useRef(onFeedbackCountsChange)
   feedbackCountsRef.current = onFeedbackCountsChange
   const awaitingCountRef = useRef(onAwaitingCountChange)
@@ -954,6 +967,7 @@ export function InterviewRoster({
     effectiveCandidate.length > 0 && `candidate ${describeFilterValues(effectiveCandidate)}`,
     effectiveFeedback.length > 0 && `status ${describeFilterValues(effectiveFeedback.map(v => feedbackMeta(v)?.label || v))}`,
     effectiveSearch.trim() && `search "${effectiveSearch.trim()}"`,
+    isDashboard && dashboardStatusFilter && `interview status ${interviewStatusFilterLabel(dashboardStatusFilter)}`,
   ].filter(Boolean)
   // This list is not about a date, so an empty one must not name one.
   const emptyHeadline = unresolvedOnly
@@ -965,8 +979,19 @@ export function InterviewRoster({
         : hasRange && dashboardFromDate !== dashboardToDate
       ? `No interviews between ${formatDayLabel(dashboardFromDate)} and ${formatDayLabel(dashboardToDate)}`
       : `No interviews on ${formatDayLabel(dashboardFromDate || day)}`
+  // Where the list looked, for a filtered empty one: the day or period, as the
+  // unfiltered headline names it.
+  const emptyScope = unresolvedOnly
+    ? ''
+    : pendingStatusOnly
+      ? ' among ended interviews'
+      : upcomingOnly
+        ? ' in upcoming interviews'
+        : hasRange && dashboardFromDate !== dashboardToDate
+          ? ` between ${formatDayLabel(dashboardFromDate)} and ${formatDayLabel(dashboardToDate)}`
+          : ` on ${formatDayLabel(dashboardFromDate || day)}`
   const emptyHint = activeFilterLabels.length
-    ? `Nothing matches ${activeFilterLabels.join(' · ')} — clear the filters${unresolvedOnly || pendingStatusOnly ? '.' : ', or pick another date.'}`
+    ? `Nothing matches ${activeFilterLabels.join(' · ')}${emptyScope} — clear the filters${unresolvedOnly || pendingStatusOnly ? '.' : ', or pick another date.'}`
     : unresolvedOnly
       ? 'Every interview on record has an outcome against it.'
       : pendingStatusOnly
@@ -991,9 +1016,13 @@ export function InterviewRoster({
     ? `Nothing matches ${activeFilterLabels.join(' · ')}.`
     : dashboardStatusFilter ? 'Nothing here matches the filters.' : ''
   const endedRows = statusRows.filter(isEndedAwaitingStatus)
+  // Filtered to nothing at all, the opening view says so first, as every
+  // other view does; its two sections stay, each with its count.
+  const narrowedToNothing = Boolean(narrowedHint) && statusRows.length === 0
   const rosterSections = combinedView
     ? [
-        { key: 'ended', title: PENDING_SECTION_TITLE, empty: narrowedHint || PENDING_SECTION_EMPTY,
+        { key: 'ended', title: PENDING_SECTION_TITLE,
+          empty: narrowedHint ? `${narrowedToNothing ? `${FILTERED_EMPTY_HEADLINE}. ` : ''}${narrowedHint}` : PENDING_SECTION_EMPTY,
           // One line on a phone: the rows carry their own Attended / Not attended.
           hint: 'Ended interviews waiting for an attendance status.',
           rows: endedRows },
@@ -1009,6 +1038,23 @@ export function InterviewRoster({
       : upcomingOnly && !unresolvedOnly
         ? [{ key: 'upcoming', title: UPCOMING_SECTION_TITLE, empty: 'No upcoming interviews', rows: statusRows }]
         : [{ key: 'all', title: '', rows: statusRows }]
+
+  // What the list can honestly say about itself (owner, 14 Dec 2026). A read
+  // still out is not an empty result, and a failed read is not one either: it
+  // says it failed, and claims nothing about the day. Rows already on screen
+  // stay through a background re-read.
+  const listState = statusRows.length > 0
+    ? 'rows'
+    : loading
+      ? 'loading'
+      : error && shownRows.length === 0
+        ? 'error'
+        : 'empty'
+  const filteredEmpty = listState === 'empty' && (activeFilterLabels.length > 0 || Boolean(dashboardStatusFilter))
+  const resultCount = listState === 'rows' || listState === 'empty' ? statusRows.length : null
+  useEffect(() => {
+    resultCountRef.current?.(resultCount)
+  }, [resultCount])
 
   const scopeHint = handlerView
     ? `${reference} — your interview roster`
@@ -1071,11 +1117,11 @@ export function InterviewRoster({
 
       {error && <p className="admin-error" role="alert">{error}</p>}
 
-      {loading && shownRows.length === 0 ? (
-        <p className="ops-checklist-empty">Loading interview roster…</p>
-      ) : shownRows.length === 0 && !combinedView ? (
+      {listState === 'loading' ? (
+        <p className="ops-checklist-empty" role="status">Loading interview roster…</p>
+      ) : listState === 'error' ? null : listState === 'empty' && !combinedView ? (
         <div className="ops-checklist-empty ops-roster-empty" role="status">
-          <strong>{emptyHeadline}</strong>
+          <strong>{filteredEmpty ? FILTERED_EMPTY_HEADLINE : emptyHeadline}</strong>
           <span>{emptyHint}</span>
         </div>
       ) : (
