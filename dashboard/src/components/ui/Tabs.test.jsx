@@ -121,6 +121,50 @@ describe('Tabs', () => {
       delete Element.prototype.scrollIntoView
     }
   })
+  it('brings the current tab back into view when counts arrive late, unless the user has swiped', () => {
+    // Live, 16 Dec 2026: Interview Related opened on All Alerts, then its
+    // counts loaded, the tabs grew, and All Alerts sat half off the row.
+    const patched = []
+    const patch = (key, get) => {
+      patched.push([key, Object.getOwnPropertyDescriptor(HTMLElement.prototype, key)])
+      Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get })
+    }
+    // Every tab is 100px wide, or 140px once it shows a count.
+    const width = tab => (tab.querySelector('.ui-tabs__count') ? 140 : 100)
+    const tabsOf = list => [...list.querySelectorAll('[role="tab"]')]
+    patch('offsetWidth', function () { return this.getAttribute('role') === 'tab' ? width(this) : 0 })
+    patch('offsetLeft', function () {
+      if (this.getAttribute('role') !== 'tab') return 0
+      const all = tabsOf(this.parentElement)
+      return all.slice(0, all.indexOf(this)).reduce((sum, tab) => sum + width(tab), 0)
+    })
+    patch('scrollWidth', function () { return this.getAttribute('role') === 'tablist' ? tabsOf(this).reduce((sum, tab) => sum + width(tab), 0) : 0 })
+    patch('clientWidth', function () { return this.getAttribute('role') === 'tablist' ? 300 : 0 })
+    try {
+      const names = ['a', 'b', 'c', 'd', 'e']
+      const bar = counts => <Tabs label="Alerts" value="e" onChange={() => {}} tabs={names.map(id => ({ id, label: id, count: counts ? 7 : undefined }))} />
+      const { rerender } = render(bar(false))
+      const list = screen.getByRole('tablist')
+      expect(list.scrollLeft).toBe(500 - 300)
+      rerender(bar(true))
+      // 700px of tabs now: scrolled on to the end, the current tab whole again.
+      expect(list.scrollLeft).toBe(700 - 300)
+
+      // A row the user swiped stays where they left it when counts change.
+      list.scrollLeft = 0
+      fireEvent.scroll(list)
+      rerender(bar(false))
+      expect(list.scrollLeft).toBe(0)
+      // Choosing a tab brings it into view again.
+      rerender(<Tabs label="Alerts" value="d" onChange={() => {}} tabs={names.map(id => ({ id, label: id }))} />)
+      expect(list.scrollLeft).toBe(400 - 300 + 16)
+    } finally {
+      for (const [key, original] of patched.reverse()) {
+        if (original) Object.defineProperty(HTMLElement.prototype, key, original)
+        else delete HTMLElement.prototype[key]
+      }
+    }
+  })
 })
 
 describe('tabs.css: the Daily Ops look', () => {

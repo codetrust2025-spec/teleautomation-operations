@@ -48,6 +48,11 @@ function revealCurrent(list) {
   else if (end > list.scrollLeft + list.clientWidth - inset) list.scrollLeft = Math.min(list.scrollWidth - list.clientWidth, end - list.clientWidth + inset)
 }
 
+/** What decides the tabs' widths: when it changes, the current tab may have been pushed out of view. */
+function layoutKey(tabs) {
+  return tabs.map(tab => `${tab.id}|${tab.label}|${tab.short || ''}|${tab.count ?? ''}`).join('~')
+}
+
 /**
  * The one tab bar of Operations (owner, 15 Dec 2026): every page's sections,
  * views and status lists, drawn after the Daily Ops counters. A quiet chip per
@@ -82,22 +87,47 @@ function revealCurrent(list) {
  */
 export function Tabs({ label, tabs, value, onChange, idPrefix, size = 'md', fill = false, className = '', ...rest }) {
   const listRef = useRef(null)
+  // Where the row last scrolled itself, and whether the user has swiped it
+  // since: a row the user moved is left where they put it.
+  const placed = useRef(null)
+  const swiped = useRef(false)
   const [more, setMore] = useState('')
   const shown = (tabs || []).filter(tab => tab && !tab.hidden)
+  const widths = layoutKey(shown)
+  const reveal = () => {
+    const list = listRef.current
+    if (!list) return
+    if (!swiped.current) {
+      revealCurrent(list)
+      placed.current = list.scrollLeft
+    }
+    setMore(hiddenEnds(list))
+  }
+  // A tab chosen comes into view.
   useEffect(() => {
-    revealCurrent(listRef.current)
-    setMore(hiddenEnds(listRef.current))
-  }, [value, shown.length])
-  // The row's far edge fades while more tabs wait beyond it.
+    swiped.current = false
+    reveal()
+  }, [value])
+  // Counts that arrive after the row is drawn widen the tabs and can push the
+  // current one out of view: bring it back, unless the user has swiped.
+  useEffect(() => { reveal() }, [widths])
+  // The row's far edge fades while more tabs wait beyond it; a resize (fonts
+  // arriving, a phone turned) keeps the current tab in view.
   useEffect(() => {
     const list = listRef.current
     if (!list) return undefined
-    const update = () => setMore(hiddenEnds(list))
-    list.addEventListener('scroll', update, { passive: true })
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null
-    observer?.observe(list)
-    return () => { list.removeEventListener('scroll', update); observer?.disconnect() }
-  }, [])
+    const onScroll = () => {
+      if (placed.current === null || Math.abs(list.scrollLeft - placed.current) > 2) swiped.current = true
+      setMore(hiddenEnds(list))
+    }
+    list.addEventListener('scroll', onScroll, { passive: true })
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => reveal()) : null
+    if (observer) {
+      observer.observe(list)
+      for (const tab of list.children) observer.observe(tab)
+    }
+    return () => { list.removeEventListener('scroll', onScroll); observer?.disconnect() }
+  }, [widths])
   const classes = ['ui-tabs', size === 'sm' ? 'ui-tabs--sm' : '', fill ? 'ui-tabs--fill' : '', className].filter(Boolean).join(' ')
   return (
     <div ref={listRef} role="tablist" aria-label={label} className={classes} data-more={more || undefined} onKeyDown={handleTabListKeys} {...rest}>
