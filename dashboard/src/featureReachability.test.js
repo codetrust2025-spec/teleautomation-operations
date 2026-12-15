@@ -138,6 +138,9 @@ describe('operations backend routes are reachable from the UI', () => {
     /^\/api\/integrations\/daybreak\//,
     // The route scanner records the decorator path without APIRouter prefixes.
     /^\/headline$/,
+    // Daybreak redeeming an administrator's one-time sign-in code, server to
+    // server (features/daybreak_sso.py); the UI only starts a sign-in.
+    /^\/sso\/redeem$/,
     /pubsub/,                    // Gmail push delivery endpoint
     // Read-only production runbook endpoint; deliberately not a dashboard
     // control, because reconciliation must never auto-repair live records.
