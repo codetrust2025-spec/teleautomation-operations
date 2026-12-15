@@ -67,7 +67,7 @@ describe('attendance and earnings panel', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({
         period_start: '2026-09-01', period_end: '2026-09-01',
         users: [{
-          account_id: 'handler:referrer-thrilok', username: 'thrilok', display_name: 'Thrilok',
+          account_id: 'handler:referrer-thomas', username: 'thomas', display_name: 'Thomas',
           today_status: 'VERIFIED', today_reason: 'ALREADY_MARKED',
           marked_at: '2026-09-01T11:51:00+05:30', office_network_verified: true,
           attended_working_days: 1, required_working_days: 1,
@@ -79,7 +79,7 @@ describe('attendance and earnings panel', () => {
     expect(await screen.findByRole('heading', { name: 'All Users Attendance' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Your verified attendance' })).not.toBeInTheDocument()
     expect(screen.queryByText('Attendance eligibility tier')).not.toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Thrilok' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Thomas' })).toBeInTheDocument()
     expect(await screen.findByText('venu-login')).toBeInTheDocument()
     expect(screen.getByText('Configured')).toBeInTheDocument()
     expect(screen.queryByText(/password123|hash|token/i)).not.toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('attendance and earnings panel', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({
         period_start: '2026-09-01', period_end: '2026-09-01',
         users: [{
-          account_id: 'handler:referrer-thrilok', username: 'thrilok', display_name: 'Thrilok',
+          account_id: 'handler:referrer-thomas', username: 'thomas', display_name: 'Thomas',
           today_status: 'VERIFIED', today_reason: 'ALREADY_MARKED',
           marked_at: '2026-09-01T11:51:00+05:30', office_network_verified: true,
           attended_working_days: 1, required_working_days: 1,
@@ -104,7 +104,7 @@ describe('attendance and earnings panel', () => {
       }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ global: { active: false }, handlers: {}, audit_events: [] }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({
-        profile: { display_name: 'Thrilok', account_id: 'handler:referrer-thrilok' },
+        profile: { display_name: 'Thomas', account_id: 'handler:referrer-thomas' },
         eligibility: { period_start: '2026-09-01', period_end: '2026-09-01' },
         records: [{
           attendance_date: '2026-09-01', marked_at: '2026-09-01T11:51:00+05:30',
@@ -113,10 +113,10 @@ describe('attendance and earnings panel', () => {
       }) })
 
     render(<AttendancePanel />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Thrilok' }))
-    expect(await screen.findByRole('heading', { name: 'Thrilok attendance history' })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Thomas' }))
+    expect(await screen.findByRole('heading', { name: 'Thomas attendance history' })).toBeInTheDocument()
     expect(fetch.mock.calls[5][0]).toContain(
-      '/attendance/admin/history?account_id=handler%3Areferrer-thrilok',
+      '/attendance/admin/history?account_id=handler%3Areferrer-thomas',
     )
     expect(screen.getAllByText('VERIFIED').length).toBeGreaterThan(0)
   })

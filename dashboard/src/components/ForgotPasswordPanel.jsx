@@ -75,7 +75,7 @@ export function ForgotPasswordPanel({ onBack }) {
           value={username}
           onChange={ev => setUsername(ev.target.value)}
           disabled={busy}
-          placeholder="e.g. thrilok"
+          placeholder="e.g. your.username"
         />
       </label>
       <label className="auth-field">
@@ -86,7 +86,7 @@ export function ForgotPasswordPanel({ onBack }) {
           value={reference}
           onChange={ev => setReference(ev.target.value)}
           disabled={busy}
-          placeholder="e.g. Thrilok"
+          placeholder="e.g. Your Name"
         />
       </label>
       <label className="auth-field">

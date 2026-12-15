@@ -315,9 +315,9 @@ class TestGenuinelyUnknownReceiverStillFails:
             b"fake-image",
             source_module="handler_expense_create",
             expected_amount=7500,
-            entity_name="Thrilok",
-            referrer_hint="Thrilok",
-            referrer_id="referrer-thrilok",
+            entity_name="Thomas",
+            referrer_hint="Thomas",
+            referrer_id="referrer-thomas",
             purpose="handler_payout",
         )
         assert result["deterministic_verified"] is False

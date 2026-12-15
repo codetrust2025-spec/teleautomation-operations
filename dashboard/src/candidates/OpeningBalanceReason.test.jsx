@@ -11,10 +11,10 @@ afterEach(() => {
 
 const fmt = (value) => `₹${Number(value).toLocaleString("en-IN")}`;
 
-// Thrilok, Jul 2026: 45,000 earned and 40,000 paid before July leaves 5,000
+// Thomas, Jul 2026: 45,000 earned and 40,000 paid before July leaves 5,000
 // carried in, on top of a July that nets to zero.
-const THRILOK = {
-  name: "Thrilok",
+const THOMAS = {
+  name: "Thomas",
   count: 4,
   commission_total: 27000,
   salary_total: 15000,
@@ -58,19 +58,19 @@ async function openRow(performer) {
 
 describe("opening balance states its reason", () => {
   it("names the month the balance was carried from", async () => {
-    const { opening } = await openRow(THRILOK);
+    const { opening } = await openRow(THOMAS);
     expect(opening.textContent).toContain("unpaid from Jun 2026");
   });
 
   it("shows the earned/paid split behind the figure", async () => {
-    const { opening } = await openRow(THRILOK);
+    const { opening } = await openRow(THOMAS);
     const note = opening.querySelector(".earn-ledger-note");
     expect(note.getAttribute("title")).toBe("Earned ₹45,000 · paid ₹40,000 before Jul 2026");
   });
 
   it("names a range when several months contributed", async () => {
     const { opening } = await openRow({
-      ...THRILOK,
+      ...THOMAS,
       prior_months: ["2026-03", "2026-06"],
     });
     expect(opening.textContent).toContain("unpaid from Mar 2026 – Jun 2026");
@@ -78,7 +78,7 @@ describe("opening balance states its reason", () => {
 
   it("includes recoveries in the explanation when there were any", async () => {
     const { opening } = await openRow({
-      ...THRILOK,
+      ...THOMAS,
       prior_recoveries: 3000,
       prior_balance: 2000,
       net_payable: 2000,
@@ -89,7 +89,7 @@ describe("opening balance states its reason", () => {
 
   it("says overpaid when the referrer carried a negative balance", async () => {
     const { opening } = await openRow({
-      ...THRILOK,
+      ...THOMAS,
       prior_balance: -5000,
       prior_paid: 50000,
       net_payable: -5000,
@@ -98,12 +98,12 @@ describe("opening balance states its reason", () => {
   });
 
   it("still explains itself when the backend sent no months", async () => {
-    const { opening } = await openRow({ ...THRILOK, prior_months: [] });
+    const { opening } = await openRow({ ...THOMAS, prior_months: [] });
     expect(opening.textContent).toContain("unpaid from earlier months");
   });
 
   it("keeps the collapsed row to the amount alone", async () => {
-    const { opening } = await openRow(THRILOK);
+    const { opening } = await openRow(THOMAS);
     const chip = document.querySelector(".earn-carry-fwd");
 
     // The reason needs room to be read, so it lives in the expanded
@@ -119,7 +119,7 @@ describe("opening balance states its reason", () => {
 // wrong story, so the label names it.
 describe("opening balance made of an unpaid closure complimentary", () => {
   const CLOSURE = {
-    ...THRILOK,
+    ...THOMAS,
     prior_owed: 50000,
     prior_paid: 45000,
     prior_balance: 5000,
@@ -195,7 +195,7 @@ describe("opening balance mixing commission and closure complimentary", () => {
   // Pavan Kalyan: ₹11,000 commission + ₹5,000 complimentary earned before
   // July, ₹4,000 paid, leaving ₹12,000 carried in.
   const REFERRER = {
-    ...THRILOK,
+    ...THOMAS,
     name: "Pavan Kalyan",
     prior_owed: 16000,
     prior_paid: 4000,
@@ -237,7 +237,7 @@ describe("opening balance mixing commission and closure complimentary", () => {
   it("does not repeat itself when the balance is complimentary all the way", async () => {
     // The line above already says the balance is nothing else.
     const { opening } = await openRow({
-      ...THRILOK,
+      ...THOMAS,
       prior_owed: 50000, prior_paid: 45000, prior_balance: 5000,
       prior_complimentary: 5000, prior_complimentary_count: 1,
     });
@@ -246,7 +246,7 @@ describe("opening balance mixing commission and closure complimentary", () => {
   });
 
   it("says nothing extra when no complimentary was earned", async () => {
-    const { opening } = await openRow(THRILOK);
+    const { opening } = await openRow(THOMAS);
     expect(opening.textContent).not.toContain("Includes");
     expect(opening.textContent).not.toContain("profile-closure complimentary");
   });

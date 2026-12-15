@@ -26,7 +26,7 @@ def isolated_registry(monkeypatch, tmp_path):
                 "version": 1,
                 "referrers": [
                     {"id": "referrer-venugopal", "name": "Venugopal", "aliases": [], "is_active": True},
-                    {"id": "referrer-thrilok", "name": "Thrilok", "aliases": [], "is_active": True},
+                    {"id": "referrer-thomas", "name": "Thomas", "aliases": [], "is_active": True},
                     {"id": "referrer-charan", "name": "Charan", "aliases": [], "is_active": True},
                 ],
             }
@@ -46,7 +46,7 @@ def isolated_registry(monkeypatch, tmp_path):
 # ── Core predicate: month-granular, last-working-month authoritative ─────────
 
 def test_active_referrer_is_active_for_every_month(isolated_registry):
-    row = referrer_registry.resolve_referrer("Thrilok")
+    row = referrer_registry.resolve_referrer("Thomas")
     assert referrer_registry.is_referrer_active_for_month(row, "2026-09") is True
     assert referrer_registry.is_referrer_active_for_month(row, "2026-10") is True
     assert referrer_registry.is_referrer_active_for_month(row, "2027-01") is True
@@ -113,9 +113,9 @@ def test_status_filter_returns_correct_sets(isolated_registry):
     active = {r["name"] for r in referrer_registry.list_referrers(include_inactive=True, status_filter="ACTIVE")}
     inactive = {r["name"] for r in referrer_registry.list_referrers(include_inactive=True, status_filter="INACTIVE")}
     everyone = {r["name"] for r in referrer_registry.list_referrers(include_inactive=True, status_filter="ALL")}
-    assert active == {"Thrilok", "Charan"}
+    assert active == {"Thomas", "Charan"}
     assert inactive == {"Venugopal"}
-    assert everyone == {"Thrilok", "Charan", "Venugopal"}
+    assert everyone == {"Thomas", "Charan", "Venugopal"}
 
 
 def test_default_list_hides_currently_inactive_referrer(isolated_registry):
@@ -124,7 +124,7 @@ def test_default_list_hides_currently_inactive_referrer(isolated_registry):
     )
     # Current month is pinned to Oct 2026 → Venugopal excluded by default.
     names_now = {r["name"] for r in referrer_registry.list_referrers()}
-    assert names_now == {"Thrilok", "Charan"}
+    assert names_now == {"Thomas", "Charan"}
     # But a September-scoped active list still includes them.
     names_sep = {r["name"] for r in referrer_registry.list_referrers(as_of_month="2026-09")}
     assert "Venugopal" in names_sep
@@ -155,7 +155,7 @@ def test_active_reference_names_tracks_month(isolated_registry):
 def store_with_departed_referrer(monkeypatch, isolated_registry):
     """Candidate store with a Sep and an Oct candidate for a soon-departed referrer.
 
-    Venugopal is marked inactive effective Oct 2026 (last worked Sep). Thrilok
+    Venugopal is marked inactive effective Oct 2026 (last worked Sep). Thomas
     stays active. We assert Venugopal drops out of Oct+ active views but his Sep
     data is preserved.
     """
@@ -173,7 +173,7 @@ def store_with_departed_referrer(monkeypatch, isolated_registry):
             "service_type": "profile_service",
         },
         {
-            "id": "c-thr-oct", "name": "Cand Thr Oct", "reference": "Thrilok",
+            "id": "c-thr-oct", "name": "Cand Thr Oct", "reference": "Thomas",
             "stage": "in_progress", "payment": 8000, "technology": "Python",
             "date": "2026-10-06", "logged_date": "2026-10-06",
             "service_type": "profile_service",
@@ -189,14 +189,14 @@ def store_with_departed_referrer(monkeypatch, isolated_registry):
 
 def test_dropdown_excludes_departed_referrer(store_with_departed_referrer):
     names = candidate_store.reference_dropdown_names()
-    assert "Thrilok" in names
+    assert "Thomas" in names
     assert "Venugopal" not in names
 
 
 def test_oct_earnings_exclude_departed_referrer(store_with_departed_referrer):
     oct_stats = candidate_store.stats("2026-10")
     # Venugopal's Oct candidate (₹10k) must not count toward Oct revenue;
-    # only Thrilok's Oct candidate (₹8k) remains.
+    # only Thomas's Oct candidate (₹8k) remains.
     assert oct_stats["revenue_total"] == 8000
 
 
@@ -208,7 +208,7 @@ def test_sep_earnings_preserve_departed_referrer(store_with_departed_referrer):
 
 def test_pending_works_exclude_departed_referrer_in_current_month(store_with_departed_referrer):
     # Unscoped pending works (current context = Oct 2026) must drop Venugopal's
-    # active Oct candidate but keep Thrilok's.
+    # active Oct candidate but keep Thomas's.
     pw = candidate_store.pending_works()
     references = {(w.get("reference") or "") for w in pw.get("works", [])}
     assert "Venugopal" not in references

@@ -1,5 +1,5 @@
 """A candidate the booking form creates is Ravinder's until another referrer is
-set (owner, 24 Nov). It used to be Thrilok."""
+set (owner, 24 Nov). It used to be Thomas."""
 import pytest
 
 from features import candidate_store

@@ -40,8 +40,8 @@ const receipt = { amount: 0 };
 // Earned before any payout. September's two payouts leave ₹42,500 owed.
 const GROSS = 57500;
 const SEPT = [
-  { id: "e-1", reference: "Thrilok", amount: 5000, category: "commission", note: "need", date: "2026-09-11", proofs: [] },
-  { id: "e-2", reference: "Thrilok", amount: 10000, category: "commission", note: "need for Docs", date: "2026-09-15", proofs: [] },
+  { id: "e-1", reference: "Thomas", amount: 5000, category: "commission", note: "need", date: "2026-09-11", proofs: [] },
+  { id: "e-2", reference: "Thomas", amount: 10000, category: "commission", note: "need for Docs", date: "2026-09-15", proofs: [] },
 ];
 const THE_PAYMENT = { amount: 42500, date: "2026-10-06" };
 
@@ -66,10 +66,10 @@ function stubServer({ outcome = "saved", lateAfter = 3, preloaded = [], refusal 
     const params = new URL(value, "http://localhost").searchParams;
     const month = params.get("month") || "all";
     if (value.endsWith("/referrers")) {
-      return json({ status: "ok", referrers: [{ id: "referrer-thrilok", name: "Thrilok", aliases: [] }] });
+      return json({ status: "ok", referrers: [{ id: "referrer-thomas", name: "Thomas", aliases: [] }] });
     }
     if (value.includes("/candidates/stats?")) {
-      return json({ status: "ok", stats: { top_performers: [{ name: "Thrilok", net_payable: closing(month) }] } });
+      return json({ status: "ok", stats: { top_performers: [{ name: "Thomas", net_payable: closing(month) }] } });
     }
     // The server starts a reading and answers at once; the answer is collected.
     if (options.method === "POST" && value.endsWith("/handler-expenses/extract")) {
@@ -111,7 +111,7 @@ function stubServer({ outcome = "saved", lateAfter = 3, preloaded = [], refusal 
 async function openModal(initialMonth = "2026-09", expectedOwed = 42500) {
   render(
     <PayoutModal
-      handlerNames={["Thrilok"]}
+      handlerNames={["Thomas"]}
       ownedSummary={{}}
       initialMonth={initialMonth}
       onClose={() => {}}
@@ -123,8 +123,8 @@ async function openModal(initialMonth = "2026-09", expectedOwed = 42500) {
       formatDate={(value) => value}
     />,
   );
-  await waitFor(() => expect(screen.getByRole("option", { name: "Thrilok" })).toBeInTheDocument());
-  fireEvent.change(screen.getByRole("combobox", { name: "Referrer *" }), { target: { value: "referrer-thrilok" } });
+  await waitFor(() => expect(screen.getByRole("option", { name: "Thomas" })).toBeInTheDocument());
+  fireEvent.change(screen.getByRole("combobox", { name: "Referrer *" }), { target: { value: "referrer-thomas" } });
   await waitFor(() => expect(owed()).toBe(inr(expectedOwed)));
 }
 
@@ -226,7 +226,7 @@ describe("the proxy gives up, but the server saves the payment", () => {
   it("does not mistake an earlier identical expense for this save", async () => {
     // The same amount, referrer and date already exists: the timeout cannot be
     // read as that one having been saved just now.
-    const earlier = { id: "e-earlier", reference: "Thrilok", amount: 42500, category: "commission", note: "", date: "2026-10-06", proofs: [] };
+    const earlier = { id: "e-earlier", reference: "Thomas", amount: 42500, category: "commission", note: "", date: "2026-10-06", proofs: [] };
     const server = stubServer({ outcome: "lost", preloaded: [earlier], gross: GROSS + 42500 });
     await openModal("2026-10", 42500);
     await fileExpense(THE_PAYMENT);
@@ -278,7 +278,7 @@ describe("a refusal from the server is shown straight away", () => {
 
 describe("more recorded as paid than was owed", () => {
   const FOUR = [1, 2, 3, 4].map((n) => ({
-    id: `dup-${n}`, reference: "Thrilok", amount: 42500, category: "commission",
+    id: `dup-${n}`, reference: "Thomas", amount: 42500, category: "commission",
     note: n === 1 ? "Final settlemnet" : "", date: "2026-10-06", proofs: [],
   }));
 
@@ -308,7 +308,7 @@ describe("what the balance is called", () => {
   });
 
   it("is what is currently owed when looking at the current month", async () => {
-    stubServer({ preloaded: [{ id: "paid", reference: "Thrilok", amount: 42500, category: "commission", note: "", date: "2026-10-06", proofs: [] }] });
+    stubServer({ preloaded: [{ id: "paid", reference: "Thomas", amount: 42500, category: "commission", note: "", date: "2026-10-06", proofs: [] }] });
     await openModal("2026-10", 0);
     expect(ownedLabel()).toBe("Currently owed");
   });

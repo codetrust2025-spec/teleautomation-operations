@@ -31,7 +31,7 @@ def env(tmp_path, monkeypatch):
                      "status": "posted"}],
     })
     row = cs.create_candidate({"name": "Sakthivek Test", "phone": "9000000021",
-                               "reference": "Thrilok", "expected_payment": 50000,
+                               "reference": "Thomas", "expected_payment": 50000,
                                "payment": 30000})
     data = cs._load()
     for item in data["candidates"]:
