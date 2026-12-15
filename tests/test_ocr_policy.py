@@ -25,7 +25,7 @@ def test_payment_extraction_bypasses_ocr_when_globally_disabled(monkeypatch):
         payment_extract,
         "_call_vision_model",
         lambda *_args, **_kwargs: (
-            '{"amount":5000,"receiver_name":"J Ravinder",'
+            '{"amount":5000,"receiver_name":"J Rumelo",'
             '"receiver_upi_id":"company@upi","utr_number":"459877656303",'
             '"status":"success","confidence_score":98,"is_payment_screenshot":true}'
         ),

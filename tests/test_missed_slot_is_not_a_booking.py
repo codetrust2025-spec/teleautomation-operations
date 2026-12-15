@@ -1,6 +1,6 @@
 """A missed interview slot books nothing, and a reminder books nothing twice.
 
-Lavanya Venkata Chundru was booked for 2026-09-11, 02:30-04:00 IST, twice, for
+Lavanya Venkata Chalvru was booked for 2026-09-11, 02:30-04:00 IST, twice, for
 an interview she had already missed.
 
 The times are not the fault. The Persistent Systems mail says the slot was

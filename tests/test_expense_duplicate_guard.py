@@ -135,7 +135,7 @@ class TestGenuineSecondPaymentsAreUntouched:
 
     def test_the_same_amount_to_another_referrer(self, world):
         save(world)
-        save(world, utr="900000000002", image=OTHER_IMAGE, payment="pay_3", reference="Venugopal")
+        save(world, utr="900000000002", image=OTHER_IMAGE, payment="pay_3", reference="Vantoril")
         assert len(rows(world)) == 2
 
     def test_a_voided_duplicate_stops_blocking_and_the_record_stays(self, world):

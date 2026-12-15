@@ -80,7 +80,7 @@ def test_a_booking_without_a_company_is_refused_and_books_nothing(monkeypatch, t
 
 def test_a_profile_service_booking_needs_one_too(monkeypatch, tmp_path):
     client = _client(monkeypatch, tmp_path)
-    booking = _profile_booking(key=f"abilash-{AHEAD}")
+    booking = _profile_booking(key=f"ameldo-{AHEAD}")
     booking.update({"date": AHEAD})
     booking.pop("company")
     refused = _confirm(client, booking)
@@ -91,7 +91,7 @@ def test_a_profile_service_booking_needs_one_too(monkeypatch, tmp_path):
 def test_the_other_required_fields_are_still_reported_first(monkeypatch, tmp_path):
     """The company is checked after the round, so a form missing both is told about the round."""
     client = _client(monkeypatch, tmp_path)
-    booking = _profile_booking(key=f"abilash-{AHEAD}")
+    booking = _profile_booking(key=f"ameldo-{AHEAD}")
     booking.update({"date": AHEAD, "interview_round": ""})
     booking.pop("company")
     refused = _confirm(client, booking)
@@ -102,7 +102,7 @@ def test_the_other_required_fields_are_still_reported_first(monkeypatch, tmp_pat
 def test_retrying_the_same_booking_keeps_its_company_and_books_once(monkeypatch, tmp_path):
     client = _client(monkeypatch, tmp_path)
     _subscribe()
-    booking = _profile_booking(key=f"abilash-{AHEAD}")
+    booking = _profile_booking(key=f"ameldo-{AHEAD}")
     booking.update({"date": AHEAD, "company": "Infosys"})
     assert _confirm(client, booking).status_code == 200
     assert _confirm(client, booking).status_code == 200

@@ -23,14 +23,14 @@ def env(tmp_path, monkeypatch):
             "evidence_id": "ev_x", "verification_state": "PENDING_MANUAL_REVIEW",
             "amount_minor": 300000, "transaction_reference": "250859628039",
             "transaction_references": {"utr_number": "250859628039"},
-            "receiver_type": "company", "receiver_registry_name": "J Ravinder",
+            "receiver_type": "company", "receiver_registry_name": "J Rumelo",
             "purpose": "candidate_payment", "candidate_id": "c1",
             "file_availability": "MISSING_FILE",
         }],
         "entries": [{"ledger_entry_id": "le_x", "payment_id": "pay_x",
                      "status": "posted"}],
     })
-    row = cs.create_candidate({"name": "Sakthivek Test", "phone": "9000000021",
+    row = cs.create_candidate({"name": "Sorbivek Test", "phone": "9000000021",
                                "reference": "Thomas", "expected_payment": 50000,
                                "payment": 30000})
     data = cs._load()

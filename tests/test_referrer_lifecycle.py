@@ -25,9 +25,9 @@ def isolated_registry(monkeypatch, tmp_path):
             {
                 "version": 1,
                 "referrers": [
-                    {"id": "referrer-venugopal", "name": "Venugopal", "aliases": [], "is_active": True},
+                    {"id": "referrer-vantoril", "name": "Vantoril", "aliases": [], "is_active": True},
                     {"id": "referrer-thomas", "name": "Thomas", "aliases": [], "is_active": True},
-                    {"id": "referrer-charan", "name": "Charan", "aliases": [], "is_active": True},
+                    {"id": "referrer-chorvan", "name": "Chorvan", "aliases": [], "is_active": True},
                 ],
             }
         ),
@@ -54,9 +54,9 @@ def test_active_referrer_is_active_for_every_month(isolated_registry):
 
 def test_inactive_from_effective_month_onward_but_present_before(isolated_registry):
     referrer_registry.set_referrer_lifecycle(
-        "Venugopal", status="INACTIVE", effective_month="2026-10", actor="admin"
+        "Vantoril", status="INACTIVE", effective_month="2026-10", actor="admin"
     )
-    row = referrer_registry.resolve_referrer("Venugopal")
+    row = referrer_registry.resolve_referrer("Vantoril")
     # Last working month Sep 2026 → present through Sep, gone from Oct onward.
     assert referrer_registry.is_referrer_active_for_month(row, "2026-08") is True
     assert referrer_registry.is_referrer_active_for_month(row, "2026-09") is True
@@ -69,30 +69,30 @@ def test_inactive_from_effective_month_onward_but_present_before(isolated_regist
 def test_marking_inactive_requires_effective_month(isolated_registry):
     with pytest.raises(ValueError):
         referrer_registry.set_referrer_lifecycle(
-            "Venugopal", status="INACTIVE", effective_month="", actor="admin"
+            "Vantoril", status="INACTIVE", effective_month="", actor="admin"
         )
 
 
 def test_reactivation_restores_active_presence(isolated_registry):
     referrer_registry.set_referrer_lifecycle(
-        "Venugopal", status="INACTIVE", effective_month="2026-10", actor="admin"
+        "Vantoril", status="INACTIVE", effective_month="2026-10", actor="admin"
     )
     referrer_registry.set_referrer_lifecycle(
-        "Venugopal", status="ACTIVE", actor="admin"
+        "Vantoril", status="ACTIVE", actor="admin"
     )
-    row = referrer_registry.resolve_referrer("Venugopal")
+    row = referrer_registry.resolve_referrer("Vantoril")
     assert referrer_registry.is_referrer_active_for_month(row, "2026-10") is True
     assert referrer_registry.is_referrer_active_for_month(row, "2027-05") is True
 
 
 def test_lifecycle_changes_are_audited(isolated_registry):
     referrer_registry.set_referrer_lifecycle(
-        "Venugopal", status="INACTIVE", effective_month="2026-10", actor="alice", note="left in Sep"
+        "Vantoril", status="INACTIVE", effective_month="2026-10", actor="alice", note="left in Sep"
     )
     referrer_registry.set_referrer_lifecycle(
-        "Venugopal", status="ACTIVE", actor="bob"
+        "Vantoril", status="ACTIVE", actor="bob"
     )
-    row = referrer_registry.resolve_referrer("Venugopal")
+    row = referrer_registry.resolve_referrer("Vantoril")
     history = row.get("lifecycle_history") or []
     assert len(history) == 2
     assert history[0]["to_status"] == "INACTIVE"
@@ -108,45 +108,45 @@ def test_lifecycle_changes_are_audited(isolated_registry):
 
 def test_status_filter_returns_correct_sets(isolated_registry):
     referrer_registry.set_referrer_lifecycle(
-        "Venugopal", status="INACTIVE", effective_month="2026-10", actor="admin"
+        "Vantoril", status="INACTIVE", effective_month="2026-10", actor="admin"
     )
     active = {r["name"] for r in referrer_registry.list_referrers(include_inactive=True, status_filter="ACTIVE")}
     inactive = {r["name"] for r in referrer_registry.list_referrers(include_inactive=True, status_filter="INACTIVE")}
     everyone = {r["name"] for r in referrer_registry.list_referrers(include_inactive=True, status_filter="ALL")}
-    assert active == {"Thomas", "Charan"}
-    assert inactive == {"Venugopal"}
-    assert everyone == {"Thomas", "Charan", "Venugopal"}
+    assert active == {"Thomas", "Chorvan"}
+    assert inactive == {"Vantoril"}
+    assert everyone == {"Thomas", "Chorvan", "Vantoril"}
 
 
 def test_default_list_hides_currently_inactive_referrer(isolated_registry):
     referrer_registry.set_referrer_lifecycle(
-        "Venugopal", status="INACTIVE", effective_month="2026-10", actor="admin"
+        "Vantoril", status="INACTIVE", effective_month="2026-10", actor="admin"
     )
-    # Current month is pinned to Oct 2026 → Venugopal excluded by default.
+    # Current month is pinned to Oct 2026 → Vantoril excluded by default.
     names_now = {r["name"] for r in referrer_registry.list_referrers()}
-    assert names_now == {"Thomas", "Charan"}
+    assert names_now == {"Thomas", "Chorvan"}
     # But a September-scoped active list still includes them.
     names_sep = {r["name"] for r in referrer_registry.list_referrers(as_of_month="2026-09")}
-    assert "Venugopal" in names_sep
+    assert "Vantoril" in names_sep
 
 
 # ── Backward compatibility ───────────────────────────────────────────────────
 
 def test_legacy_row_without_lifecycle_fields_is_active(isolated_registry):
     # The seed rows carry only is_active=True and no lifecycle fields.
-    row = referrer_registry.resolve_referrer("Charan")
+    row = referrer_registry.resolve_referrer("Chorvan")
     assert row["lifecycle_status"] == "ACTIVE"
     assert referrer_registry.is_referrer_active_for_month(row, "2026-10") is True
 
 
 def test_active_reference_names_tracks_month(isolated_registry):
     referrer_registry.set_referrer_lifecycle(
-        "Venugopal", status="INACTIVE", effective_month="2026-10", actor="admin"
+        "Vantoril", status="INACTIVE", effective_month="2026-10", actor="admin"
     )
     oct_names = referrer_registry.active_reference_names("2026-10")
     sep_names = referrer_registry.active_reference_names("2026-09")
-    assert "venugopal" not in oct_names
-    assert "venugopal" in sep_names
+    assert "vantoril" not in oct_names
+    assert "vantoril" in sep_names
 
 
 # ── Candidate store integration: dropdowns, pending works, earnings ──────────
@@ -155,19 +155,19 @@ def test_active_reference_names_tracks_month(isolated_registry):
 def store_with_departed_referrer(monkeypatch, isolated_registry):
     """Candidate store with a Sep and an Oct candidate for a soon-departed referrer.
 
-    Venugopal is marked inactive effective Oct 2026 (last worked Sep). Thomas
-    stays active. We assert Venugopal drops out of Oct+ active views but his Sep
+    Vantoril is marked inactive effective Oct 2026 (last worked Sep). Thomas
+    stays active. We assert Vantoril drops out of Oct+ active views but his Sep
     data is preserved.
     """
     candidates = [
         {
-            "id": "c-ven-sep", "name": "Cand Ven Sep", "reference": "Venugopal",
+            "id": "c-ven-sep", "name": "Cand Ven Sep", "reference": "Vantoril",
             "stage": "completed", "payment": 10000, "technology": "Java",
             "date": "2026-09-15", "logged_date": "2026-09-15",
             "service_type": "profile_service",
         },
         {
-            "id": "c-ven-oct", "name": "Cand Ven Oct", "reference": "Venugopal",
+            "id": "c-ven-oct", "name": "Cand Ven Oct", "reference": "Vantoril",
             "stage": "in_progress", "payment": 10000, "technology": "Java",
             "date": "2026-10-05", "logged_date": "2026-10-05",
             "service_type": "profile_service",
@@ -181,7 +181,7 @@ def store_with_departed_referrer(monkeypatch, isolated_registry):
     ]
     monkeypatch.setattr(candidate_store, "_load", lambda *a, **k: {"candidates": candidates})
     referrer_registry.set_referrer_lifecycle(
-        "Venugopal", status="INACTIVE", effective_month="2026-10", actor="admin"
+        "Vantoril", status="INACTIVE", effective_month="2026-10", actor="admin"
     )
     candidate_store.reload_reference_aliases()
     return candidates
@@ -190,25 +190,25 @@ def store_with_departed_referrer(monkeypatch, isolated_registry):
 def test_dropdown_excludes_departed_referrer(store_with_departed_referrer):
     names = candidate_store.reference_dropdown_names()
     assert "Thomas" in names
-    assert "Venugopal" not in names
+    assert "Vantoril" not in names
 
 
 def test_oct_earnings_exclude_departed_referrer(store_with_departed_referrer):
     oct_stats = candidate_store.stats("2026-10")
-    # Venugopal's Oct candidate (₹10k) must not count toward Oct revenue;
+    # Vantoril's Oct candidate (₹10k) must not count toward Oct revenue;
     # only Thomas's Oct candidate (₹8k) remains.
     assert oct_stats["revenue_total"] == 8000
 
 
 def test_sep_earnings_preserve_departed_referrer(store_with_departed_referrer):
     sep_stats = candidate_store.stats("2026-09")
-    # Venugopal's September candidate (₹10k) is preserved unchanged in the Sep view.
+    # Vantoril's September candidate (₹10k) is preserved unchanged in the Sep view.
     assert sep_stats["revenue_total"] == 10000
 
 
 def test_pending_works_exclude_departed_referrer_in_current_month(store_with_departed_referrer):
-    # Unscoped pending works (current context = Oct 2026) must drop Venugopal's
+    # Unscoped pending works (current context = Oct 2026) must drop Vantoril's
     # active Oct candidate but keep Thomas's.
     pw = candidate_store.pending_works()
     references = {(w.get("reference") or "") for w in pw.get("works", [])}
-    assert "Venugopal" not in references
+    assert "Vantoril" not in references

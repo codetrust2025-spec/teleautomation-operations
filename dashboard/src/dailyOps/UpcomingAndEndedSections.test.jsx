@@ -43,7 +43,7 @@ function jsonResponse(body) {
 function interviewRow(id, name, date, time, extra = {}) {
   return {
     id, name, phone: '9000000001', date, time, time_end: '11:00', technology: 'Python',
-    interview_round: 'L1', interview_attendee: 'Bhavana', interview_attendance_status: '', ...extra,
+    interview_round: 'L1', interview_attendee: 'Beluna', interview_attendance_status: '', ...extra,
   }
 }
 

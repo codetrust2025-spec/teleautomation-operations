@@ -33,7 +33,7 @@ def record(cid, name, phone, **over):
     base = {
         "id": cid, "name": name, "phone": phone, "service_type": "profile_service",
         "stage": "in_progress", "task": "in_progress", "slot_confirmed": True,
-        "interview_attendee": "Bhavana", "interview_round": "L1", "date": "2026-11-10",
+        "interview_attendee": "Beluna", "interview_round": "L1", "date": "2026-11-10",
         "time": "15:00", "time_end": "15:30", "expected_payment": 20000, "payment": 0,
         "ctc_percentage": 12, "technology": "React JS", "reference": "Referrer One",
     }

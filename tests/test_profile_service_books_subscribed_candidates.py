@@ -37,7 +37,7 @@ def person(cid, name, **overrides):
     base = {
         "id": cid, "name": name, "phone": next(PHONES),
         "stage": "in_progress", "task": "in_progress", "service_type": "profile_service",
-        "reference": "Ravinder", "technology": "React JS", "payment": 20000,
+        "reference": "Rumelo", "technology": "React JS", "payment": 20000,
         "ctc_percentage": 8, "logged_date": "2026-09-01", "created_at": "2026-09-01T10:00:00Z",
     }
     base.update(overrides)
@@ -97,7 +97,7 @@ def test_the_picker_lists_only_subscribed_profile_candidates(client):
 
 def test_a_newly_subscribed_candidate_appears_without_configuration(client):
     cs.create_candidate({
-        "name": "Divya Example", "phone": "9000000099", "technology": "Python", "reference": "Ravinder",
+        "name": "Divya Example", "phone": "9000000099", "technology": "Python", "reference": "Rumelo",
         "stage": "in_progress", "service_type": "profile_service", "ctc_percentage": 8,
     })
     assert [c["name"] for c in picker(client)] == ["Asha Fakename", "Divya Example"]

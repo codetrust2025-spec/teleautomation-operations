@@ -69,7 +69,7 @@ function buildRows(people = PEOPLE) {
         interview_round: LEVELS[n % LEVELS.length],
         interview_attendance_status: OUTCOMES[n % OUTCOMES.length],
         interview_attendance_status_resolved: OUTCOMES[n % OUTCOMES.length],
-        interview_attendee: n % 2 ? 'Bhavana' : 'Nikhila',
+        interview_attendee: n % 2 ? 'Beluna' : 'Nimora',
         interview_company: `Company ${n % 5}`,
         date: `2026-${month}-${String((n % 27) + 1).padStart(2, '0')}`,
         time: '15:00',

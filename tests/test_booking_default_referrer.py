@@ -34,6 +34,6 @@ def test_a_first_time_round_wise_booking_is_referred_by_the_default_booker(store
 def test_an_explicit_referrer_is_never_replaced(store):
     created = store.create_candidate({
         "name": "Owned Testcase", "phone": "9000000742", "technology": "Java",
-        "reference": "Pavan Kalyan", "stage": "in_progress", "service_type": "round_wise",
+        "reference": "Pirun Kelvar", "stage": "in_progress", "service_type": "round_wise",
     })
-    assert store.get_candidate(created["id"])["reference"] == "Pavan Kalyan"
+    assert store.get_candidate(created["id"])["reference"] == "Pirun Kelvar"

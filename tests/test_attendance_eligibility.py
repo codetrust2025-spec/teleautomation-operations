@@ -126,9 +126,9 @@ def test_session_identity_uses_reference_for_handler_and_never_hardcodes_a_name(
     monkeypatch.setenv("DASHBOARD_PASSWORD", "admin-pass")
     monkeypatch.setenv("DASHBOARD_AUTH_SECRET", "test-secret")
     handler = auth._complete_profile({"username": "venu-login", "role": "handler", "reference": "Venu"})
-    other = auth._complete_profile({"username": "pavan-login", "role": "handler", "reference": "Pavan"})
+    other = auth._complete_profile({"username": "pirun-login", "role": "handler", "reference": "Pirun"})
     assert handler["display_name"] == "Venu"
-    assert other["display_name"] == "Pavan"
+    assert other["display_name"] == "Pirun"
     token = auth.create_session_token(**{
         "username": handler["username"], "role": handler["role"],
         "reference": handler["reference"], "display_name": handler["display_name"],

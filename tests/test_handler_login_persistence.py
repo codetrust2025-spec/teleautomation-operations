@@ -69,8 +69,8 @@ def test_the_store_is_written_to_the_volume_not_the_image(store):
 def test_a_handler_added_today_still_logs_in_after_a_deployment(store, monkeypatch):
     """The regression itself: recreating the container discards the image
     layer, and the login must still work off the volume."""
-    assert auth.admin_add_handler("referrer-venugopal", "Venugopal", "pw") is None
-    assert auth.verify_credentials("referrer-venugopal", "pw") is True
+    assert auth.admin_add_handler("referrer-vantoril", "Vantoril", "pw") is None
+    assert auth.verify_credentials("referrer-vantoril", "pw") is True
 
     # A deployment: the image-side directory is gone, the volume is not, and
     # the new process starts with an empty cache.
@@ -79,19 +79,19 @@ def test_a_handler_added_today_still_logs_in_after_a_deployment(store, monkeypat
     store["image"].mkdir()
     auth.reload_handler_accounts()
 
-    assert auth.verify_credentials("referrer-venugopal", "pw") is True
-    profile = auth.resolve_operator_login("referrer-venugopal", "pw")
+    assert auth.verify_credentials("referrer-vantoril", "pw") is True
+    profile = auth.resolve_operator_login("referrer-vantoril", "pw")
     assert profile["role"] == "handler"
-    assert profile["reference"] == "Venugopal"
+    assert profile["reference"] == "Vantoril"
 
 
 def test_a_store_left_in_the_old_location_is_migrated_on_first_read(store):
     """A container that has not been recreated yet still holds the old file."""
     _legacy_store(store["image"], [
-        {"username": "referrer-charan", "reference": "Charan", "password": "pw"},
+        {"username": "referrer-chorvan", "reference": "Chorvan", "password": "pw"},
     ])
 
-    assert auth.verify_credentials("referrer-charan", "pw") is True
+    assert auth.verify_credentials("referrer-chorvan", "pw") is True
     # Migrated, not merely read through: the next container will not have the
     # old file at all.
     assert os.path.isfile(store["volume"] / "auth" / "dashboard_handlers.yaml")
@@ -104,27 +104,27 @@ def test_logins_a_past_deployment_already_destroyed_are_recovered(store, monkeyp
     only route back for handlers created before the fix landed.
     """
     monkeypatch.setattr(auth, "_handlers_from_credentials_copy", lambda: [
-        {"username": "referrer-pavan-kalyan", "reference": "Pavan Kalyan", "password": "pw"},
+        {"username": "referrer-pirun-kelvar", "reference": "Pirun Kelvar", "password": "pw"},
     ])
     auth.reload_handler_accounts()
 
-    assert auth.verify_credentials("referrer-pavan-kalyan", "pw") is True
-    assert auth.resolve_operator_login("referrer-pavan-kalyan", "pw")["reference"] == "Pavan Kalyan"
+    assert auth.verify_credentials("referrer-pirun-kelvar", "pw") is True
+    assert auth.resolve_operator_login("referrer-pirun-kelvar", "pw")["reference"] == "Pirun Kelvar"
 
 
 def test_the_old_store_wins_over_the_mirror(store, monkeypatch):
     """Where both exist the auth store is authoritative — the mirror can carry
     a stale password, and logging someone in with it would be wrong."""
     _legacy_store(store["image"], [
-        {"username": "referrer-ravinder", "reference": "Ravinder", "password": "current"},
+        {"username": "referrer-rumelo", "reference": "Rumelo", "password": "current"},
     ])
     monkeypatch.setattr(auth, "_handlers_from_credentials_copy", lambda: [
-        {"username": "referrer-ravinder", "reference": "Ravinder", "password": "stale"},
+        {"username": "referrer-rumelo", "reference": "Rumelo", "password": "stale"},
     ])
     auth.reload_handler_accounts()
 
-    assert auth.verify_credentials("referrer-ravinder", "current") is True
-    assert auth.verify_credentials("referrer-ravinder", "stale") is False
+    assert auth.verify_credentials("referrer-rumelo", "current") is True
+    assert auth.verify_credentials("referrer-rumelo", "stale") is False
 
 
 def test_an_emptied_store_is_not_undone_by_recovery(store, monkeypatch):

@@ -421,7 +421,7 @@ class TestStatuses:
         assert "asha_rao" not in chosen
 
     def test_a_recreated_profile_without_consent_does_not_ask_for_a_redelivery(self, env):
-        # Sailaja's case (15 Nov): the mirror re-created the profile with no consent. A delivery would be
+        # A candidate's case (15 Nov): the mirror re-created the profile with no consent. A delivery would be
         # refused, so the status must say consent is needed rather than "deliver again".
         approve_all(env)
         deliver(env, "asha_rao")

@@ -38,11 +38,11 @@ class FakeXMLHttpRequest {
 }
 
 const CANDIDATE = {
-  id: "cand-alluraiah",
-  name: "alluraiah",
+  id: "cand-alvoraiah",
+  name: "alvoraiah",
   phone: "9000000106",
   technology: ".NET",
-  reference: "Pavan Kalyan",
+  reference: "Pirun Kelvar",
   stage: "in_progress",
   service_type: "round_wise",
   interview_scope: "external",
@@ -64,7 +64,7 @@ function proofRow(id, name, size) {
     attachment_type: "payment_proof",
     original_name: name,
     size,
-    url: `/candidates/cand-alluraiah/proofs/${id}`,
+    url: `/candidates/cand-alvoraiah/proofs/${id}`,
     verification_state: "VERIFIED_COMPANY_PAYMENT",
   };
 }
@@ -81,7 +81,7 @@ function summary({ received, above = 0, outstanding = 0, count = 1 }) {
     proof_derived: true,
     needs_reconciliation: false,
     reconciliation_gap: 0,
-    referrer: "Pavan Kalyan",
+    referrer: "Pirun Kelvar",
     referral_percentage: 50,
     referral_commission: Math.floor(received / 2),
     referral_basis: received,
@@ -341,7 +341,7 @@ describe("candidate edit form — live proof-derived received total", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const payload = onSave.mock.calls[0][0];
     expect(payload.payment).toBeUndefined();
-    expect(payload.name).toBe("alluraiah");
+    expect(payload.name).toBe("alvoraiah");
   });
 
   it("shows the persisted amount when the form is reopened", () => {
@@ -386,7 +386,7 @@ describe("referral earning label", () => {
     }));
 
     await waitFor(() => expect(referralLabel()).toContain("₹3,000"));
-    expect(referralLabel()).toContain("Pavan Kalyan");
+    expect(referralLabel()).toContain("Pirun Kelvar");
     expect(referralLabel()).not.toContain("₹2,500");
   });
 
@@ -481,7 +481,7 @@ describe("broken payment evidence actions", () => {
       id: "proof-broken",
       attachment_type: "payment_proof",
       original_name: "lost.jpg",
-      url: "/candidates/cand-alluraiah/proofs/proof-broken",
+      url: "/candidates/cand-alvoraiah/proofs/proof-broken",
       verification_state: "VERIFIED_COMPANY_PAYMENT",
       file_availability: state,
       uploaded_at: "2026-06-22T14:36:30+00:00",
@@ -592,7 +592,7 @@ describe("BGV summary on the candidate screen", () => {
         <CandidateEditModal
           initial={{
             ...CANDIDATE,
-            name: "sakthivek",
+            name: "sorbivek",
             service_type: "profile_service",
             expected_payment: 50000,
             payment: 30000,
@@ -624,7 +624,7 @@ describe("BGV summary on the candidate screen", () => {
   it("links through to the BGV case", () => {
     renderBgv();
     const link = document.querySelector(".cand-bgv-summary-link");
-    expect(link.getAttribute("href")).toContain("/bgv?candidate=sakthivek");
+    expect(link.getAttribute("href")).toContain("/bgv?candidate=sorbivek");
   });
 
   it("shows nothing for a candidate without BGV", () => {

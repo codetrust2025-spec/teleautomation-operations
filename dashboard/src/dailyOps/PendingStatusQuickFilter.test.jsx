@@ -43,7 +43,7 @@ const TODAY = '2026-12-11'
 const row = (name, date, time = '10:00', time_end = '11:00') => ({
   id: name.split(' ')[0].toLowerCase(),
   name, phone: '9000000001', date, time, time_end,
-  technology: 'Python', interview_round: 'L1', interview_attendee: 'Bhavana',
+  technology: 'Python', interview_round: 'L1', interview_attendee: 'Beluna',
   interview_attendance_status: '',
 })
 

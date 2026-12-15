@@ -96,7 +96,7 @@ for no-UID updates/cancellations. Matching UID/SEQUENCE remains authoritative.
 The already affected slot has NOT been restored; that needs a separately
 approved, fully revalidated repair.
 
-Legacy slot `890e1e11e8` is Shailaja's 1 September slot, not a new booking made
+Legacy slot `890e1e11e8` is a candidate's 1 September slot, not a new booking made
 by these checks. It remains untouched pending provenance inspection. The 2027
 slot and all historical records remain unchanged by this release.
 

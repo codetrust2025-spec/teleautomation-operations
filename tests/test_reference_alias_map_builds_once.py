@@ -24,12 +24,12 @@ def store(monkeypatch, tmp_path):
     monkeypatch.setattr(cs, "_ALIAS_CACHE", None)
     # The registry's own rows are where aliases come from.
     monkeypatch.setattr(referrer_registry, "_materialized_referrers",
-                        lambda: [{"name": "Pavan Kalyan", "aliases": ["LUKKA PAVAN KALYAN"]}])
+                        lambda: [{"name": "Pirun Kelvar", "aliases": ["LUMKA PIRUN KELVAR"]}])
     for number in range(12):
         cs.create_candidate({
             "name": f"Synthetic Person {number}", "phone": f"90000002{number:02d}",
             "service_type": "profile_service", "stage": "in_progress",
-            "reference": "LUKKA PAVAN KALYAN" if number % 2 else "Pavan Kalyan",
+            "reference": "LUMKA PIRUN KELVAR" if number % 2 else "Pirun Kelvar",
             "payment": 10000, "expected_payment": 20000,
         })
     monkeypatch.setattr(cs, "_ALIAS_CACHE", None)
@@ -47,8 +47,8 @@ def test_one_build_reads_the_candidates_once(store, monkeypatch):
 
 
 def test_the_finished_map_is_the_registrys_aliases(store):
-    assert cs._reference_alias_map() == {"lukka pavan kalyan": "pavan kalyan"}
-    assert cs._reference_key("LUKKA PAVAN KALYAN") == "pavan kalyan"
+    assert cs._reference_alias_map() == {"lumka pirun kelvar": "pirun kelvar"}
+    assert cs._reference_key("LUMKA PIRUN KELVAR") == "pirun kelvar"
     assert cs._reference_key("Someone Else") == "someone else"
 
 
@@ -62,7 +62,7 @@ def test_a_call_made_during_the_build_gets_raw_keys_not_a_second_build(store, mo
 
     monkeypatch.setattr(referrer_registry, "list_referrers", listing)
 
-    assert cs._reference_alias_map() == {"lukka pavan kalyan": "pavan kalyan"}
+    assert cs._reference_alias_map() == {"lumka pirun kelvar": "pirun kelvar"}
     assert seen == [{}]
 
 
@@ -70,4 +70,4 @@ def test_reload_still_rebuilds(store):
     cs._reference_alias_map()
     cs.reload_reference_aliases()
     assert cs._ALIAS_CACHE is None
-    assert cs._reference_alias_map() == {"lukka pavan kalyan": "pavan kalyan"}
+    assert cs._reference_alias_map() == {"lumka pirun kelvar": "pirun kelvar"}

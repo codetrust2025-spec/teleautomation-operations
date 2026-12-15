@@ -38,7 +38,7 @@ def _log_path() -> Path:
 def mask_identifier(value: Any) -> str:
     """A handle reduced to what a registry check needs: provider and tail.
 
-    `raviarvind1111@ybl` becomes `…1111@ybl`, `+918639074573` becomes `…4573`.
+    `companypayee1111@ybl` becomes `…1111@ybl`, `+918639074573` becomes `…4573`.
     Enough to tell two accounts apart and to compare against the registry;
     not enough to pay anyone.
     """

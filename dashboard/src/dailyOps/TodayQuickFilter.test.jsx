@@ -27,7 +27,7 @@ const TODAY_IST = '2026-10-30'
 
 const row = (id, time, status = '') => ({
   id, name: `${id} Fakename`, phone: '9000000001', date: TODAY_IST, time, time_end: '',
-  technology: 'Python', interview_round: 'L1', interview_attendee: 'Bhavana', interview_attendance_status: status,
+  technology: 'Python', interview_round: 'L1', interview_attendee: 'Beluna', interview_attendance_status: status,
 })
 // Served out of order, with the clock written both ways.
 const TODAY_ROWS = [row('Chitra', '2:30 PM', 'attended'), row('Asha', '09:00'), row('Bala', '11:00', 'attended')]

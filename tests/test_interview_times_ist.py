@@ -414,7 +414,7 @@ def _confirm(monkeypatch, tmp_path, **fields):
     client = _client(monkeypatch, tmp_path)
     _subscribe()
     booking_fields = {
-        "name": "Abilash Perla", "service_type": "profile_service", "interview_round": "L1",
+        "name": "Ameldo Pelvo", "service_type": "profile_service", "interview_round": "L1",
         "company": "Tata Consultancy Services", "date": DAY.isoformat(), "time": "12:30", "time_end": "13:00",
         "idempotency_key": f"tcs-{DAY}", "source_date": DAY.isoformat(), "source_time": "07:00 AM",
         "source_time_end": "07:30 AM", "source_timezone": "UTC",

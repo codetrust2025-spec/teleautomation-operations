@@ -370,7 +370,7 @@ describe('Round-wise booking form — Confirm button gating and compact layout',
     await chooseRoundWise()
 
     // 1. Fill client name
-    fireEvent.change(screen.getByPlaceholderText(/type client name/i), { target: { value: 'Ravinder Candidate' } })
+    fireEvent.change(screen.getByPlaceholderText(/type client name/i), { target: { value: 'Rumelo Candidate' } })
 
     // 2. Fill candidate phone
     fireEvent.change(screen.getByPlaceholderText(/10-digit phone number/i), { target: { value: '9876543210' } })
@@ -417,7 +417,7 @@ describe('Round-wise booking form — Confirm button gating and compact layout',
     await waitFor(() => expect(calls.confirms).toHaveLength(1))
 
     const confirmBody = calls.confirms[0]
-    expect(confirmBody.get('name')).toBe('Ravinder Candidate')
+    expect(confirmBody.get('name')).toBe('Rumelo Candidate')
     expect(confirmBody.get('service_type')).toBe('round_wise')
     expect(confirmBody.get('phone')).toBe('9876543210')
     expect(confirmBody.get('technology')).toBe('Java Backend')

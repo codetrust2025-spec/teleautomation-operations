@@ -32,7 +32,7 @@ const FEEDBACK = ['excellent', 'good', 'positive', 'average', 'needs_improvement
 const ROWS = FEEDBACK.map((feedback, i) => ({
   id: `r${i}`, name: `Person ${i}`, phone: `90000009${String(i).padStart(2, '0')}`, date: TODAY,
   time: `${10 + i}:00`, time_end: `${10 + i}:30`, technology: 'ServiceNow', interview_round: 'L1',
-  interview_attendee: 'Bhavana', interview_attendance_status: feedback ? 'attended' : '',
+  interview_attendee: 'Beluna', interview_attendance_status: feedback ? 'attended' : '',
   interview_feedback: feedback, interview_attendance_remark: feedback ? 'went well' : '',
 }))
 

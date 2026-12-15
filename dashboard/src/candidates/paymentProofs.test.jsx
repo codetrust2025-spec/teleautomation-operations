@@ -93,7 +93,7 @@ describe("PaymentProofsModal", () => {
       vi.fn(() =>
         apiResponse({
           id: "candidate-2",
-          name: "Yamini",
+          name: "Yelora",
           paymentProofs: [
             { id: "one", fileUrl: "/proofs/one" },
             { id: "two", screenshotUrl: "/proofs/two" },
@@ -104,7 +104,7 @@ describe("PaymentProofsModal", () => {
 
     const { container } = render(
       <PaymentProofsModal
-        candidate={{ id: "candidate-2", name: "Yamini", proof_count: 2 }}
+        candidate={{ id: "candidate-2", name: "Yelora", proof_count: 2 }}
         onClose={() => {}}
       />,
     );

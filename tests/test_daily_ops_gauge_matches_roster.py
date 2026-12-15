@@ -23,7 +23,7 @@ def _row(cid, name, day, start, end, status=""):
     return {
         "id": cid, "name": name, "phone": "9000000" + cid[-3:], "date": day, "time": start, "time_end": end,
         "slot_confirmed": True, "interview_attendance_status": status, "stage": "in_progress",
-        "technology": "Python", "interview_round": "L1", "interview_attendee": "Bhavana",
+        "technology": "Python", "interview_round": "L1", "interview_attendee": "Beluna",
     }
 
 

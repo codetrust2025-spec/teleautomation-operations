@@ -4,7 +4,7 @@
 Run inside the operations-api container (where the database is):
 
     python scripts/audit_bookings_against_evidence.py report  > booking-audit.json
-    python scripts/audit_bookings_against_evidence.py explain --candidate "Pujitha" --date 2026-12-08
+    python scripts/audit_bookings_against_evidence.py explain --candidate "Asha Sample" --date 2026-12-08
 
 `report` re-reads each confirmed booking's source email (subject, body, sender) and the AI reading stored
 with it, applies the same rules new bookings now follow, and lists what it would propose:

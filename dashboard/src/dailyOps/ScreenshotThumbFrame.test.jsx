@@ -29,7 +29,7 @@ const CSS = readFileSync(join(here, '..', 'dailyOps.css'), 'utf-8').replace(/\r\
 const TODAY = '2026-10-06'
 const base = {
   date: TODAY, time_end: '10:30', technology: 'Java', interview_round: 'L1',
-  interview_attendee: 'Bhavana', interview_attendance_status: '', interview_booking_source: 'candidate_booked',
+  interview_attendee: 'Beluna', interview_attendance_status: '', interview_booking_source: 'candidate_booked',
 }
 const ROWS = [
   { ...base, id: 'p', name: 'Portrait Person', phone: '9000000031', time: '10:00', slot_screenshot_proof: { url: '/files/tall.png' } },

@@ -1,6 +1,6 @@
 """Test records in production stay stored but are not counted as money.
 
-13 Nov 2026: four fixtures had reached the live store. One was a "Ram Charan M S"
+13 Nov 2026: four fixtures had reached the live store. One was a "Ram Chorvan M S"
 with placeholder phone 9000000009, carrying another client's real payment
 reference. The other three were "Round Person" rows (ids lead, booked, earlier)
 with a fake ₹5,000 proof. They were counted in revenue, handler earnings and the
@@ -25,7 +25,7 @@ from features import test_record_exclusions as tre
 def row(cid, name, **overrides):
     base = {
         "id": cid, "name": name, "phone": "9876500001", "stage": "in_progress", "task": "in_progress",
-        "service_type": "profile_service", "reference": "Ravinder", "technology": "Python",
+        "service_type": "profile_service", "reference": "Rumelo", "technology": "Python",
         "payment": 20000, "expected_payment": 20000, "date": "2026-09-10", "time": "10:00",
         "time_end": "11:00", "slot_confirmed": True, "interview_round": "L1", "logged_date": "2026-09-01",
     }
@@ -138,6 +138,6 @@ def test_the_migration_is_additive_and_names_only_the_four_audited_rows():
     for cid in ("'40c31f4597'", "'lead'", "'booked'", "'earlier'"):
         assert cid in sql
     assert "ON CONFLICT (candidate_id) DO NOTHING" in sql
-    # Ram Charan's genuine bookings are named only as evidence, never marked.
+    # Ram Chorvan's genuine bookings are named only as evidence, never marked.
     marked = [line.strip() for line in sql.splitlines() if line.strip().startswith("('")]
     assert marked == ["('40c31f4597',", "('lead',", "('booked',", "('earlier',"]

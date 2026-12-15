@@ -41,7 +41,7 @@ const ROWS = [
   ['Gopi Nair', 'positive', 'L1'], ['Hema Das', '', 'L1'], ['Ishan Roy', '', 'L2'],
 ].map(([name, feedback, round], i) => ({
   id: `r${i}`, name, phone: `90000005${String(i).padStart(2, '0')}`, date: TODAY, time: `${9 + i}:00`,
-  time_end: `${9 + i}:30`, technology: 'Java', interview_round: round, interview_attendee: 'Bhavana',
+  time_end: `${9 + i}:30`, technology: 'Java', interview_round: round, interview_attendee: 'Beluna',
   interview_attendance_status: feedback ? 'attended' : '', interview_feedback: feedback,
   interview_attendance_remark: feedback ? 'went well' : '',
 }))

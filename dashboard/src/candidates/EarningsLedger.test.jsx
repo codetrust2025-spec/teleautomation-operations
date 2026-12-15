@@ -38,8 +38,8 @@ const THOMAS = {
   net_payable: 5000,
 };
 
-const PAVAN = {
-  name: "Pavan Kalyan",
+const PIRUN = {
+  name: "Pirun Kelvar",
   count: 2,
   completed: 0,
   revenue_total: 10000,
@@ -125,8 +125,8 @@ describe("handler payment calculation", () => {
   });
 
   it("shows a zero salary rather than omitting the line", async () => {
-    renderRows([PAVAN]);
-    const ledger = await expand("Pavan Kalyan");
+    renderRows([PIRUN]);
+    const ledger = await expand("Pirun Kelvar");
 
     expect(line(ledger, "Opening balance")).toBe("+₹12,000");
     expect(line(ledger, "Referral earnings")).toBe("₹5,000");
@@ -136,7 +136,7 @@ describe("handler payment calculation", () => {
   });
 
   it("adds up for a settled handler", async () => {
-    renderRows([{ ...PAVAN, name: "Settled One", paid_out_total: 17000, net_payable: 0 }]);
+    renderRows([{ ...PIRUN, name: "Settled One", paid_out_total: 17000, net_payable: 0 }]);
     const ledger = await expand("Settled One");
 
     expect(assertLedgerAddsUp(ledger)).toBe(0);
@@ -146,7 +146,7 @@ describe("handler payment calculation", () => {
 
   it("adds up for an overpaid handler and says so", async () => {
     renderRows([
-      { ...PAVAN, name: "Over One", prior_balance: 0, paid_out_total: 10000, net_payable: -5000 },
+      { ...PIRUN, name: "Over One", prior_balance: 0, paid_out_total: 10000, net_payable: -5000 },
     ]);
     const ledger = await expand("Over One");
 
@@ -160,7 +160,7 @@ describe("handler payment calculation", () => {
   it("adds up for a handler with no salary and no opening balance", async () => {
     renderRows([
       {
-        name: "Venugopal",
+        name: "Vantoril",
         count: 3,
         commission_total: 20000,
         salary_total: 0,
@@ -171,7 +171,7 @@ describe("handler payment calculation", () => {
         net_payable: 20000,
       },
     ]);
-    const ledger = await expand("Venugopal");
+    const ledger = await expand("Vantoril");
 
     expect(line(ledger, "Opening balance")).toBe("₹0");
     expect(assertLedgerAddsUp(ledger)).toBe(20000);
@@ -234,7 +234,7 @@ describe("terminology and status", () => {
 
 describe("totals row agrees with the rows above it", () => {
   it("sums the closing balances including opening balances", () => {
-    const { container } = renderRows([THOMAS, PAVAN]);
+    const { container } = renderRows([THOMAS, PIRUN]);
     const footCells = [...container.querySelectorAll(".earn-foot td")];
     const closing = footCells[footCells.length - 2].querySelector("strong").textContent;
 
@@ -243,7 +243,7 @@ describe("totals row agrees with the rows above it", () => {
   });
 
   it("shows the combined opening balance under the total", () => {
-    const { container } = renderRows([THOMAS, PAVAN]);
+    const { container } = renderRows([THOMAS, PIRUN]);
 
     expect(container.querySelector(".earn-foot .earn-carry-fwd").textContent).toBe(
       "Opening balance: +₹17,000",
@@ -437,8 +437,8 @@ describe("running subtotals", () => {
   });
 
   it("holds for a handler with no salary", async () => {
-    renderRows([PAVAN]);
-    const c = chain(await expand("Pavan Kalyan"));
+    renderRows([PIRUN]);
+    const c = chain(await expand("Pirun Kelvar"));
 
     expect(c.totalEarned).toBe(5000);
     expect(c.gross).toBe(17000);
@@ -450,7 +450,7 @@ describe("running subtotals", () => {
 
   it("holds when the handler is overpaid", async () => {
     renderRows([
-      { ...PAVAN, name: "Over One", prior_balance: 0, paid_out_total: 10000, net_payable: -5000 },
+      { ...PIRUN, name: "Over One", prior_balance: 0, paid_out_total: 10000, net_payable: -5000 },
     ]);
     const c = chain(await expand("Over One"));
 

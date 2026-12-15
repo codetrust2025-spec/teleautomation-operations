@@ -6,7 +6,7 @@ release path is the other one: `cancel_interview_slot` empties date, time and
 confirmation, and that is what every reader used to key on.
 
 So a booking cancelled the first way stayed "confirmed" everywhere, which was
-found on Pavan's 27 Aug row: the hour still blocked the public form, the
+found on Pirun's 27 Aug row: the hour still blocked the public form, the
 booking service still offered it as a duplicate to refuse a re-invitation
 against, and Mail Alerts still reported "Automatically Booked" for an
 interview Daily Ops showed as cancelled.
@@ -27,7 +27,7 @@ from features import candidate_store as cs
 
 def slot(**overrides):
     row = {"id": "slot-1", "name": "Rahul", "date": "2026-09-21", "time": "14:00",
-           "time_end": "14:30", "slot_confirmed": True, "interview_attendee": "Bhavana"}
+           "time_end": "14:30", "slot_confirmed": True, "interview_attendee": "Beluna"}
     row.update(overrides)
     return row
 

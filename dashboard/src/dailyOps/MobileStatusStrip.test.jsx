@@ -51,7 +51,7 @@ const PEOPLE = [
 const ROWS = PEOPLE.map(([name, status, round], i) => ({
   id: `r${i}`, name, phone: `90000007${String(i).padStart(2, '0')}`, date: TODAY,
   time: `${String(9 + i).padStart(2, '0')}:00`, time_end: `${String(9 + i).padStart(2, '0')}:30`,
-  technology: 'Java', interview_round: round, interview_attendee: 'Bhavana',
+  technology: 'Java', interview_round: round, interview_attendee: 'Beluna',
   interview_attendance_status: status,
 }))
 const NAMES_BY_STATUS = {

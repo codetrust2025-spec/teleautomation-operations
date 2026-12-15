@@ -41,18 +41,18 @@ def _slot(name, attendee, *, time="16:00", time_end="16:30", cid=None):
 
 def test_the_same_attendee_cannot_be_in_two_places(roster):
     """The protection that must survive: one person, overlapping interviews."""
-    roster([_slot("Nitin", "Staff Two")])
+    roster([_slot("Nolvin", "Staff Two")])
 
     conflicts = cs.find_interview_slot_conflicts(
         "2026-08-11", "16:15", "16:45", attendee="Staff Two"
     )
-    assert [c["name"] for c in conflicts] == ["Nitin"]
+    assert [c["name"] for c in conflicts] == ["Nolvin"]
     assert conflicts[0]["interview_attendee"] == "Staff Two"
 
 
 def test_two_attendees_can_interview_in_parallel(roster):
     """The change: a different attendee is not a clash."""
-    roster([_slot("Nitin", "Staff Two")])
+    roster([_slot("Nolvin", "Staff Two")])
 
     assert cs.find_interview_slot_conflicts(
         "2026-08-11", "16:15", "16:45", attendee="Tool"
@@ -61,7 +61,7 @@ def test_two_attendees_can_interview_in_parallel(roster):
 
 def test_only_the_named_attendee_is_considered(roster):
     roster([
-        _slot("Nitin", "Staff Two", cid="a"),
+        _slot("Nolvin", "Staff Two", cid="a"),
         _slot("Someone Else", "Tool", cid="b"),
     ])
 
@@ -71,12 +71,12 @@ def test_only_the_named_attendee_is_considered(roster):
     for_tool = cs.find_interview_slot_conflicts(
         "2026-08-11", "16:15", "16:45", attendee="Tool"
     )
-    assert [c["name"] for c in for_staff_two] == ["Nitin"]
+    assert [c["name"] for c in for_staff_two] == ["Nolvin"]
     assert [c["name"] for c in for_tool] == ["Someone Else"]
 
 
 def test_attendee_match_is_case_insensitive(roster):
-    roster([_slot("Nitin", "Staff Two")])
+    roster([_slot("Nolvin", "Staff Two")])
     assert cs.find_interview_slot_conflicts(
         "2026-08-11", "16:15", "16:45", attendee="staff two"
     )
@@ -85,16 +85,16 @@ def test_attendee_match_is_case_insensitive(roster):
 def test_naming_no_attendee_keeps_the_old_global_behaviour(roster):
     """Every existing caller passes nothing, and must be unaffected."""
     roster([
-        _slot("Nitin", "Staff Two", cid="a"),
+        _slot("Nolvin", "Staff Two", cid="a"),
         _slot("Someone Else", "Tool", cid="b"),
     ])
 
     conflicts = cs.find_interview_slot_conflicts("2026-08-11", "16:15", "16:45")
-    assert {c["name"] for c in conflicts} == {"Nitin", "Someone Else"}
+    assert {c["name"] for c in conflicts} == {"Nolvin", "Someone Else"}
 
 
 def test_non_overlapping_times_are_never_a_conflict(roster):
-    roster([_slot("Nitin", "Staff Two", time="14:00", time_end="14:30")])
+    roster([_slot("Nolvin", "Staff Two", time="14:00", time_end="14:30")])
     assert cs.find_interview_slot_conflicts(
         "2026-08-11", "16:15", "16:45", attendee="Staff Two"
     ) == []
@@ -112,14 +112,14 @@ def test_unconfirmed_and_dropped_slots_still_do_not_block(roster):
     ) == []
 
 
-def test_the_real_pujitha_case_stays_blocked(roster):
+def test_the_real_pelitha_case_stays_blocked(roster):
     """Both live rows resolve to Staff Two, so scoping does not unblock her.
 
     Recorded because it is the outcome that matters operationally: the 4:15pm
     interview is not freed by per-attendee scoping — it needs a different
     attendee or a deliberate override.
     """
-    roster([_slot("Nitin", "Staff Two")])
+    roster([_slot("Nolvin", "Staff Two")])
 
     conflicts = cs.find_interview_slot_conflicts(
         "2026-08-11", "16:15", "16:45", attendee="Staff Two"

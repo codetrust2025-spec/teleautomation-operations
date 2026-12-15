@@ -1,6 +1,6 @@
 """A closed candidate's Gmail is history, not work.
 
-Ram Charan M S was `completed`, yet his mailbox still counted as Reconnect
+Ram Chorvan M S was `completed`, yet his mailbox still counted as Reconnect
 Required and would have been synced indefinitely. Nothing in the mailbox schema
 knew about candidate stage: `schedule_due`, the watch renewal and the health
 rows all keyed on `monitoring_enabled` and `connection_status` alone.

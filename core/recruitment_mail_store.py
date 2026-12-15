@@ -1353,7 +1353,7 @@ def claim_ai_messages(limit: int = 1, *, lease_seconds: int = 150) -> list[dict[
         # so a thread is still processed in the order it arrived.
         #
         # A tier is decided by when the mail reached us, not only by when it
-        # was written -- see `_QUEUE_ARRIVAL_SQL`. Konduru Srinivas's HCLTech
+        # was written -- see `_QUEUE_ARRIVAL_SQL`. A candidate's HCLTech
         # interview was missed because those two are not the same thing. The
         # invitation was sent on 2026-09-08 and ingested on 2026-09-10; tiering
         # on `sent_at` alone filed a mail we had owned for four minutes as

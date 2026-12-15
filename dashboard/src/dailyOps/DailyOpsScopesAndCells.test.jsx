@@ -53,10 +53,10 @@ const rule = selector => {
 
 const ROWS = [
   { id: 'a', name: 'Asha Rao', phone: '9000000001', date: TODAY, time: '10:00', time_end: '10:30', technology: 'Python',
-    interview_round: 'L1', interview_attendee: 'Bhavana', interview_attendance_status: '', interview_booking_source: 'candidate_booked',
+    interview_round: 'L1', interview_attendee: 'Beluna', interview_attendance_status: '', interview_booking_source: 'candidate_booked',
     slot_screenshot_proof: { url: '/files/a.png' } },
   { id: 'b', name: 'Vikram Devi', phone: '9000000002', date: TODAY, time: '12:00', time_end: '12:30', technology: 'Java',
-    interview_round: 'L2', interview_attendee: 'Bhavana', interview_attendance_status: 'attended', interview_booking_source: 'ai_auto_booked' },
+    interview_round: 'L2', interview_attendee: 'Beluna', interview_attendance_status: 'attended', interview_booking_source: 'ai_auto_booked' },
 ]
 
 function jsonResponse(body) {

@@ -32,8 +32,8 @@ function jsonResponse(body) {
 }
 
 const ROWS = [
-  ['Asha Varma', 'HR', 'profile_service', 'Bhavana'], ['Bala Kumar', 'L2', 'round_wise', 'Nikhila'],
-  ['Chitra Rao', 'L2', 'profile_service', 'Bhavana'], ['Dev Prasad', 'L1', 'round_wise', 'Tool'],
+  ['Asha Varma', 'HR', 'profile_service', 'Beluna'], ['Bala Kumar', 'L2', 'round_wise', 'Nimora'],
+  ['Chitra Rao', 'L2', 'profile_service', 'Beluna'], ['Dev Prasad', 'L1', 'round_wise', 'Tool'],
   ['Esha Pillai', 'L1', 'profile_service', 'Tool'],
 ].map(([name, round, service_type, attendee], i) => ({
   id: `r${i}`, name, phone: `90000004${String(i).padStart(2, '0')}`, date: TODAY, time: `${10 + i}:00`,

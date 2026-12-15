@@ -1773,8 +1773,8 @@ def _validate_result(
             # quote is missing, and the asymmetry is what makes acting safe: a
             # cancellation books nothing, cannot put a candidate at a wrong
             # time, and a later invitation simply books again. Holding it back
-            # is the option with a victim -- Pujitha's Persistent Systems slot
-            # stayed confirmed for an interview the mail said she had missed,
+            # is the option with a victim -- a candidate's Persistent Systems slot
+            # stayed confirmed for an interview the mail said they had missed,
             # because the model paraphrased "you missed your interview slot"
             # instead of quoting it.
             #

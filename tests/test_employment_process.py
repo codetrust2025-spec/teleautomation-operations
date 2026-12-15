@@ -31,7 +31,7 @@ def mail(mail_id, key, name="", *, days=0, sender="", subject="", body="", threa
                 thread=thread or "th-" + mail_id, at=T0 + timedelta(days=days), classification=kind)
 
 
-def gangadhar_shape():
+def gelmadhar_shape():
     """Seven payroll-employer mails, one client mail, one with no company, one from a namesake."""
     hr = "hr@northwindpro.example"
     nw = "northwind professional services"
@@ -65,7 +65,7 @@ def gangadhar_shape():
 
 
 def test_the_owners_example_is_one_process_of_nine_mails_and_one_unverified_association():
-    grouping = group_person(gangadhar_shape())
+    grouping = group_person(gelmadhar_shape())
     nw = "northwind professional services"
     process = grouping.processes[nw]
     assert set(process.members) == {nw, "ccs", "~a1b2"}
@@ -173,7 +173,7 @@ def test_a_mail_with_no_company_and_no_evidence_is_only_an_association():
 
 
 def test_a_review_merges_or_separates_and_the_latest_answer_wins():
-    shape = gangadhar_shape()
+    shape = gelmadhar_shape()
     merged = group_person(shape, [Decision("contoso electronics", "northwind professional services", "merge", "owner", "2026-12-07T10:00")])
     assert merged.process_of("contoso electronics") == "northwind professional services"
     assert any("AI Mail Review" in e for e in merged.processes["northwind professional services"].evidence)

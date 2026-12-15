@@ -695,7 +695,7 @@ def _accepts_as_interview(
     """Whether a trusted calendar invitation counts as an interview.
 
     The keyword used to be mandatory, and that veto discarded a real booking:
-    Sourcebae titled the event "Fullstack Ai || Pujitha", which is how
+    Sourcebae titled the event "Fullstack Ai || <candidate name>", which is how
     recruiters normally title them — by the role, not by the ceremony. Every
     other signal had already passed, so the invitation was cryptographically
     authenticated, organizer-aligned, addressed to the monitored candidate and

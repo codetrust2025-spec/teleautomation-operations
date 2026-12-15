@@ -221,7 +221,7 @@ def _masked_record_alias_match(masked: str, record: dict[str, Any]) -> str:
     """The verified identifier of this payee that a masked handle denotes.
 
     One payee, one identity, several accounts. The company receives at
-    `raviarvind1111@ybl`, at the PhonePe handle derived from its registered
+    its configured UPI handle (COMPANY_PAYMENT_UPI_IDS), at the PhonePe handle derived from its registered
     phone `8639074573`, and at the CRED handle on the same number -- all the
     same person and the same money. A rule that could only resolve a mask
     against a same-provider UPI refused two of those three, and the receipts it

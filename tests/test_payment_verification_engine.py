@@ -338,15 +338,15 @@ def test_negative_settlement_becomes_carry_forward_not_cash_payment(
     assert statement["carry_forward_receivable"] == 2500
 
 
-def test_pawan_kalyan_exact_upi_end_to_end(monkeypatch, tmp_path):
+def test_pawan_kelvar_exact_upi_end_to_end(monkeypatch, tmp_path):
     monkeypatch.setenv("PAYMENT_VERIFICATION_LEDGER_FILE", str(tmp_path / "ledger.json"))
     monkeypatch.setenv(
         "PAYMENT_REFERRER_RECEIVERS_JSON",
         json.dumps(
             [
                 {
-                    "id": "referrer-pawan-kalyan",
-                    "referrer_id": "pawan-kalyan",
+                    "id": "referrer-pawan-kelvar",
+                    "referrer_id": "pawan-kelvar",
                     "name": "Referrer One",
                     "account_holder_name": "SAMPLE REFERRER",
                     "upi_ids": ["referrer@upi"],
@@ -393,7 +393,7 @@ def test_pawan_kalyan_exact_upi_end_to_end(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("amount", [958, 1000, 20000])
-def test_pavan_receiver_classification_does_not_depend_on_amount(
+def test_pirun_receiver_classification_does_not_depend_on_amount(
     monkeypatch, tmp_path, amount
 ):
     monkeypatch.setenv(
@@ -405,8 +405,8 @@ def test_pavan_receiver_classification_does_not_depend_on_amount(
         json.dumps(
             [
                 {
-                    "id": "referrer-pavan-account",
-                    "referrer_id": "referrer-pavan-kalyan",
+                    "id": "referrer-pirun-account",
+                    "referrer_id": "referrer-pirun-kelvar",
                     "name": "SAMPLE REFERRER",
                     "upi_ids": ["referrer@upi"],
                     "verification_status": "VERIFIED",
@@ -418,7 +418,7 @@ def test_pavan_receiver_classification_does_not_depend_on_amount(
     # A referrer-sponsored payment verifies only when the receiver account
     # links to a canonical registered referrer, so register it here too.
     monkeypatch.setenv(
-        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, ("referrer-pavan-kalyan", "SAMPLE REFERRER")
+        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, ("referrer-pirun-kelvar", "SAMPLE REFERRER")
         )
     )
     _install_extractor(
@@ -427,13 +427,13 @@ def test_pavan_receiver_classification_does_not_depend_on_amount(
             amount=amount,
             receiver_name="SAMPLE REFERRER",
             receiver_upi_id="REFERRER@UPI",
-            transaction_id=f"PAVAN-{amount}",
+            transaction_id=f"PIRUN-{amount}",
             utr_number=f"UTR-{amount}",
         ),
     )
 
     result = engine.verify_payment_screenshot(
-        f"pavan-{amount}".encode(),
+        f"pirun-{amount}".encode(),
         source_module="amount_invariance_test",
         expected_amount=amount,
     )
@@ -441,7 +441,7 @@ def test_pavan_receiver_classification_does_not_depend_on_amount(
     assert result["verification_state"] == "VERIFIED_REFERRER_PAYMENT"
     assert result["receiver_match"] == "upi"
     assert result["receiver_match_score"] == 100
-    assert result["referrer_id"] == "referrer-pavan-kalyan"
+    assert result["referrer_id"] == "referrer-pirun-kelvar"
 
 
 def test_name_match_with_upi_mismatch_is_pending(monkeypatch, tmp_path):
@@ -740,7 +740,7 @@ def test_thomas_exact_full_phone_is_amount_independent(
 
 
 @pytest.mark.parametrize("amount", [5000, 25000])
-def test_venugopal_exact_full_phone_is_amount_independent(
+def test_vantoril_exact_full_phone_is_amount_independent(
     monkeypatch, tmp_path, amount
 ):
     monkeypatch.setenv("PAYMENT_VERIFICATION_LEDGER_FILE", str(tmp_path / "ledger.json"))
@@ -749,9 +749,9 @@ def test_venugopal_exact_full_phone_is_amount_independent(
         json.dumps(
             [
                 {
-                    "id": "venugopal-phone",
+                    "id": "vantoril-phone",
                     "name": "SAMPLE REFERRER ONE",
-                    "referrer_id": "referrer-venugopal",
+                    "referrer_id": "referrer-vantoril",
                     "payment_phone_number": "+919000000002",
                     "verification_status": "VERIFIED",
                 }
@@ -761,7 +761,7 @@ def test_venugopal_exact_full_phone_is_amount_independent(
     # A referrer-sponsored payment verifies only when the receiver account
     # links to a canonical registered referrer, so register it here too.
     monkeypatch.setenv(
-        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, ("referrer-venugopal", "SAMPLE REFERRER ONE")
+        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, ("referrer-vantoril", "SAMPLE REFERRER ONE")
         )
     )
     _install_extractor(
@@ -772,22 +772,22 @@ def test_venugopal_exact_full_phone_is_amount_independent(
             receiver_name="SAMPLE REFERRER ONE",
             receiver_upi_id="",
             receiver_phone_number="+91 90000 00002",
-            utr_number=f"VENUGOPAL{amount}",
+            utr_number=f"VANTORIL{amount}",
         ),
     )
 
     result = engine.verify_payment_screenshot(
-        f"venugopal-{amount}".encode(),
+        f"vantoril-{amount}".encode(),
         source_module="public_slot_payment_proof",
         expected_amount=amount,
         entity_id=f"candidate-v-{amount}",
         entity_name="Candidate",
-        referrer_hint="Venugopal",
+        referrer_hint="Vantoril",
         payment_scope="ROUND",
     )
 
     assert result["verification_state"] == "VERIFIED_REFERRER_PAYMENT"
-    assert result["matched_referrer_id"] == "referrer-venugopal"
+    assert result["matched_referrer_id"] == "referrer-vantoril"
 
 
 def test_masked_phone_is_incomplete_and_never_auto_approved(monkeypatch, tmp_path):
@@ -885,9 +885,9 @@ def test_received_from_preserves_explicit_receiver_when_both_parties_extracted(
         json.dumps(
             [
                 {
-                    "id": "pavan-upi",
+                    "id": "pirun-upi",
                     "name": "SAMPLE REFERRER",
-                    "referrer_id": "referrer-pavan-kalyan",
+                    "referrer_id": "referrer-pirun-kelvar",
                     "upi_id": "referrer@upi",
                     "verification_status": "VERIFIED",
                 }
@@ -897,7 +897,7 @@ def test_received_from_preserves_explicit_receiver_when_both_parties_extracted(
     # A referrer-sponsored payment verifies only when the receiver account
     # links to a canonical registered referrer, so register it here too.
     monkeypatch.setenv(
-        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, ("referrer-pavan-kalyan", "SAMPLE REFERRER")
+        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, ("referrer-pirun-kelvar", "SAMPLE REFERRER")
         )
     )
     _install_extractor(

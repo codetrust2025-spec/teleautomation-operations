@@ -117,7 +117,7 @@ class TestWhatCountsAsACompany:
 
     def test_a_company_that_only_shares_a_word_with_the_name_is_kept(self):
         assert clean_company_name("Rao Technologies", people=("Asha Rao",)) == "Rao Technologies"
-        assert clean_company_name("Asha Infotech", people=("Asha Rao", "Bhavana")) == "Asha Infotech"
+        assert clean_company_name("Asha Infotech", people=("Asha Rao", "Beluna")) == "Asha Infotech"
 
     @pytest.mark.parametrize("given", ["Kiran", "MEHTA", "Mehta Kiran"])
     def test_a_word_of_the_attendees_name_is_not_a_company(self, given):

@@ -46,7 +46,7 @@ def record(cid, name, phone, **over):
     base = {
         "id": cid, "name": name, "phone": phone, "service_type": "profile_service",
         "stage": "completed", "task": "completed", "slot_confirmed": True,
-        "interview_attendance_status": "attended", "interview_attendee": "Bhavana",
+        "interview_attendance_status": "attended", "interview_attendee": "Beluna",
         "interview_round": "L1", "time": "15:00", "time_end": "15:30",
         "expected_payment": 20000, "payment": 0, "ctc_percentage": 12,
         "logged_date": "2026-04-15", "created_at": "2026-06-13T20:17:15+00:00",

@@ -1,9 +1,9 @@
 /**
  * The Candidate dropdown is a selection, not a search.
  *
- * Picking "Ram Charan M S" from the dropdown must scope the whole view to that
+ * Picking "Ram Chorvan M S" from the dropdown must scope the whole view to that
  * one person. The screen used to fold the dropdown choice into the same loose
- * `search` the free-text box uses, so "Ram Charan M S" matched "Rama Krishna"
+ * `search` the free-text box uses, so "Ram Chorvan M S" matched "Ramo Kestrel"
  * on the shared word "ram" and the table listed both. The two are separate
  * wires now: a dropdown choice goes out as `candidate` (one person, matched
  * exactly on the server), the typed box goes out as `search` (any word), and
@@ -37,19 +37,19 @@ function jsonResponse(body) {
 function interviewRow(id, name, date, time) {
   return {
     id, name, phone: '9000000001', date, time, time_end: '11:00', technology: 'Angular',
-    interview_round: 'L2', interview_attendee: 'Bhavana', interview_attendance_status: '',
+    interview_round: 'L2', interview_attendee: 'Beluna', interview_attendance_status: '',
   }
 }
 
 // Two people whose names share "ram" -- the collision the old loose match hit.
-const RAM = interviewRow('ram', 'Ram Charan M S', '2026-09-20', '10:00')
-const RAMA = interviewRow('rama', 'Rama Krishna', '2026-09-21', '17:00')
+const RAM = interviewRow('ram', 'Ram Chorvan M S', '2026-09-20', '10:00')
+const RAMA = interviewRow('rama', 'Ramo Kestrel', '2026-09-21', '17:00')
 
 // The dropdown is built from the global summary's interviews.by_candidate, so
 // both people have to be offered there for the option to exist to pick.
 const BY_CANDIDATE = [
-  { name: 'Ram Charan M S', scheduled: 1 },
-  { name: 'Rama Krishna', scheduled: 1 },
+  { name: 'Ram Chorvan M S', scheduled: 1 },
+  { name: 'Ramo Kestrel', scheduled: 1 },
 ]
 
 function monitorRowsFor(url) {
@@ -123,19 +123,19 @@ async function selectCandidateFilter(value) {
 describe('the Candidate dropdown', () => {
   it('sends the choice as an exact candidate, never as a loose search', async () => {
     await renderPanel()
-    await selectCandidateFilter('Ram Charan M S')
+    await selectCandidateFilter('Ram Chorvan M S')
 
-    await waitFor(() => expect(lastRosterCall()?.searchParams.get('candidate')).toBe('Ram Charan M S'))
+    await waitFor(() => expect(lastRosterCall()?.searchParams.get('candidate')).toBe('Ram Chorvan M S'))
     const roster = lastRosterCall()
-    expect(roster.searchParams.get('candidate')).toBe('Ram Charan M S')
+    expect(roster.searchParams.get('candidate')).toBe('Ram Chorvan M S')
     expect(roster.searchParams.get('search')).toBeNull()
   })
 
   it('passes the choice to the global summary too, so the counters and pie match', async () => {
     await renderPanel()
-    await selectCandidateFilter('Ram Charan M S')
+    await selectCandidateFilter('Ram Chorvan M S')
 
-    await waitFor(() => expect(lastGlobalCall()?.searchParams.get('candidate')).toBe('Ram Charan M S'))
+    await waitFor(() => expect(lastGlobalCall()?.searchParams.get('candidate')).toBe('Ram Chorvan M S'))
     expect(lastGlobalCall().searchParams.get('search')).toBeNull()
   })
 
@@ -145,13 +145,13 @@ describe('the Candidate dropdown', () => {
     const inTable = name => within(document.querySelector('table')).queryAllByText(name).length > 0
 
     await renderPanel()
-    await waitFor(() => expect(inTable('Rama Krishna')).toBe(true))
-    expect(inTable('Ram Charan M S')).toBe(true)
+    await waitFor(() => expect(inTable('Ramo Kestrel')).toBe(true))
+    expect(inTable('Ram Chorvan M S')).toBe(true)
 
-    await selectCandidateFilter('Ram Charan M S')
+    await selectCandidateFilter('Ram Chorvan M S')
 
-    await waitFor(() => expect(inTable('Rama Krishna')).toBe(false))
-    expect(inTable('Ram Charan M S')).toBe(true)
+    await waitFor(() => expect(inTable('Ramo Kestrel')).toBe(false))
+    expect(inTable('Ram Chorvan M S')).toBe(true)
   })
 })
 

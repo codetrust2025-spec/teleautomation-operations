@@ -48,8 +48,8 @@ def on_disk(path) -> dict:
 
 class TestClassification:
     @pytest.mark.parametrize("row, service", [
-        ({"label": "Bhavana Naukri", "username": "bhavana@example.com"}, "Naukri"),
-        ({"label": "kashaboina rajashekar naukri"}, "Naukri"),
+        ({"label": "Beluna Naukri", "username": "beluna@example.com"}, "Naukri"),
+        ({"label": "kelvaboina rolashekh naukri"}, "Naukri"),
         ({"label": "Telegram login number"}, "Telegram"),
         ({"label": "Ops", "notes": "the Gmail inbox for alerts"}, "Gmail"),
         ({"label": "Asha", "service": "TELEGRAM"}, "Telegram"),                    # a recorded service wins, tidied

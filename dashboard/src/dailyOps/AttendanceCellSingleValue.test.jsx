@@ -23,7 +23,7 @@ const TODAY = '2026-10-06'
 
 const row = (id, name, status) => ({
   id, name, phone: '9000000000', date: TODAY, time: '10:00', time_end: '10:30',
-  technology: 'Python', interview_round: 'L1', interview_attendee: 'Bhavana',
+  technology: 'Python', interview_round: 'L1', interview_attendee: 'Beluna',
   interview_attendance_status: status, interview_booking_source: 'candidate_booked',
 })
 

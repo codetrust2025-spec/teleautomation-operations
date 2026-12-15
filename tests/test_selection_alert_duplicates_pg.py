@@ -92,13 +92,13 @@ def _stored_mail(connect, mm_id, provider_id, *, sent=SENT, subject="Thirdparty 
         cur.execute(
             """INSERT INTO mailbox_messages(id, mailbox_id, candidate_id, provider_message_id, provider_thread_id,
                    sender_name, sender_email, recipient_email, subject, sent_at)
-               VALUES (%s, 'mb-y', 'yamini', %s, %s, 'Onboarding', 'onboarding@onni.example', 'y@example.com', %s, %s)""",
+               VALUES (%s, 'mb-y', 'yelora', %s, %s, 'Onboarding', 'onboarding@onni.example', 'y@example.com', %s, %s)""",
             (mm_id, provider_id, "th-" + provider_id, subject, sent))
 
 
 def _classify(provider_mm, classification, event_id):
     return store.create_monitoring_notification(
-        {"id": event_id, "mailbox_message_id": provider_mm, "candidate_id": "yamini", "structured_result": {},
+        {"id": event_id, "mailbox_message_id": provider_mm, "candidate_id": "yelora", "structured_result": {},
          "confidence": 0.95, "requires_manual_review": False},
         {"id": "an-" + event_id, "classification": classification, "confidence": 0.95},
         silent=True,
@@ -119,7 +119,7 @@ def test_a_reread_mail_moves_its_alert_instead_of_adding_one(classify):
         cur.execute("UPDATE mail_monitoring_notifications SET is_read = true")
     again = _classify("mm-1", "joining_confirmed", "ev-2")
     assert again["id"] == first["id"]
-    assert alerts_of(classify, "yamini") == [("gm-onni", "joining_confirmed", False)]
+    assert alerts_of(classify, "yelora") == [("gm-onni", "joining_confirmed", False)]
     with classify() as conn, conn.cursor() as cur:
         cur.execute("SELECT is_read, ai_recruitment_event_id, candidate_status FROM mail_monitoring_notifications")
         assert cur.fetchone() == (True, "ev-2", store._CLASSIFICATION_STATUS["joining_confirmed"])
@@ -128,9 +128,9 @@ def test_a_reread_mail_moves_its_alert_instead_of_adding_one(classify):
 def test_a_needs_reading_mail_the_reader_later_reads_keeps_one_alert(classify):
     _stored_mail(classify, "mm-2", "gm-late", subject=BGV)
     store.record_unread_selection_alert(
-        {**mail("gm-late"), "candidate_id": "yamini", "sender_email": "onboarding@onni.example"}, evidence="a background check")
+        {**mail("gm-late"), "candidate_id": "yelora", "sender_email": "onboarding@onni.example"}, evidence="a background check")
     _classify("mm-2", "background_verification", "ev-3")
-    assert alerts_of(classify, "yamini") == [("gm-late", "background_verification", False)]
+    assert alerts_of(classify, "yelora") == [("gm-late", "background_verification", False)]
 
 
 def test_an_identical_copy_read_by_the_ai_is_not_a_second_alert(classify):
@@ -140,7 +140,7 @@ def test_an_identical_copy_read_by_the_ai_is_not_a_second_alert(classify):
     first = _classify("mm-3", "offer_received", "ev-4")
     assert _classify("mm-4", "offer_received", "ev-5")["id"] == first["id"]
     _classify("mm-5", "offer_received", "ev-6")
-    assert [r[0] for r in alerts_of(classify, "yamini")] == ["gm-c1", "gm-c3"]
+    assert [r[0] for r in alerts_of(classify, "yelora")] == ["gm-c1", "gm-c3"]
 
 
 def test_a_mail_without_a_company_sits_on_its_threads_employer_card(schema):  # noqa: F811
@@ -175,8 +175,8 @@ def test_the_cleanup_dismisses_only_duplicates_and_can_be_undone(schema):  # noq
             # The next reminder: genuine.
             ("s-3", "sakthi", "gm-3", BGV, SENT + timedelta(hours=10), "selection_needs_reading", False, 3),
             # One Gmail message read twice: keep the newest reading.
-            ("y-1", "yamini", "gm-y", "Thirdparty verification", SENT, "hr_confirmation", True, 4),
-            ("y-2", "yamini", "gm-y", "Thirdparty verification", SENT, "joining_confirmed", True, 5),
+            ("y-1", "yelora", "gm-y", "Thirdparty verification", SENT, "hr_confirmation", True, 4),
+            ("y-2", "yelora", "gm-y", "Thirdparty verification", SENT, "joining_confirmed", True, 5),
             # An interview alert is never touched here.
             ("i-1", "sakthi", "gm-i1", "Interview", SENT, "interview_confirmed", False, 6),
             ("i-2", "sakthi", "gm-i2", "Interview", SENT, "interview_confirmed", False, 7),

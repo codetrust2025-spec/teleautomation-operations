@@ -4,7 +4,7 @@ Production ran with ``COMPANY_PAYMENT_UPI_IDS`` unset, so
 ``configured_company_upi_ids()`` fell through to the placeholder
 ``company@upi`` (features/company_payment_verification.py). Every genuine
 PhonePe receipt paid to the company owner therefore showed a receiver name that
-matched the registry ("J Ravinder") next to a UPI handle that did not, which is
+matched the registry ("J Rumelo") next to a UPI handle that did not, which is
 exactly the ``receiver_identifier_conflict`` case: a visible, valid identifier
 suppresses the name-only fallback on purpose, so the payment resolved to an
 unknown receiver and the booking was refused.
@@ -31,9 +31,9 @@ from features import pending_slot_payment as pending
 
 # The approved company receiver, as configured in production. Registering it is
 # a configuration act; the matching rules below are unchanged.
-COMPANY_NAME = "J Ravinder"
-COMPANY_ALIAS = "Jollu Ravinder"
-APPROVED_UPI = "raviarvind1111@ybl"
+COMPANY_NAME = "J Rumelo"
+COMPANY_ALIAS = "Jemba Rumelo"
+APPROVED_UPI = "companypayee1111@ybl"
 PLACEHOLDER_UPI = "company@upi"
 FEE = 5000
 
@@ -183,11 +183,11 @@ class TestUnregisteredHandleStillRejected:
         each of these is a different account."""
         _register_company(monkeypatch, APPROVED_UPI)
         for lookalike in (
-            "raviarvind1111@ybI",   # capital I instead of l
-            "raviarvindllll@ybl",   # letters instead of digits
-            "raviarvind111@ybl",    # one digit short
-            "raviarvind11111@ybl",  # one digit extra
-            "raviarvind1111@yb1",   # digit instead of l
+            "companypayee1111@ybI",   # capital I instead of l
+            "companypayeellll@ybl",   # letters instead of digits
+            "companypayee111@ybl",    # one digit short
+            "companypayee11111@ybl",  # one digit extra
+            "companypayee1111@yb1",   # digit instead of l
         ):
             receiver = engine.classify_receiver(
                 {"receiver_name": COMPANY_NAME, "receiver_upi_id": lookalike}
@@ -203,13 +203,13 @@ class TestNormalizationOfTheApprovedHandle:
     @pytest.mark.parametrize(
         "printed",
         [
-            "raviarvind1111@ybl",
-            "RaviArvind1111@YBL",
-            "RAVIARVIND1111@YBL",
-            "  raviarvind1111@ybl  ",
-            "raviarvind1111 @ ybl",
-            "ravi arvind1111@ybl",
-            "\traviarvind1111@ybl\n",
+            "companypayee1111@ybl",
+            "CompanyPayee1111@YBL",
+            "COMPANYPAYEE1111@YBL",
+            "  companypayee1111@ybl  ",
+            "companypayee1111 @ ybl",
+            "company payee1111@ybl",
+            "\tcompanypayee1111@ybl\n",
         ],
     )
     def test_case_and_spacing_variants_resolve_to_the_company(
@@ -226,7 +226,7 @@ class TestNormalizationOfTheApprovedHandle:
 
     def test_configuration_side_is_normalized_the_same_way(self, monkeypatch):
         """A handle typed into config with stray case/space still matches."""
-        _register_company(monkeypatch, "  RaviArvind1111@YBL ")
+        _register_company(monkeypatch, "  CompanyPayee1111@YBL ")
         receiver = engine.classify_receiver(
             {"receiver_name": COMPANY_NAME, "receiver_upi_id": APPROVED_UPI}
         )
@@ -236,7 +236,7 @@ class TestNormalizationOfTheApprovedHandle:
 
     def test_receiver_name_casing_and_spacing_is_normalized(self, monkeypatch):
         _register_company(monkeypatch, APPROVED_UPI)
-        for printed_name in ("j ravinder", "J  RAVINDER", " J Ravinder "):
+        for printed_name in ("j rumelo", "J  RUMELO", " J Rumelo "):
             receiver = engine.classify_receiver(
                 {"receiver_name": printed_name, "receiver_upi_id": APPROVED_UPI}
             )
@@ -291,7 +291,7 @@ class TestExistingProtectionsIntact:
         shares a registered name.
 
         The operational answer is to register the handle, which is what was
-        done in production: both raviarvind1111@ybl and xxxxxx4573@ybl are on
+        done in production: both companypayee1111@ybl and xxxxxx4573@ybl are on
         file there, and this receipt resolves at score 100 through
         masked_upi_alias rather than through the name.
         """
@@ -594,7 +594,7 @@ class TestDuplicateProtectionsIntact:
 # ── the CRED handle: a second provider for the same approved receiver ────────
 #
 # Production, 2026-09-16: a genuine ₹5,000 PhonePe receipt paid to
-# "JOLLU RAVINDER" at a masked ``XXXXXX4573@yescred`` was refused as
+# "JEMBA RUMELO" at a masked ``XXXXXX4573@yescred`` was refused as
 # "More Payment Details Required". The probe against the live engine returned
 # receiver_match='name' at score 90 -- the payee name matched, no identifier
 # could be checked, and a name-only match is deliberately not creditable.
@@ -604,7 +604,7 @@ class TestDuplicateProtectionsIntact:
 # Registering that account is a configuration act; every rule below is unchanged,
 # and the refusals are pinned harder than the acceptance.
 
-CRED_UPI = "jolluravinder4573@yescred"      # shaped like the real handle; the
+CRED_UPI = "jembarumelo4573@yescred"      # shaped like the real handle; the
                                             # real VPA is registered in the env
 MASKED_CRED = "XXXXXX4573@yescred"
 
@@ -612,7 +612,7 @@ MASKED_CRED = "XXXXXX4573@yescred"
 def _cred_receipt(**patch):
     values = {
         "amount": 5000,
-        "receiver_name": "JOLLU RAVINDER",
+        "receiver_name": "JEMBA RUMELO",
         "receiver_upi_id": MASKED_CRED,
         "utr_number": "269080108616",
         "transaction_id": "T2609161245508194570195",
@@ -658,7 +658,7 @@ class TestTheRefusalsThatMustSurvive:
         assert result["receiver_match"] == "name"
 
     def test_the_company_name_alone_never_credits_a_payment(self, monkeypatch):
-        """Someone else can be called Ravinder. The name is not an identifier."""
+        """Someone else can be called Rumelo. The name is not an identifier."""
         _register_company(monkeypatch, APPROVED_UPI, CRED_UPI)
 
         result = _verify(monkeypatch, _cred_receipt(receiver_upi_id="", receiver_phone="", receiver_account=""))
@@ -726,16 +726,16 @@ class TestOneIdentifierBelongsToOneOwner:
 
 # ── one canonical receiver, several accounts and several names ───────────────
 #
-# The company is paid at `raviarvind1111@ybl`, at the PhonePe handle derived
+# The company is paid at `companypayee1111@ybl`, at the PhonePe handle derived
 # from its registered phone `8639074573`, and at the CRED handle on the same
-# number. Receipts name it "JOLLU RAVINDER", "J Ravinder", "Ravinder MLR",
+# number. Receipts name it "JEMBA RUMELO", "J Rumelo", "Rumelo MLR",
 # "Interview support" or "Hyd Job" depending on which app drew them. All of that
 # is one payee and one bank account; the rules below still require a verified
 # identifier on every one of them.
 
 COMPANY_PHONE = "8639074573"
-ALIASES = ("JOLLU RAVINDER", "Jollu Ravinder", "J RAVINDER", "J Ravinder",
-           "Ravinder MLR", "Interview support", "Hyd Job")
+ALIASES = ("JEMBA RUMELO", "Jemba Rumelo", "J RUMELO", "J Rumelo",
+           "Rumelo MLR", "Interview support", "Hyd Job")
 
 
 def _register_canonical(monkeypatch) -> None:
@@ -755,13 +755,13 @@ def _paid(monkeypatch, name, identifier, **patch):
 
 class TestEveryApprovedReceiptVerifies:
     @pytest.mark.parametrize("name,identifier", [
-        ("J Ravinder", APPROVED_UPI),
+        ("J Rumelo", APPROVED_UPI),
         ("Interview support", APPROVED_UPI),
         ("Hyd Job", APPROVED_UPI),
-        ("Ravinder MLR", "+918639074573"),
-        ("JOLLU RAVINDER", "XXXXXX4573@ybl"),
-        ("JOLLU RAVINDER", "XXXXXX4573@yescred"),
-        ("Jollu Ravinder", "XXXXXX4573@yescred"),
+        ("Rumelo MLR", "+918639074573"),
+        ("JEMBA RUMELO", "XXXXXX4573@ybl"),
+        ("JEMBA RUMELO", "XXXXXX4573@yescred"),
+        ("Jemba Rumelo", "XXXXXX4573@yescred"),
     ])
     def test_it_is_credited_as_a_company_payment(self, monkeypatch, name, identifier):
         _register_canonical(monkeypatch)
@@ -777,32 +777,32 @@ class TestEveryApprovedReceiptVerifies:
         derived from it is the company's at whatever provider drew it."""
         _register_canonical(monkeypatch)
 
-        result = _paid(monkeypatch, "JOLLU RAVINDER", "XXXXXX4573@yescred")
+        result = _paid(monkeypatch, "JEMBA RUMELO", "XXXXXX4573@yescred")
 
         assert result["receiver_match"] == "masked_upi_alias"
         assert result["receiver_match_score"] == 100
 
 
 class TestTheSecurityRulesAreUnchanged:
-    def test_a_ravinder_name_with_an_unknown_handle_still_fails(self, monkeypatch):
+    def test_a_rumelo_name_with_an_unknown_handle_still_fails(self, monkeypatch):
         _register_canonical(monkeypatch)
 
-        result = _paid(monkeypatch, "JOLLU RAVINDER", "someone.else@okicici")
+        result = _paid(monkeypatch, "JEMBA RUMELO", "someone.else@okicici")
 
         assert result["booking_eligible"] is not True
 
-    def test_a_ravinder_name_with_a_conflicting_mask_still_fails(self, monkeypatch):
+    def test_a_rumelo_name_with_a_conflicting_mask_still_fails(self, monkeypatch):
         """Same payee name, digits that end none of its identifiers."""
         _register_canonical(monkeypatch)
 
-        result = _paid(monkeypatch, "JOLLU RAVINDER", "XXXXXX9999@yescred")
+        result = _paid(monkeypatch, "JEMBA RUMELO", "XXXXXX9999@yescred")
 
         assert result["booking_eligible"] is not True
 
-    def test_a_ravinder_name_with_an_unknown_phone_still_fails(self, monkeypatch):
+    def test_a_rumelo_name_with_an_unknown_phone_still_fails(self, monkeypatch):
         _register_canonical(monkeypatch)
 
-        result = _paid(monkeypatch, "Ravinder MLR", "+919000000001")
+        result = _paid(monkeypatch, "Rumelo MLR", "+919000000001")
 
         assert result["booking_eligible"] is not True
 
@@ -810,7 +810,7 @@ class TestTheSecurityRulesAreUnchanged:
         _register_canonical(monkeypatch)
 
         result = _verify(monkeypatch, _receipt(
-            amount=5000, receiver_name="JOLLU RAVINDER", receiver_upi_id="",
+            amount=5000, receiver_name="JEMBA RUMELO", receiver_upi_id="",
             receiver_phone="", receiver_account=""))
 
         assert result["booking_eligible"] is not True
@@ -828,14 +828,14 @@ class TestTheSecurityRulesAreUnchanged:
     def test_a_failed_transaction_is_never_credited(self, monkeypatch):
         _register_canonical(monkeypatch)
 
-        result = _paid(monkeypatch, "J Ravinder", APPROVED_UPI, status="failed")
+        result = _paid(monkeypatch, "J Rumelo", APPROVED_UPI, status="failed")
 
         assert result["booking_eligible"] is not True
 
     def test_a_receipt_without_a_reference_is_not_credited(self, monkeypatch):
         _register_canonical(monkeypatch)
 
-        result = _paid(monkeypatch, "J Ravinder", APPROVED_UPI,
+        result = _paid(monkeypatch, "J Rumelo", APPROVED_UPI,
                        utr_number="", transaction_id="", reference_number="")
 
         assert result["booking_eligible"] is not True

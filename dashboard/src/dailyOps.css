@@ -3140,7 +3140,7 @@ tr.row-edit :is(button,a){cursor:pointer}
   }
 
   /* A card has the height to wrap a name; a table column has not. Measured at
-     440px, "Keerthi Nannapaneni" wanted 129px of a 122px cell and lost its
+     440px, a 19-character candidate name wanted 129px of a 122px cell and lost its
      last letters -- to an ellipsis inherited from the desktop table. */
   .ops-dash-table--v3 td[data-label=Candidate] strong,
   .ops-interview-table td[data-label=Candidate] strong {

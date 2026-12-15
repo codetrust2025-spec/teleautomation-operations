@@ -228,16 +228,16 @@ def test_voided_payout_does_not_reduce_the_balance(accounting):
 
 def test_recovery_reduces_the_balance_exactly_once(accounting):
     """A posted referrer recovery is subtracted once, under the resolved handler key."""
-    accounting.write_aliases({"lukka pavan kalyan": "pavan kalyan"})
-    accounting.write_candidates([_candidate("c1", "Pavan Kalyan", "2026-06", 20_000)])
-    gross = cs._carry_forward_balances("2026-07")["pavan kalyan"]["prior_balance"]
+    accounting.write_aliases({"lumka pirun kelvar": "pirun kelvar"})
+    accounting.write_candidates([_candidate("c1", "Pirun Kelvar", "2026-06", 20_000)])
+    gross = cs._carry_forward_balances("2026-07")["pirun kelvar"]["prior_balance"]
 
     accounting.write_ledger([
         {"id": "l1", "idempotency_key": "pay_1:X", "action": "referrer_recovery",
          "status": "posted", "amount": 5_000, "payment_date": "2026-06-22",
-         "referrer": "LUKKA PAVAN KALYAN"},
+         "referrer": "LUMKA PIRUN KELVAR"},
     ])
-    after = cs._carry_forward_balances("2026-07")["pavan kalyan"]
+    after = cs._carry_forward_balances("2026-07")["pirun kelvar"]
     # The display name differs from the handler key; the recovery must still land.
     assert after["prior_recoveries"] == 5_000
     assert after["prior_balance"] == gross - 5_000
@@ -246,25 +246,25 @@ def test_recovery_reduces_the_balance_exactly_once(accounting):
 def test_a_recovery_without_an_alias_lands_on_nobody(accounting):
     """The recovery attaches to a handler only because an alias resolves it.
 
-    In production the ledger records this referrer as "LUKKA PAVAN KALYAN"
-    while candidates record "Pavan Kalyan". Rs 10,000 of real recovery reduces
+    In production the ledger records this referrer as "LUMKA PIRUN KELVAR"
+    while candidates record "Pirun Kelvar". Rs 10,000 of real recovery reduces
     his balance solely because the referrer registry maps one to the other. Drop
     the alias and the money silently attaches to a handler who has no earnings,
     reducing nothing — so this dependency is asserted rather than assumed.
     """
     accounting.write_aliases({})
-    accounting.write_candidates([_candidate("c1", "Pavan Kalyan", "2026-06", 20_000)])
+    accounting.write_candidates([_candidate("c1", "Pirun Kelvar", "2026-06", 20_000)])
     accounting.write_ledger([
         {"id": "l1", "idempotency_key": "pay_1:X", "action": "referrer_recovery",
          "status": "posted", "amount": 5_000, "payment_date": "2026-06-22",
-         "referrer": "LUKKA PAVAN KALYAN"},
+         "referrer": "LUMKA PIRUN KELVAR"},
     ])
 
     carried = cs._carry_forward_balances("2026-07")
-    assert carried["pavan kalyan"]["prior_recoveries"] == 0
+    assert carried["pirun kelvar"]["prior_recoveries"] == 0
     # It did not vanish — it landed on an unrelated key with nothing to offset.
-    assert carried["lukka pavan kalyan"]["prior_recoveries"] == 5_000
-    assert carried["lukka pavan kalyan"]["prior_commission"] == 0
+    assert carried["lumka pirun kelvar"]["prior_recoveries"] == 5_000
+    assert carried["lumka pirun kelvar"]["prior_commission"] == 0
 
 
 def test_complimentary_is_inside_commission_not_added_on_top(accounting):
@@ -275,12 +275,12 @@ def test_complimentary_is_inside_commission_not_added_on_top(accounting):
     `prior_commission`; reporting them must not add them a second time.
     """
     accounting.write_candidates([
-        _candidate("c1", "Pavan Kalyan", "2026-06", 20_000,
+        _candidate("c1", "Pirun Kelvar", "2026-06", 20_000,
                    service_type="profile_service"),
     ])
     carried = cs._carry_forward_balances("2026-07")
 
-    referrer = carried["pavan kalyan"]
+    referrer = carried["pirun kelvar"]
     assert referrer["prior_complimentary"] == 5_000
     assert referrer["prior_complimentary_count"] == 1
     # 10,000 commission + 5,000 complimentary, the complimentary counted inside.
@@ -376,11 +376,11 @@ def test_carry_forward_chain_across_three_months(accounting):
     Mirrors the production shape: commission every month, a salaried handler, a
     payout, and a recovery attributed under a different display name.
     """
-    accounting.write_aliases({"lukka pavan kalyan": "pavan kalyan"})
+    accounting.write_aliases({"lumka pirun kelvar": "pirun kelvar"})
     accounting.write_candidates([
         _candidate("c1", "Thomas", "2026-06", 40_000),
         _candidate("c2", "Thomas", "2026-07", 40_000),
-        _candidate("c3", "Pavan Kalyan", "2026-06", 20_000),
+        _candidate("c3", "Pirun Kelvar", "2026-06", 20_000),
     ])
     accounting.write_salaries({
         "thomas": {"reference": "Thomas", "monthly_salary": 15_000,
@@ -393,7 +393,7 @@ def test_carry_forward_chain_across_three_months(accounting):
     accounting.write_ledger([
         {"id": "l1", "idempotency_key": "pay_1:X", "action": "referrer_recovery",
          "status": "posted", "amount": 5_000, "payment_date": "2026-06-22",
-         "referrer": "LUKKA PAVAN KALYAN"},
+         "referrer": "LUMKA PIRUN KELVAR"},
     ])
 
     july = cs._carry_forward_balances("2026-07")
@@ -411,9 +411,9 @@ def test_carry_forward_chain_across_three_months(accounting):
     assert august["thomas"]["prior_paid"] == 10_000
     assert august["thomas"]["prior_commission"] > july["thomas"]["prior_commission"]
 
-    # The recovery lands on Pavan Kalyan once, in both windows.
-    assert july["pavan kalyan"]["prior_recoveries"] == 5_000
-    assert august["pavan kalyan"]["prior_recoveries"] == 5_000
+    # The recovery lands on Pirun Kelvar once, in both windows.
+    assert july["pirun kelvar"]["prior_recoveries"] == 5_000
+    assert august["pirun kelvar"]["prior_recoveries"] == 5_000
 
     # Nothing is unreconciled when every source is readable.
     assert all(not row["unreconciled"] for row in august.values())

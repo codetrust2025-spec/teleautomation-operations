@@ -29,7 +29,7 @@ function jsonResponse(body) {
 function row(name, round) {
   return {
     id: name, name, phone: '9000000001', date: TODAY, time: '19:05', time_end: '20:05',
-    technology: 'Automation', interview_round: round, interview_attendee: 'Bhavana',
+    technology: 'Automation', interview_round: round, interview_attendee: 'Beluna',
     interview_attendance_status: '', interview_booking_source: 'ai_auto_booked',
   }
 }

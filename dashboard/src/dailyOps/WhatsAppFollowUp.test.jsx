@@ -71,7 +71,7 @@ describe('on the roster', () => {
   const json = body => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => body })
   const row = overrides => ({
     id: 'r1', name: 'Asha Rao', phone: '9000000001', date: TODAY, time: '10:00', time_end: '11:00',
-    technology: 'Python', interview_round: 'L1', company: 'Omhra', interview_attendee: 'Bhavana',
+    technology: 'Python', interview_round: 'L1', company: 'Omhra', interview_attendee: 'Beluna',
     interview_attendance_status: '', ...overrides,
   })
   let rows

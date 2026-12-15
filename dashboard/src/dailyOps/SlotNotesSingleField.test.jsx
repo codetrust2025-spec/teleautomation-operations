@@ -43,7 +43,7 @@ function mockFetch() {
     {
       id: 'with-note', name: 'Asha Rao', phone: '9000000001', date: '2026-09-28',
       time: '10:00', time_end: '11:00', technology: 'Python', interview_round: 'L1',
-      interview_attendee: 'Bhavana',
+      interview_attendee: 'Beluna',
       interview_attendance_status: 'attended',
       interview_attendance_status_resolved: 'attended',
       interview_feedback: 'needs_improvement',
@@ -52,7 +52,7 @@ function mockFetch() {
     {
       id: 'no-outcome', name: 'Vikram Nair', phone: '9000000002', date: '2026-09-28',
       time: '12:00', time_end: '13:00', technology: 'Java Backend', interview_round: 'L1',
-      interview_attendee: 'Bhavana',
+      interview_attendee: 'Beluna',
       interview_attendance_status: '',
       interview_attendance_status_resolved: '',
       interview_feedback: '',

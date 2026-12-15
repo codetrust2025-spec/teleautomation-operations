@@ -1,6 +1,6 @@
 """Mail we have only just received is new work, whatever its `sent_at` says.
 
-Konduru Srinivas's HCLTech interview was never booked. The invitation was real
+Kelvuru Srinivas's HCLTech interview was never booked. The invitation was real
 -- "HCLTech | Interview Schedule - TP1" from recruiting@hcltech.com, a Teams
 link, 2026-09-11 at 12:00 IST for 45 minutes -- and it was sitting in the queue
 untouched, with no analysis and no event, the evening before the interview.

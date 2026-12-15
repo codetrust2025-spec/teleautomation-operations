@@ -60,7 +60,7 @@ function interviewRow(name, status) {
     time: '10:00',
     technology: 'Python',
     interview_round: 'L1',
-    interview_attendee: 'Bhavana',
+    interview_attendee: 'Beluna',
     interview_attendance_status: status,
   }
 }

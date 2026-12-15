@@ -25,7 +25,7 @@ def _slot(cid, name, technology, phone, date, **extra):
         "id": cid, "name": name, "technology": technology, "phone": phone, "stage": "in_progress",
         "task": "in_progress", "reference": "Test Handler", "payment": 0, "service_type": "profile_service",
         "date": date, "time": "10:00", "time_end": "11:00", "slot_confirmed": True,
-        "interview_round": "L1", "interview_attendee": "Bhavana", "updated_at": f"{date}T10:00:00", **extra,
+        "interview_round": "L1", "interview_attendee": "Beluna", "updated_at": f"{date}T10:00:00", **extra,
     }
 
 

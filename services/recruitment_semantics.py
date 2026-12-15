@@ -1006,7 +1006,7 @@ def classify_context(
     # whatever happens next, so it must not keep standing as an upcoming
     # interview -- and it must never be read as scheduling a new one.
     #
-    # Pujitha's Persistent Systems interview was announced missed at 22:40 and
+    # A candidate's Persistent Systems interview was announced missed at 22:40 and
     # the confirmed slot stayed. Nothing here had vocabulary for it: the mail
     # says "reschedule your interview" while the pattern below requires
     # "rescheduled", so the model's INTERVIEW_RESCHEDULED reading had nothing

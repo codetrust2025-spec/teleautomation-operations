@@ -33,7 +33,7 @@ def test_mail_filter_routes_assertive_calendar_invite_wording():
 
 
 def test_mail_filter_routes_numbered_round_calendar_invite_without_interview_word():
-    subject=('Invitation from an unknown sender: L1 Discussion with Nitin for SOMT '
+    subject=('Invitation from an unknown sender: L1 Discussion with Nolvin for SOMT '
              '@ Tue Jul 21, 2026 11:30am - 12pm (IST) (candidate@example.com)')
     route=routing_decision(subject,'Data Template Infotech Private Limited',sender_email='organizer@example.com')
     assert route['send_to_ai'] is True
@@ -121,7 +121,7 @@ def test_non_iso_offer_dates_are_dropped_without_losing_the_selection():
         (
             "Employment documents", "Please review the attached document.",
             [{
-                "filename": "Gopichand_Offer_Letter.pdf",
+                "filename": "Gorvichand_Offer_Letter.pdf",
                 "mime_type": "application/pdf",
                 "attachment_type": "OFFER_LETTER",
                 "extraction_status": "EXTRACTED",
@@ -164,7 +164,7 @@ def test_unsupported_joining_prediction_with_disagreement_fails_closed():
         ),
     }
     attachments = [{
-        'filename': 'Gopichand_Offer_Letter.pdf', 'mime_type': 'application/pdf',
+        'filename': 'Gorvichand_Offer_Letter.pdf', 'mime_type': 'application/pdf',
         'attachment_type': 'OFFER_LETTER', 'extraction_status': 'FAILED',
         'text': '',
     }]
@@ -227,8 +227,8 @@ def test_assertive_interview_overrides_contradictory_model_workflow_flag():
         'text':'Your interview is scheduled for 2026-07-28 02:00 PM IST.',
     }]
     message={
-        'subject':'Interview Invitation - Charan Reddy M S',
-        'body':'Hi, Charan Reddy M S! Your interview is scheduled for 2026-07-28 02:00 PM IST.',
+        'subject':'Interview Invitation - Chorvan Reddy M S',
+        'body':'Hi, Chorvan Reddy M S! Your interview is scheduled for 2026-07-28 02:00 PM IST.',
         'sender_email':'aitalentquest@hexaware.com',
         'sent_at':datetime(2026,7,27,11,2,6,tzinfo=timezone.utc),
     }
@@ -265,8 +265,8 @@ def test_assertive_interview_overrides_speculative_joining_classification():
         'text':'Your interview is scheduled for 2026-07-28 02:00 PM IST.',
     }]
     message={
-        'subject':'Interview Invitation - Charan Reddy M S',
-        'body':'Hi, Charan Reddy M S! Your interview is scheduled for 2026-07-28 02:00 PM IST.',
+        'subject':'Interview Invitation - Chorvan Reddy M S',
+        'body':'Hi, Chorvan Reddy M S! Your interview is scheduled for 2026-07-28 02:00 PM IST.',
         'sender_email':'aitalentquest@hexaware.com',
         'sent_at':datetime(2026,7,27,11,2,6,tzinfo=timezone.utc),
     }
@@ -443,7 +443,7 @@ def test_ollama_down_and_ambiguous_recruitment_email_is_retry_pending():
     "Aparna Kartik and others share their thoughts on LinkedIn",
     "Job application successful.",
     "You applied for 5 jobs on 17 Jul",
-    "Reddy Charan, add Subarta Chandra as a contact",
+    "Reddy Chorvan, add Subarta Chandra as a contact",
 ])
 def test_known_profile_network_and_application_noise_skips_ai(subject):
     route = routing_decision(
@@ -507,8 +507,8 @@ def test_offer_received_outcome_detection():
 
 def test_final_round_cleared_outcome_detection():
     route = routing_decision(
-        "EY | L2 | React JS | Reddy Charan M S",
-        "Hi Charan, Thank you for continued interest in working with EY India. We are pleased to inform you that you have successfully cleared the L1 round.",
+        "EY | L2 | React JS | Reddy Chorvan M S",
+        "Hi Chorvan, Thank you for continued interest in working with EY India. We are pleased to inform you that you have successfully cleared the L1 round.",
         sender_email="Sunita.K@in.ey.com",
     )
     assert route["send_to_ai"] is True

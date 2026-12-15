@@ -43,7 +43,7 @@ function jsonResponse(body) {
 function row(name, date) {
   return {
     id: `${name}`, name, phone: '9000000001', date, time: '10:00', time_end: '11:00',
-    technology: 'Python', interview_round: 'L1', interview_attendee: 'Bhavana',
+    technology: 'Python', interview_round: 'L1', interview_attendee: 'Beluna',
     interview_attendance_status: '',
   }
 }
@@ -166,7 +166,7 @@ describe('the Attended button', () => {
     await renderPanel()
     openAttendedModal()
 
-    // Attendee defaults to Bhavana, so only feedback and note are missing.
+    // Attendee defaults to Beluna, so only feedback and note are missing.
     expect(submitButton()).toBeDisabled()
 
     pick('Interview feedback', 'Good')

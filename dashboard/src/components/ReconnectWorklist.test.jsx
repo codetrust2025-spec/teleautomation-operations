@@ -141,7 +141,7 @@ describe('the worklist', () => {
 
 describe('what the screen shows', () => {
   const rows = [
-    row('Ram Charan', 'msverma2' + '@' + 'example.com', 14.6, { broken: true }),
+    row('Ram Chorvan', 'msverma2' + '@' + 'example.com', 14.6, { broken: true }),
     row('Anjali', 'anjali.adhikari' + '@' + 'example.com', 6.3, { broken: true }),
     row('Deepa', 'deepa.shetty' + '@' + 'example.com', 6.1),
     row('Aniket', 'aniket.rane2' + '@' + 'example.com', 0.2),
@@ -156,7 +156,7 @@ describe('what the screen shows', () => {
   it('names the accounts and the people behind them', () => {
     render(<ReconnectWorklist rows={rows} busy={false} onAction={() => {}} />)
     expect(screen.getByText('msverma2' + '@' + 'example.com')).toBeInTheDocument()
-    expect(screen.getByText('Ram Charan')).toBeInTheDocument()
+    expect(screen.getByText('Ram Chorvan')).toBeInTheDocument()
   })
 
   it('says a grant whose clock has run out is expired', () => {
@@ -209,7 +209,7 @@ describe('what the screen shows', () => {
     render(<ReconnectWorklist rows={rows} busy={false} onAction={onAction} />)
     fireEvent.click(screen.getAllByText('Reconnect Gmail')[0])
     expect(onAction).toHaveBeenCalledWith('reconnect', expect.objectContaining({
-      candidate: expect.objectContaining({ name: 'Ram Charan' }),
+      candidate: expect.objectContaining({ name: 'Ram Chorvan' }),
     }))
   })
 

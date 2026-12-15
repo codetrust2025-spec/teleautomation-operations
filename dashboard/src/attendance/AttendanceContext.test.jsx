@@ -45,10 +45,10 @@ describe('morning attendance experience', () => {
   })
 
   it('shows a different authenticated user their own name', async () => {
-    authValue = { authenticated: true, role: 'handler', displayName: 'Pavan' }
-    fetch.mockReturnValue(response(statusPayload({ name: 'Pavan' })))
+    authValue = { authenticated: true, role: 'handler', displayName: 'Pirun' }
+    fetch.mockReturnValue(response(statusPayload({ name: 'Pirun' })))
     render(<AttendanceProvider><div>Workspace</div></AttendanceProvider>)
-    expect(await screen.findByRole('heading', { name: 'Good morning, Pavan 👋' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Good morning, Pirun 👋' })).toBeInTheDocument()
   })
 
   it('does not show before 9 and becomes eligible at the server-provided boundary', async () => {

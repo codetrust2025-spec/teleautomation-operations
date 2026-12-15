@@ -19,7 +19,7 @@ def test_without_bgv_an_overpayment_stays_commissionable():
     assert alloc.commissionable_amount(out) == 12000
 
 
-def test_sakthivek_thirty_thousand_settles_service_first():
+def test_sorbivek_thirty_thousand_settles_service_first():
     out = alloc.allocate(verified_total=30000, service_expected=20000,
                          bgv_expected=30000, bgv_enabled=True)
     assert out["service_received"] == 20000
@@ -74,12 +74,12 @@ def test_allocation_is_idempotent():
 # -- through the candidate row ----------------------------------------------
 
 def bgv_row(payment):
-    return {"id": "c1", "name": "sakthivek", "reference": "Thomas",
+    return {"id": "c1", "name": "sorbivek", "reference": "Thomas",
             "service_type": "profile_service", "expected_payment": 50000,
             "payment": payment, "bgv_certificates": True}
 
 
-def test_sakthivek_row_splits_and_earns_correctly():
+def test_sorbivek_row_splits_and_earns_correctly():
     row = cs._with_computed(bgv_row(30000))
     assert row["payment"] == 30000
     assert row["expected_minimum"] == 50000
@@ -111,7 +111,7 @@ def test_a_bgv_row_paid_in_full_still_only_commissions_the_service():
 
 def test_a_non_bgv_row_is_unaffected_by_the_allocation_engine():
     row = cs._with_computed({
-        "id": "c2", "name": "alluraiah", "reference": "Pavan Kalyan",
+        "id": "c2", "name": "alvoraiah", "reference": "Pirun Kelvar",
         "service_type": "round_wise", "interview_scope": "external",
         "expected_payment": 5000, "payment": 6000, "bgv_certificates": False})
     assert row["service_received"] == 6000

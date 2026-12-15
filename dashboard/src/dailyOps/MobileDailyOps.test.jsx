@@ -90,7 +90,7 @@ function jsonResponse(body) {
 function row(overrides = {}) {
   return {
     id: 'r1', name: 'Asha Rao', phone: '9000000001', date: TODAY, time: '10:00', time_end: '11:00',
-    technology: 'Python', interview_attendee: 'Bhavana', interview_attendance_status: '',
+    technology: 'Python', interview_attendee: 'Beluna', interview_attendance_status: '',
     interview_booking_source: 'ai_auto_booked', ...overrides,
   }
 }

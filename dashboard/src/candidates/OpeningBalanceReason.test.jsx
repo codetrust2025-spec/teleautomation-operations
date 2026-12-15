@@ -192,11 +192,11 @@ describe("opening balance made of an unpaid closure complimentary", () => {
 // never the whole balance. Naming it only in a tooltip made it look as though
 // the closure admin was the only one who received the bonus.
 describe("opening balance mixing commission and closure complimentary", () => {
-  // Pavan Kalyan: ₹11,000 commission + ₹5,000 complimentary earned before
+  // Pirun Kelvar: ₹11,000 commission + ₹5,000 complimentary earned before
   // July, ₹4,000 paid, leaving ₹12,000 carried in.
   const REFERRER = {
     ...THOMAS,
-    name: "Pavan Kalyan",
+    name: "Pirun Kelvar",
     prior_owed: 16000,
     prior_paid: 4000,
     prior_balance: 12000,

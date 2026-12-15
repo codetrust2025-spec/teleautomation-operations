@@ -49,7 +49,7 @@ IST_DAY = "2099-08-06"
 def row(**overrides):
     base = {
         "id": "slot-old", "name": "Rahul", "date": IST_DAY, "time": "15:30",
-        "time_end": "16:00", "slot_confirmed": True, "interview_attendee": "Bhavana",
+        "time_end": "16:00", "slot_confirmed": True, "interview_attendee": "Beluna",
         "interview_calendar_uid": CAPGEMINI_ATS_UID, "interview_round": "L1",
     }
     base.update(overrides)

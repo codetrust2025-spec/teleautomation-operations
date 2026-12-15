@@ -95,7 +95,7 @@ def test_interview_confirmation_routes_to_interview_domain_only():
 def test_virtual_interview_invite_with_concrete_schedule_is_confirmed():
     subject = "Virtual Interview - Senior Full Stack Engineer (Front-End Focused)"
     body = (
-        "Hello Charan, Please join the Virtual Interview at 12.30 pm on "
+        "Hello Chorvan, Please join the Virtual Interview at 12.30 pm on "
         "21st July, 2026. Microsoft Teams meeting "
         "https://teams.microsoft.com/meet/000111222333444 Meeting ID: 428 762."
     )

@@ -115,7 +115,7 @@ def test_reading_the_store_rehashes_plaintext_and_writes_it_back(store):
     """Migration happens on read, not only on login: waiting for each person to
     sign in would leave everyone else's password readable indefinitely."""
     _write_legacy(store["volume"], [
-        {"username": "referrer-venugopal", "reference": "Venugopal", "password": "old-plain"},
+        {"username": "referrer-vantoril", "reference": "Vantoril", "password": "old-plain"},
     ])
     auth.reload_handler_accounts()
     auth._load_handlers_yaml()
@@ -128,26 +128,26 @@ def test_reading_the_store_rehashes_plaintext_and_writes_it_back(store):
 
 def test_the_password_still_works_after_it_has_been_migrated(store):
     _write_legacy(store["volume"], [
-        {"username": "referrer-charan", "reference": "Charan", "password": "old-plain"},
+        {"username": "referrer-chorvan", "reference": "Chorvan", "password": "old-plain"},
     ])
     auth.reload_handler_accounts()
     auth._load_handlers_yaml()          # migrates
     auth.reload_handler_accounts()      # a later process reads only the hash
 
-    assert auth.verify_credentials("referrer-charan", "old-plain") is True
+    assert auth.verify_credentials("referrer-chorvan", "old-plain") is True
 
 
 def test_an_already_hashed_store_is_not_rehashed_on_every_read(store):
     """Rehashing a hash would change the stored value on every read and, worse,
     hash the hash — after which the real password no longer verifies."""
-    assert auth.admin_add_handler("referrer-ravinder", "Ravinder", "pw") is None
+    assert auth.admin_add_handler("referrer-rumelo", "Rumelo", "pw") is None
     first = _stored(store["volume"])[0]["password"]
 
     auth.reload_handler_accounts()
     auth._load_handlers_yaml()
 
     assert _stored(store["volume"])[0]["password"] == first
-    assert auth.verify_credentials("referrer-ravinder", "pw") is True
+    assert auth.verify_credentials("referrer-rumelo", "pw") is True
 
 
 # --- the write paths --------------------------------------------------------
@@ -175,17 +175,17 @@ def test_an_admin_password_change_stores_a_hash(store):
 
 def test_a_self_service_reset_stores_a_hash(store, monkeypatch):
     monkeypatch.setattr(auth, "stored_handler_password", auth.stored_handler_password)
-    assert auth.admin_add_handler("referrer-pavan-kalyan", "Pavan Kalyan", "first") is None
+    assert auth.admin_add_handler("referrer-pirun-kelvar", "Pirun Kelvar", "first") is None
 
     assert auth.handler_self_reset_password(
-        "referrer-pavan-kalyan", "Pavan Kalyan", "reset-pw",
+        "referrer-pirun-kelvar", "Pirun Kelvar", "reset-pw",
     ) is None
     auth.reload_handler_accounts()
 
     rows = _stored(store["volume"])
     assert password_hashing.is_hashed(rows[0]["password"])
     assert "reset-pw" not in yaml.safe_dump({"handlers": rows})
-    assert auth.verify_credentials("referrer-pavan-kalyan", "reset-pw") is True
+    assert auth.verify_credentials("referrer-pirun-kelvar", "reset-pw") is True
 
 
 # --- the admin account ------------------------------------------------------
@@ -215,13 +215,13 @@ def test_the_mirror_records_the_hash_and_never_the_password(tmp_path, monkeypatc
     auth.reload_handler_accounts()
 
     _, err = creds.create_handler_login({
-        "username": "referrer-venugopal", "reference": "Venugopal", "password": "chosen-pw",
+        "username": "referrer-vantoril", "reference": "Vantoril", "password": "chosen-pw",
     })
     assert err is None
 
     raw = (tmp_path / "credentials.json").read_text(encoding="utf-8")
     assert "chosen-pw" not in raw
-    row = next(r for r in json.loads(raw)["handlers"] if r["username"] == "referrer-venugopal")
+    row = next(r for r in json.loads(raw)["handlers"] if r["username"] == "referrer-vantoril")
     assert password_hashing.is_hashed(row["password"])
 
 
@@ -293,15 +293,15 @@ def test_mirroring_a_hash_does_not_hash_it_again(tmp_path, monkeypatch):
     auth.reload_handler_accounts()
 
     creds.create_handler_login({
-        "username": "referrer-charan", "reference": "Charan", "password": "chosen-pw",
+        "username": "referrer-chorvan", "reference": "Chorvan", "password": "chosen-pw",
     })
-    stored_before = auth.stored_handler_password("referrer-charan")
+    stored_before = auth.stored_handler_password("referrer-chorvan")
 
-    creds.set_handler_password_mirror("referrer-charan", stored_before)
+    creds.set_handler_password_mirror("referrer-chorvan", stored_before)
     auth.reload_handler_accounts()
 
-    assert auth.stored_handler_password("referrer-charan") == stored_before
-    assert auth.verify_credentials("referrer-charan", "chosen-pw") is True
+    assert auth.stored_handler_password("referrer-chorvan") == stored_before
+    assert auth.verify_credentials("referrer-chorvan", "chosen-pw") is True
 
 
 # --- persistence, together with the move in the previous change -------------
@@ -322,11 +322,11 @@ def test_recovery_from_the_mirror_yields_a_working_hashed_login(store, monkeypat
     """Rows recovered after a deployment destroyed the store are hashed on the
     way in, so recovery does not reintroduce plaintext."""
     monkeypatch.setattr(auth, "_handlers_from_credentials_copy", lambda: [
-        {"username": "referrer-ravinder", "reference": "Ravinder", "password": "old-plain"},
+        {"username": "referrer-rumelo", "reference": "Rumelo", "password": "old-plain"},
     ])
     auth.reload_handler_accounts()
 
-    assert auth.verify_credentials("referrer-ravinder", "old-plain") is True
+    assert auth.verify_credentials("referrer-rumelo", "old-plain") is True
     assert password_hashing.is_hashed(_stored(store["volume"])[0]["password"])
 
 

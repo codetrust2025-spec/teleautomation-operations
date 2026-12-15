@@ -34,7 +34,7 @@ def _row(cid, name, technology, phone, **extra):
         "id": cid, "name": name, "technology": technology, "phone": phone, "stage": "in_progress",
         "task": "in_progress", "reference": "Test Handler", "payment": 0, "service_type": "profile_service",
         "date": "2026-11-10", "time": "10:00", "time_end": "11:00", "slot_confirmed": True,
-        "interview_round": "L1", "interview_attendee": "Bhavana", **extra,
+        "interview_round": "L1", "interview_attendee": "Beluna", **extra,
     }
 
 

@@ -96,17 +96,17 @@ def test_upload_creates_nothing_and_confirm_is_idempotent(monkeypatch, tmp_path)
     assert len(rows[0]["payment_proofs"]) == 1
 
 
-def _profile_booking(key: str = "abilash-2026-08-12-1600") -> dict:
+def _profile_booking(key: str = "ameldo-2026-08-12-1600") -> dict:
     """A profile-service booking, which needs no payment proof."""
     return {
-        "name": "Abilash Perla", "service_type": "profile_service",
+        "name": "Ameldo Pelvo", "service_type": "profile_service",
         "interview_round": "L1", "company": "Capgemini", "date": "2026-08-12",
         "time": "16:00", "time_end": "17:00",
         "idempotency_key": key,
     }
 
 
-def _subscribe(name: str = "Abilash Perla") -> dict:
+def _subscribe(name: str = "Ameldo Pelvo") -> dict:
     """Put a subscribed Profile Service candidate on file.
 
     Profile Service books only a subscribed candidate already on Candidates
@@ -114,7 +114,7 @@ def _subscribe(name: str = "Abilash Perla") -> dict:
     typed name, preset slot-booker names included.
     """
     return cs.create_candidate({
-        "name": name, "phone": "9000000700", "technology": "React JS", "reference": "Ravinder",
+        "name": name, "phone": "9000000700", "technology": "React JS", "reference": "Rumelo",
         "stage": "in_progress", "service_type": "profile_service", "ctc_percentage": 8,
     })
 
@@ -251,18 +251,18 @@ def test_a_legacy_row_resolves_through_the_shared_source_resolver(monkeypatch, t
 def test_success_is_never_reported_without_a_persisted_slot(monkeypatch, tmp_path):
     """If the store hands back a row with no slot, the boundary must not 200."""
     client = _client(monkeypatch, tmp_path)
-    unbooked = {"id": "ghost01", "name": "Abilash Perla", "date": "", "time": "",
+    unbooked = {"id": "ghost01", "name": "Ameldo Pelvo", "date": "", "time": "",
                 "slot_confirmed": False}
     monkeypatch.setattr(
         cs, "import_confirmed_interview_slot",
         lambda *_a, **_k: (unbooked, "cloned"),
     )
     monkeypatch.setattr(cs, "finalize_public_booking_payment", lambda row, **_k: row)
-    # Abilash is a subscribed Profile Service candidate; the store is replaced
+    # Ameldo is a subscribed Profile Service candidate; the store is replaced
     # above, so say so rather than seed one (Profile Service books only them).
     monkeypatch.setattr(
         cs, "eligible_profile_slot_candidate",
-        lambda name, candidate_id="": {"id": "abilash", "name": name},
+        lambda name, candidate_id="": {"id": "ameldo", "name": name},
     )
 
     response = _confirm(client, _profile_booking(key="ghost-key"))

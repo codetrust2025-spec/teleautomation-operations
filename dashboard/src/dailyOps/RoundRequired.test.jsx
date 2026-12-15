@@ -46,7 +46,7 @@ function jsonResponse(body) {
 function row(name, over = {}) {
   return {
     id: name, name, phone: '9000000001', date: '2026-09-28', time: '10:00', time_end: '11:00',
-    technology: 'React JS', interview_round: '', interview_attendee: 'Bhavana',
+    technology: 'React JS', interview_round: '', interview_attendee: 'Beluna',
     interview_attendance_status: '', interview_attendance_remark: '', ...over,
   }
 }

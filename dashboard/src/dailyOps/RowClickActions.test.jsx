@@ -29,7 +29,7 @@ function jsonResponse(body) {
 function row(name, extra) {
   return {
     id: name, name, phone: '9000000001', date: TODAY, time: '19:05', time_end: '20:05',
-    technology: 'Automation', interview_round: 'L1', interview_attendee: 'Bhavana',
+    technology: 'Automation', interview_round: 'L1', interview_attendee: 'Beluna',
     interview_attendance_status: '', interview_booking_source: 'ai_auto_booked',
     slot_screenshot_proof: { url: '/proof/' + name + '.png', original_name: name + '.png' },
     ...extra,
@@ -197,7 +197,7 @@ describe('attendance is set in the same Edit dialog, with one Save', () => {
       'POST /candidates/Row A Candidate/interview-attendance',
     ]))
     expect(writes()[0][2]).toEqual({ date: TODAY, time: '18:30', time_end: '20:05', interview_round: 'L1', technology: 'Automation' })
-    expect(writes()[1][2]).toEqual({ status: 'not_attended', remark: 'Did not join', attendee: 'Bhavana', feedback: '' })
+    expect(writes()[1][2]).toEqual({ status: 'not_attended', remark: 'Did not join', attendee: 'Beluna', feedback: '' })
   })
 
   it('an outcome on a row with no end time is not held up by the slot fields', async () => {
@@ -224,7 +224,7 @@ describe('attendance is set in the same Edit dialog, with one Save', () => {
     expect(save).toBeEnabled()
     await act(async () => { fireEvent.click(save) })
     await waitFor(() => expect(writes()).toHaveLength(1))
-    expect(writes()[0][2]).toEqual({ status: 'attended', remark: 'Went well', attendee: 'Bhavana', feedback: 'good' })
+    expect(writes()[0][2]).toEqual({ status: 'attended', remark: 'Went well', attendee: 'Beluna', feedback: 'good' })
   })
 
   it('a slot edit with the status left as it was sends only the slot', async () => {

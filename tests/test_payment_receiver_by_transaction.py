@@ -1,6 +1,6 @@
 """One payment, seen from both sides, is one payment with one known receiver.
 
-A payer-side receipt shows "paid to J Ravinder" with a registered UPI handle.
+A payer-side receipt shows "paid to J Rumelo" with a registered UPI handle.
 The receiver-side receipt of the very same transaction says "received from
 <payer>" and names the payee only by a masked bank account, which no registry can
 match. It read as UNKNOWN_RECEIVER and counted for nothing, while the candidate

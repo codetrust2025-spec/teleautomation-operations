@@ -1,8 +1,8 @@
 """Regression tests for the referrer-expense receiver-registry association bug.
 
-Scenario (the "Pavan/Venugopal" bug): an operator selects referrer Venugopal,
+Scenario (the "Pirun/Vantoril" bug): an operator selects referrer Vantoril,
 uploads a payment screenshot for ₹7,500, and the engine replies "The receiver
-is not present in the configured receiver registry" even though Venugopal has a
+is not present in the configured receiver registry" even though Vantoril has a
 registered payment account.  The screenshot's extracted receiver string did not
 literally match a registry identifier, so ``classify_receiver`` fell through to
 UNKNOWN_RECEIVER.
@@ -29,8 +29,8 @@ import pytest
 from features import payment_verification_engine as engine
 
 
-REFERRER_NAME = "Venugopal"
-REFERRER_ID = "referrer-venugopal"
+REFERRER_NAME = "Vantoril"
+REFERRER_ID = "referrer-vantoril"
 REFERRER_UPI = "testpayee99@examplebank"
 REFERRER_PHONE = "+919876543210"
 
@@ -40,14 +40,14 @@ COMPANY_NAME = "Test Company"
 
 @pytest.fixture(autouse=True)
 def isolated_env(monkeypatch, tmp_path):
-    """A registry with one referrer (Venugopal) who has a registered account."""
+    """A registry with one referrer (Vantoril) who has a registered account."""
     accounts = tmp_path / "payment_receiver_accounts.json"
     accounts.write_text(
         json.dumps(
             {
                 "accounts": [
                     {
-                        "id": "receiver-venugopal",
+                        "id": "receiver-vantoril",
                         "owner_type": "REFERRER",
                         "referrer_id": REFERRER_ID,
                         "account_holder_name": REFERRER_NAME,
@@ -70,7 +70,7 @@ def isolated_env(monkeypatch, tmp_path):
                     {
                         "id": REFERRER_ID,
                         "name": REFERRER_NAME,
-                        "aliases": ["Venugopal", "VENUGOPAL"],
+                        "aliases": ["Vantoril", "VANTORIL"],
                         "is_active": True,
                     }
                 ],
@@ -93,7 +93,7 @@ def _extraction(**patch):
     row = {
         "amount": 7500,
         "direction": "PAID_TO",
-        "receiver_name": "Venugopal",
+        "receiver_name": "Vantoril",
         "receiver_upi_id": "",
         "receiver_phone_number": "",
         "receiver_account": "",
@@ -132,17 +132,17 @@ def _verify_expense(monkeypatch, extraction, **overrides):
     return engine.verify_payment_screenshot(b"fake-image", **defaults)
 
 
-# ── The Pavan/Venugopal bug: selected referrer + name match must verify ──────
+# ── The Pirun/Vantoril bug: selected referrer + name match must verify ──────
 
 
 class TestSelectedReferrerWithNameMatch:
-    """The operator selected Venugopal AND the screenshot names him as the
+    """The operator selected Vantoril AND the screenshot names him as the
     receiver.  That combination must verify even without a registry identifier
     match."""
 
     def test_no_identifier_but_name_matches_referrer_verifies(self, monkeypatch):
-        """The exact bug from the screenshot: receiver name is "Venugopal", no
-        UPI/phone/account visible, referrer Venugopal selected → must verify."""
+        """The exact bug from the screenshot: receiver name is "Vantoril", no
+        UPI/phone/account visible, referrer Vantoril selected → must verify."""
         result = _verify_expense(monkeypatch, _extraction())
         assert result["deterministic_verified"] is True
         assert result["verification_state"] == "VERIFIED_REFERRER_PAYMENT"
@@ -187,7 +187,7 @@ class TestUnrelatedReceiverStaysUnverified:
 
     def test_different_person_name_does_not_verify(self, monkeypatch):
         """Screenshot names "Someone Else" but the operator selected
-        Venugopal → must NOT verify."""
+        Vantoril → must NOT verify."""
         result = _verify_expense(
             monkeypatch,
             _extraction(receiver_name="Someone Else"),
@@ -232,7 +232,7 @@ class TestUnverifiedAccountStillAcceptedForExpense:
                 {
                     "accounts": [
                         {
-                            "id": "receiver-venugopal",
+                            "id": "receiver-vantoril",
                             "owner_type": "REFERRER",
                             "referrer_id": REFERRER_ID,
                             "account_holder_name": REFERRER_NAME,
@@ -342,7 +342,7 @@ class TestGenuinelyUnknownReceiverStillFails:
             purpose="handler_payout",
         )
         reasons = " ".join(result.get("deterministic_reasons") or [])
-        assert "Venugopal" in reasons or "receiver" in reasons.lower()
+        assert "Vantoril" in reasons or "receiver" in reasons.lower()
 
 
 # ── Candidate payments unaffected ─────────────────────────────────────────────
@@ -396,7 +396,7 @@ class TestAmountExtractionAndDedup:
 # ── Banking name differs from referrer name: a configured alias must verify ──
 
 
-# The real-world "CHIMALADARI VENU GOPAL" case, with synthetic values: the
+# The real-world "CHEMOLDARI VENU GOPAL" case, with synthetic values: the
 # screenshot's receiver/banking name is nothing like the referrer's display
 # name, but an administrator has mapped it as an alias of the referrer. The
 # receiver-record alias merge must carry that alias into name matching so the

@@ -25,7 +25,7 @@ import {
 
 const row = (id, name, date, time) => ({
   id, name, phone: '9000000001', date, time, time_end: '', technology: 'Python',
-  interview_round: 'L1', interview_attendee: 'Bhavana', interview_attendance_status: '',
+  interview_round: 'L1', interview_attendee: 'Beluna', interview_attendance_status: '',
 })
 
 // Served deliberately out of order.

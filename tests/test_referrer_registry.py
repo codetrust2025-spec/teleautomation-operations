@@ -15,7 +15,7 @@ def isolated_registry(monkeypatch, tmp_path):
                 "version": 1,
                 "referrers": [
                     {
-                        "id": "referrer-pavan-kalyan",
+                        "id": "referrer-pirun-kelvar",
                         "name": "Sample Referrer",
                         "aliases": ["Sample Referrer", "SAMPLE REFERRER TWO"],
                         "is_active": True,
@@ -45,15 +45,15 @@ def isolated_registry(monkeypatch, tmp_path):
     return referrers_path, accounts_path
 
 
-def test_existing_pavan_aliases_resolve_to_one_stable_referrer(isolated_registry):
+def test_existing_pirun_aliases_resolve_to_one_stable_referrer(isolated_registry):
     rows = referrer_registry.list_referrers()
 
     assert len(rows) == 2
     assert referrer_registry.resolve_referrer("Sample Referrer")["id"] == (
-        "referrer-pavan-kalyan"
+        "referrer-pirun-kelvar"
     )
     assert referrer_registry.resolve_referrer("SAMPLE REFERRER TWO")["id"] == (
-        "referrer-pavan-kalyan"
+        "referrer-pirun-kelvar"
     )
 
 
@@ -61,7 +61,7 @@ def test_admin_account_lifecycle_masks_identifier_and_preserves_history(
     isolated_registry,
 ):
     created = referrer_registry.add_payment_account(
-        "referrer-pavan-kalyan",
+        "referrer-pirun-kelvar",
         {
             "account_holder_name": "SAMPLE REFERRER TWO",
             "upi_id": "SampleRef42761 @ okaxis",
@@ -91,7 +91,7 @@ def test_admin_account_lifecycle_masks_identifier_and_preserves_history(
 
 def test_active_identifier_cannot_belong_to_two_referrers(isolated_registry):
     referrer_registry.add_payment_account(
-        "referrer-pavan-kalyan",
+        "referrer-pirun-kelvar",
         {"upi_id": "owner@okaxis"},
         actor="admin",
     )

@@ -1,7 +1,7 @@
 """Selecting one candidate scopes the whole Daily Ops view to that person.
 
 The Candidate dropdown is a selection, not a search: picking "Ravi Kiranx M S"
-must show that person's bookings and nobody else's -- not "Rama Krishna",
+must show that person's bookings and nobody else's -- not "Ramo Kestrel",
 which a loose match once let through on the shared "ram".
 
 Two things have to agree with the selection and one must not:
@@ -54,7 +54,7 @@ def seed(store, rows):
 ROWS = [
     {"name": "Ravi Kiranx M S", "date": "2026-07-03", "time": "12:30",
      "time_end": "13:00", "technology": "Angular"},
-    {"name": "Rama Krishna", "date": "2026-09-17", "time": "17:00",
+    {"name": "Ramo Kestrel", "date": "2026-09-17", "time": "17:00",
      "time_end": "18:00", "technology": "Automation Testing"},
     {"name": "Ravi Kiranx M S", "date": "2026-09-20", "time": "10:00",
      "time_end": "11:00", "technology": "Angular"},
@@ -95,7 +95,7 @@ def test_the_booking_overview_describes_only_the_selected_candidate(store):
     overview = summary["booking_overview"]
     assert overview["total"] == 2
     assert [c["name"] for c in overview["by_candidate"]] == ["Ravi Kiranx M S"]
-    assert all("Rama Krishna" not in c["name"] for c in overview["by_candidate"])
+    assert all("Ramo Kestrel" not in c["name"] for c in overview["by_candidate"])
     # The level and technology breakdowns beside the pie are the selection's too.
     assert {lvl["name"] for lvl in overview["by_level"]} == {"L2"}
     assert {tech["name"] for tech in overview["by_technology"]} == {"Angular"}
@@ -107,7 +107,7 @@ def test_the_candidate_dropdown_still_lists_everyone_while_one_is_selected(store
     seed(store, ROWS)
     summary = store.interview_global_summary(*SPAN, filter_candidate="Ravi Kiranx M S")
     dropdown = {c["name"] for c in summary["interviews"]["by_candidate"]}
-    assert {"Ravi Kiranx M S", "Rama Krishna"} <= dropdown
+    assert {"Ravi Kiranx M S", "Ramo Kestrel"} <= dropdown
 
 
 def test_with_no_candidate_selected_the_whole_period_is_counted(store):
@@ -117,4 +117,4 @@ def test_with_no_candidate_selected_the_whole_period_is_counted(store):
     assert summary["booking_overview"]["total"] == 3
     assert summary["interviews"]["count"] == 3
     names = {c["name"] for c in summary["booking_overview"]["by_candidate"]}
-    assert names == {"Ravi Kiranx M S", "Rama Krishna"}
+    assert names == {"Ravi Kiranx M S", "Ramo Kestrel"}

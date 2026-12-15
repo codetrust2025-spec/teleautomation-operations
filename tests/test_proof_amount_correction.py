@@ -16,7 +16,7 @@ def ledger(tmp_path, monkeypatch):
             "amount_minor": 200000, "transaction_reference": "678487078430",
             "transaction_references": {"utr_number": "678487078430",
                                        "transaction_id": "t2606111736078866007255"},
-            "receiver_type": "company", "receiver_registry_name": "J Ravinder",
+            "receiver_type": "company", "receiver_registry_name": "J Rumelo",
             "purpose": "candidate_payment", "candidate_id": "fa744f47f4",
         }],
         "entries": [{
@@ -57,7 +57,7 @@ def test_identity_fields_are_never_touched(ledger):
     assert payment["transaction_references"]["transaction_id"] == (
         "t2606111736078866007255")
     assert payment["evidence_id"] == "ev_1"
-    assert payment["receiver_registry_name"] == "J Ravinder"
+    assert payment["receiver_registry_name"] == "J Rumelo"
 
 
 def test_correction_never_creates_a_second_payment_or_entry(ledger):
@@ -104,8 +104,8 @@ def store(tmp_path, monkeypatch):
     monkeypatch.setenv("PAYMENT_RECALCULATION_AUDIT_FILE", str(tmp_path / "a.json"))
     monkeypatch.setattr(cs, "_load_cache", None)
     monkeypatch.setattr(cs, "_load_cache_at", 0.0)
-    row = cs.create_candidate({"name": "Ram Charan M S", "phone": "9000000009",
-                               "reference": "Pavan Kalyan",
+    row = cs.create_candidate({"name": "Ram Chorvan M S", "phone": "9000000009",
+                               "reference": "Pirun Kelvar",
                                "expected_payment": 20000, "payment": 20000})
     data = cs._load()
     for item in data["candidates"]:
@@ -163,7 +163,7 @@ def test_repeated_recalculation_stays_idempotent(store):
                                       reason="r", reviewer="admin")
     row = cs.get_candidate(store)
     assert row["payment"] == 20000
-    assert cs.handler_earning_allocations(row) == {"pavan kalyan": 10000}
+    assert cs.handler_earning_allocations(row) == {"pirun kelvar": 10000}
 
 
 def test_correcting_the_same_proof_twice_does_not_stack_history(store):
@@ -182,13 +182,13 @@ def test_unknown_proof_returns_none(store):
 @pytest.fixture()
 def legacy_store(tmp_path, monkeypatch):
     """A proof stored in the pre-typed `proofs` list, as the production record
-    for Ram Charan is."""
+    for Ram Chorvan is."""
     monkeypatch.setattr(cs, "_FILE", str(tmp_path / "candidates.json"))
     monkeypatch.setenv("PAYMENT_RECALCULATION_AUDIT_FILE", str(tmp_path / "a.json"))
     monkeypatch.setattr(cs, "_load_cache", None)
     monkeypatch.setattr(cs, "_load_cache_at", 0.0)
     row = cs.create_candidate({"name": "Legacy Proof", "phone": "9000000010",
-                               "reference": "Pavan Kalyan",
+                               "reference": "Pirun Kelvar",
                                "expected_payment": 20000, "payment": 20000})
     data = cs._load()
     for item in data["candidates"]:

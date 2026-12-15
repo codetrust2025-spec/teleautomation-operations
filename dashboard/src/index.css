@@ -19011,7 +19011,7 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   }
   .cand-page.cand-page--candidates .cand-table .cand-pay-pill { text-transform: none; letter-spacing: 0; font-size: 13px; padding: 3px 12px; }
 
-  /* Taps tint the card, never each cell (the grey blocks on Nishanth's card,
+  /* Taps tint the card, never each cell (the grey blocks on one candidate's card,
      25 Nov): iOS keeps :hover after a tap, and the shared row-edit rule shaded
      every cell on its own. Text selection and the focus ring are untouched. */
   .cand-page.cand-page--candidates .cand-table tbody tr.cand-row:hover > td,

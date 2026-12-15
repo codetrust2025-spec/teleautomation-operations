@@ -36,7 +36,7 @@ function jsonResponse(body, status = 200) {
 
 const row = (id, name, extra = {}) => ({
   id, name, phone: '9000000001', date: TODAY, time: '10:00', time_end: '11:00', technology: 'Python',
-  interview_round: 'L1', interview_attendee: 'Bhavana', interview_attendance_status: '', ...extra,
+  interview_round: 'L1', interview_attendee: 'Beluna', interview_attendance_status: '', ...extra,
 })
 const ENDED = [row('e1', 'Vikram Testname', { date: '2026-09-25' })]
 const UPCOMING = [row('u1', 'Asha Testname', { time: '15:00' }), row('u2', 'Bina Testname', { date: '2026-09-30' })]

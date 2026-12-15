@@ -7,10 +7,10 @@ import { ConfirmProvider } from "../context/ConfirmContext.jsx";
 
 const BASE_CANDIDATE = {
   id: "e6971117e0",
-  name: "CHINTHALA PAVAN",
+  name: "CHELTRALA PIRUN",
   phone: "9000012345",
   technology: "ServiceNow",
-  reference: "Pavan Kalyan",
+  reference: "Pirun Kelvar",
   stage: "in_progress",
   service_type: "profile_service",
   expected_payment: 20000,
@@ -176,7 +176,7 @@ describe("CandidateEditModal payment status presentation", () => {
   });
 
   it("State 6: Live proof upload flips unevidenced manual entry to verified Paid", async () => {
-    // Start with manually recorded ₹20,000 without proof (CHINTHALA PAVAN's exact initial state)
+    // Start with manually recorded ₹20,000 without proof (CHELTRALA PIRUN's exact initial state)
     const { container } = renderModal({
       payment: 20000,
       payment_proofs: [],
@@ -222,7 +222,7 @@ describe("CandidateEditModal payment status presentation", () => {
         proof_count: 1,
         needs_reconciliation: false,
         reconciliation_gap: 0,
-        referrer: "Pavan Kalyan",
+        referrer: "Pirun Kelvar",
         referral_percentage: 50,
         referral_commission: 10000,
         referral_basis: 20000,

@@ -58,7 +58,7 @@ def test_factor_of_ten_against_a_visible_amount_requires_review():
 
 
 def test_two_matching_visible_amounts_corroborate():
-    """The sakthivek receipt prints ₹30,000 under both 'Paid to' and
+    """The sorbivek receipt prints ₹30,000 under both 'Paid to' and
     'Debited from'."""
     result = normalize(
         amount_text="\u20b930,000",

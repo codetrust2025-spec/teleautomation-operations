@@ -17,7 +17,7 @@ describe('DailyOpsFilterMenu', () => {
     { name: 'John Doe', scheduled: 2 },
     { name: 'Jane Smith', scheduled: 1 },
   ]
-  const attendeeOptions = ['Nikhila', 'Bhavana', 'Tool']
+  const attendeeOptions = ['Nimora', 'Beluna', 'Tool']
 
   it('renders closed by default with no active count badge when filters are empty', () => {
     render(<DailyOpsFilterMenu candidateOptions={candidateOptions} attendeeOptions={attendeeOptions} />)
@@ -32,7 +32,7 @@ describe('DailyOpsFilterMenu', () => {
     render(
       <DailyOpsFilterMenu
         candidateFilter={['John Doe']}
-        attendeeFilter={['Nikhila']}
+        attendeeFilter={['Nimora']}
         candidateOptions={candidateOptions}
         attendeeOptions={attendeeOptions}
       />
@@ -69,7 +69,7 @@ describe('DailyOpsFilterMenu', () => {
     openFilters()
     toggleFilterValue('Candidate filter', 'John Doe')
     toggleFilterValue('Candidate filter', 'Jane Smith')
-    toggleFilterValue('Attendee filter', 'Bhavana')
+    toggleFilterValue('Attendee filter', 'Beluna')
     toggleFilterValue('Attendee filter', 'Tool')
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value: 'date_desc' } })
 
@@ -78,7 +78,7 @@ describe('DailyOpsFilterMenu', () => {
 
     expect(onApply).toHaveBeenCalledWith({
       candidate: ['John Doe', 'Jane Smith'],
-      attendee: ['Bhavana', 'Tool'],
+      attendee: ['Beluna', 'Tool'],
       sort: 'date_desc',
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -88,9 +88,9 @@ describe('DailyOpsFilterMenu', () => {
     const onApply = vi.fn()
     render(<DailyOpsFilterMenu attendeeOptions={attendeeOptions} onApply={onApply} />)
     openFilters()
-    toggleFilterValue('Attendee filter', 'Nikhila')
+    toggleFilterValue('Attendee filter', 'Nimora')
     toggleFilterValue('Attendee filter', 'Tool')
-    toggleFilterValue('Attendee filter', 'Nikhila')
+    toggleFilterValue('Attendee filter', 'Nimora')
     expect(checkedFilterValues('Attendee filter')).toEqual(['Tool'])
     applyFilters()
     expect(onApply.mock.calls[0][0].attendee).toEqual(['Tool'])
@@ -100,7 +100,7 @@ describe('DailyOpsFilterMenu', () => {
     const onApply = vi.fn()
     render(<DailyOpsFilterMenu attendeeFilter={['Tool']} attendeeOptions={attendeeOptions} onApply={onApply} />)
     openFilters()
-    toggleFilterValue('Attendee filter', 'Bhavana')
+    toggleFilterValue('Attendee filter', 'Beluna')
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onApply).not.toHaveBeenCalled()
     openFilters()
@@ -108,11 +108,11 @@ describe('DailyOpsFilterMenu', () => {
   })
 
   it('shows the applied choices on the button as a count and a summary', () => {
-    render(<DailyOpsFilterMenu candidateFilter={['John Doe']} attendeeFilter={['Bhavana', 'Tool']} />)
+    render(<DailyOpsFilterMenu candidateFilter={['John Doe']} attendeeFilter={['Beluna', 'Tool']} />)
     const trigger = screen.getByRole('button', { name: 'Filters (3 active)' })
     expect(trigger).toHaveTextContent('(3)')
-    expect(trigger.querySelector('.ops-filter-trigger__summary')).toHaveTextContent('John Doe · Bhavana, Tool')
-    expect(trigger.getAttribute('title')).toBe('Candidate: John Doe\nAttendee: Bhavana, Tool')
+    expect(trigger.querySelector('.ops-filter-trigger__summary')).toHaveTextContent('John Doe · Beluna, Tool')
+    expect(trigger.getAttribute('title')).toBe('Candidate: John Doe\nAttendee: Beluna, Tool')
   })
 
   it('shortens a long summary but keeps the whole of it in the tooltip', () => {
@@ -169,11 +169,11 @@ describe('DailyOpsFilterMenu', () => {
   })
 
   it('still accepts a single string per field from older callers', () => {
-    render(<DailyOpsFilterMenu candidateFilter="John Doe" attendeeFilter="Nikhila" candidateOptions={candidateOptions} />)
+    render(<DailyOpsFilterMenu candidateFilter="John Doe" attendeeFilter="Nimora" candidateOptions={candidateOptions} />)
     expect(screen.getByRole('button', { name: 'Filters (2 active)' })).toBeInTheDocument()
     openFilters()
     expect(checkedFilterValues('Candidate filter')).toEqual(['John Doe'])
-    expect(checkedFilterValues('Attendee filter')).toEqual(['Nikhila'])
+    expect(checkedFilterValues('Attendee filter')).toEqual(['Nimora'])
   })
 
   it('unticking every value and applying empties the fields', () => {
@@ -181,7 +181,7 @@ describe('DailyOpsFilterMenu', () => {
     render(
       <DailyOpsFilterMenu
         candidateFilter={['John Doe']}
-        attendeeFilter={['Nikhila']}
+        attendeeFilter={['Nimora']}
         candidateOptions={candidateOptions}
         attendeeOptions={attendeeOptions}
         onApply={onApply}
@@ -190,7 +190,7 @@ describe('DailyOpsFilterMenu', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Filters (2 active)' }))
     toggleFilterValue('Candidate filter', 'John Doe')
-    toggleFilterValue('Attendee filter', 'Nikhila')
+    toggleFilterValue('Attendee filter', 'Nimora')
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
 
     expect(onApply).toHaveBeenCalledWith({ candidate: [], attendee: [], sort: 'date_asc' })

@@ -18,7 +18,7 @@ const CSS = readFileSync(join(HERE, 'PendingWorksTab.css'), 'utf8').replace(/\r\
 
 const LONG = '1 payment proof record has no stored image, and no other stored proof backs the recorded amount.'
 const WORKS = [
-  { id: 'w1', kind: 'missing_payment_proof', priority: 15, candidate_id: 'raj', candidate_name: 'Rajashekar', technology: 'AWS DevOps', label: 'Upload payment proof', detail: 'Payment of ₹20,000 recorded with no proof.' },
+  { id: 'w1', kind: 'missing_payment_proof', priority: 15, candidate_id: 'raj', candidate_name: 'Rolashekh', technology: 'AWS DevOps', label: 'Upload payment proof', detail: 'Payment of ₹20,000 recorded with no proof.' },
   { id: 'w2', kind: 'payment_proof_file_lost', priority: 45, candidate_id: 'lav', candidate_name: 'Lavanya', technology: 'Salesforce', label: 'Restore / Upload payment proof', detail: LONG },
 ]
 
@@ -32,17 +32,17 @@ async function renderTab() {
     ok: true, json: () => Promise.resolve({ status: 'ok', works: WORKS, count: 2, candidate_count: 2 }),
   })))
   render(<PendingWorksTab />)
-  await screen.findByText('Rajashekar')
+  await screen.findByText('Rolashekh')
 }
 const row = (name) => screen.getByText(name).closest('tr')
 
 describe('explanations', () => {
   it('keep a short one on the row', async () => {
     await renderTab()
-    const detail = row('Rajashekar').querySelector('.cand-pending__detail')
+    const detail = row('Rolashekh').querySelector('.cand-pending__detail')
     expect(detail.textContent).toBe('Payment of ₹20,000 recorded with no proof.')
     expect(detail.className).not.toContain('collapsed')
-    expect(within(row('Rajashekar')).queryByRole('button', { name: 'Why?' })).toBeNull()
+    expect(within(row('Rolashekh')).queryByRole('button', { name: 'Why?' })).toBeNull()
   })
 
   it('put a long one behind Why?, with the whole text on hover', async () => {
@@ -67,7 +67,7 @@ describe('the row', () => {
 
   it('marks a High group down its candidate cell, and Low stays quiet', async () => {
     await renderTab()
-    expect(row('Rajashekar').querySelector('td[rowspan]').className).toContain('cand-pending__cand--high')
+    expect(row('Rolashekh').querySelector('td[rowspan]').className).toContain('cand-pending__cand--high')
     expect(row('Lavanya').querySelector('td[rowspan]').className).toContain('cand-pending__cand--low')
     expect(CSS).toMatch(/\.cand-pending__cand--high \{ box-shadow: inset 3px 0 0/)
     expect(CSS).toMatch(/\.cand-pending__priority\.is-high \{[^}]*border-color:[^}]*font-weight: 800;/)

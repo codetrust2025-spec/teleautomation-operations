@@ -36,9 +36,9 @@ const base = {
   payment_proofs: [], proof_count: 0, resume_count: 0, slot_count: 1,
 };
 const ROWS = [
-  { ...base, id: "r1", name: "Ram Charan M S", phone: "9000000811", resume_count: 1, needs_followup: true,
-    active_resume: { id: "cv1", original_name: "Ram_Charan.pdf", uploaded_at: "2026-09-10T10:00:00+00:00" } },
-  { ...base, id: "r2", name: "ram charan m s", phone: "9000000812", reference: "Bhavana", service_type: "round_wise", technology: "React JS",
+  { ...base, id: "r1", name: "Ram Chorvan M S", phone: "9000000811", resume_count: 1, needs_followup: true,
+    active_resume: { id: "cv1", original_name: "Ram_Chorvan.pdf", uploaded_at: "2026-09-10T10:00:00+00:00" } },
+  { ...base, id: "r2", name: "ram chorvan m s", phone: "9000000812", reference: "Beluna", service_type: "round_wise", technology: "React JS",
     payment: 10000, payment_status: "partial", proof_count: 1, needs_followup: true,
     payment_proofs: [{ id: "p2", attachment_type: "payment_proof", url: "/p2", verification_state: "VERIFIED_COMPANY_PAYMENT", verified_amount: 10000 }] },
   { ...base, id: "r3", name: "Deepa Shetty", phone: "9000000804" },
@@ -75,7 +75,7 @@ describe("headings", () => {
 describe("phone and referrer under the name", () => {
   it("are in every row's name cell, for the widths where their columns fold away", async () => {
     await renderTable();
-    for (const [id, phone, ref] of [["r1", "9000000811", "Karthik"], ["r2", "9000000812", "Bhavana"], ["r3", "9000000804", "Karthik"]]) {
+    for (const [id, phone, ref] of [["r1", "9000000811", "Karthik"], ["r2", "9000000812", "Beluna"], ["r3", "9000000804", "Karthik"]]) {
       const meta = rowById(id).querySelector(".cand-cell-name .cand-name-meta");
       // Call and WhatsApp (15 Dec 2026): the links carry the number, the row does not print it.
       expect(meta.textContent).not.toContain(phone.slice(5));
@@ -99,7 +99,7 @@ describe("the resume cell", () => {
     expect(none.textContent).toBe("No resume");
     const cell = rowById("r1").querySelector(".cand-cell-resume");
     expect(cell.textContent).toBe("Saved");
-    expect(cell.querySelector(".cand-resume-status--on").getAttribute("title")).toBe("Ram_Charan.pdf");
+    expect(cell.querySelector(".cand-resume-status--on").getAttribute("title")).toBe("Ram_Chorvan.pdf");
     for (const td of [none, cell]) {
       expect(within(td).queryByRole("button")).toBeNull();
       expect(within(td).queryByRole("link")).toBeNull();

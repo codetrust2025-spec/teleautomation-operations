@@ -31,7 +31,7 @@ const SLOTS = [
   {
     // A legacy row written before the field existed. The historical behaviour
     // is a muted grey badge reading "Booked", never a guessed source.
-    name: 'Ashok uppuluri', technology: 'DevOps', interview_round: 'Screening',
+    name: 'Ashok umbaluri', technology: 'DevOps', interview_round: 'Screening',
     date: '2026-08-18', time: '14:00', time_end: '14:30',
     interview_booking_source: '',
   },
@@ -96,8 +96,8 @@ describe('confirmed slot booking source', () => {
 
   it('shows no source chip when no source was recorded, and never guesses one', async () => {
     await openConfirmed()
-    await waitFor(() => expect(cardFor('Ashok uppuluri')).toBeTruthy())
-    const card = cardFor('Ashok uppuluri')
+    await waitFor(() => expect(cardFor('Ashok umbaluri')).toBeTruthy())
+    const card = cardFor('Ashok umbaluri')
     // A grey "Booked" chip said nothing every card on the page does not.
     expect(card.querySelector('.sbs-source-icon')).toBeNull()
     expect(within(card).queryByText('Booked')).toBeNull()
@@ -133,7 +133,7 @@ describe('the rest of the confirmed slots view is unchanged', () => {
     await openConfirmed()
     await waitFor(() => expect(cardFor('Aniket')).toBeTruthy())
     expect(within(cardFor('Poojitha')).getByText('L2')).toBeTruthy()
-    expect(within(cardFor('Ashok uppuluri')).getByText('Screening')).toBeTruthy()
+    expect(within(cardFor('Ashok umbaluri')).getByText('Screening')).toBeTruthy()
   })
 
   it('keeps date grouping and per-day slot counts', async () => {

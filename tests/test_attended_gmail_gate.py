@@ -33,7 +33,7 @@ def booking(cid, **over):
         "id": cid, "name": "Ravi Fakename", "phone": "9000000801",
         "service_type": "profile_service", "stage": "in_progress", "slot_confirmed": True,
         "date": "2026-11-10", "time": "12:30", "time_end": "13:00", "interview_round": "L2",
-        "interview_attendee": "Bhavana", "technology": "React JS", "reference": "Referrer One",
+        "interview_attendee": "Beluna", "technology": "React JS", "reference": "Referrer One",
         "logged_date": "2026-11-01", "created_at": "2026-11-01T10:00:00+00:00",
     }
     base.update(over)
@@ -93,7 +93,7 @@ def stored(cid):
 
 def mark(cid, status="attended", **body):
     return asyncio.run(route.candidates_interview_attendance(
-        cid, None, {"status": status, "remark": "joined on time", "attendee": "Bhavana", "feedback": "good", **body}))
+        cid, None, {"status": status, "remark": "joined on time", "attendee": "Beluna", "feedback": "good", **body}))
 
 
 @pytest.mark.parametrize("round_name", ["L2", "HR", "Final"])

@@ -40,7 +40,7 @@ const PROFILE = {
   name: "Test Edit Person",
   phone: "9000000701",
   technology: "Java",
-  reference: "Pavan Kalyan",
+  reference: "Pirun Kelvar",
   stage: "in_progress",
   service_type: "profile_service",
   ctc_percentage: 12,
