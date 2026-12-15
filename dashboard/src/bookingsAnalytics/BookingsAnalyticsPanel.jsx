@@ -682,8 +682,13 @@ export function BookingsAnalyticsPanel() {
   const moreOutcomes = [...kpiStatuses().slice(PHONE_KPI_COUNT), ...otherStatuses()]
     .reduce((sum, entry) => sum + (Number(interviews[entry.countKey]) || 0), 0)
 
-  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh.
-  useMobilePage({ onRefresh: () => load({ silent: Boolean(summary) }) })
+  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh, and the
+  // header's search action (SearchAction) is the candidates search, so the
+  // Top candidates card draws no box of its own there.
+  useMobilePage({
+    search: { value: search, onChange: setSearch, placeholder: 'Search candidates', label: 'Search candidates' },
+    onRefresh: () => load({ silent: Boolean(summary) }),
+  })
   return (
     <div className="ba-page">
       <div className="ba-toolbar" role="group" aria-label="Bookings filters">
@@ -780,7 +785,7 @@ export function BookingsAnalyticsPanel() {
         <section className="ui-card ba-card ba-card--top" aria-labelledby="ba-top-title">
           <header className="ba-card__head">
             <h2 id="ba-top-title" className="ui-card__title">Top {TOP_LIMIT} candidates</h2>
-            <SearchBox value={search} onChange={setSearch} placeholder="Search candidates" label="Search candidates" />
+            {!phone && <SearchBox value={search} onChange={setSearch} placeholder="Search candidates" label="Search candidates" />}
           </header>
           <CandidateTable
             rows={topRows}

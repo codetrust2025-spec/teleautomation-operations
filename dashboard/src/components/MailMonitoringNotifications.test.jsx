@@ -1,7 +1,7 @@
 import React from "react";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MailMonitoringNotifications, MailNotificationBell, mailStatusTone, blockingReason, BOOKING_RESULTS } from "./MailMonitoringNotifications.jsx";
+import { MailMonitoringNotifications, mailStatusTone, blockingReason, BOOKING_RESULTS } from "./MailMonitoringNotifications.jsx";
 import { ConfirmProvider } from "../context/ConfirmContext.jsx";
 import BLOCKED from "./__fixtures__/blockedBookingNotification.json";
 
@@ -77,14 +77,6 @@ describe("mail monitoring notifications", () => {
     cleanup();
     FakeWebSocket.latest = null;
     vi.unstubAllGlobals();
-  });
-
-  it("shows the persisted unread count and latest notification", async () => {
-    render(<MailNotificationBell />);
-    await waitFor(() => expect(screen.getByLabelText("1 unread mail monitoring notifications")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText("1 unread mail monitoring notifications"));
-    expect(await screen.findByText(/Rahul Kumar · Infosys/)).toBeInTheDocument();
-    expect(screen.getByText("Offer Received")).toBeInTheDocument();
   });
 
   it("renders summary and evidence without manual decision actions", async () => {

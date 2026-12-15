@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { formatIstDateTime } from '../utils/istTime.js'
 import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
+import { useMobilePage } from './mobile/MobilePage.jsx'
+import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 
 // Data Room -> Daybreak. The Naukri accounts here are the logins Daybreak's workers (RTX 4060, Jagadeesh) use.
 // Operations seals each password to every enrolled worker and hands the sealed copies to Daybreak's own
@@ -100,6 +102,10 @@ export function DataRoomDaybreakTab() {
     { value: filter, initial: '', set: setFilter },
     { value: search, initial: '', set: setSearch },
   ])
+  // Phones: the header's search action (SearchAction) is this tab's search,
+  // so the tab draws no box of its own there.
+  useMobilePage({ search: { value: search, onChange: setSearch, placeholder: 'Search name or address', label: 'Search accounts' } })
+  const phone = useMediaQuery(PHONE_QUERY)
   const [selected, setSelected] = useState(() => new Set())
 
   const load = useCallback(async () => {
@@ -260,7 +266,7 @@ export function DataRoomDaybreakTab() {
 
       <div className="dr-tab-header">
         <div className="dr-db-filters">
-          <input className="dr-db-search" type="search" placeholder="Search name or address" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search accounts" />
+          {!phone && <input className="dr-db-search" type="search" placeholder="Search name or address" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search accounts" />}
           <ResetFilters filters={filterReset} className="dr-reset" iconSize={14} />
         </div>
         <div className="dr-tab-header-actions">

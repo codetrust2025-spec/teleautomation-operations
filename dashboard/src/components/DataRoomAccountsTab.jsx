@@ -7,6 +7,8 @@ import { formatCredentialBlock } from './dataRoomCredentialBlock.js'
 import { LOGINS_TYPE, credentialType, standardCredentialName } from '../utils/credentialNames.js'
 import { Icon } from './ui/Icon.jsx'
 import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
+import { useMobilePage } from './mobile/MobilePage.jsx'
+import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
 
 const API_BASE =
@@ -705,6 +707,10 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
     { value: search, initial: '', set: setSearch },
     { value: activeFilter, initial: 'all', set: chooseServiceFilter },
   ])
+  // Phones: the header's search action (SearchAction) is this tab's search,
+  // so the tab draws no box of its own there.
+  useMobilePage({ search: { value: search, onChange: setSearch, placeholder: 'Search credentials...', label: 'Search credentials' } })
+  const phone = useMediaQuery(PHONE_QUERY)
 
   // The Account type filter and the search narrow the same list.
   const query = search.trim().toLowerCase()
@@ -753,17 +759,19 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
           )}
         </div>
         <div className="dr-tab-header-actions">
-          <div className="dr-search-wrap">
-            <span className="dr-search-icon"><Icon name="search" size={14} /></span>
-            <input
-              type="search"
-              className="cand-input dr-search-input"
-              placeholder="Search credentials..."
-              aria-label="Search credentials"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+          {!phone && (
+            <div className="dr-search-wrap">
+              <span className="dr-search-icon"><Icon name="search" size={14} /></span>
+              <input
+                type="search"
+                className="cand-input dr-search-input"
+                placeholder="Search credentials..."
+                aria-label="Search credentials"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          )}
           <select
             className="cand-input dr-service-select"
             aria-label="Credential type"

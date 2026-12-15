@@ -7,6 +7,7 @@ import { Icon } from "../components/ui/Icon.jsx";
 import { ResetFilters } from "../components/ui/ResetFilters.jsx";
 import { AnchoredPopover } from "../components/ui/AnchoredPopover.jsx";
 import { useMobilePage } from "../components/mobile/MobilePage.jsx";
+import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery.js";
 
 export const SORT_OPTIONS = [
   { value: "newest", label: "Newest first" },
@@ -143,23 +144,26 @@ export function CandidatesFilterBar({
     </label>
   );
 
-  // Phones (11 Dec 2026): the header's search icon drives this same search;
-  // the box itself is not drawn there (styles/mobile.css).
+  // Phones (11 Dec 2026): the header's search action (SearchAction) is this
+  // same search, so the page draws no box of its own there.
   useMobilePage({ search: { value: search, onChange: onSearch, placeholder: "Search name, tech, reference, phone…", label: "Search candidates" } });
+  const phone = useMediaQuery(PHONE_QUERY);
   return (
     <div className="cand-bar" role="region" aria-label="Candidate filters">
       <div className="cand-bar__controls" ref={wrapRef}>
-        <label className="cand-bar__search">
-          <Icon name="search" size={16} />
-          <input
-            className="cand-input cand-input--search"
-            type="search"
-            placeholder="Search name, tech, reference, phone…"
-            aria-label="Search candidates"
-            value={search}
-            onChange={(event) => onSearch(event.target.value)}
-          />
-        </label>
+        {!phone && (
+          <label className="cand-bar__search">
+            <Icon name="search" size={16} />
+            <input
+              className="cand-input cand-input--search"
+              type="search"
+              placeholder="Search name, tech, reference, phone…"
+              aria-label="Search candidates"
+              value={search}
+              onChange={(event) => onSearch(event.target.value)}
+            />
+          </label>
+        )}
         <button
           ref={buttonRef}
           type="button"

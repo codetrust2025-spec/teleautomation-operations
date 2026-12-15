@@ -14,6 +14,8 @@ import { OPERATIONS_PUBLIC_URL } from '../config.js'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
 import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
 import { ContactActions } from './ui/ContactActions.jsx'
+import { useMobilePage } from './mobile/MobilePage.jsx'
+import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -128,6 +130,15 @@ export function DataRoomPanel() {
     () => DATA_ROOM_TABS.filter(tab => (isAdmin || !tab.adminOnly) && (!tab.ownerOnly || role === 'admin')),
     [isAdmin, role],
   )
+  // Phones: the header's search action (SearchAction) searches the tab on
+  // screen. Opportunities' search is this panel's; Access and Daybreak offer
+  // their own, and a tab with none (Links, Offers, Prompts) shows no icon.
+  useMobilePage({
+    search: activeTab === 'partners'
+      ? { value: search, onChange: setSearch, placeholder: 'Search opportunities', label: 'Search opportunities' }
+      : null,
+  })
+  const phone = useMediaQuery(PHONE_QUERY)
 
   const tabCounts = useMemo(() => {
     const accounts = credentials?.service_accounts || []
@@ -380,13 +391,13 @@ export function DataRoomPanel() {
       </div>
 
       <div className="dr-filters cand-toolbar">
-        <input
+        {!phone && <input
           type="search"
           className="cand-input"
           placeholder="Search name, tech, notes…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-        />
+        />}
         <FilterDisclosure count={partnerReset.count}>
         <select
           className="cand-select"

@@ -349,12 +349,10 @@
 }
 
 /* ── Other pages ───────────────────────────────────────────────────────
-   Mail Alerts and Candidates hand their search to the header's search icon
-   (they register it with useMobilePage), so their own box is not drawn here.
-   It is the same search: what is typed in one is what the other holds. */
+   Every page with a search hands it to the header's search action
+   (components/ui/SearchAction.jsx, registered with useMobilePage) and leaves
+   its own box out on a phone, so no rule here hides one. */
 @media (max-width: 767px) {
-  .mail-alerts .mail-alerts__toolbar > .mail-alerts__search { display: none; }
-  .cand-bar .cand-bar__controls > .cand-bar__search { display: none; }
   /* Mail Alerts > Selection / Interview Related: Refresh is a word, not an
      icon, and the 40px icon-button box cut it off at the left edge. */
   .mcp .mcp-tools > .mcp-icon-btn:first-child { width: auto; min-width: 44px; padding: 0 12px; }
