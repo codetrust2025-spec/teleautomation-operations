@@ -353,7 +353,17 @@ async def candidates_interviews_global(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"status": "ok", **payload}
+    # Who can be recorded as attending: the private people registry's staff,
+    # then Tool. Carried on the read Daily Ops already makes, so the dashboard
+    # holds no names and asks nothing extra.
+    from features import people_registry
+
+    return {
+        "status": "ok",
+        **payload,
+        "attendee_options": list(people_registry.interview_attendee_names()),
+        "default_attendee": people_registry.get().values["default_interview_attendee"],
+    }
 @router.get("/candidates/interviews/filter-options")
 async def candidates_interviews_filter_options(
     request: Request,

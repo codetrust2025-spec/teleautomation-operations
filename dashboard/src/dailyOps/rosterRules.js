@@ -1,14 +1,12 @@
 /**
  * The rules an interview's status depends on, shared by the roster, its Edit
  * dialog and the Record status sheet: which rounds exist, which bookings have
- * none, the messages that block a save, who can attend. Moved out of
+ * none, the messages that block a save. Moved out of
  * InterviewRoster.jsx (Phase 3) unchanged; InterviewRoster.jsx re-exports
  * every name, so importers are unaffected.
  */
 import { formatIstCalendarDay } from '../utils/istTime.js'
 import { todayIso } from './calendarDates.js'
-
-export const ATTENDEES = ['Nikhila', 'Bhavana', 'Tool']
 
 export const ROUND_MISSING_MESSAGE = 'Interview round is missing. Update the round before changing the status.'
 // What a handler sees instead: only an admin sets a round, so "update the

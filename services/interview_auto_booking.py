@@ -548,7 +548,7 @@ def _candidate_slots(candidate: dict[str, Any]) -> list[dict[str, Any]]:
     newest by `updated_at` -- and this read that collapsed output. So the
     lifecycle saw one booking per candidate however many they held. Measured on
     production: 117 confirmed bookings were invisible to it, twenty of
-    Gangadhar's and twenty of Yamini Akhil's among them, and for Pujitha the
+    one candidate's and twenty of another's among them, and for a third the
     row it did see was an unconfirmed one while four confirmed bookings were
     hidden behind it.
 

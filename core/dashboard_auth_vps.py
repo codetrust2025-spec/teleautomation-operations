@@ -517,7 +517,7 @@ def admin_add_handler(username: str, reference: str, password: str) -> str | Non
         return f"Handler already exists: {user}"
     # Earnings buckets by reference, so a second spelling of an existing person
     # splits their balance across two rows. That is exactly how
-    # "LUKKA PAVAN KALYAN" became a handler separate from "Pavan Kalyan".
+    # "SURNAME REFERRER TWO" became a handler separate from "Referrer Two".
     ref_key = ref.strip().lower()
     existing = next((r for r in rows if r["reference"].strip().lower() == ref_key), None)
     if existing:

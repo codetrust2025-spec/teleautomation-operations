@@ -6,7 +6,7 @@ been decommissioned with the BGV Register, leaving three:
 * ``candidate_identity_links`` — derived once per backend start by migration 010
   from phone, personal email, mailbox email and explicit relationships.
 * ``candidate_store.candidate_identity_ids`` — the application resolver, which
-  also collapses rows by canonical *name* through ``_CANDIDATE_NAME_ALIASES``.
+  also collapses rows by canonical *name* through the people registry's name aliases.
 * ``_collapse_profile_candidates`` — the Candidates page display winner, which
   is what a mailbox is attached to at OAuth-connect time.
 
@@ -46,8 +46,8 @@ would join) produces no edges at all. Ambiguity resolves to "separate",
 because refusing to link is recoverable and wrongly linking one person's
 interview evidence to another's booking is not.
 
-That guard is what keeps "Reddy Charan M S" (carrying the phone) joined to
-"Ram Charan M S" (carrying none) while keeping two different people named
+That guard is what keeps "Rao Sample M S" (carrying the phone) joined to
+"Ram Sample M S" (carrying none) while keeping two different people named
 "Rahul Sharma" apart.
 
 Deliberate non-goal: this module does not decide which record should survive a
@@ -95,7 +95,7 @@ def _email_key(value: Any) -> str:
 
 
 def _name_key(value: Any) -> str:
-    """Canonical-name key, so "Reddy Charan M S" and "Ram Charan M S" agree."""
+    """Canonical-name key, so "Rao Sample M S" and "Ram Sample M S" agree."""
     canonical = candidate_store.canonical_candidate_name(_clean(value))
     return candidate_store._normalise_candidate_name_key(canonical)
 
@@ -167,7 +167,7 @@ def _fetch_mailboxes(cur) -> list[tuple[str, str]]:
 def _fetch_candidate_rows(cur) -> list[dict[str, Any]]:
     """Identity columns for every candidate row.
 
-    Name matching runs through ``_CANDIDATE_NAME_ALIASES``, which SQL cannot
+    Name matching runs through the people registry's name aliases, which SQL cannot
     express, so the rows come back to Python. This is the same working set
     ``candidate_store._load()`` already materializes on every list call.
     """

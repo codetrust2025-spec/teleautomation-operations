@@ -3,7 +3,7 @@
 A refused upload is never stored -- the payee check fails closed and nothing is
 written before it passes -- and the detailed refusal line the code already
 writes goes to a module logger that production's container log does not carry.
-So a live refusal left nothing behind at all: diagnosing the ₹5,000 Ravinder
+So a live refusal left nothing behind at all: diagnosing the ₹5,000 owner-payee
 receipt meant reconstructing the extraction by probing the engine with the facts
 a person had read off the screenshot by eye.
 

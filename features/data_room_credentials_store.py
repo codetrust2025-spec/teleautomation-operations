@@ -78,7 +78,7 @@ def classify_service(row: dict) -> str:
     """The service an account is for, from what the account itself says, or "" when it does not say.
 
     A service already recorded wins. Otherwise the account's name, then its notes, must name exactly one service
-    ("Bhavana Naukri", "Telegram login number"). The username is never read: a Naukri login is very often a Gmail
+    ("Staff Naukri", "Telegram login number"). The username is never read: a Naukri login is very often a Gmail
     address, and an email domain says where the mail goes, not what the account is for.
     """
     recorded = normalise_service(row.get("service"))

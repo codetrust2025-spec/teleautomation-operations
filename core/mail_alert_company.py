@@ -204,7 +204,7 @@ def _clean(value: str, people: tuple[str, ...]) -> str:
 
 
 def names_the_person(company: str, person: str) -> bool:
-    """A stored company that is only the candidate's own name: "Gangadhar Nagarale"
+    """A stored company that is only the candidate's own name: "Asha Sample"
     stored as the company of his own interview mail by an earlier AI reading.
 
     The rule `clean_company_name` applies to new readings (words of the

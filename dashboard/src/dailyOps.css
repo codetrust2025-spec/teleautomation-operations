@@ -250,7 +250,7 @@ button.ops-status-badge:focus-visible{outline:2px solid rgba(96,165,250,.7);outl
 .ops-dash-attendance-modal__body{display:flex;flex-direction:column;gap:12px}
 .ops-dash-attend-cell__controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .ops-dash-attendee-saved{display:inline-flex;align-items:center;min-height:28px;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;letter-spacing:.01em;color:#e2e8f0;background:#ffffff0f;border:1px solid rgba(255,255,255,.1);white-space:nowrap}
-.ops-dash-attendee-saved--nikhila,.ops-dash-attendee-saved--bhavana{color:#bfdbfe;background:#3b82f61a;border-color:#3b82f638}
+.ops-dash-attendee-saved--staff{color:#bfdbfe;background:#3b82f61a;border-color:#3b82f638}
 .ops-dash-attendee-saved--tool{color:#cbd5e1;background:#94a3b81f;border-color:#94a3b83d}
 .ops-dash-attendee-empty{display:inline-block;min-height:28px;padding:4px 2px;font-size:12px;color:#64748b}
 .ops-dash-attendee-na{display:inline-block;min-height:28px;padding:4px 8px;font-size:11px;font-weight:600;letter-spacing:.04em;color:#94a3b8}
@@ -2169,7 +2169,7 @@ tr.row-edit :is(button,a){cursor:pointer}
      `min-width:0!important`, which is meant for the phone layout. */
   .ta-table-responsive--cards .ops-interview-table.ops-dash-table--v3 { min-width: 940px !important; }
   .ops-dash-table--v3 tbody td.ops-interview-date { white-space: normal; }
-  /* One-word values ("Screening", "Bhavana") never split mid-word. */
+  /* One-word values ("Screening", "Assessment") never split mid-word. */
   .ops-dash-table--v3 tbody td[data-label="Round"],
   .ops-dash-table--v3 tbody td[data-label="Attendee"] { padding-left: 4px; padding-right: 4px; word-break: normal; overflow-wrap: normal; }
 }
@@ -3683,7 +3683,7 @@ tr.row-edit :is(button,a){cursor:pointer}
   }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-booking-source__text) > td[data-label="Time"] { padding-right: 64px; }
   /* Words break only when one word cannot fit its column on its own line
-     ("technologies", "Bhavana" stay whole). */
+     ("technologies", "Assessment" stay whole). */
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Designation"], [data-label="Round"]),
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-company__name { overflow-wrap: break-word; word-break: normal; }
   /* 7. No attendee on the phone card (owner, 29 Nov 2026): the company takes

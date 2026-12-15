@@ -80,8 +80,8 @@ Rules:
 - For RECEIVED_FROM, put the account after "Credited to" in "credited_to_identifier".
 - Never copy sender details into receiver fields.
 - On a PhonePe transfer-details receipt, "Banking Name" beside "Sent to"
-  is the PAYEE / receiver_name. For example, "Banking Name : Jollu Ravinder"
-  means receiver_name is "Jollu Ravinder", not blank and not sender_name.
+  is the PAYEE / receiver_name. For example, "Banking Name : {payee_example}"
+  means receiver_name is "{payee_example}", not blank and not sender_name.
 - The identifier on the "Sent to" line is receiver_upi_id, even if masked,
   e.g. "XXXXXX4573@yescred". Copy the visible mask exactly; NEVER invent its
   hidden prefix, expand it into a full handle, or infer a phone number.
@@ -666,7 +666,12 @@ Rules:
 def _get_payment_prompt() -> str:
     """Build the payment extraction prompt with today's date."""
     today = date.today()
-    return PAYMENT_EXTRACTION_PROMPT.format(today=today.isoformat())
+    from features import people_registry
+
+    return PAYMENT_EXTRACTION_PROMPT.format(
+        today=today.isoformat(),
+        payee_example=people_registry.get().values["payment_prompt_payee_example"],
+    )
 
 
 # ── Main extraction function ────────────────────────────────────────────────
@@ -904,7 +909,7 @@ def extract_payment_with_ollama(
         )
         # A receiver identifier that is really the sender's is worse than none.
         #
-        # A Google Pay receipt shows the payee as "To: J RAVINDER, PhonePe
+        # A Google Pay receipt shows the payee as "To: O PAYEE, PhonePe
         # ••••1111@ybl" and the payer's own funding account below it as "State
         # Bank of India 4485". The model put 4485 in receiver_account_identifier,
         # and from there it was treated as the receiver's account: it matched no

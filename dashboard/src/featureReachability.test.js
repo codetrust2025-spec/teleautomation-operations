@@ -153,6 +153,10 @@ describe('operations backend routes are reachable from the UI', () => {
     // deliberately not a routine dashboard control.
     /^\/handler-salaries\/\{reference\}\/end$/,
     /^\/handler-salaries\/audit$/,
+    // Read-only release check for an administrator: where the people
+    // registry's names come from and whether its rules agree with the old
+    // ones (counts only). Not a dashboard control.
+    /^\/api\/people-registry\/status$/,
   ]
 
   // The client builds parameterised routes as template literals, so the literal

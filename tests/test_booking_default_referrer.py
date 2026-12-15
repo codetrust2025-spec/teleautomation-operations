@@ -16,7 +16,7 @@ def store(tmp_path, monkeypatch):
 
 
 def test_the_default_is_ravinder():
-    assert candidate_store.DEFAULT_SLOT_BOOKER_REFERENCE == "Ravinder"
+    assert candidate_store.default_slot_booker_reference() == "Ravinder"
 
 
 def test_a_first_time_round_wise_booking_is_referred_by_ravinder(store, monkeypatch):

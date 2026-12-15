@@ -23,14 +23,14 @@ Schema (one row):
         "slot_confirmed": false until owner + initial payment (handler workspace rule),
         "slot_confirmed_at": ISO timestamp when slot was confirmed (blank ok),
         "slots_group_posted": true after slot screenshot posted in Interview slots WA group,
-        "interview_attendee": "Nikhila | Bhavana | Tool — who supported the live interview (set when marking attendance)",
+        "interview_attendee": "registry staff | Tool — who supported the live interview (set when marking attendance)",
         "interview_attendance_status": "attended | not_attended | technical_issue | cancelled | rescheduled | released_for_reschedule | re_service | blank (pending)",
         "interview_attendance_remark": "optional note when logging attendance",
         "interview_attended": legacy bool — true when status is attended,
         "interview_attended_at": ISO timestamp when attendance was logged,
         "interview_attended_by": handler name who logged attendance,
         "purpose":       "interview_support | work_support | experience_docs | other (Excel PURPOSE column)",
-        "expenses":      "free text — e.g. '12000 GYM', '3000 fuel' (was 'Expenses PAVAN')",
+        "expenses":      "free text — e.g. '12000 GYM', '3000 fuel' (was 'Expenses <referrer>')",
         "notes":         "free text — any extra context",
         "created_at":    ISO timestamp (set on insert),
         "updated_at":    ISO timestamp (set on every patch),
@@ -351,9 +351,21 @@ def baseline_for_service(
 # percentage; the agreed deal itself already limits the commissionable amount.
 HANDLER_COMMISSION_PCT = 50
 PROFILE_CLOSURE_COMPLIMENTARY_AMOUNT = 5_000
-PROFILE_CLOSURE_ADMIN_REFERENCE = "Thrilok"
-# The referrer of a candidate the booking form creates, when none is given.
-DEFAULT_SLOT_BOOKER_REFERENCE = "Ravinder"
+
+
+# Rules about particular people read their names from the private people
+# registry on the data volume (features/people_registry.py), never from code.
+from features import people_registry as _people
+
+
+def profile_closure_admin_reference() -> str:
+    """The referrer who receives the profile-closure complimentary amount."""
+    return _people.get().values["profile_closure_admin_reference"]
+
+
+def default_slot_booker_reference() -> str:
+    """The referrer of a candidate the booking form creates, when none is given."""
+    return _people.get().values["default_slot_booker_reference"]
 
 _log = logging.getLogger(__name__)
 
@@ -398,35 +410,23 @@ def unavailable_accounting_sources() -> list[str]:
     return missing
 
 # Owners / admins — not handler commission recipients (hidden from payout UI).
-HANDLER_PAYOUT_EXCLUDED_REF_KEYS = frozenset({"ravinder"})
+def handler_payout_excluded_reference_keys() -> frozenset[str]:
+    return frozenset(_people.get().values["handler_payout_excluded_reference_keys"])
+
 
 # Always offered in the Reference dropdown (even before their first lead).
-HANDLER_REFERENCE_PRESETS: tuple[str, ...] = (
-    "Charan",
-    "Ravinder",
-)
+def handler_reference_presets() -> tuple[str, ...]:
+    return tuple(_people.get().values["handler_reference_presets"])
+
 
 # WhatsApp interview-slots group — always offer in public submit-slot dropdown.
-PUBLIC_SLOT_BOOKER_NAMES: tuple[str, ...] = (
-    "Ravali",
-    "Gangadhar",
-    "Raja Gopal",
-    "Vaishnavi",
-    "Adivi Satyanarayana",
-    "Manu",
-    "Keerthana",
-    "Ram Charan M S",
-    "Abilash Perla",
-    "Gopichand",
-    "KALESHWAR",
-    "Thummala Karunakar",
-    "Shailaja",
-)
+def public_slot_booker_names() -> tuple[str, ...]:
+    return tuple(_people.get().values["public_slot_booker_names"])
+
 
 # No longer booking slots via /submit-slot (placed, dropped, etc.).
-PUBLIC_SLOT_BOOKING_EXCLUDED: tuple[str, ...] = (
-    "Farhana",
-)
+def public_slot_booking_excluded() -> tuple[str, ...]:
+    return tuple(_people.get().values["public_slot_booking_excluded"])
 
 
 def prescribed_baseline(row: dict) -> int:
@@ -551,7 +551,7 @@ def handler_earning_allocations(row: dict) -> dict[str, int]:
         )
     admin_bonus = admin_complimentary_amount(row)
     if admin_bonus:
-        admin_key = _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE)
+        admin_key = _reference_key(profile_closure_admin_reference())
         allocations[admin_key] = allocations.get(admin_key, 0) + admin_bonus
     return {key: amount for key, amount in allocations.items() if amount > 0}
 
@@ -578,8 +578,16 @@ def canonical_technology(tech: str) -> str:
     return designation_taxonomy.canonical_technology(tech)
 
 
-# Who supported the interview (set when marking attendance).
-INTERVIEW_ATTENDEE_NAMES = ("Nikhila", "Bhavana", "Tool")
+# Who supported the interview (set when marking attendance): the staff in the
+# people registry, then "Tool" (an automated attendee, not a person).
+def interview_attendee_names() -> tuple[str, ...]:
+    return _people.interview_attendee_names()
+
+
+def default_interview_attendee() -> str:
+    return _people.get().values["default_interview_attendee"]
+
+
 TOOL_PROFILE_CANDIDATE_TECHNOLOGY = "Data Analyst"
 
 
@@ -597,16 +605,6 @@ def candidate_phone_identity(phone: str | None) -> str:
     return digits if len(digits) >= 8 else ""
 
 
-_CANDIDATE_NAME_ALIASES: dict[str, str] = {
-    "perla abhilash": "Abilash Perla",
-    "abhilash perla": "Abilash Perla",
-    "abilash perla": "Abilash Perla",
-    "ram charan m s": "Ram Charan M S",
-    "ram charan ms": "Ram Charan M S",
-    "reddy charan m s": "Ram Charan M S",
-    "ganguli1433": "Gangadhar",
-    "ganguli": "Gangadhar",
-}
 
 
 def _title_case_name(name: str) -> str:
@@ -622,17 +620,15 @@ def _title_case_name(name: str) -> str:
 
 
 def canonical_candidate_name(name: str) -> str:
-    """Single display name per person — e.g. PERLA ABHILASH → Abilash Perla."""
+    """Single display name per person: a registry alias or pattern (one person
+    written two ways, surname first or not), otherwise the name in Title Case."""
     raw = _clean_str(name)
     if not raw:
         return ""
     key = _normalise_candidate_name_key(raw)
-    if key in _CANDIDATE_NAME_ALIASES:
-        return _CANDIDATE_NAME_ALIASES[key]
-    if "perla" in key and ("abhilash" in key or "abilash" in key):
-        return "Abilash Perla"
-    if ("ram charan" in key or "reddy charan" in key) and ("m s" in key or key.endswith(" ms")):
-        return "Ram Charan M S"
+    override = _people.canonical_name_override(key)
+    if override is not None:
+        return override
     return _title_case_name(raw)
 
 
@@ -643,22 +639,19 @@ def candidate_filter_key(name: str) -> str:
     when its own name canonicalises to the same person. This is an equality
     test on purpose: `candidate_matches_search` is a free-text search that
     accepts any word of the query, which is right for a search box and wrong
-    for a selection -- "Ram Charan M S" matched "Rama Krishna" through "ram".
+    for a selection -- "Asha M S" matched "Ashok Kumar" through "ash".
     """
     return _normalise_candidate_name_key(canonical_candidate_name(name))
 
 
 def candidate_defaults_to_tool_attendee(name: str) -> bool:
-    """Keerthana / Satyanarayana — Tool attends and Data Analyst tech stack."""
+    """Complimentary profiles: Tool attends and the Data Analyst tech stack."""
     return is_free_service_candidate(name)
 
 
 def is_free_service_candidate(name: str) -> bool:
     """Complimentary Tool-attended profiles — no client payment expected."""
-    key = _normalise_candidate_name_key(name)
-    if not key:
-        return False
-    return "keerthana" in key or "satyanarayana" in key
+    return _people.is_free_service_name(name)
 
 
 # ── Re-Service ───────────────────────────────────────────────────────────────
@@ -814,39 +807,13 @@ def consume_re_service_grant(cid: str, *, booking_id: str = "") -> dict | None:
 
 def is_low_priority_slot_booker(name: str) -> bool:
     """Last-priority bookers via submit-slot — cannot take slots held by others."""
-    key = _normalise_candidate_name_key(canonical_candidate_name(name))
-    if not key:
-        return False
-    if "keerthana" in key:
-        return True
-    if "satyanarayana" in key:
-        return True
-    if "raja gopal" in key:
-        return True
-    return False
+    return _people.is_low_priority_name_key(_normalise_candidate_name_key(canonical_candidate_name(name)))
 
 
 # Nicknames / WhatsApp handles → substring expected in canonical store name
-_CANDIDATE_SEARCH_HINTS: dict[str, tuple[str, ...]] = {
-    "satya": ("satyanarayana", "adivi"),
-    "keerthana": ("keerthana",),
-    "keethana": ("keerthana",),
-    "farha": ("farhana",),
-    "farhana": ("farhana",),
-    "gangadhar": ("gangadhar", "gangadhara"),
-    "ganguli": ("gangadhar", "gangadhara"),
-    "ravali": ("ravali",),
-    "data": ("kaleshwar",),
-    "manu": ("manu",),
-    "charan": ("ram charan", "reddy charan"),
-    "abhilash": ("abilash", "perla"),
-    "perla": ("abilash", "perla"),
-    "gopi": ("gopichand",),
-    "gopichand": ("gopichand",),
-    "karunakar": ("karunakar", "thummala"),
-    "vaishnavi": ("vaishnavi",),
-    "raja": ("raja gopal",),
-}
+# (people registry: candidate_search_hints).
+def _candidate_search_hints():
+    return _people.get().values["candidate_search_hints"]
 
 
 def candidate_matches_search(name: str, query: str) -> bool:
@@ -859,7 +826,8 @@ def candidate_matches_search(name: str, query: str) -> bool:
         return False
     if q in n:
         return True
-    hints = _CANDIDATE_SEARCH_HINTS.get(q)
+    hint_table = _candidate_search_hints()
+    hints = hint_table.get(q)
     if hints:
         return any(h in n for h in hints)
     for part in q.split():
@@ -867,7 +835,7 @@ def candidate_matches_search(name: str, query: str) -> bool:
             continue
         if part in n:
             return True
-        part_hints = _CANDIDATE_SEARCH_HINTS.get(part)
+        part_hints = hint_table.get(part)
         if part_hints and any(h in n for h in part_hints):
             return True
     return False
@@ -884,7 +852,7 @@ def row_candidate_technology(row: dict) -> str:
 def infer_interview_attendee(technology: str = "", name: str = "") -> str:
     if candidate_defaults_to_tool_attendee(name):
         return "Tool"
-    return "Bhavana"
+    return default_interview_attendee()
 
 
 def normalise_interview_attendee_name(raw: str | None) -> str:
@@ -893,13 +861,13 @@ def normalise_interview_attendee_name(raw: str | None) -> str:
         return ""
     canon = _canonical_reference_name(key)
     lowered = canon.lower()
-    if lowered == "nikhila":
-        return "Nikhila"
-    if lowered == "bhavana":
-        return "Bhavana"
+    staff = tuple(_people.get().values["interview_attendee_staff"])
+    for person in staff:
+        if lowered == person.lower():
+            return person
     if lowered == "tool":
         return "Tool"
-    raise ValueError("Interview attendee must be Nikhila, Bhavana, or Tool")
+    raise ValueError(f"Interview attendee must be {', '.join(staff)}, or Tool")
 
 
 # The graded feedback scale the "Mark as Attended" modal now offers, best to
@@ -1133,7 +1101,7 @@ def row_interview_attendee(row: dict) -> str:
             # Older imports accidentally copied the referrer into this field.
             # A referrer is never an interview attendee.
             pass
-    # Bhavana is the default support attendee for every non-Tool interview.
+    # The registry's default attendee supports for every non-Tool interview.
     return infer_interview_attendee(row.get("technology") or "", row.get("name") or "")
 
 
@@ -1166,7 +1134,7 @@ def repair_invalid_interview_attendees() -> int:
 
 def _is_interview_attender_reference(reference: str | None) -> bool:
     key = (reference or "").strip().lower()
-    return key in {"bhavana", "nikhila"}
+    return key in {person.lower() for person in _people.get().values["interview_attendee_staff"]}
 
 
 def _technology_key(tech: str) -> str:
@@ -1428,9 +1396,9 @@ _ALIAS_BUILDING = False
 def _reference_alias_map() -> dict[str, str]:
     """alias key -> canonical key, from the referrer registry.
 
-    The registry already records that "LUKKA PAVAN KALYAN" is an alias of
-    "Pavan Kalyan" and that the payment account under that holder name belongs
-    to referrer-pavan. Nothing consumed it: reference buckets were built from
+    The registry already records that "SURNAME REFERRER TWO" is an alias of
+    "Referrer Two" and that the payment account under that holder name belongs
+    to referrer-two. Nothing consumed it: reference buckets were built from
     the raw string, so a recovery recorded against the account-holder name
     became a second handler with its own opening balance.
 
@@ -1503,11 +1471,11 @@ def _reference_matches_scope(ref: str, scope_key: str | None) -> bool:
 
 def _payout_excluded_handler(ref: str) -> bool:
     """Owner/admin accounts — excluded from handler payout totals and recovery UI."""
-    return _reference_key(ref) in HANDLER_PAYOUT_EXCLUDED_REF_KEYS
+    return _reference_key(ref) in handler_payout_excluded_reference_keys()
 
 
 def _canonical_reference_name(ref: str) -> str:
-    """Normalize spelling for display — 'PAVAN KALYAN' → 'Pavan Kalyan'.
+    """Normalize spelling for display — 'REFERRER TWO' → 'Referrer Two'.
 
     An alias resolves to the registry's name for that referrer, so the merged
     row is labelled with the canonical handler rather than whichever spelling
@@ -1554,7 +1522,7 @@ def reference_dropdown_names(rows: list[dict] | None = None) -> list[str]:
     if rows is None:
         rows = list_candidates()
     by_key: dict[str, str] = {}
-    for preset in HANDLER_REFERENCE_PRESETS:
+    for preset in handler_reference_presets():
         name = _canonical_reference_name(preset)
         if name:
             by_key[_reference_key(name)] = name
@@ -2236,7 +2204,7 @@ def _compute_row(row: dict) -> dict:
     enriched["referrer_complimentary_amount"] = referrer_bonus
     enriched["admin_complimentary_amount"] = admin_bonus
     # Candidate rows are shown under their own referrer. The admin bonus is
-    # itemised separately in Thrilok's earnings breakdown to avoid double count.
+    # itemised separately in the closure admin's earnings breakdown to avoid double count.
     enriched["handler_commission"] = base_commission + referrer_bonus
     enriched["total_handler_earnings"] = sum(handler_earning_allocations(row).values())
     commissionable_expected = max(0, expected - (BGV_CERTIFICATES_PAYMENT if enriched["bgv_certificates"] else 0))
@@ -2324,7 +2292,7 @@ def _compute_row(row: dict) -> dict:
 
 
 def backfill_tool_default_interview_attendees() -> int:
-    """Persist Tool on Keerthana / Satyanarayana slots that still have empty or Bhavana."""
+    """Persist Tool on complimentary-profile slots still empty or on the default attendee."""
     data = _load(force=True)
     rows = data.get("candidates") or []
     changed = 0
@@ -2336,7 +2304,7 @@ def backfill_tool_default_interview_attendees() -> int:
         explicit = (r.get("interview_attendee") or "").strip().lower()
         if explicit == "tool":
             continue
-        if explicit and explicit not in {"", "bhavana"}:
+        if explicit and explicit not in {"", default_interview_attendee().lower()}:
             continue
         r = dict(r)
         r["interview_attendee"] = "Tool"
@@ -2402,7 +2370,7 @@ def backfill_logged_dates() -> int:
 
 
 def backfill_tool_default_candidate_technology() -> int:
-    """Persist Data Analyst on Keerthana / Satyanarayana rows still marked Unspecified."""
+    """Persist Data Analyst on complimentary-profile rows still marked Unspecified."""
     data = _load(force=True)
     rows = data.get("candidates") or []
     changed = 0
@@ -2444,7 +2412,7 @@ def _normalise_keeping_stored(record: dict, *, existing: dict) -> dict:
 
 
 def backfill_canonical_candidate_names() -> int:
-    """Merge name variants (PERLA ABHILASH vs Abilash Perla) to one canonical label."""
+    """Merge name variants (surname first vs given name first) to one canonical label."""
     data = _load(force=True)
     rows = data.get("candidates") or []
     changed = 0
@@ -2569,7 +2537,7 @@ class _PhoneNames(dict):
 
 def _same_candidate_name(a: str, b: str) -> bool:
     """Do two names belong to one person? Aliases and spelling variants do
-    ("Perla Abhilash" / "Abilash Perla", "Vekateshwarlu" / "Venkateshwarlu")."""
+    (surname first or not, a dropped letter)."""
     from features.resume_autofill import same_person
 
     first, second = canonical_candidate_name(a), canonical_candidate_name(b)
@@ -2733,16 +2701,19 @@ def _collapse_profile_candidates(rows: list[dict], *, month: str | None = None) 
         merged = dict(newest)
         merged["slot_count"] = len(group)
         # A profile may have old interview-slot duplicates.  Keep its explicit
-        # Ravinder referral instead of letting a newer duplicate (for example
-        # one imported with Thrilok) replace it in the consolidated row.
-        ravinder_row = next(
-            (r for r in group if _reference_key(r.get("reference") or "") == "ravinder"),
+        # referral to the registry's preferred referrer instead of letting a
+        # newer duplicate (imported with another referrer) replace it in the
+        # consolidated row.
+        people = _people.get().values
+        preferred = people["merge_preferred_reference"]
+        preferred_row = next(
+            (r for r in group if _reference_key(r.get("reference") or "") == preferred.lower()),
             None,
         )
-        if ravinder_row:
-            merged["reference"] = "Ravinder"
-        elif key in {"keerthana", "satyanarayana", "adivi satyanarayana"}:
-            merged["reference"] = "Ravinder"
+        if preferred_row:
+            merged["reference"] = preferred
+        elif key in set(people["merge_preferred_reference_name_keys"]):
+            merged["reference"] = preferred
         all_resumes = {item.get("id"): item for r in group for item in (r.get("resumes") or []) if item.get("id")}
         if all_resumes:
             merged["resumes"] = list(all_resumes.values())
@@ -2946,7 +2917,7 @@ def list_candidates(*, stage: str | None = None, task: str | None = None,
         else:
             rows = [r for r in rows if _row_in_month(r, month)]
     # Consolidate after month filtering. Reference filter still needs to happen
-    # after collapse to respect the Ravinder fallback logic.
+    # after collapse to respect the preferred-referrer fallback logic.
     rows = _collapse_profile_candidates(rows, month=month)
     return _apply_list_filters(
         rows,
@@ -3582,7 +3553,7 @@ def daily_interview_roster(
 ) -> dict:
     """Confirmed interview slots for one calendar day (YYYY-MM-DD).
 
-    Interview attenders (Nikhila, Bhavana) see slots assigned to them.
+    Interview attenders (the registry staff) see slots assigned to them.
     Other handlers see only their referred candidates. Admins see everything.
     """
     day = (day or "").strip()[:10]
@@ -7988,13 +7959,13 @@ def _import_confirmed_interview_slot(
     # Never create a candidate or a confirmed Daily Ops slot from an unmatched
     # public/import name.  A real candidate must exist first; otherwise a
     # malformed upload can silently book someone who has no interview.
-    # EXCEPTIONS: preset slot bookers (PUBLIC_SLOT_BOOKER_NAMES) and round-wise
+    # EXCEPTIONS: preset slot bookers (public_slot_booker_names()) and round-wise
     # bookings — round-wise clients type the name themselves per round, so a
     # first-time name must not be blocked.
     canon_key = _normalise_candidate_name_key(canon)
     is_preset = any(
         _normalise_candidate_name_key(n) == canon_key
-        for n in PUBLIC_SLOT_BOOKER_NAMES
+        for n in public_slot_booker_names()
     )
     is_round_wise = _normalise_service_type(service_type, {}) == "round_wise"
     if is_preset or is_round_wise:
@@ -8002,9 +7973,9 @@ def _import_confirmed_interview_slot(
         # assign path so it lands as a confirmed slot (slot_confirmed, booking
         # source, attendee) exactly like a booking for an existing candidate.
         auto_tech = tech or row_candidate_technology({"name": canon})
-        # A booking made through the form names no referrer; it is Ravinder's
-        # until someone sets another (owner, 24 Nov; it was Thrilok).
-        auto_ref = DEFAULT_SLOT_BOOKER_REFERENCE
+        # A booking made through the form names no referrer; it belongs to the
+        # registry's default slot booker until someone sets another (owner, 24 Nov).
+        auto_ref = default_slot_booker_reference()
         new_candidate = create_candidate({
             "name": canon,
             "technology": auto_tech or "Unspecified",
@@ -8238,7 +8209,7 @@ def _slot_picker_row_score(row: dict, *, prefer_react_js: bool = False) -> tuple
 def _public_slot_booking_excluded_keys() -> frozenset[str]:
     return frozenset(
         _normalise_candidate_name_key(canonical_candidate_name(n))
-        for n in PUBLIC_SLOT_BOOKING_EXCLUDED
+        for n in public_slot_booking_excluded()
     )
 
 
@@ -8260,21 +8231,21 @@ def resolve_public_slot_candidate_from_hint(hint: str) -> tuple[str | None, str]
 
     direct = canonical_candidate_name(raw)
     if direct and not excluded_from_public_slot_booking(direct):
-        for preset in PUBLIC_SLOT_BOOKER_NAMES:
+        for preset in public_slot_booker_names():
             if _normalise_candidate_name_key(preset) == _normalise_candidate_name_key(direct):
                 return canonical_candidate_name(preset), ""
 
     matches: list[str] = []
     lower = raw.lower()
-    for hint_key, name_parts in _CANDIDATE_SEARCH_HINTS.items():
+    for hint_key, name_parts in _candidate_search_hints().items():
         if len(hint_key) >= 4 and hint_key in lower:
-            for preset in PUBLIC_SLOT_BOOKER_NAMES:
+            for preset in public_slot_booker_names():
                 if excluded_from_public_slot_booking(preset):
                     continue
                 pk = _normalise_candidate_name_key(preset)
                 if any(part in pk for part in name_parts):
                     matches.append(canonical_candidate_name(preset))
-    for preset in PUBLIC_SLOT_BOOKER_NAMES:
+    for preset in public_slot_booker_names():
         if excluded_from_public_slot_booking(preset):
             continue
         if candidate_matches_search(preset, raw):
@@ -8724,7 +8695,7 @@ def _handler_reference_options(
 
     display_names: dict[str, str] = {}
     total_counts: dict[str, int] = {}
-    for preset in HANDLER_REFERENCE_PRESETS:
+    for preset in handler_reference_presets():
         name = _canonical_reference_name(preset)
         if not name:
             continue
@@ -8883,7 +8854,7 @@ def _carry_forward_balances(
             if handler_share:
                 _note_month(ref_key, _row_display_month(r))
 
-        closure_admin_key = _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE)
+        closure_admin_key = _reference_key(profile_closure_admin_reference())
         row_reference = _reference_key(r.get("reference") or "")
         for comp_key, comp_amount in (
             (closure_admin_key, admin_complimentary_amount(r)),
@@ -9104,11 +9075,11 @@ def stats(
             # payouts, which turned settled history into a false recovery.
             rows = _drop_rows_after_leaving(rows)
 
-    # Thrilok's admin complimentary amount is earned on every completed
+    # The closure admin's complimentary amount is earned on every completed
     # profile, including profiles referred by someone else. Keep those rows
     # out of scoped candidate/revenue data and import only the ₹5k allocation.
     admin_extra_rows: list[dict] = []
-    if scope_key == _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE):
+    if scope_key == _reference_key(profile_closure_admin_reference()):
         if month and month != "all":
             admin_source_rows = list_candidates(
                 month=month,
@@ -9162,7 +9133,7 @@ def stats(
         expected = effective_expected_payment(r)
         balance = max(0, expected - amt)
         # Base commission stays at 50% of eligible cash. Closed profile-service
-        # rows add ₹5k to the referrer and ₹5k to Thrilok as admin.
+        # rows add ₹5k to the referrer and ₹5k to the closure admin.
         base_commission = referrer_commission_amount(r)
         referrer_bonus = referrer_complimentary_amount(r)
         admin_bonus = admin_complimentary_amount(r)
@@ -9226,13 +9197,13 @@ def stats(
             bucket["company_revenue_completed"] += company_share
             bucket["auto_earnings_completed"] += referrer_earnings
 
-        if admin_bonus and (not scope_key or scope_key == _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE)):
-            admin_key = _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE)
+        if admin_bonus and (not scope_key or scope_key == _reference_key(profile_closure_admin_reference())):
+            admin_key = _reference_key(profile_closure_admin_reference())
             admin_bucket = perf.get(admin_key)
             if admin_bucket is None:
                 admin_bucket = {
                     "ref_key": admin_key,
-                    "name": PROFILE_CLOSURE_ADMIN_REFERENCE,
+                    "name": profile_closure_admin_reference(),
                     "count": 0, "completed": 0, "in_progress": 0,
                     "fail": 0, "dropped": 0,
                     "revenue_total": 0, "revenue_completed": 0,
@@ -9252,16 +9223,16 @@ def stats(
             admin_bucket["admin_complimentary_count"] += 1
             admin_bucket["auto_earnings_completed"] += admin_bonus
 
-    # A Thrilok-scoped request intentionally excludes other handlers' candidate
-    # rows. Import only Thrilok's admin allocation from those rows so private
+    # A closure-admin-scoped request intentionally excludes other handlers' candidate
+    # rows. Import only the closure admin's allocation from those rows so private
     # candidate/revenue details remain out of the scoped response.
     if admin_extra_rows:
-        admin_key = _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE)
+        admin_key = _reference_key(profile_closure_admin_reference())
         admin_bucket = perf.get(admin_key)
         if admin_bucket is None:
             admin_bucket = {
                 "ref_key": admin_key,
-                "name": PROFILE_CLOSURE_ADMIN_REFERENCE,
+                "name": profile_closure_admin_reference(),
                 "count": 0, "completed": 0, "in_progress": 0,
                 "fail": 0, "dropped": 0,
                 "revenue_total": 0, "revenue_completed": 0,

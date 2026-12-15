@@ -28,7 +28,7 @@ const LINK_FIELDS = [
  * What a link's notes say about the link itself.
  *
  * The WhatsApp import of 5 Oct appended its provenance to every link's notes --
- * "Source: THRILOK Support WhatsApp archive.", the dataset sentence it also keeps
+ * "Source: Team Support WhatsApp archive.", the dataset sentence it also keeps
  * as `source_ref`, and on one link an "Also in WhatsApp group ..." line -- so
  * nine descriptions read as the same paragraph. This drops those sentences for
  * the table only: the stored notes are what Edit shows and what Save sends back.

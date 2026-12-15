@@ -830,7 +830,7 @@ _ROLE_TITLE_CUES = (
     "scientist", "programmer", "full stack", "fullstack", "backend",
     "frontend", "qa",
     # Stacks are named as the role in Indian recruiting subject lines:
-    # "Interview schedule for Charan - ReactJS" names no "developer".
+    # "Interview schedule for Asha - ReactJS" names no "developer".
     "reactjs", "react", "angular", "node", "java", "python", ".net", "dotnet",
     "spring", "django", "aws", "azure",
 )

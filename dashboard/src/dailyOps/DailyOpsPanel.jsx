@@ -23,6 +23,7 @@ import { MobileSheet, MobileSheetSection } from '../components/mobile/MobileShee
 import { MobileSectionBar } from '../components/mobile/MobileSectionBar.jsx'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
 import { designationFilterOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
+import { primeInterviewAttendees, useInterviewAttendees } from './interviewAttendees.js'
 
 // Phones (14 Dec 2026, owner): every status is a card in one strip that
 // scrolls sideways, in the desktop order, so none of the nine is reachable only
@@ -78,7 +79,6 @@ function InlineFilterFields({ children }) {
   return <>{children}</>
 }
 
-const ATTENDEES = ['Nikhila', 'Bhavana', 'Tool']
 // The six standard rounds in interview order, then Others (round not
 // specified, Assessment, any other round).
 const ROUNDS = ROUND_FILTER_OPTIONS
@@ -180,6 +180,7 @@ export function DailyOpsPanel({
   startAllBusy = false,
   showFleetControls = false,
 }) {
+  const { attendees: attendeeOptions } = useInterviewAttendees()
   const { role, reference } = useAuth()
   // Daily Ops is shared across all authenticated operators.  Do not prefill
   // a handler's own name as an attendee filter or their roster looks empty
@@ -333,7 +334,7 @@ export function DailyOpsPanel({
       appendFilterValues(params, 'designation', designationFilter)
       if (bookingChannel) params.set('channel', bookingChannel)
       // The dropdown is a selection and the search box is a search: sent as
-      // one `search`, "Ram Charan M S" also matched "Rama Krishna" on "ram".
+      // one `search`, "Asha M S" also matched "Ashok Kumar" on "ash".
       appendFilterValues(params, 'candidate', candidateFilter)
       const search = candidateSearch.trim()
       if (search) params.set('search', search)
@@ -358,6 +359,7 @@ export function DailyOpsPanel({
         upcomingOnly ? readSummary(todayParams) : null,
         readSummary(params),
       ])
+      primeInterviewAttendees(data)
       if (revision !== globalRequest.current) return
       setGlobalStats(data)
       setTodayStats(todayData)
@@ -533,7 +535,7 @@ export function DailyOpsPanel({
         attendeeFilter={attendeeFilter}
         sortOrder={sortOrder}
         candidateOptions={candidateOptions}
-        attendeeOptions={ATTENDEES}
+        attendeeOptions={attendeeOptions}
         designationFilter={designationFilter}
         designationOptions={dailyOpsDesignations(designationTaxonomy, rangeInterviews.designation_options)}
         onApply={({ candidate, attendee, sort, designation }) => {

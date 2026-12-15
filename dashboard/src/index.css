@@ -15232,7 +15232,7 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 }
 .dr-creds-site a:hover { color: #cbd5e1; }
 /* Username / password cell: the value and its copy button sit on one row with
-   a real gap, so "charan" and its copy control are never jammed together. */
+   a real gap, so "username" and its copy control are never jammed together. */
 .dr-creds-cell {
   display: flex;
   align-items: center;

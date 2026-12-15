@@ -69,7 +69,7 @@ export function companyName(value, people = []) {
   for (const person of people) {
     const name = companyKey(person)
     if (!name) continue
-    // Only words of the person's name ("Gangadhar" for "Gangadhar Nagarale"), or the whole multi-word name
+    // Only words of the person's name ("Asha" for "Asha Sample"), or the whole multi-word name
     // inside it, is the person. Whole words only: "Infosys" survives a person called "Info".
     const nameWords = new Set(name.split(' '))
     if (words.every(word => nameWords.has(word))) return ''

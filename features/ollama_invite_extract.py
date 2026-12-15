@@ -670,7 +670,7 @@ def clean_company_name(value: Any, *, people: tuple[str, ...] = ()) -> str:
         name = _company_key(person or "")
         if not name:
             continue
-        # A value made only of words of the person's name ("Gangadhar" for "Gangadhar Nagarale", read off an invite on
+        # A value made only of words of the person's name ("Asha" for "Asha Sample", read off an invite on
         # 19 Oct), or one that carries the whole multi-word name, is the person. Whole words only, so a company that
         # merely starts like a name survives ("Infosys" for a person called "Info").
         if set(words) <= set(name.split()) or (" " in name and f" {name} " in f" {key} "):

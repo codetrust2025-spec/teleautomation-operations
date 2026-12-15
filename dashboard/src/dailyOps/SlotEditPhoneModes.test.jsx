@@ -18,6 +18,7 @@ vi.mock('../context/ConfirmContext.jsx', () => ({
 }))
 
 import { InterviewRoster } from './InterviewRoster.jsx'
+import { primeInterviewAttendees, resetInterviewAttendees } from './interviewAttendees.js'
 
 const TODAY = '2026-09-15'
 const PENCIL = 'Edit date, time, round and designation'
@@ -45,9 +46,11 @@ function phoneWidth(on) {
 }
 
 beforeEach(() => {
+  // Daily Ops hands the roster the server's attendees before any dialog opens.
+  primeInterviewAttendees({ attendee_options: ['Staff One', 'Staff Two', 'Tool'], default_attendee: 'Staff Two' })
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.setSystemTime(new Date(`${TODAY}T06:00:00Z`))
-  interviews = [row('Phone Person'), row('Attended Person', { interview_attendance_status: 'attended', interview_attendee: 'Bhavana', interview_feedback: 'good', interview_attendance_remark: 'Went well' }), row('No End Person', { time_end: '' })]
+  interviews = [row('Phone Person'), row('Attended Person', { interview_attendance_status: 'attended', interview_attendee: 'Staff Two', interview_feedback: 'good', interview_attendance_remark: 'Went well' }), row('No End Person', { time_end: '' })]
   writes = []
   confirmAnswer.value = true
   confirmSpy.mockClear()
@@ -67,6 +70,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  resetInterviewAttendees()
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })

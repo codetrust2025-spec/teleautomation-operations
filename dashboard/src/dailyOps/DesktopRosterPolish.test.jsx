@@ -45,13 +45,13 @@ function jsonResponse(body) {
 const ROWS = [
   {
     id: 'a', name: 'Asha Rao', phone: '9000000001', date: TODAY, time: '10:00', time_end: '10:30',
-    technology: 'Python', interview_round: 'L1', interview_attendee: 'Bhavana', interview_attendance_status: '',
+    technology: 'Python', interview_round: 'L1', interview_attendee: 'Staff Two', interview_attendance_status: '',
     interview_booking_source: 'ai_auto_booked', interview_company: 'Example Systems Pvt Ltd',
     interview_role: 'Senior Test Engineer', slot_screenshot_proof: { url: '/files/a.png' },
   },
   {
     id: 'b', name: 'Vikram Devi', phone: '9000000002', date: TODAY, time: '12:00', time_end: '12:30',
-    technology: 'React JS', interview_round: 'L2', interview_attendee: 'Bhavana', interview_attendance_status: '',
+    technology: 'React JS', interview_round: 'L2', interview_attendee: 'Staff Two', interview_attendance_status: '',
     interview_booking_source: 'candidate_booked',
   },
   {
@@ -69,6 +69,8 @@ function mockFetch() {
     if (url.pathname.endsWith('/interviews/global')) {
       return jsonResponse({
         status: 'ok',
+        // Who can attend comes from the server's people registry.
+        attendee_options: ['Staff One', 'Staff Two', 'Tool'], default_attendee: 'Staff Two',
         interviews: {
           count: 3, pending_count: 3,
           by_candidate: ROWS.map(r => ({ name: r.name, scheduled: 1 })),
@@ -163,9 +165,9 @@ describe('columns', () => {
   it('drops the attendee <col> with the attendee column', async () => {
     await renderPanel()
     fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
-    toggleFilterValue('Attendee filter', 'Bhavana')
+    toggleFilterValue('Attendee filter', 'Staff Two')
     fireEvent.click(screen.getByRole('button', { name: /^Apply/ }))
-    await waitFor(() => expect(rosterCalls().at(-1).searchParams.get('attendee')).toBe('Bhavana'))
+    await waitFor(() => expect(rosterCalls().at(-1).searchParams.get('attendee')).toBe('Staff Two'))
     await waitFor(() => expect(document.querySelectorAll('.ops-interview-table thead th')).toHaveLength(9))
     expect(document.querySelectorAll('.ops-interview-table colgroup col')).toHaveLength(9)
     expect(document.querySelector('col.ops-col--attendee')).toBeNull()
@@ -259,7 +261,7 @@ describe('Reset', () => {
     fireEvent.change(screen.getByLabelText('Candidate search'), { target: { value: 'asha' } })
     openFilterPanel()
     toggleFilterValue('Candidate filter', 'Asha Rao')
-    toggleFilterValue('Attendee filter', 'Bhavana')
+    toggleFilterValue('Attendee filter', 'Staff Two')
     fireEvent.click(screen.getByRole('button', { name: /^Apply/ }))
     tickProfileRound('Interview rounds', 'L1')
     tickProfileRound('Booking type', 'Round-wise')

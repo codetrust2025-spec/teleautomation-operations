@@ -438,21 +438,21 @@ def receiver_registry(*, referrer_hint: str = "") -> list[dict[str, Any]]:
         configured_company_phone_numbers,
         configured_company_upi_ids,
     )
+    from features import people_registry
     from features.referrer_registry import (
         _account_rows,
         list_referrers,
         resolve_referrer,
     )
 
-    # One payee, several names: the bank prints "JOLLU RAVINDER", PhonePe shows
+    # One payee, several names: the bank prints "OWNER PAYEE", PhonePe shows
     # the display name the account carries, and the business ones appear on
     # receipts paid to the same account. They are aliases of one canonical
     # company receiver, never identifiers -- matching still requires a verified
     # UPI, phone or account on the same record.
-    company_names = _split_env("COMPANY_PAYMENT_RECEIVER_NAMES") or [
-        "J Ravinder", "Jollu Ravinder", "J RAVINDER", "JOLLU RAVINDER",
-        "Ravinder MLR", "Interview support", "Hyd Job",
-    ]
+    company_names = _split_env("COMPANY_PAYMENT_RECEIVER_NAMES") or list(
+        people_registry.get().values["company_payment_receiver_names"]
+    )
     records = [
         _receiver_record(
             "company",
@@ -521,8 +521,8 @@ def receiver_registry(*, referrer_hint: str = "") -> list[dict[str, Any]]:
                 accounts=list(item.get("accounts") or ([item.get("bank_account_identifier")] if item.get("bank_account_identifier") else [])),
                 # The owning referrer's registry name + aliases are receiver
                 # names too: an admin maps a bank/banking name the screenshots
-                # actually show (e.g. "Chimaladari Venu Gopal") as an alias of
-                # the referrer ("Venugopal"), and that alias must reach the
+                # actually show (e.g. "Surname Referrer Three") as an alias of
+                # the referrer ("Referrer Three"), and that alias must reach the
                 # receiver record so the operator-selected-referrer name
                 # fallback can recognise it. Without this the referrer's
                 # configured aliases never influenced receiver matching, so the
@@ -604,8 +604,8 @@ def receiver_registry(*, referrer_hint: str = "") -> list[dict[str, Any]]:
     }
     # The configured aliases of each known referrer, keyed by normalized name,
     # so a referrer with no registered payment account can still be matched by
-    # a mapped receiver/banking name (e.g. "Chimaladari Venu Gopal" → referrer
-    # "Venugopal"). Mirrors the alias merge on the account-backed path above.
+    # a mapped receiver/banking name (e.g. "Surname Referrer Three" → referrer
+    # "Referrer Three"). Mirrors the alias merge on the account-backed path above.
     referrer_aliases = {
         _norm_text(str(row.get("name") or "")): list(row.get("aliases") or [])
         for row in known_referrers
@@ -682,7 +682,7 @@ def classify_receiver(
     selection is authoritative: if the registry holds a record owned by that
     referrer, and no stronger identifier match exists, the payment is
     recognised as belonging to that referrer rather than flagged as unknown.
-    This closes the Venugopal / Pavan bug where a legitimate payout was
+    This closes the two-referrer alias bug where a legitimate payout was
     refused because the extracted receiver string was not literally present in
     the registry, even though the referrer's own account was.
     """
@@ -791,7 +791,7 @@ def classify_receiver(
         # minimum evidence that the screenshot depicts a payment to the
         # person the operator selected.
         #
-        # This resolves the Pavan / Venugopal bug: a legitimate payout was
+        # This resolves the two-referrer alias bug: a legitimate payout was
         # blocked because the extracted receiver string was absent from the
         # registry while the referrer the user selected is the named
         # payee.
@@ -1850,7 +1850,7 @@ def receiver_established_by_transaction(result: dict[str, Any]) -> dict[str, Any
     A payment has one receiver. A receipt seen from the receiving side names the
     payee only by a masked bank account ("XXXXXXXXXX00221"), which no registry
     can match, so the same payment that was verified from the paying side --
-    "paid to J Ravinder", UPI handle visible -- read as an unknown receiver and
+    "paid to O Payee", UPI handle visible -- read as an unknown receiver and
     counted for nothing.
 
     The receiver is taken from an earlier payment only when it is provably the
@@ -2087,7 +2087,7 @@ def verify_payment_screenshot(
     #   - "referrer_selected": the no-identifier fallback resolved the payee by
     #     the selected referrer's name/alias;
     #   - "name": the receiver name (e.g. a banking name mapped as a referrer
-    #     alias, like "Chimaladari Venu Gopal" → "Venugopal") matched a record
+    #     alias, like "Surname Referrer Three" → "Referrer Three") matched a record
     #     owned by the selected referrer in the main loop.
     # Both are only elevated when the matched record belongs to the referrer the
     # operator actually selected, so a name that happens to match some *other*

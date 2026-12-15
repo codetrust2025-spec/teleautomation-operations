@@ -21,6 +21,7 @@ from api.routers.operations_ai import router as operations_ai_router
 from api.routers.daybreak_integration import router as daybreak_integration_router
 from api.routers.daybreak_credential_sync import router as daybreak_credential_sync_router
 from api.routers.referrers import router as referrers_router
+from api.routers.people_registry import router as people_registry_router
 from core.dashboard_auth_api import install_dashboard_auth
 from core.log_redaction import install_access_log_redaction
 from core.public_slot_api import install_public_slot_routes
@@ -45,6 +46,7 @@ app.include_router(expenses_router)
 app.include_router(daybreak_credential_sync_router)
 app.include_router(data_room_router)
 app.include_router(referrers_router)
+app.include_router(people_registry_router)
 app.include_router(operations_ai_router)
 app.include_router(daybreak_integration_router)
 
@@ -205,6 +207,12 @@ async def startup() -> None:
 
     apply_migrations()
     ensure_schema()
+    try:
+        from features import people_registry
+
+        people_registry.ensure_seeded()
+    except Exception:  # noqa: BLE001 - phase 1 still answers from the embedded values
+        logging.getLogger(__name__).exception("Could not prepare the people registry file")
     try:
         from features.data_room_credentials_store import hash_stored_admin_password
 

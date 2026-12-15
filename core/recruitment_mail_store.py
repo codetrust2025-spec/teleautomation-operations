@@ -4599,7 +4599,7 @@ def resolved_alert_companies(cur, *, refresh: bool = False) -> dict[str, tuple[s
     no such evidence are absent. Nothing is written; cached for a minute.
 
     An alert whose stored company is only the candidate's own name
-    (`names_the_person`: an AI reading stored "Gangadhar Nagarale" as the
+    (`names_the_person`: an AI reading stored "Asha Sample" as the
     company of his own interview mail, 7 Dec 2026) is read as stored without
     one: resolved from its evidence, or ("", "candidate name") -- no company --
     so it never stands as a company card named after the candidate. Nor is

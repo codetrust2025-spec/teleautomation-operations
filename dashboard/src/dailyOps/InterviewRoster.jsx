@@ -22,10 +22,11 @@ import { roundFilterLabel } from './ProfileRoundFilter.jsx'
 import { FEEDBACK_OPTIONS, countFeedback, feedbackMeta, filterByFeedback } from './feedbackScale.js'
 import { GMAIL_MONITORING_REQUIRED_MESSAGE, fetchMonitoredGmail, requiresMonitoredGmail } from './attendedGmailGate.js'
 import {
-  ATTENDEES, INTERVIEW_ROUNDS, RESUME_MISSING_MESSAGE, RETIRED_INTERVIEW_ROUNDS,
+  INTERVIEW_ROUNDS, RESUME_MISSING_MESSAGE, RETIRED_INTERVIEW_ROUNDS,
   ROUND_MISSING_HANDLER_MESSAGE, ROUND_MISSING_MESSAGE, bookingHasNoRound, formatDayLabel, isNonInterviewBooking, knownRound,
 } from './rosterRules.js'
 import { RecordStatusSheet } from './RecordStatusSheet.jsx'
+import { currentInterviewAttendees, useInterviewAttendees } from './interviewAttendees.js'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { SearchSelect } from '../designations/DesignationPickers.jsx'
 import { designationName, designationOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
@@ -292,7 +293,8 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
   // data (the same route Pending Works uses), before the status can change.
   const [resumeMissing, setResumeMissing] = useState(!!row.resume_missing)
   const [resumeUpload, setResumeUpload] = useState({ state: '', message: '' })
-  const [attendee, setAttendee] = useState(row.interview_attendee_resolved || row.interview_attendee || 'Bhavana')
+  const { attendees: ATTENDEES, defaultAttendee } = useInterviewAttendees()
+  const [attendee, setAttendee] = useState(row.interview_attendee_resolved || row.interview_attendee || defaultAttendee)
   const [feedback, setFeedback] = useState(row.interview_feedback || '')
   const [date, setDate] = useState(row.date || '')
   const [time, setTime] = useState(row.time || '')
@@ -524,6 +526,7 @@ export function InterviewRoster({
   refreshNonce = 0,
 }) {
   const { role, enabled, reference } = useAuth()
+  const { attendees: ATTENDEES, defaultAttendee } = useInterviewAttendees()
   const { confirm } = useConfirm()
   const canManage = !enabled || role === 'admin' || role === 'handler'
   const canEditAttendee = !enabled || role === 'admin'
@@ -904,7 +907,7 @@ export function InterviewRoster({
         const status = statusChange.status || ''
         const body = { status, remark: (noteRemark || '').trim() || row.interview_attendance_remark || '' }
         if (SITTING_OUTCOMES.includes(status)) {
-          body.attendee = statusChange.attendee || row.interview_attendee_resolved || row.interview_attendee || 'Bhavana'
+          body.attendee = statusChange.attendee || row.interview_attendee_resolved || row.interview_attendee || currentInterviewAttendees().defaultAttendee
         }
         if (status) body.feedback = statusChange.feedback || ''
         const sres = await fetch(`${API}/candidates/${row.id}/interview-attendance`, {
@@ -1267,7 +1270,7 @@ export function InterviewRoster({
                       <td data-label="Designation"><CardIcon name="layers" /><span>{rowDesignation(row).main}</span></td>
                       <td data-label="Round"><CardIcon name="list" />{knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : isNonInterviewBooking(row) ? <NotAnInterview row={row} /> : <RoundNeedsReview row={row} />)}</td>
                       {showAttendeeColumn && (
-                        <td data-label="Attendee"><CardIcon name="user" />{row.interview_attendee_resolved || row.interview_attendee || 'Bhavana'}</td>
+                        <td data-label="Attendee"><CardIcon name="user" />{row.interview_attendee_resolved || row.interview_attendee || defaultAttendee}</td>
                       )}
                       <td data-label="Attendance" className="ops-interview-attendance-cell">
                         {/* Read-only here (12 Oct): the outcome is changed in the

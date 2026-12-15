@@ -17,6 +17,18 @@ import pytest
 
 from services import prompt12_classifier
 
+
+@pytest.fixture(autouse=True)
+def _people_registry_is_the_tests_own(tmp_path_factory, monkeypatch):
+    """No test reads or seeds the people registry in the real data directory."""
+    from features import people_registry
+
+    path = tmp_path_factory.getbasetemp() / "people_registry" / "people_registry.json"
+    monkeypatch.setenv("PEOPLE_REGISTRY_FILE", str(path))
+    people_registry._current = None
+    yield
+    people_registry._current = None
+
 _AGREE = "__TEST_AGREES_WITH_READERS__"
 _FROM_STATUS = {
     "INTERVIEW_CONFIRMED": "SCHEDULED",

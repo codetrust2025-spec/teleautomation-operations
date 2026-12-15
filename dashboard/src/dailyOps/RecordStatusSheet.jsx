@@ -10,9 +10,10 @@ import { rowCompanyName as companyOf } from './companyName.js'
 import { FEEDBACK_OPTIONS } from './feedbackScale.js'
 import { GMAIL_MONITORING_REQUIRED_MESSAGE, fetchMonitoredGmail, requiresMonitoredGmail } from './attendedGmailGate.js'
 import {
-  ATTENDEES, RESUME_MISSING_MESSAGE, ROUND_MISSING_HANDLER_MESSAGE, ROUND_MISSING_MESSAGE,
+  RESUME_MISSING_MESSAGE, ROUND_MISSING_HANDLER_MESSAGE, ROUND_MISSING_MESSAGE,
   bookingHasNoRound, formatDayLabel, knownRound,
 } from './rosterRules.js'
+import { useInterviewAttendees } from './interviewAttendees.js'
 
 /**
  * Record status (Phase 2, F5): Attended or Not attended straight from an
@@ -25,8 +26,9 @@ import {
  * upload) is one click away in the full Edit dialog.
  */
 export function RecordStatusSheet({ row, initialStatus = 'attended', busy, canCorrectRound = false, onClose, onSave, onOpenFullEdit }) {
+  const { attendees: ATTENDEES, defaultAttendee } = useInterviewAttendees()
   const [status, setStatus] = useState(initialStatus)
-  const [attendee, setAttendee] = useState(row.interview_attendee_resolved || row.interview_attendee || 'Bhavana')
+  const [attendee, setAttendee] = useState(row.interview_attendee_resolved || row.interview_attendee || defaultAttendee)
   const [feedback, setFeedback] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState('')

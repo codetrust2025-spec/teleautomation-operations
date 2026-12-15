@@ -65,9 +65,9 @@ companies' (6 Dec 2026). A company's own domain is.
 
 The person is not a company. Alerts stored before the resolver rejected the
 candidate's own name carry it as their company (live, 7 Dec 2026: four
-interviews from four employers filed under "Gangadhar Nagarale"). Every mail
+interviews from four employers filed under "Asha Sample"). Every mail
 names the person, so such a "company" was named by everyone: seven employers
-waited in AI Mail Review as "mentions Gangadhar Nagarale", and the payroll
+waited in AI Mail Review as "mentions Asha Sample", and the payroll
 employer, naming both it and the client, pointed at two processes and joined
 neither. Given the person's names (`people`), a company that is only the
 person's name -- the rule `clean_company_name` applies -- is a company not

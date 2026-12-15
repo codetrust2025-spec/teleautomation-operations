@@ -33,11 +33,11 @@ function jsonResponse(body) {
 
 const ROWS = [
   { id: 'a', name: 'Asha Varma', phone: '9000000101', date: TODAY, time: '10:00', time_end: '10:30',
-    technology: 'Python', interview_round: 'HR', interview_attendee: 'Bhavana', interview_attendance_status: '' },
+    technology: 'Python', interview_round: 'HR', interview_attendee: 'Staff Two', interview_attendance_status: '' },
   { id: 'b', name: 'Bala Kumar', phone: '9000000102', date: TODAY, time: '11:00', time_end: '11:30',
-    technology: 'Java', interview_round: 'L2', interview_attendee: 'Nikhila', interview_attendance_status: '' },
+    technology: 'Java', interview_round: 'L2', interview_attendee: 'Staff One', interview_attendance_status: '' },
   { id: 'c', name: 'Chitra Rao', phone: '9000000103', date: TODAY, time: '12:00', time_end: '12:30',
-    technology: 'Java', interview_round: 'HR', interview_attendee: 'Bhavana', interview_attendance_status: '' },
+    technology: 'Java', interview_round: 'HR', interview_attendee: 'Staff Two', interview_attendance_status: '' },
   { id: 'd', name: 'Dev Prasad', phone: '9000000104', date: TODAY, time: '13:00', time_end: '13:30',
     technology: 'Python', interview_round: 'L1', interview_attendee: 'Tool', interview_attendance_status: '' },
 ]
@@ -63,6 +63,8 @@ function mockFetch() {
     if (url.pathname.endsWith('/interviews/global')) {
       return jsonResponse({
         status: 'ok',
+        // Who can attend comes from the server's people registry.
+        attendee_options: ['Staff One', 'Staff Two', 'Tool'], default_attendee: 'Staff Two',
         interviews: {
           by_candidate: ROWS.map(r => ({ name: r.name, scheduled: 1 })),
           by_technology: [{ name: 'Java' }, { name: 'Python' }],
@@ -121,19 +123,19 @@ describe('several levels at once', () => {
     expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
   })
 
-  it('combines fields with AND: levels HR + L2 and attendee Bhavana', async () => {
+  it('combines fields with AND: levels HR + L2 and attendee Staff Two', async () => {
     await renderPanel()
     tickProfileRound('Interview rounds', 'HR')
     tickProfileRound('Interview rounds', 'L2')
     closeMenus()
     openFilters()
-    toggleFilterValue('Attendee filter', 'Bhavana')
+    toggleFilterValue('Attendee filter', 'Staff Two')
     applyFilters()
 
     await waitFor(() => {
       const last = rosterCalls().at(-1).searchParams
       expect(last.getAll('round')).toEqual(['L2', 'HR'])
-      expect(last.getAll('attendee')).toEqual(['Bhavana'])
+      expect(last.getAll('attendee')).toEqual(['Staff Two'])
     })
     await waitFor(() => expect(inTable('Bala Kumar')).toBe(false))
     expect(inTable('Asha Varma')).toBe(true)
@@ -154,16 +156,16 @@ describe('attendees and candidates', () => {
     const heads = () => [...document.querySelectorAll('.ops-interview-table thead th')].map(th => th.textContent)
 
     openFilters()
-    toggleFilterValue('Attendee filter', 'Bhavana')
-    toggleFilterValue('Attendee filter', 'Nikhila')
+    toggleFilterValue('Attendee filter', 'Staff Two')
+    toggleFilterValue('Attendee filter', 'Staff One')
     applyFilters()
-    await waitFor(() => expect(rosterCalls().at(-1).searchParams.getAll('attendee')).toEqual(['Bhavana', 'Nikhila']))
+    await waitFor(() => expect(rosterCalls().at(-1).searchParams.getAll('attendee')).toEqual(['Staff Two', 'Staff One']))
     expect(heads()).not.toContain('Attendee')
 
     openFilters()
-    toggleFilterValue('Attendee filter', 'Nikhila')
+    toggleFilterValue('Attendee filter', 'Staff One')
     applyFilters()
-    await waitFor(() => expect(rosterCalls().at(-1).searchParams.getAll('attendee')).toEqual(['Bhavana']))
+    await waitFor(() => expect(rosterCalls().at(-1).searchParams.getAll('attendee')).toEqual(['Staff Two']))
     await waitFor(() => expect(heads()).not.toContain('Attendee'))
   })
 

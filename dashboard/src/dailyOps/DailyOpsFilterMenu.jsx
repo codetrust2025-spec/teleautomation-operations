@@ -10,7 +10,7 @@ import { DEFAULT_ROSTER_SORT, ROSTER_SORT_OPTIONS, rosterSortLabel } from './ros
  * - Panel: a floating panel under the button (AnchoredPopover) with one checkbox list
  *   per field (Candidate, searchable, and Attendee) and Sort by. Profiles and
  *   rounds are filtered by the Profile + Round control beside it (15 Nov).
- * - Matching: values inside one field are alternatives (Bhavana OR Nikhila);
+ * - Matching: values inside one field are alternatives (one attendee OR another);
  *   different fields must all match (that level AND that attendee).
  * - Nothing changes until Apply. There is no clear or reset in here: the one
  *   Reset beside Refresh puts every filter back (owner, 25 Nov).
@@ -142,7 +142,7 @@ export function DailyOpsFilterMenu({
   sortOrder = DEFAULT_ROSTER_SORT,
   // Options
   candidateOptions = [],
-  attendeeOptions = ['Nikhila', 'Bhavana', 'Tool'],
+  attendeeOptions = ['Tool'],
   // Designation (taxonomy ids), offered only where options are passed:
   // [{ id, label, count }] from the range summary's designation_options.
   designationFilter = [],

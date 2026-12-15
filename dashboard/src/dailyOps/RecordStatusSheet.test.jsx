@@ -23,6 +23,7 @@ vi.mock('../context/ConfirmContext.jsx', () => ({
 }))
 
 import { DailyOpsPanel } from './DailyOpsPanel.jsx'
+import { resetInterviewAttendees } from './interviewAttendees.js'
 
 const NOW = '2026-09-28T06:00:00Z'
 let calls
@@ -37,7 +38,7 @@ function jsonResponse(body, status = 200) {
 function interviewRow(id, name, extra = {}) {
   return {
     id, name, phone: '9000000001', date: '2026-09-25', time: '10:00', time_end: '11:00', technology: 'Python',
-    company_name: 'Sample Corp', interview_round: 'L1', interview_attendee: 'Nikhila', interview_attendance_status: '',
+    company_name: 'Sample Corp', interview_round: 'L1', interview_attendee: 'Staff One', interview_attendance_status: '',
     service_type: 'round_wise', ...extra,
   }
 }
@@ -50,7 +51,9 @@ function mockFetch() {
     calls.push({ url, method: init.method || 'GET', body })
     if (url.pathname.endsWith('/interviews/global')) {
       return jsonResponse({ status: 'ok', interviews: {}, available_months: [], awaiting_status_count: ended.length,
-        booking_overview: { total: 0, by_candidate: [], by_level: [], by_technology: [] } })
+        booking_overview: { total: 0, by_candidate: [], by_level: [], by_technology: [] },
+        // Who can attend comes from the server's people registry, not the dashboard.
+        attendee_options: ['Staff One', 'Staff Two', 'Tool'], default_attendee: 'Staff Two' })
     }
     if (url.pathname.endsWith('/interviews/monitor')) {
       if (url.searchParams.get('pending_status') === 'true') {
@@ -104,6 +107,7 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  resetInterviewAttendees()
 })
 
 describe('Attended / Not attended on the row', () => {
@@ -140,7 +144,7 @@ describe('recording Attended', () => {
 
     expect(radio('Status', /Attended/)).toHaveAttribute('aria-checked', 'true')
     // The booked attendee is filled in, as in the Edit dialog.
-    expect(radio('Attendee (who attended the interview?)', 'Nikhila')).toHaveAttribute('aria-checked', 'true')
+    expect(radio('Attendee (who attended the interview?)', 'Staff One')).toHaveAttribute('aria-checked', 'true')
     expect(save()).toBeDisabled()
     fireEvent.click(radio('Interview feedback', 'Good'))
     expect(save()).toBeDisabled()
@@ -150,7 +154,7 @@ describe('recording Attended', () => {
     await act(async () => { fireEvent.click(save()) })
     await waitFor(() => expect(posted()).toHaveLength(1))
     expect(posted()[0].url.pathname).toBe('/candidates/asha/interview-attendance')
-    expect(posted()[0].body).toEqual({ status: 'attended', remark: 'Went well.', attendee: 'Nikhila', feedback: 'good' })
+    expect(posted()[0].body).toEqual({ status: 'attended', remark: 'Went well.', attendee: 'Staff One', feedback: 'good' })
     // The slot itself is not touched.
     expect(patched()).toHaveLength(0)
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Record status' })).toBeNull())
@@ -162,11 +166,21 @@ describe('recording Attended', () => {
     await waitFor(() => expect(screen.getByText('Asha Testname')).toBeInTheDocument())
     fireEvent.click(quick('Asha Testname', 'not attended'))
     expect(within(sheet()).queryByRole('radiogroup', { name: 'Interview feedback' })).toBeNull()
-    fireEvent.click(radio('Attendee (who attended the interview?)', 'Bhavana'))
+    fireEvent.click(radio('Attendee (who attended the interview?)', 'Staff Two'))
     fireEvent.change(within(sheet()).getByLabelText('Note'), { target: { value: 'No show.' } })
     await act(async () => { fireEvent.click(save()) })
     await waitFor(() => expect(posted()).toHaveLength(1))
-    expect(posted()[0].body).toEqual({ status: 'not_attended', remark: 'No show.', attendee: 'Bhavana', feedback: '' })
+    expect(posted()[0].body).toEqual({ status: 'not_attended', remark: 'No show.', attendee: 'Staff Two', feedback: '' })
+  })
+
+  it('offers the attendees the server names, and its default when none is booked', async () => {
+    ended = [interviewRow('asha', 'Asha Testname', { interview_attendee: '' })]
+    await renderPanel()
+    await waitFor(() => expect(screen.getByText('Asha Testname')).toBeInTheDocument())
+    fireEvent.click(quick('Asha Testname', 'not attended'))
+    const group = within(sheet()).getByRole('radiogroup', { name: 'Attendee (who attended the interview?)' })
+    expect(within(group).getAllByRole('radio').map(chip => chip.textContent)).toEqual(['Staff One', 'Staff Two', 'Tool'])
+    expect(radio('Attendee (who attended the interview?)', 'Staff Two')).toHaveAttribute('aria-checked', 'true')
   })
 })
 

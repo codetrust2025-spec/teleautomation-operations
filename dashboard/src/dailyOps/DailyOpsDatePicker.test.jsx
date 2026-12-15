@@ -51,7 +51,7 @@ function interviewRow(date, name) {
     time: '10:00',
     technology: 'Python',
     interview_round: 'L1',
-    interview_attendee: 'Bhavana',
+    interview_attendee: 'Staff Two',
   }
 }
 
@@ -64,6 +64,8 @@ function mockFetch() {
     if (url.pathname.endsWith('/interviews/global')) {
       return jsonResponse({
         status: 'ok',
+        // Who can attend comes from the server's people registry.
+        attendee_options: ['Staff One', 'Staff Two', 'Tool'], default_attendee: 'Staff Two',
         interviews: { count: 0, attended_count: 0, pending_count: 0, not_attended_count: 0 },
         available_months: [
           { value: '2026-09', label: 'Sep 2026', count: 4 },
@@ -415,12 +417,12 @@ describe('a day with nothing on it', () => {
     await renderPanel()
 
     fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
-    toggleFilterValue('Attendee filter', 'Nikhila')
+    toggleFilterValue('Attendee filter', 'Staff One')
     fireEvent.click(screen.getByRole('button', { name: /^Apply/ }))
     const calendar = await openCalendar()
     fireEvent.click(dayCell(calendar, 'Monday', '7 September', '2026'))
 
-    await waitFor(() => expect(screen.getByText(/attendee Nikhila/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/attendee Staff One/)).toBeInTheDocument())
   })
 
   it('goes back to rows when a day that has them is chosen', async () => {
