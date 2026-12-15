@@ -10,6 +10,9 @@ import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
 import { useMobilePage } from './mobile/MobilePage.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
+import { AddAction } from './ui/AddAction.jsx'
+import { CopyAction } from './ui/CopyAction.jsx'
+import { ExportActions } from './ui/ExportActions.jsx'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -26,18 +29,40 @@ function slugId(text) {
     .slice(0, 40) || `item_${Date.now()}`
 }
 
-function CopyChip({ label, text, copyKey, activeKey, onCopy }) {
-  const copied = activeKey === copyKey
+/** An icon that copies one value (CopyAction); `copy` overrides how, for a value fetched when asked for. */
+function CopyChip({ label, text, copy, onStart, onError }) {
   return (
-    <button
-      type="button"
-      className={`dr-copy-btn dr-copy-btn--icon${copied ? ' dr-copy-btn--copied' : ''}`}
-      title={copied ? `Copied ${label}` : `Copy ${label}`}
-      aria-label={copied ? `Copied ${label}` : `Copy ${label}`}
-      onClick={() => onCopy(copyKey, text)}
-    >
-      <Icon name={copied ? 'check' : 'copy'} size={13} />
-    </button>
+    <CopyAction
+      text={text}
+      copy={copy}
+      onStart={onStart}
+      onError={onError}
+      subject={label}
+      iconOnly
+      iconSize={13}
+      className="dr-copy-btn dr-copy-btn--icon"
+      copiedClassName="dr-copy-btn--copied"
+      title={`Copy ${label}`}
+      copiedTitle={`Copied ${label}`}
+    />
+  )
+}
+
+/** Copy all: the visible-label copy of a whole row. */
+function CopyAllAction({ title, text, copy, onStart, onError }) {
+  return (
+    <CopyAction
+      text={text}
+      copy={copy}
+      onStart={onStart}
+      onError={onError}
+      label="Copy all"
+      iconSize={13}
+      className="dr-copy-btn dr-copy-btn--all"
+      copiedClassName="dr-copy-btn--copied"
+      title={title}
+      copiedTitle={title}
+    />
   )
 }
 
@@ -459,7 +484,6 @@ function AccountsExportModal({ items, typeFilter = 'all', query = '', onClose })
  */
 export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', vpsHost = '', onReload, canExport = false }) {
   const { confirm } = useConfirm()
-  const [activeKey, setActiveKey] = useState(null)
   const [modal, setModal] = useState(null)
   const [modalError, setModalError] = useState('')
   const [search, setSearch] = useState('')
@@ -537,23 +561,6 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
     })
   }
 
-  // "Copied" shows for a moment; the timer goes with the tab, so it never fires after.
-  const copiedTimer = useRef(null)
-  useEffect(() => () => window.clearTimeout(copiedTimer.current), [])
-  const showCopied = useCallback((key, ok) => {
-    setActiveKey(ok ? key : null)
-    window.clearTimeout(copiedTimer.current)
-    if (ok) copiedTimer.current = window.setTimeout(() => setActiveKey(k => (k === key ? null : k)), 1600)
-  }, [])
-  const onCopy = useCallback(async (key, text) => {
-    showCopied(key, await copyToClipboard(text))
-  }, [showCopied])
-  const onCopyFetched = useCallback(async (key, getText) => {
-    setRowError('')
-    let ok = false
-    try { ok = await copyFetched(getText) } catch (err) { setRowError(err.message) }
-    showCopied(key, ok)
-  }, [showCopied])
 
   const openAdd = () => {
     setModalError('')
@@ -752,7 +759,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                 <span className="dr-creds-site dr-acct-vps">
                   <span className="dr-creds-site-label">VPS SSH</span>
                   <code>root@{vpsHost}</code>
-                  <CopyChip label="SSH host" text={`root@${vpsHost}`} copyKey="vps-host" activeKey={activeKey} onCopy={onCopy} />
+                  <CopyChip label="SSH host" text={`root@${vpsHost}`} />
                 </span>
               )}
             </p>
@@ -787,20 +794,16 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
           {/* The admin's, by role: the server refuses everyone else too. */}
           {canExport && (
             // What is shown is what is downloaded: the count follows the type filter and the search.
-            <button
-              type="button"
-              className="cand-btn dr-add-btn dr-export-btn"
-              onClick={() => setExporting(true)}
+            <ExportActions
+              formats={[{ format: 'file', label: 'Download' }]}
+              count={filtered.length}
+              disableWhenEmpty={false}
+              buttonClassName="cand-btn dr-add-btn dr-export-btn"
               title={`Download the ${filtered.length} credential${filtered.length === 1 ? '' : 's'} shown`}
-            >
-              <Icon name="download" size={14} strokeWidth={2.2} />
-              Download ({filtered.length})
-            </button>
+              onExport={() => setExporting(true)}
+            />
           )}
-          <button type="button" className="cand-btn cand-btn--primary dr-add-btn" onClick={openAdd}>
-            <Icon name="plus" size={14} strokeWidth={2.2} />
-            Add credential
-          </button>
+          <AddAction label="Add credential" iconSize={14} className="dr-add-btn" onClick={openAdd} />
         </div>
       </div>
       {exporting && <AccountsExportModal items={filtered} typeFilter={activeFilter} query={search.trim()} onClose={closeExport} />}
@@ -890,7 +893,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                     <td data-label="Username">
                       <div className="dr-acct-cred-cell">
                         <code title={login.username || undefined}>{login.username || '—'}</code>
-                        {login.username && <CopyChip label="username" text={login.username} copyKey={`${item.key}-user`} activeKey={activeKey} onCopy={onCopy} />}
+                        {login.username && <CopyChip label="username" text={login.username} />}
                       </div>
                     </td>
                     <td data-label="Password">
@@ -907,15 +910,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                     <td className="dr-muted dr-acct-cell--empty" data-label="Last used">—</td>
                     <td data-label="Actions">
                       <div className="dr-acct-actions">
-                        <button
-                          type="button"
-                          className={`dr-copy-btn dr-copy-btn--all${activeKey === `${item.key}-all` ? ' dr-copy-btn--copied' : ''}`}
-                          title="Copy the site, username and role"
-                          onClick={() => onCopy(`${item.key}-all`, formatCredentialBlock(site, login, { isAdmin: item.isAdmin }))}
-                        >
-                          <Icon name={activeKey === `${item.key}-all` ? 'check' : 'copy'} size={13} />
-                          {activeKey === `${item.key}-all` ? 'Copied' : 'Copy all'}
-                        </button>
+                        <CopyAllAction title="Copy the site, username and role" text={formatCredentialBlock(site, login, { isAdmin: item.isAdmin })} />
                         {item.isAdmin ? (
                           <button type="button" className="cand-btn cand-btn--sm cand-btn--ghost dr-acct-nowrap" title="The admin password is changed from the top-bar account menu, not here">
                             Account menu
@@ -952,7 +947,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                   <td data-label="Username">
                     <div className="dr-acct-cred-cell">
                       <code title={row.username || undefined}>{row.username || '—'}</code>
-                      {row.username && <CopyChip label="username" text={row.username} copyKey={`${row.id}-user`} activeKey={activeKey} onCopy={onCopy} />}
+                      {row.username && <CopyChip label="username" text={row.username} />}
                     </div>
                   </td>
                   <td data-label="Password">
@@ -968,8 +963,8 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                           >
                             {shown[row.id] !== undefined ? 'Hide' : 'Show'}
                           </button>
-                          <CopyChip label="password" text="" copyKey={`${row.id}-pass`} activeKey={activeKey}
-                            onCopy={(key) => onCopyFetched(key, () => fetchPassword(row.id))} />
+                          <CopyChip label="password" copy={() => copyFetched(() => fetchPassword(row.id))}
+                            onStart={() => setRowError('')} onError={err => setRowError(err.message)} />
                         </>
                       ) : <code className="dr-creds-pass dr-creds-pass--none">{NOT_STORED_TEXT}</code>}
                     </div>
@@ -982,19 +977,16 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                   <td className={`dr-muted${row.last_used ? '' : ' dr-acct-cell--empty'}`} data-label="Last used">{row.last_used || '—'}</td>
                   <td data-label="Actions">
                     <div className="dr-acct-actions">
-                      <button
-                        type="button"
-                        className={`dr-copy-btn dr-copy-btn--all${activeKey === `${row.id}-all` ? ' dr-copy-btn--copied' : ''}`}
+                      <CopyAllAction
                         title="Copy the account name, username, password and notes"
-                        onClick={() => onCopyFetched(`${row.id}-all`, async () => {
+                        onStart={() => setRowError('')}
+                        onError={err => setRowError(err.message)}
+                        copy={() => copyFetched(async () => {
                           const password = row.has_password ? await fetchPassword(row.id) : ''
                           // As the export writes a credential: name, type, username, password.
                           return [`Credential Name: ${name}`, `Type: ${credentialType(serviceOf(row))}`, `Username: ${row.username || ''}`.trimEnd(), `Password: ${password || NOT_STORED_TEXT}`, row.notes || ''].filter(Boolean).join('\n')
                         })}
-                      >
-                        <Icon name={activeKey === `${row.id}-all` ? 'check' : 'copy'} size={13} />
-                        {activeKey === `${row.id}-all` ? 'Copied' : 'Copy all'}
-                      </button>
+                      />
                     </div>
                   </td>
                 </tr>

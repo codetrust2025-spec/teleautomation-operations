@@ -16,6 +16,7 @@ import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
 import { ContactActions } from './ui/ContactActions.jsx'
 import { useMobilePage } from './mobile/MobilePage.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
+import { AddAction } from './ui/AddAction.jsx'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -378,7 +379,7 @@ export function DataRoomPanel() {
           <div>
             <h2 id="dr-partners-title" className="dr-section-title">Operations opportunities</h2>
           </div>
-          <button type="button" className="cand-btn cand-btn--primary" onClick={openNew}>+ Add opportunity</button>
+          <AddAction label="Add opportunity" iconSize={14} onClick={openNew} />
         </div>
 
       <div className="cand-stats">
@@ -428,7 +429,7 @@ export function DataRoomPanel() {
       {loading && activeTab === 'partners' && <p className="dr-muted">Loading…</p>}
 
       <div className="cand-table-wrap">
-        <table className="cand-table dr-table">
+        <table className="cand-table dr-table m-record-table">
           <thead>
             <tr>
               <th>Type</th>
@@ -455,7 +456,7 @@ export function DataRoomPanel() {
                     {TYPE_LABELS[row.opportunity_type] || row.opportunity_type}
                   </span>
                 </td>
-                <td data-label="Name">
+                <td data-label="Name" data-card="title">
                   <strong>{row.name || '—'}</strong>
                   {row.username && <div className="dr-muted">@{row.username}</div>}
                 </td>
@@ -468,12 +469,12 @@ export function DataRoomPanel() {
                     <div className="dr-muted dr-route">{row.volume_hint}</div>
                   )}
                 </td>
-                <td data-label="Status">
+                <td data-label="Status" data-card="status">
                   <span className={`dr-status dr-status--${row.status}`}>
                     {STATUS_LABELS[row.status] || row.status}
                   </span>
                 </td>
-                <td data-label="Last contact">{fmtWhen(row.last_contact_at)}</td>
+                <td data-label="Last contact" data-card="when">{fmtWhen(row.last_contact_at)}</td>
                 <td
                   data-label="Summary"
                   className="dr-summary"

@@ -57,11 +57,16 @@ export function DateCalendarPicker({
   // A view that reads every date (Daily Ops' Pending Status): no date or
   // period is in force, and Upcoming is not either.
   anyDate = false,
+  // The word before the value on the button ('Date'; a range says From and To).
+  shortLabel = 'Date',
+  // Daily Ops reads an empty pick as Upcoming. A form field or one end of a
+  // range does not: empty is the placeholder.
+  upcoming = true,
 }) {
   const today = todayIso()
   const selected = anyDate ? '' : (isValidIsoDay(value) ? value : '')
   const activePreset = anyDate ? '' : preset
-  const isUpcoming = !anyDate && !selected && (!activePreset || activePreset === 'upcoming')
+  const isUpcoming = upcoming && !anyDate && !selected && (!activePreset || activePreset === 'upcoming')
   const currentPreset = isUpcoming
     ? CALENDAR_PRESETS.find(p => p.id === 'upcoming')
     : CALENDAR_PRESETS.find(p => p.id === activePreset)
@@ -182,7 +187,7 @@ export function DateCalendarPicker({
   }
 
   let triggerText = placeholder
-  let triggerTitle = 'All upcoming interviews'
+  let triggerTitle = upcoming ? 'All upcoming interviews' : placeholder
 
   if (anyDate) {
     triggerText = 'Any date'
@@ -222,7 +227,7 @@ export function DateCalendarPicker({
       aria-label="Choose a date"
     >
       {/* Calendar Presets: This Week, This Month, This Year */}
-      <div className="ops-datepicker__presets" role="group" aria-label="Calendar presets">
+      {presets.length > 0 && <div className="ops-datepicker__presets" role="group" aria-label="Calendar presets">
         {presets.map(p => {
           const isActive = p.id === 'upcoming' ? isUpcoming : activePreset === p.id
           return (
@@ -237,7 +242,7 @@ export function DateCalendarPicker({
             </button>
           )
         })}
-      </div>
+      </div>}
 
       <div className="ops-datepicker__nav">
         <button type="button" className="ops-datepicker__step" onClick={() => stepView(-1)} aria-label="Previous month">&#8249;</button>
@@ -318,7 +323,7 @@ export function DateCalendarPicker({
         <span className="ops-datepicker__icon" aria-hidden="true">
           <Icon name="calendar" size={14} strokeWidth={2.2} />
         </span>
-        <span className="ops-datepicker__label" aria-hidden="true">Date</span>
+        <span className="ops-datepicker__label" aria-hidden="true">{shortLabel}</span>
         <span className="ops-datepicker__value">{triggerText}</span>
         <span className="ops-datepicker__caret" aria-hidden="true">
           <Icon name="chevron-down" size={13} strokeWidth={2.2} />

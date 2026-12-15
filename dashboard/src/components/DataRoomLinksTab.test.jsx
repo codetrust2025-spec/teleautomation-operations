@@ -207,7 +207,7 @@ describe('the Key Links table', () => {
 
   it('adds a link with an id made from its title', async () => {
     const onReload = renderTab()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add link' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add link' }))
     const dialog = screen.getByRole('dialog', { name: 'Add link' })
     fireEvent.change(within(dialog).getByLabelText('Title / label'), { target: { value: 'Team handbook' } })
     fireEvent.change(within(dialog).getByLabelText('URL'), { target: { value: 'https://example.com/handbook' } })

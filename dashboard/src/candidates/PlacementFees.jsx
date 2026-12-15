@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import "./CompanyExpenditure.css";
 import "./PlacementFees.css";
+import { formatINR } from "../utils/formatINR.js";
 
 // Placement fee (owner, 4 Dec 2026): a hired profile-service candidate owes
 // "% on CTC" of the offered yearly CTC, on top of the up-front service fee,
@@ -16,8 +17,7 @@ const STATUS_LABEL = {
 };
 
 export function formatRupees(value) {
-  const n = Number(value) || 0;
-  return `₹${n.toLocaleString("en-IN")}`;
+  return formatINR(value);
 }
 
 function amountOrBlank(text) {

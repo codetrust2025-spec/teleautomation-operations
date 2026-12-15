@@ -5,6 +5,7 @@ import { offerLetterDownloadApiUrl, offerLetterPreviewApiUrl } from '../utils/of
 import { OfferPreviewModal, offerIsImage } from './OfferPreviewModal.jsx'
 import { Icon } from './ui/Icon.jsx'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
+import { AddAction } from './ui/AddAction.jsx'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -244,7 +245,7 @@ export function DataRoomOffersTab({ offers = [], onReload }) {
         <div>
           <h2 className="dr-section-title">Offer Letters</h2>
         </div>
-        <button type="button" className="cand-btn cand-btn--primary" onClick={openAdd}>+ Add offer</button>
+        <AddAction label="Add offer" iconSize={14} onClick={openAdd} />
       </div>
 
       <div className="dr-tab-stats">
@@ -282,7 +283,7 @@ export function DataRoomOffersTab({ offers = [], onReload }) {
       })()}
 
       <div className="dr-tab-table-wrap" tabIndex={0} role="region" aria-label="Offers table">
-        <table className="dr-tab-table">
+        <table className="dr-tab-table m-record-table">
           <thead>
             <tr>
               <th>Candidate</th>
@@ -300,10 +301,10 @@ export function DataRoomOffersTab({ offers = [], onReload }) {
             )}
             {offers.map(row => (
               <tr key={row.id} className={ROW_EDIT_CLASS} {...rowProps(row, rowName(row))}>
-                <td data-label="Candidate" className="dr-offer-candidate">{row.candidate || '—'}</td>
+                <td data-label="Candidate" data-card="title" className="dr-offer-candidate">{row.candidate || '—'}</td>
                 <td data-label="File"><strong className="dr-offer-filename">{row.filename || row.id}</strong></td>
                 <td data-label="Company">{row.company_name || '—'}</td>
-                <td data-label="Modified">{row.date_modified || '—'}</td>
+                <td data-label="Modified" data-card="when">{row.date_modified || '—'}</td>
                 <td data-label="Pages" className="dr-offer-pages">
                   <span>{pagesLabel(row)}</span>
                   {row.file?.password_protected && (
@@ -319,7 +320,7 @@ export function DataRoomOffersTab({ offers = [], onReload }) {
                   )}
                 </td>
                 <td data-label="Size">{row.size_kb ? `${row.size_kb} KB` : '—'}</td>
-                <td data-label="Actions">
+                <td data-label="Actions" data-card="actions">
                   <div className="dr-acct-actions dr-offer-actions">
                     <button
                       type="button"

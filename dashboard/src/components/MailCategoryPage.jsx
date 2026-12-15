@@ -26,6 +26,7 @@ import {
 import { useMobilePage } from './mobile/MobilePage.jsx'
 import { MobileSectionBar } from './mobile/MobileSectionBar.jsx'
 import { MobileSheet, MobileSheetSection } from './mobile/MobileSheet.jsx'
+import { ExportActions } from "./ui/ExportActions.jsx";
 
 /**
  * Selection Related and Interview Related, as the approved mockups draw them:
@@ -498,30 +499,19 @@ export function inCategory(items, category) {
 // moment the counts were the old filters' and the file the new ones', so a
 // reset from 15 alerts offered "JSON (15)" and downloaded 63.
 function DownloadMenu({ count, downloading, waiting, onDownload }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (event) => { if (ref.current && !ref.current.contains(event.target)) setOpen(false); };
-    const escape = (event) => { if (event.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); };
-  }, [open]);
-  const pick = (format) => { setOpen(false); onDownload(format); };
-  const disabled = !count || waiting || downloading !== null;
-  // A menu open when the filters change closes: its counts are the old ones.
-  useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
-  return <div className="mcp-download" ref={ref}>
-    <button type="button" className="mcp-download__button" aria-haspopup="menu" aria-expanded={open && !disabled}
-      disabled={disabled} onClick={() => setOpen((value) => !value)}>
-      <Glyph name="download" size={20} />{downloading ? "Downloading…" : "Download"}<Glyph name="chevron" size={18} />
-    </button>
-    {open && !disabled && <div className="mcp-download__menu" role="menu" aria-label="Download format">
-      <button type="button" role="menuitem" onClick={() => pick("xlsx")}><Glyph name="sheet" size={20} />Excel ({count})</button>
-      <button type="button" role="menuitem" onClick={() => pick("json")}><Glyph name="braces" size={20} />JSON ({count})</button>
-    </div>}
-  </div>;
+  return <ExportActions
+    className="mcp-download"
+    buttonClassName="mcp-download__button"
+    menuClasses={{ menu: "mcp-download__menu", item: "" }}
+    formats={[
+      { format: "xlsx", label: "Excel", icon: <Glyph name="sheet" size={20} /> },
+      { format: "json", label: "JSON", icon: <Glyph name="braces" size={20} /> },
+    ]}
+    count={count}
+    waiting={waiting}
+    busy={downloading !== null && downloading !== undefined}
+    onExport={onDownload}
+  />;
 }
 
 // The page's alert sound: Selection has the alarm's volume, mute and test;

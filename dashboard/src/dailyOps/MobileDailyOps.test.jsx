@@ -378,10 +378,11 @@ describe('the candidate line', () => {
     // One box to lay out, so a phone can keep them together and wrap the
     // booking source underneath instead of squeezing three things onto a line.
     // One table renders it now that Awaiting outcome is gone.
-    expect((ROSTER.match(/ops-interview-identity/g) || []).length).toBe(1)
-    const identity = ROSTER.indexOf('ops-interview-identity')
-    expect(ROSTER.slice(identity, identity + 260)).toMatch(/<strong(?: title=\{row\.name\})?>\{row\.name\}<\/strong>/)
-    expect(ROSTER.slice(identity, identity + 260)).toMatch(/<CandidateContact row=\{row\} status=\{status\} \/>/)
+    // The shared PersonIdentity draws that box (ops-interview-identity).
+    expect((ROSTER.match(/<PersonIdentity\b/g) || []).length).toBe(1)
+    const identity = ROSTER.indexOf('<PersonIdentity')
+    expect(ROSTER.slice(identity, identity + 260)).toMatch(/name=\{row\.name\}/)
+    expect(ROSTER.slice(identity, identity + 260)).toMatch(/contact=\{<CandidateContact row=\{row\} status=\{status\} \/>\}/)
   })
 
   it('renders that group around the name and Call / WhatsApp', async () => {

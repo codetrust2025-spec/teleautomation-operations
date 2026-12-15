@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useState } from 'react'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { useDialogA11y } from '../hooks/useDialogA11y.js'
-import { copyToClipboard } from '../utils/copyToClipboard.js'
 import { Icon } from './ui/Icon.jsx'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
+import { AddAction } from './ui/AddAction.jsx'
+import { CopyAction } from './ui/CopyAction.jsx'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -94,10 +95,7 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
   const { confirm } = useConfirm()
   const [modal, setModal] = useState(null)
   const [modalError, setModalError] = useState('')
-  const [copied, setCopied] = useState(null)
   const [copyStatus, setCopyStatus] = useState('')
-  const copiedTimer = useRef(0)
-  useEffect(() => () => window.clearTimeout(copiedTimer.current), [])
 
   const openAdd = () => {
     setModalError('')
@@ -119,13 +117,9 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
 
   const rowProps = useRowEdit(openEdit)
 
-  const handleCopy = async (row) => {
+  const reportCopy = (row, ok) => {
     const name = row.title || row.id
-    const ok = await copyToClipboard(row.url)
-    window.clearTimeout(copiedTimer.current)
-    setCopied(ok ? row.id : null)
     setCopyStatus(ok ? `Copied the URL of ${name}` : `Could not copy the URL of ${name}`)
-    if (ok) copiedTimer.current = window.setTimeout(() => setCopied((id) => (id === row.id ? null : id)), 1600)
   }
 
   const handleSave = async () => {
@@ -149,7 +143,7 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
         <div>
           <h2 className="dr-section-title">Key Links</h2>
         </div>
-        <button type="button" className="cand-btn cand-btn--primary" onClick={openAdd}>+ Add link</button>
+        <AddAction label="Add link" iconSize={14} onClick={openAdd} />
       </div>
 
       <div className="dr-tab-stats">
@@ -174,7 +168,7 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
       </div>
 
       <div className="dr-tab-table-wrap" tabIndex={0} role="region" aria-label="Links table">
-        <table className="dr-tab-table dr-kl-table">
+        <table className="dr-tab-table dr-kl-table m-record-table">
           <thead>
             <tr>
               <th className="dr-kl-th--title">Title</th>
@@ -190,10 +184,9 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
             {resources.map(row => {
               const name = row.title || row.id
               const description = keyLinkDescription(row)
-              const isCopied = copied === row.id
               return (
                 <tr key={row.id} className={`dr-kl-row ${ROW_EDIT_CLASS}`} {...rowProps(row, name)}>
-                  <td className="dr-kl-title-cell" data-label="Title">
+                  <td className="dr-kl-title-cell" data-label="Title" data-card="title">
                     <span className="dr-kl-title" title={name}>{name}</span>
                   </td>
                   <td className="dr-kl-url-cell" data-label="URL">
@@ -202,15 +195,16 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
                         <a href={row.url} target="_blank" rel="noopener noreferrer" className="dr-link-url dr-kl-url" title={row.url}>
                           {keyLinkDisplayUrl(row.url)}
                         </a>
-                        <button
-                          type="button"
-                          className={`dr-kl-icon-btn dr-kl-copy${isCopied ? ' dr-kl-copy--copied' : ''}`}
-                          onClick={() => handleCopy(row)}
-                          aria-label={isCopied ? `Copied the URL of ${name}` : `Copy the URL of ${name}`}
-                          title={isCopied ? 'Copied' : 'Copy URL'}
-                        >
-                          <Icon name={isCopied ? 'check' : 'copy'} size={14} />
-                        </button>
+                        <CopyAction
+                          text={row.url}
+                          subject={`the URL of ${name}`}
+                          iconOnly
+                          className="dr-kl-icon-btn dr-kl-copy"
+                          copiedClassName="dr-kl-copy--copied"
+                          title="Copy URL"
+                          copiedTitle="Copied"
+                          onResult={ok => reportCopy(row, ok)}
+                        />
                       </div>
                     ) : <span className="dr-muted">—</span>}
                   </td>
@@ -219,7 +213,7 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
                       ? <span className="dr-kl-desc" title={description}>{description}</span>
                       : <span className="dr-muted">—</span>}
                   </td>
-                  <td className="dr-kl-actions-cell" data-label="Actions">
+                  <td className="dr-kl-actions-cell" data-label="Actions" data-card="actions">
                     <div className="dr-kl-actions">
                       {row.url ? (
                         <a

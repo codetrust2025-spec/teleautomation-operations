@@ -1,8 +1,9 @@
-import React, { useCallback, useState } from 'react'
+import React, { useState } from 'react'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { useDialogA11y } from '../hooks/useDialogA11y.js'
-import { copyToClipboard } from '../utils/copyToClipboard.js'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
+import { AddAction } from './ui/AddAction.jsx'
+import { CopyAction } from './ui/CopyAction.jsx'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -54,16 +55,9 @@ function VaultModal({ onDelete = null, title, fields, form, onChange, onSave, on
 
 export function DataRoomPromptsTab({ prompts = [], onReload }) {
   const { confirm } = useConfirm()
-  const [activeKey, setActiveKey] = useState(null)
   const [modal, setModal] = useState(null)
   const [modalError, setModalError] = useState('')
   const [expanded, setExpanded] = useState(null)
-
-  const onCopy = useCallback(async (key, text) => {
-    const ok = await copyToClipboard(text)
-    setActiveKey(ok ? key : null)
-    if (ok) window.setTimeout(() => setActiveKey(k => (k === key ? null : k)), 1600)
-  }, [])
 
   const openAdd = () => {
     setModalError('')
@@ -106,7 +100,7 @@ export function DataRoomPromptsTab({ prompts = [], onReload }) {
         <div>
           <h2 className="dr-section-title">Prompts</h2>
         </div>
-        <button type="button" className="cand-btn cand-btn--primary" onClick={openAdd}>+ Add prompt</button>
+        <AddAction label="Add prompt" iconSize={14} onClick={openAdd} />
       </div>
 
       <div className="dr-tab-stats">
@@ -131,7 +125,7 @@ export function DataRoomPromptsTab({ prompts = [], onReload }) {
       </div>
 
       <div className="dr-tab-table-wrap" tabIndex={0} role="region" aria-label="Prompts table">
-        <table className="dr-tab-table">
+        <table className="dr-tab-table m-record-table">
           <thead>
             <tr>
               <th>Title</th>
@@ -147,19 +141,13 @@ export function DataRoomPromptsTab({ prompts = [], onReload }) {
             )}
             {prompts.map(row => (
               <tr key={row.id} className={`${ROW_EDIT_CLASS}${expanded === row.id ? ' dr-row--expanded' : ''}`} {...rowProps(row, row.title || row.id)}>
-                <td data-label="Title" className="dr-prompt-title"><strong>{row.title || row.id}</strong></td>
+                <td data-label="Title" data-card="title" className="dr-prompt-title"><strong>{row.title || row.id}</strong></td>
                 <td data-label="Source" className="dr-muted">{row.source || '—'}</td>
                 <td data-label="Length">{(row.body || '').length} chars</td>
                 <td data-label="Preview" className="dr-prompt-preview">{(row.body || '').slice(0, 60)}{(row.body || '').length > 60 ? '…' : ''}</td>
-                <td data-label="Actions">
+                <td data-label="Actions" data-card="actions">
                   <div className="dr-acct-actions">
-                    <button
-                      type="button"
-                      className={`dr-copy-btn${activeKey === `prompt-${row.id}` ? ' dr-copy-btn--copied' : ''}`}
-                      onClick={() => onCopy(`prompt-${row.id}`, row.body || '')}
-                    >
-                      {activeKey === `prompt-${row.id}` ? '✓ Copied' : 'Copy'}
-                    </button>
+                    <CopyAction text={row.body || ''} className="dr-copy-btn" copiedClassName="dr-copy-btn--copied" iconSize={13} />
                   </div>
                 </td>
               </tr>

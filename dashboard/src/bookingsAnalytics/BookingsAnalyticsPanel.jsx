@@ -39,6 +39,7 @@ import './bookingsAnalytics.css'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { cleanDesignation, designationFilterOptions, designationName, useDesignationTaxonomy } from '../designations/designationsApi.js'
+import { DateRangePicker } from '../components/ui/DateRangePicker.jsx'
 
 /**
  * Bookings Analytics (21 Oct): the interview booking analytics that used to
@@ -133,8 +134,11 @@ export function DateRangeControl({ presetId, range, onPreset, onCustom }) {
   useEffect(() => { setFrom(allTime ? '' : range.from); setTo(allTime ? '' : range.to) }, [range.from, range.to, allTime])
   useEffect(() => {
     if (!open) return undefined
-    const onDown = event => { if (!wrapRef.current?.contains(event.target)) setOpen(false) }
-    const onKey = event => { if (event.key === 'Escape') setOpen(false) }
+    // The From and To calendars open in a layer of their own (a portal):
+    // a pick there, or Escape to close one, keeps this panel open.
+    const inCalendar = target => Boolean(target?.closest?.('.ops-datepicker__popover'))
+    const onDown = event => { if (!wrapRef.current?.contains(event.target) && !inCalendar(event.target)) setOpen(false) }
+    const onKey = event => { if (event.key === 'Escape' && !inCalendar(event.target)) setOpen(false) }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
@@ -155,8 +159,7 @@ export function DateRangeControl({ presetId, range, onPreset, onCustom }) {
             ))}
           </div>
           <form className="ba-range__custom" onSubmit={event => { event.preventDefault(); if (customValid) { onCustom({ from, to }); setOpen(false) } }}>
-            <label><span>From</span><input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)} aria-label="From date" /></label>
-            <label><span>To</span><input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)} aria-label="To date" /></label>
+            <DateRangePicker from={from} to={to} presets={[]} label="Custom period" onChange={range => { setFrom(range.from); setTo(range.to) }} />
             <Button type="submit" variant="primary" disabled={!customValid}>Apply</Button>
           </form>
         </AnchoredPopover>

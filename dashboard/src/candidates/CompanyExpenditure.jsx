@@ -3,6 +3,8 @@ import { useRowEdit, ROW_EDIT_CLASS } from "../utils/rowEdit.js";
 import "./CompanyExpenditure.css";
 import { CandidateSelectedBadge } from "./SelectedBadge.jsx";
 import { ResetFilters, useFilterReset } from "../components/ui/ResetFilters.jsx";
+import { formatINR } from "../utils/formatINR.js";
+import { DateField } from "../components/ui/DateRangePicker.jsx";
 
 const CATEGORIES = [
   { value: "rent", label: "Rent / space" },
@@ -19,9 +21,7 @@ const CATEGORIES = [
 const ROWS_PER_PAGE = 8;
 
 function fmt(v) {
-  const n = Number(v) || 0;
-  if (n === 0) return "₹0";
-  return `₹${n.toLocaleString("en-IN")}`;
+  return formatINR(v);
 }
 
 function fmtDate(d) {
@@ -394,7 +394,7 @@ export default function CompanyExpenditure({ onClose, apiBase = "" }) {
                   <label className="compexp-field compexp-field--title"><span className="cand-field-label">Title *</span><input className="cand-input" value={form.title} onChange={ev => setForm(f => ({ ...f, title: ev.target.value }))} placeholder="e.g. Office rent July" required /></label>
                   <label className="compexp-field compexp-field--amount"><span className="cand-field-label">Amount (₹) *</span><input className="cand-input" type="number" min="0" step="100" value={form.amount} onChange={ev => setForm(f => ({ ...f, amount: ev.target.value }))} placeholder="5000" required /></label>
                   <label className="compexp-field compexp-field--cat"><span className="cand-field-label">Category</span><select className="cand-input" value={form.category} onChange={ev => setForm(f => ({ ...f, category: ev.target.value }))}>{CATEGORIES.map(c => <option value={c.value} key={c.value}>{c.label}</option>)}</select></label>
-                  <label className="compexp-field compexp-field--date"><span className="cand-field-label">Date</span><input className="cand-input" type="date" value={form.date} onChange={ev => setForm(f => ({ ...f, date: ev.target.value }))} /></label>
+                  <div className="compexp-field compexp-field--date"><span className="cand-field-label" aria-hidden="true">Date</span><DateField value={form.date} onChange={iso => setForm(f => ({ ...f, date: iso }))} label="Expense date" placeholder="Pick a date" /></div>
                 </div>
                 <div className="compexp-form-row2">
                   <label className="compexp-field compexp-field--note"><span className="cand-field-label">Note</span><input className="cand-input" value={form.note} onChange={ev => setForm(f => ({ ...f, note: ev.target.value }))} placeholder="Optional description" /></label>

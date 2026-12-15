@@ -11,6 +11,7 @@ import { Field, FormRow, Input } from '../components/ui/Field.jsx'
 import { List, ListRow } from '../components/ui/List.jsx'
 import { DataTable } from '../components/ui/DataTable.jsx'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
+import { DateField } from '../components/ui/DateRangePicker.jsx'
 
 const ATTENDANCE_PAGE_SIZES = [10, 25, 50]
 
@@ -122,6 +123,9 @@ export function AttendancePanel() {
 
   const addHoliday = async event => {
     event.preventDefault()
+    // The date is picked on the Daily Ops calendar, a button: the browser's
+    // required check on a date field no longer applies, so it is made here.
+    if (!holidayDate) { setAdminError('Choose the holiday date.'); return }
     setBusy(true)
     try {
       await json(await fetch(`${API}/attendance/holidays`, {
@@ -196,7 +200,7 @@ export function AttendancePanel() {
   const recordColumns = [
     { key: 'attendance_date', header: 'Working date', primary: true, render: row => formatDate(row.attendance_date) },
     { key: 'marked_at', header: 'Marked at', render: row => formatDateTime(row.marked_at) },
-    { key: 'status', header: 'Status', render: row => <Badge tone={row.status === 'VERIFIED' ? 'success' : 'neutral'}>{row.status}</Badge> },
+    { key: 'status', card: 'status', header: 'Status', render: row => <Badge tone={row.status === 'VERIFIED' ? 'success' : 'neutral'}>{row.status}</Badge> },
     { key: 'office', header: 'Office network', render: row => (row.office_network_verified ? 'Verified' : 'Not verified') },
   ]
 
@@ -245,7 +249,7 @@ export function AttendancePanel() {
             empty="No active handler accounts found."
             columns={[
               { key: 'handler', header: 'Handler', primary: true, render: row => <>{row.display_name}<small className="ui-table__note">{row.username}</small></> },
-              { key: 'status', header: 'Processing status', render: row => { const state = shutdowns.handlers?.[row.account_id] || {}; const label = state.active ? (state.scope === 'GLOBAL' ? 'Shutdown by global control' : 'Shutdown') : 'Active'; return <Badge tone={state.active ? 'danger' : 'success'}>{label}</Badge> } },
+              { key: 'status', card: 'status', header: 'Processing status', render: row => { const state = shutdowns.handlers?.[row.account_id] || {}; const label = state.active ? (state.scope === 'GLOBAL' ? 'Shutdown by global control' : 'Shutdown') : 'Active'; return <Badge tone={state.active ? 'danger' : 'success'}>{label}</Badge> } },
               { key: 'control', header: 'Control', render: row => { const state = shutdowns.handlers?.[row.account_id] || {}; return <Button size="sm" disabled={busy || state.scope === 'GLOBAL'} onClick={() => transitionShutdown('HANDLER', row.account_id, state.handler_active ? 'REACTIVATE' : 'SHUTDOWN')}>{state.handler_active ? 'Reactivate' : 'Shutdown'}</Button> } },
             ]}
           />
@@ -287,7 +291,7 @@ export function AttendancePanel() {
         <Card headingLevel={2} title="Public holidays">
           <form onSubmit={addHoliday}>
             <FormRow columns="minmax(150px, 180px) minmax(200px, 1fr) auto">
-              <Field label="Holiday date" hideLabel><Input type="date" value={holidayDate} onChange={event => setHolidayDate(event.target.value)} required /></Field>
+              <div className="ui-field"><DateField value={holidayDate} onChange={setHolidayDate} label="Holiday date" placeholder="Pick a date" /></div>
               <Field label="Holiday name" hideLabel><Input value={holidayName} onChange={event => setHolidayName(event.target.value)} placeholder="Holiday name" maxLength={160} required /></Field>
               <Button variant="primary" type="submit" disabled={busy}>Add holiday</Button>
             </FormRow>

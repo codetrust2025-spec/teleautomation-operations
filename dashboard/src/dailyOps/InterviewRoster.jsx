@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { shouldActivateRow, isRowActivationKey } from '../utils/rowEdit'
-import { createPortal } from 'react-dom'
 import { API } from '../config.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useConfirm } from '../context/ConfirmContext.jsx'
@@ -30,6 +29,8 @@ import { RecordStatusSheet } from './RecordStatusSheet.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { SearchSelect } from '../designations/DesignationPickers.jsx'
 import { designationName, designationOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
+import { ProofThumb, ProofViewer } from '../components/ui/PaymentProofView.jsx'
+import { PersonIdentity } from '../components/ui/PersonIdentity.jsx'
 // Everything that used to be defined here is still importable from here.
 export {
   INTERVIEW_ROUNDS, NON_INTERVIEW_BOOKING_TYPES, RESUME_MISSING_MESSAGE, RETIRED_INTERVIEW_ROUNDS,
@@ -258,40 +259,29 @@ function bookingSourceMeta(row) {
  * instead, and still opens the viewer, which says what is missing.
  */
 function SlotShotThumb({ row, onOpen }) {
-  const [failed, setFailed] = useState(false)
   return (
-    <button
-      type="button"
-      className={`ops-slot-shot-thumb${failed ? ' ops-slot-shot-thumb--missing' : ''}`}
-      onClick={onOpen}
-      title={failed ? `Booking screenshot for ${row.name} could not be loaded` : `View booking screenshot for ${row.name}`}
-    >
-      {failed
-        ? <Icon name="image-off" size={18} />
-        : <img src={`${API}${row.slot_screenshot_proof.url}`} alt="" loading="lazy" onError={() => setFailed(true)} />}
-      <span>View</span>
-    </button>
+    <ProofThumb
+      src={`${API}${row.slot_screenshot_proof.url}`}
+      subject={`booking screenshot for ${row.name}`}
+      onOpen={onOpen}
+    />
   )
 }
 
 function SlotScreenshotModal({ row, onClose }) {
   const proof = row?.slot_screenshot_proof
-  useEffect(() => {
-    const closeOnEscape = event => event.key === 'Escape' && onClose()
-    document.addEventListener('keydown', closeOnEscape)
-    return () => document.removeEventListener('keydown', closeOnEscape)
-  }, [onClose])
   if (!proof) return null
-  const imageUrl = `${API}${proof.url}`
-  return createPortal(
-    <div className="ops-slot-shot-modal" role="presentation" onMouseDown={event => event.target === event.currentTarget && onClose()}>
-      <section className="ops-slot-shot-modal__panel" role="dialog" aria-modal="true" aria-label={`Booking screenshot for ${row.name}`}>
-        <header><div><h2>{row.name}</h2><p>{formatDayLabel(row.date)} · {[row.time, row.time_end].filter(Boolean).map(formatClockTime).join(' – ')}{row.interview_round ? ` · ${row.interview_round}` : ''}</p></div><button type="button" onClick={onClose} aria-label="Close screenshot">&#10005;</button></header>
-        <div className="ops-slot-shot-modal__image"><img src={imageUrl} alt={`Interview booking screenshot for ${row.name}`} /></div>
-        <footer><span>{proof.original_name || 'Interview invite screenshot'}</span><a href={imageUrl} target="_blank" rel="noopener noreferrer">Open original</a></footer>
-      </section>
-    </div>,
-    document.body,
+  return (
+    <ProofViewer
+      src={`${API}${proof.url}`}
+      alt={`Interview booking screenshot for ${row.name}`}
+      title={row.name}
+      label={`Booking screenshot for ${row.name}`}
+      detail={`${formatDayLabel(row.date)} · ${[row.time, row.time_end].filter(Boolean).map(formatClockTime).join(' – ')}${row.interview_round ? ` · ${row.interview_round}` : ''}`}
+      fileName={proof.original_name || 'Interview invite screenshot'}
+      closeLabel="Close screenshot"
+      onClose={onClose}
+    />
   )
 }
 
@@ -1211,11 +1201,11 @@ export function InterviewRoster({
                         booking-source chip wraps under them instead of being
                         squeezed onto their line. `display:contents` keeps this
                         wrapper out of the desktop's layout entirely. */}
-                    <span className="ops-interview-identity">
-                      <strong title={row.name}>{row.name}</strong>
-                      <CandidateSelectedBadge row={row} />
-                      <CandidateContact row={row} status={status} />
-                    </span>
+                    <PersonIdentity
+                      name={row.name}
+                      badge={<CandidateSelectedBadge row={row} />}
+                      contact={<CandidateContact row={row} status={status} />}
+                    />
                     {/* Every row said "Candidate booked" on a line of its own.
                         The source is still here, as a small chip that names it
                         on hover and to a screen reader; AI bookings keep a

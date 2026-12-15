@@ -3,6 +3,7 @@ import "./EarningsBreakdown.css";
 import { normalizePaymentProofs } from "./paymentProofs.js";
 import { Icon } from "../components/ui/Icon.jsx";
 import { CandidateSelectedBadge } from "./SelectedBadge.jsx";
+import { formatINR } from "../utils/formatINR.js";
 
 /** "2026-07" → "Jul 2026". Returns "" for anything that is not a real month. */
 function monthLabel(value) {
@@ -47,7 +48,7 @@ export default function EarningsBreakdown({
 }) {
   const fmt = formatCurrency || (v => {
     const n = Number(v) || 0;
-    return n === 0 ? "₹0" : n < 100000 ? `₹${n.toLocaleString("en-IN")}` : `₹${(n / 100000).toFixed(n % 100000 === 0 ? 0 : 1)}L`;
+    return n < 100000 ? formatINR(n) : formatINR(n, { compact: true });
   });
 
   const performers = useMemo(() => {

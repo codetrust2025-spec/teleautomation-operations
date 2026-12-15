@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Button } from './Button.jsx'
 import { useTableColumns } from './TableColumns.jsx'
 import { useChoicePreference } from '../../hooks/useOperatorPreference.js'
+import './commonActions.css'
 
 /**
  * A table that scrolls inside its card on tablets and, on phones, turns each
@@ -11,6 +12,9 @@ import { useChoicePreference } from '../../hooks/useOperatorPreference.js'
  *   columns: [{ key, header, render?(row), numeric?, primary? }]
  *     primary  the column that titles the row's card on phones (no label)
  *     numeric  right-aligned, tabular figures
+ *     card     its place on the phone's record card (MobileRecordCard's
+ *              lines): 'title' | 'status' | 'when' | 'actions' | 'hide';
+ *              any other column is a detail on line 2
  *   rows, rowKey(row), empty: text when there are no rows,
  *   cards: false keeps a real table on phones (wide data people compare across)
  */
@@ -27,7 +31,7 @@ export function DataTable({ columns, rows, rowKey, empty = 'Nothing to show.', l
   return (
     <div className={['ui-table-wrap', stickyHeader && 'ui-table-wrap--sticky', className].filter(Boolean).join(' ')} {...props}>
       {layout.controls}
-      <table className={['ui-table', cards ? 'ui-table--cards' : '', tableId ? 'ui-table--configurable' : ''].filter(Boolean).join(' ')}>
+      <table className={['ui-table', cards ? 'ui-table--cards m-record-table' : '', tableId ? 'ui-table--configurable' : ''].filter(Boolean).join(' ')}>
         {caption && <caption className="ui-field__label--hidden">{caption}</caption>}
         <thead>
           <tr>{layout.visible.map(column => <th key={column.key} scope="col" style={layout.widthStyle(column.key)} className={column.numeric ? 'ui-table__num' : undefined}>{column.header}</th>)}</tr>
@@ -43,6 +47,7 @@ export function DataTable({ columns, rows, rowKey, empty = 'Nothing to show.', l
                   key={column.key}
                   data-label={column.header}
                   data-primary={column.primary ? '' : undefined}
+                  data-card={column.card || (column.primary ? 'title' : undefined)}
                   className={column.numeric ? 'ui-table__num' : undefined}
                 >
                   {column.render ? column.render(row) : row[column.key]}

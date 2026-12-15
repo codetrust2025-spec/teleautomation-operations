@@ -57,7 +57,7 @@ describe('the Opportunities tab', () => {
     const header = section.querySelector('.dr-tab-header')
     expect(header).not.toBeNull()
     expect(within(header).getByRole('heading', { name: 'Operations opportunities' })).toBeInTheDocument()
-    const add = within(header).getByRole('button', { name: '+ Add opportunity' })
+    const add = within(header).getByRole('button', { name: 'Add opportunity' })
     expect(add.className).toContain('cand-btn--primary')
     await screen.findByText('Northwind Telecom')
     captureLayout('data-room-opportunities-add')
@@ -65,7 +65,7 @@ describe('the Opportunities tab', () => {
 
   it('opens an empty Add opportunity form and saves it as a new lead', async () => {
     const section = await openOpportunities()
-    fireEvent.click(within(section).getByRole('button', { name: '+ Add opportunity' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Add opportunity' }))
 
     const dialog = screen.getByRole('dialog', { name: 'Add opportunity' })
     const name = within(dialog).getByLabelText('Name')
@@ -92,7 +92,7 @@ describe('the Opportunities tab', () => {
   it('is not offered on the other tabs', async () => {
     render(<DataRoomPanel />)
     await screen.findByRole('button', { name: /Opportunities/ })
-    expect(screen.queryByRole('button', { name: '+ Add opportunity' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add opportunity' })).toBeNull()
   })
 })
 

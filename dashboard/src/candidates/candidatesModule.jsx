@@ -37,6 +37,7 @@ import "./EarningsBreakdown.css";
 import CompanyExpenditure from "./CompanyExpenditure.jsx";
 import "./CompanyExpenditure.css";
 import PlacementFees from "./PlacementFees.jsx";
+import { AddAction } from "../components/ui/AddAction.jsx";
 import {
   dedupeProofsForDisplay,
   normalizePaymentProofs,
@@ -47,6 +48,8 @@ import AiNodeProgress, {
   useAiAnalysis,
 } from "../components/AiNodeProgress.jsx";
 import { newAnalysisId } from "../components/aiAnalysisStatus.js";
+import { formatINR } from "../utils/formatINR.js";
+import { FileActions } from "../components/ui/FileActions.jsx";
 
 const w = React;
 const s = { Fragment: React.Fragment };
@@ -1366,26 +1369,15 @@ export function PaymentProofUploader({
               <div className="cand-proof-actions">
                 {/* View and Download only when the file is there to show. */}
                 {!isEvidenceBroken(b) && !unloadable.has(b.id) && b.url && (
-                  <s.Fragment>
-                    <button
-                      type="button"
-                      className="cand-btn cand-btn--ghost cand-btn--xs cand-proof-view"
-                      onClick={() => d(b)}
-                      aria-label={`View proof${pres.amount ? ` of ${pres.amountText}` : ""}`}
-                    >
-                      View
-                    </button>
-                    {/* The stored screenshot itself; the server sends it as an
-                        attachment under the name it was uploaded with. */}
-                    <a
-                      className="cand-btn cand-btn--ghost cand-btn--xs cand-proof-download"
-                      href={proofFileUrl(b)}
-                      download={b.original_name || b.filename || "payment-proof"}
-                      aria-label={`Download proof${pres.amount ? ` of ${pres.amountText}` : ""}`}
-                    >
-                      Download
-                    </a>
-                  </s.Fragment>
+                  // Download is the stored screenshot itself; the server sends it
+                  // as an attachment under the name it was uploaded with.
+                  <FileActions
+                    subject={`proof${pres.amount ? ` of ${pres.amountText}` : ""}`}
+                    onView={() => d(b)}
+                    downloadUrl={proofFileUrl(b)}
+                    downloadName={b.original_name || b.filename || "payment-proof"}
+                    classes={{ view: "cand-proof-view", download: "cand-proof-download" }}
+                  />
                 )}
                 <button
                   type="button"
@@ -1944,25 +1936,15 @@ export function ResumeAutoFill({
               </strong>
               {savedFacts && <small>{savedFacts}</small>}
             </span>
-            <a
-              className="cand-btn cand-btn--ghost cand-btn--xs cand-resume-view"
-              href={viewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`View resume ${savedName}`}
-            >
-              View
-            </a>
-            {/* The stored file itself, under the name it was uploaded with
-                (the server sends it as an attachment with that name). */}
-            <a
-              className="cand-btn cand-btn--ghost cand-btn--xs cand-resume-download"
-              href={downloadUrl}
-              download={savedFileName}
-              aria-label={`Download resume ${savedName}`}
-            >
-              Download
-            </a>
+            {/* View in a new tab; Download is the stored file itself, under the
+                name it was uploaded with (the server sends it as an attachment). */}
+            <FileActions
+              subject={`resume ${savedName}`}
+              viewUrl={viewUrl}
+              downloadUrl={downloadUrl}
+              downloadName={savedFileName}
+              classes={{ view: "cand-resume-view", download: "cand-resume-download" }}
+            />
           </div>
         ) : (
           readOnlyFile && (
@@ -2107,12 +2089,7 @@ function z8(e) {
   }
 }
 function $n(e) {
-  const t = Number(e) || 0;
-  if (t) {
-    return `₹${t.toLocaleString("en-IN")}`;
-  } else {
-    return "₹0";
-  }
+  return formatINR(e);
 }
 function wl(e, t, r, bgv = false) {
   const n = Number(e) || 0;
@@ -3485,12 +3462,7 @@ export function CandidateEditModal({
   );
 }
 function cr(e) {
-  const t = Number(e) || 0;
-  if (t === 0) {
-    return "₹0";
-  } else {
-    return `₹${t.toLocaleString("en-IN")}`;
-  }
+  return formatINR(e);
 }
 function J8({
   stats: e,
@@ -3818,13 +3790,7 @@ function J8({
 }
 function $a(e) {
   const t = Number(e) || 0;
-  if (t === 0) {
-    return "₹0";
-  } else if (t < 100000) {
-    return `₹${t.toLocaleString("en-IN")}`;
-  } else {
-    return `₹${(t / 100000).toFixed(t % 100000 === 0 ? 0 : 1)}L`;
-  }
+  return t < 100000 ? formatINR(t) : formatINR(t, { compact: true });
 }
 const Q8 = [
   {
@@ -4324,12 +4290,7 @@ const B0 = [
 ];
 const Ex = Object.fromEntries(B0.map((e) => [e.value, e.label]));
 function Jc(e) {
-  const t = Number(e) || 0;
-  if (t) {
-    return `₹${t.toLocaleString("en-IN")}`;
-  } else {
-    return "₹0";
-  }
+  return formatINR(e);
 }
 function rR(e) {
   if (!e) {
@@ -4375,16 +4336,7 @@ function _Component29({
   );
 }
 function At(e) {
-  const t = Number(e) || 0;
-  if (t) {
-    if (Math.abs(t) < 100000) {
-      return `₹${t.toLocaleString("en-IN")}`;
-    } else {
-      return `₹${(t / 100000).toFixed(t % 100000 === 0 ? 0 : 1)}L`;
-    }
-  } else {
-    return "₹0";
-  }
+  return formatINR(e, { compact: true });
 }
 function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
   const [a, i] = w.useState("table");
@@ -5392,12 +5344,7 @@ const E_ = [
 ];
 const Tx = Object.fromEntries(E_.map((e) => [e.value, e.label]));
 function Qc(e) {
-  const t = Number(e) || 0;
-  if (t) {
-    return `₹${t.toLocaleString("en-IN")}`;
-  } else {
-    return "₹0";
-  }
+  return formatINR(e);
 }
 function oR(e) {
   if (!e) {
@@ -5891,12 +5838,7 @@ function fR(e) {
   );
 }
 function Cx(e) {
-  const t = Number(e) || 0;
-  if (t) {
-    return `₹${t.toLocaleString("en-IN")}`;
-  } else {
-    return "—";
-  }
+  return Number(e) ? formatINR(e) : "—";
 }
 function Ax(e) {
   const t = Number(e) || 0;
@@ -6969,15 +6911,7 @@ function CandidatesPanelImpl() {
         />
         {/* + Add sits in the shell header beside the account button. */}
         <HeaderAction>
-          <button
-            type="button"
-            className="cand-btn cand-btn--primary cand-btn--sm cand-header-add"
-            onClick={q}
-            aria-label="Add candidate"
-          >
-            <Icon name="plus" size={16} strokeWidth={2.2} />
-            <span>Add</span>
-          </button>
+          <AddAction label="Add candidate" short="Add" size="sm" iconSize={16} className="cand-header-add" onClick={q} />
         </HeaderAction>
       </CandidatesFilterBar>
       {candTab === "overview" && c && (

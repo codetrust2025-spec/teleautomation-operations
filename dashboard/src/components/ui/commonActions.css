@@ -1,0 +1,116 @@
+/* Shared actions and the phone record card (15 Dec 2026). Loaded by each
+   component that uses it, as ContactActions.css is. Colours follow Daily Ops. */
+
+/* ── Amounts ─────────────────────────────────────────────────────────── */
+.ui-currency { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ui-currency--positive { color: #4ade80; }
+.ui-currency--negative { color: #f87171; }
+.ui-currency--muted { color: #94a3b8; }
+
+/* ── + Add ───────────────────────────────────────────────────────────── */
+.ui-add-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.ui-add-action svg { flex: 0 0 auto; }
+@media (max-width: 767px) {
+  .ui-add-action--compact { gap: 0; padding-left: 0; padding-right: 0; width: 40px; min-width: 40px; }
+  .ui-add-action--compact .ui-add-action__label {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+}
+
+/* ── Copy ────────────────────────────────────────────────────────────── */
+.ui-copy-action { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+.ui-copy-action svg { flex: 0 0 auto; }
+.ui-copy-action--copied { color: #4ade80; }
+
+/* ── Download ────────────────────────────────────────────────────────── */
+.ui-export-action { display: inline-flex; align-items: center; gap: 6px; }
+.ui-export-action__wrap { position: relative; display: inline-flex; }
+.ui-export-action__wrap > button { display: inline-flex; align-items: center; gap: 6px; }
+.ui-export-action__wrap .cand-more__menu { right: 0; left: auto; }
+
+/* ── ••• menu ─────────────────────────────────────────────────────────── */
+.ui-action-menu__item--danger { color: #f87171; }
+
+/* ── File actions ────────────────────────────────────────────────────── */
+.ui-file-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* ── Dates: From and To on the Daily Ops calendar ────────────────────── */
+.ui-date-range { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ui-date-range .ops-datepicker__trigger { min-width: 150px; }
+@media (max-width: 767px) {
+  .ui-date-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; }
+  .ui-date-range .ops-datepicker__trigger { min-width: 0; width: 100%; }
+}
+
+/* ── The phone record card ───────────────────────────────────────────── */
+/* As a component (MobileRecordCard) and as a table whose rows become cards
+   on phones (.m-record-table): line 1 the record (and its status at the
+   end), line 2 its details, line 3 its date, then what can be done. */
+.m-record-card {
+  display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px;
+  padding: 8px 12px 8px 14px; border: 1px solid rgba(148, 163, 184, .18);
+  border-radius: 12px; background: rgba(15, 23, 42, .72); color: #e2e8f0;
+  font-size: 13px; line-height: 1.35; text-align: left;
+}
+.m-record-card--action { cursor: pointer; }
+.m-record-card--action:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+.m-record-card__line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
+.m-record-card__title { gap: 2px 8px; }
+.m-record-card__name { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 700; color: #f8fafc; overflow-wrap: anywhere; }
+.m-record-card__details { color: #cbd5e1; }
+.m-record-card__fact { min-width: 0; overflow-wrap: anywhere; }
+.m-record-card__when { color: #cbd5e1; }
+.m-record-card__status { margin-left: auto; }
+.m-record-card__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+:is(.m-record-card, .m-record-table tbody > tr).m-record-card--success,
+.m-record-table tbody > tr[data-tone="success"] { border-left: 5px solid rgba(34, 197, 94, .75); background: linear-gradient(90deg, rgba(34, 197, 94, .14) 0%, rgba(34, 197, 94, .05) 52%, rgba(15, 23, 42, .72) 100%); }
+:is(.m-record-card, .m-record-table tbody > tr).m-record-card--warning,
+.m-record-table tbody > tr[data-tone="warning"] { border-left: 5px solid rgba(245, 158, 11, .75); background: linear-gradient(90deg, rgba(245, 158, 11, .12) 0%, rgba(245, 158, 11, .03) 52%, rgba(15, 23, 42, .72) 100%); }
+:is(.m-record-card, .m-record-table tbody > tr).m-record-card--danger,
+.m-record-table tbody > tr[data-tone="danger"] { border-left: 5px solid rgba(239, 68, 68, .75); background: linear-gradient(90deg, rgba(239, 68, 68, .14) 0%, rgba(239, 68, 68, .04) 52%, rgba(15, 23, 42, .72) 100%); }
+:is(.m-record-card, .m-record-table tbody > tr).m-record-card--info,
+.m-record-table tbody > tr[data-tone="info"] { border-left: 5px solid rgba(99, 102, 241, .75); }
+:is(.m-record-card, .m-record-table tbody > tr).m-record-card--muted,
+.m-record-table tbody > tr[data-tone="muted"] { opacity: .72; }
+
+/* Phones: a table marked .m-record-table lays each row out as the record
+   card. The class is repeated to outrank each page's own older card rules
+   (up to three classes deep), which this replaces on phones only. */
+@media (max-width: 767px) {
+  .m-record-table.m-record-table.m-record-table.m-record-table.m-record-table { display: block; width: 100%; min-width: 0 !important; border: 0; table-layout: auto; }
+  .m-record-table.m-record-table.m-record-table thead { display: none; }
+  .m-record-table.m-record-table.m-record-table tbody { display: block; }
+  .m-record-table.m-record-table.m-record-table tbody > tr {
+    display: flex !important; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+    margin: 0 0 8px; padding: 8px 12px 8px 14px; border: 1px solid rgba(148, 163, 184, .18);
+    border-radius: 12px; background: rgba(15, 23, 42, .72); color: #e2e8f0;
+  }
+  /* The break after line 1, and the one before the actions. */
+  .m-record-table.m-record-table.m-record-table tbody > tr::before { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+  .m-record-table.m-record-table.m-record-table tbody > tr::after { content: ''; order: 8; flex: 0 0 100%; height: 0; }
+  .m-record-table.m-record-table.m-record-table tbody > tr > td {
+    order: 4; display: inline-flex !important; align-items: baseline; flex-wrap: wrap; gap: 0 5px;
+    width: auto !important; max-width: 100%; min-width: 0; min-height: 0;
+    padding: 0 !important; border: 0 !important; background: none;
+    font-size: 13px; line-height: 1.35; color: #cbd5e1; text-align: left; white-space: normal;
+  }
+  .m-record-table.m-record-table.m-record-table tbody > tr > td::before {
+    content: attr(data-label); position: static; display: inline; width: auto;
+    color: #8490a1; font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0;
+  }
+  .m-record-table.m-record-table.m-record-table tbody > tr > td:empty,
+  .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="hide"] { display: none !important; }
+  /* Line 1: the record, its status at the end. */
+  .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="title"] { order: 1; flex: 1 1 auto; font-size: 15px; font-weight: 700; color: #f8fafc; }
+  .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="status"] { order: 2; margin-left: auto; }
+  /* Line 3: when. */
+  .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="when"] { order: 6; }
+  /* Then what can be done. */
+  .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="actions"] { order: 9; flex: 1 1 100%; justify-content: flex-end; gap: 8px; }
+  .m-record-table.m-record-table.m-record-table tbody > tr > td:is([data-card="title"], [data-card="status"], [data-card="actions"])::before { content: none; }
+  /* The empty state stays one plain line. */
+  .m-record-table.m-record-table.m-record-table tbody > tr:has(> td[colspan]) { display: block !important; text-align: center; }
+  .m-record-table.m-record-table.m-record-table tbody > tr > td[colspan] { display: block !important; width: 100% !important; }
+  .m-record-table.m-record-table.m-record-table tbody > tr > td[colspan]::before { content: none; }
+}

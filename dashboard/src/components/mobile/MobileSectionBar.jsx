@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React from 'react'
 import { Icon } from '../ui/Icon.jsx'
+import { ActionMenu } from '../ui/ActionMenu.jsx'
 
 /**
  * The bar above a list on a phone (11 Dec 2026 mockup): what the list is and
@@ -26,30 +27,6 @@ export function MobileSectionBar({
   menu = [],
   menuLabel = 'More options',
 }) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const wrapRef = useRef(null)
-  const menuId = useId()
-
-  useEffect(() => {
-    if (!menuOpen) return undefined
-    const close = event => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target)) setMenuOpen(false)
-    }
-    const onKey = event => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        setMenuOpen(false)
-      }
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', onKey)
-    wrapRef.current?.querySelector('[role="menuitemcheckbox"], [role="menuitem"]')?.focus()
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [menuOpen])
-
   return (
     <div className="m-section-bar">
       <div className="m-section-bar__text">
@@ -87,37 +64,17 @@ export function MobileSectionBar({
           </button>
         )}
         {menu.length > 0 && (
-          <div className="m-menu-wrap" ref={wrapRef}>
-            <button
-              type="button"
-              className="m-icon-button m-icon-button--plain"
-              aria-label={menuLabel}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              aria-controls={menuOpen ? menuId : undefined}
-              onClick={() => setMenuOpen(open => !open)}
-            >
-              <Icon name="more-vertical" size={20} strokeWidth={2.2} />
-            </button>
-            {menuOpen && (
-              <div className="m-menu" role="menu" id={menuId} aria-label={menuLabel}>
-                {menu.map(item => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`m-menu__item${item.checked ? ' m-menu__item--checked' : ''}`}
-                    role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
-                    aria-checked={item.checked === undefined ? undefined : item.checked}
-                    disabled={item.disabled}
-                    onClick={() => { setMenuOpen(false); item.onSelect() }}
-                  >
-                    <span className="m-menu__check" aria-hidden="true">{item.checked && <Icon name="check" size={15} strokeWidth={2.4} />}</span>
-                    <span>{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <ActionMenu
+            label={menuLabel}
+            iconSize={20}
+            iconStrokeWidth={2.2}
+            classes={{ wrap: 'm-menu-wrap', button: 'm-icon-button m-icon-button--plain', buttonOpen: '', menu: 'm-menu', item: 'm-menu__item', itemChecked: 'm-menu__item--checked' }}
+            items={menu.map(item => ({
+              ...item,
+              key: item.id,
+              prefix: <span className="m-menu__check" aria-hidden="true">{item.checked && <Icon name="check" size={15} strokeWidth={2.4} />}</span>,
+            }))}
+          />
         )}
       </div>
     </div>
