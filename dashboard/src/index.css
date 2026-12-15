@@ -20033,6 +20033,8 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 /* Data Room -> Daybreak sync (DataRoomDaybreakTab) */
 .dr-db { display: flex; flex-direction: column; gap: 12px; }
 .dr-db-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.dr-open-daybreak { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dr-open-daybreak .dr-error { margin: 0; }
 .dr-db-counts .dr-status { border: 1px solid transparent; cursor: pointer; font-size: 0.78rem; padding: 4px 10px; }
 .dr-db-count--on { border-color: currentColor !important; }
 .dr-db-status--synced { background: rgba(148, 163, 184, 0.25); color: #e2e8f0; }

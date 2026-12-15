@@ -4,6 +4,7 @@ import { formatIstDateTime } from '../utils/istTime.js'
 import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
 import { useMobilePage } from './mobile/MobilePage.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
+import { OpenDaybreakAction } from './OpenDaybreakAction.jsx'
 
 // Data Room -> Daybreak. The Naukri accounts here are the logins Daybreak's workers (RTX 4060, Jagadeesh) use.
 // Operations seals each password to every enrolled worker and hands the sealed copies to Daybreak's own
@@ -88,7 +89,7 @@ function Worker({ worker, onApprove, onRevoke, busy }) {
   )
 }
 
-export function DataRoomDaybreakTab() {
+export function DataRoomDaybreakTab({ canOpenDaybreak = false } = {}) {
   const { confirm } = useConfirm()
   const [view, setView] = useState(null)
   const [error, setError] = useState('')
@@ -225,6 +226,8 @@ export function DataRoomDaybreakTab() {
         <button type="button" className="cand-btn" onClick={load}>Refresh Daybreak</button>
       </div>}
       {notice && <p className="dr-db-notice" role="status">{notice}</p>}
+
+      {canOpenDaybreak && <OpenDaybreakAction />}
 
       <div className="dr-db-counts">
         {Object.entries(STATUS_LABELS).map(([key, label]) => (
