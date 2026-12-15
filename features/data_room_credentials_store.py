@@ -764,27 +764,6 @@ def rename_handler_login(username: str, new_username: str) -> tuple[dict | None,
     return get_credentials(), None
 
 
-def delete_handler_login(username: str) -> tuple[dict | None, str | None]:
-    """Remove handler from credentials.json and dashboard_handlers.yaml."""
-    user = str(username or "").strip()
-    if not user:
-        return None, "Username required"
-    from core import dashboard_auth_vps as auth
-
-    err = auth.admin_remove_handler(user)
-    if err:
-        return None, err
-    data = _load()
-    handlers = [
-        h
-        for h in (data.get("handlers") or [])
-        if isinstance(h, dict) and str(h.get("username") or "").strip().lower() != user.lower()
-    ]
-    data["handlers"] = handlers
-    _save(data)
-    return get_credentials(), None
-
-
 def sync_admin_login_copy(updates: dict) -> tuple[dict | None, str | None]:
     """Synchronize the display-only admin row after an authenticated auth change."""
     if not isinstance(updates, dict):

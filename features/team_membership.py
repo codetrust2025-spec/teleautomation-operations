@@ -593,6 +593,45 @@ def reactivate_member(member_id: str, body: dict[str, Any], *, actor: str) -> di
     return find_member(member["id"])
 
 
+def switch_off_login(username: str, *, actor: str, reason: str = "", source: str = "data_room") -> dict[str, Any]:
+    """Switch one sign-in off, audited, in place of deleting it.
+
+    Data Room used to delete a handler's login outright, unaudited, which made
+    a former member's attendance history unreachable. A login is now only ever
+    switched off: the row, its stable account_id and its history stay, and
+    Attendance -> Team management can switch it back on. The audit entry is
+    written first; if it cannot be, nothing changes.
+    """
+    wanted = str(username or "").strip().casefold()
+    if not wanted:
+        raise TeamError("Username required")
+    owner, login = None, None
+    for member in team_members():
+        for row in member["logins"]:
+            if str(row.get("username") or "").strip().casefold() == wanted:
+                owner, login = member, row
+                break
+        if login is not None:
+            break
+    if login is None:
+        raise TeamNotFound("Handler not found")
+    if not login["sign_in_enabled"]:
+        return login
+    note = str(reason or "").strip()[:500]
+    _record({
+        "action": "SIGN_IN_OFF", "actor": actor, "source": source,
+        "member_id": owner["id"], "member_name": owner["name"],
+        "sign_ins": [login["username"]],
+        "note": note,
+        "financial_records_changed": False,
+    })
+    _set_sign_in(login, enabled=False, actor=actor, reason=note)
+    for row in _handler_logins():
+        if str(row.get("username") or "").strip().casefold() == wanted:
+            return _public_login(row)
+    return login
+
+
 def assignment_block_reason(reference: Any) -> str | None:
     """Why a new candidate cannot be assigned to this reference, or None.
 

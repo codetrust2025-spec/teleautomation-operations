@@ -367,8 +367,9 @@ def _handlers_from_credentials_copy() -> list[dict[str, str]]:
 
     This is what survives a deployment that predates the move, so it is the
     only way to recover logins the old location has already lost. Every writer
-    keeps the two in step -- the sole caller of `admin_remove_handler` deletes
-    from both -- so this cannot resurrect an account somebody removed.
+    keeps the two in step, and nothing deletes a login any more (a departed
+    member's sign-in is switched off, with the access fields mirrored), so
+    this cannot switch back on an account somebody switched off.
     """
     try:
         from features import data_room_credentials_store as credentials_store
@@ -541,19 +542,6 @@ def admin_add_handler(username: str, reference: str, password: str) -> str | Non
     })
     rows.sort(key=lambda r: r["reference"].lower())
     _save_handlers_yaml(rows)
-    reload_handler_accounts()
-    return None
-
-
-def admin_remove_handler(username: str) -> str | None:
-    user = str(username or "").strip()
-    if not user:
-        return "Username required"
-    rows = _load_handlers_yaml()
-    filtered = [r for r in rows if r["username"].lower() != user.lower()]
-    if len(filtered) == len(rows):
-        return "Handler not found"
-    _save_handlers_yaml(filtered)
     reload_handler_accounts()
     return None
 

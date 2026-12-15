@@ -260,22 +260,33 @@ describe('a dashboard login row', () => {
     expect(writes()).toEqual([{ url: expect.stringMatching(/\/data-room\/credentials\/handlers\/kiran$/), method: 'PATCH', body: { username: 'kiran', reference: 'Kiran K', notes: '' } }])
   })
 
-  it('is removed at the handlers endpoint once confirmed', async () => {
+  it('is switched off at the handlers endpoint once confirmed, never deleted', async () => {
     const onReload = vi.fn()
     renderTable({ onReload })
     confirmMock.answer = false
     fireEvent.click(editRow('Kiran'))
     const dialog = screen.getByRole('dialog', { name: 'Edit dashboard login' })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Switch off sign-in' }))
     await waitFor(() => expect(confirmMock.asked).toHaveLength(1))
     expect(writes()).toHaveLength(0)
     expect(screen.getByRole('dialog', { name: 'Edit dashboard login' })).toBeInTheDocument()
     confirmMock.answer = true
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Switch off sign-in' }))
     await waitFor(() => expect(onReload).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit dashboard login' })).toBeNull())
-    expect(confirmMock.asked[1]).toMatchObject({ title: 'Remove handler?' })
+    expect(confirmMock.asked[1]).toMatchObject({ title: 'Switch off sign-in?', confirmLabel: 'Switch off' })
     expect(writes()).toEqual([{ url: expect.stringMatching(/\/data-room\/credentials\/handlers\/kiran$/), method: 'DELETE', body: null }])
+  })
+})
+
+describe('a switched-off dashboard login', () => {
+  it('offers no second switch-off', () => {
+    const handlers = HANDLERS.map((h) => (h.username === 'kiran' ? { ...h, disabled_at: '2026-12-15T00:00:00Z' } : h))
+    renderTable({ logins: { admin: ADMIN, handlers } })
+    fireEvent.click(editRow('Kiran'))
+    const dialog = screen.getByRole('dialog', { name: 'Edit dashboard login' })
+    expect(within(dialog).queryByRole('button', { name: 'Switch off sign-in' })).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: 'Delete' })).toBeNull()
   })
 })
 

@@ -455,3 +455,94 @@ def test_earnings_label_former_members_without_changing_any_figure(stores, monke
     labels = {p["name"]: (p["team_status"], p["team_inactive_from"]) for p in after["top_performers"]}
     assert labels["Beta Member"] == ("former", "2026-10")
     assert labels["Alpha Member"] == ("active", None)
+
+
+# ── Data Room: switched off, audited, never deleted ──────────────────────────
+
+def test_data_room_remove_switches_the_sign_in_off_and_keeps_the_login(client, stores):
+    sign_in_as_admin(client)
+    before = financial_snapshot(stores)
+    response = client.delete("/data-room/credentials/handlers/beta")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "ok" and payload["switched_off"] is True
+    # The row, its stable id and the mirror all stay; only sign-in is off.
+    stored = {row["username"]: row for row in auth.handler_login_rows()}
+    assert stored["beta"]["disabled_at"] and stored["beta"]["account_id"] == "handler:beta"
+    assert {row["username"]: row for row in creds.handler_login_rows()}["beta"]["disabled_at"]
+    assert auth.resolve_operator_login("beta", "beta-pass-12") is None
+    assert "beta" in {row["username"] for row in payload["credentials"]["handlers"]}
+    entry = team.audit_events()[0]
+    assert entry["action"] == "SIGN_IN_OFF" and entry["source"] == "data_room"
+    assert entry["member_id"] == "referrer-beta-member" and entry["sign_ins"] == ["beta"]
+    assert entry["actor"] and entry["financial_records_changed"] is False
+    assert financial_snapshot(stores) == before
+    # Team management sees a former sign-in it can switch back on.
+    member = client.get("/attendance/admin/team", params={"status": "all"}).json()
+    beta = next(m for m in member["members"] if m["id"] == "referrer-beta-member")
+    assert beta["logins"][0]["sign_in_enabled"] is False
+
+
+def test_data_room_remove_twice_writes_one_audit_entry(client):
+    sign_in_as_admin(client)
+    assert client.delete("/data-room/credentials/handlers/beta").json()["status"] == "ok"
+    assert client.delete("/data-room/credentials/handlers/BETA").json()["status"] == "ok"
+    assert [e["action"] for e in team.audit_events()] == ["SIGN_IN_OFF"]
+    assert client.delete("/data-room/credentials/handlers/nobody").json() == {
+        "status": "error", "message": "Handler not found"}
+
+
+def test_data_room_remove_changes_nothing_when_the_audit_cannot_be_written(client, monkeypatch):
+    sign_in_as_admin(client)
+
+    def refuse(event):
+        raise team.AuditUnavailable("The team audit log could not be written; nothing was changed.")
+
+    monkeypatch.setattr(team, "_record", refuse)
+    assert client.delete("/data-room/credentials/handlers/beta").status_code == 503
+    assert auth.resolve_operator_login("beta", "beta-pass-12") is not None
+
+
+def test_a_password_change_in_data_room_does_not_switch_a_login_back_on(client):
+    sign_in_as_admin(client)
+    assert client.delete("/data-room/credentials/handlers/beta").json()["status"] == "ok"
+    saved = client.patch("/data-room/credentials/handlers/beta", json={"password": "fresh-pass-123"})
+    assert saved.json()["status"] == "ok"
+    assert auth.resolve_operator_login("beta", "fresh-pass-123") is None
+    assert {row["username"]: row for row in auth.handler_login_rows()}["beta"]["disabled_at"]
+
+
+def test_nothing_in_the_app_can_delete_a_login_any_more():
+    assert not hasattr(creds, "delete_handler_login")
+    assert not hasattr(auth, "admin_remove_handler")
+
+
+@pytest.mark.parametrize("method,path,body", [
+    ("post", "/data-room/credentials/handlers", {"username": "intruder", "password": "intruder-pass-1", "reference": "Intruder"}),
+    ("patch", "/data-room/credentials/handlers/beta", {"password": "taken-over-1"}),
+    ("delete", "/data-room/credentials/handlers/beta", None),
+    ("post", "/referrers/referrer-beta-member/lifecycle", {"status": "INACTIVE", "effective_month": "2026-10"}),
+    ("post", "/api/referrers/referrer-beta-member/lifecycle", {"status": "INACTIVE", "effective_month": "2026-10"}),
+    ("get", "/referrers/referrer-beta-member/payment-accounts", None),
+    ("post", "/referrers/referrer-beta-member/payment-accounts", {"upi_id": "attacker@upi"}),
+    ("patch", "/referrer-payment-accounts/acct-1", {"upi_id": "attacker@upi"}),
+    ("delete", "/referrer-payment-accounts/acct-1", None),
+])
+def test_only_the_payroll_administrator_changes_sign_ins_lifecycles_and_payout_accounts(client, stores, method, path, body):
+    sign_in_as_handler(client)
+    kwargs = {"json": body} if body is not None else {}
+    assert getattr(client, method)(path, **kwargs).status_code == 403
+    client.cookies.clear()
+    assert getattr(client, method)(path, **kwargs).status_code == 401
+    assert not stores["audit"].exists()
+    assert referrer_registry.resolve_referrer("Beta Member")["lifecycle_status"] == "ACTIVE"
+    assert auth.resolve_operator_login("beta", "beta-pass-12") is not None
+    assert "intruder" not in {row["username"] for row in auth.handler_login_rows()}
+
+
+def test_the_payroll_administrator_still_sets_a_lifecycle(client):
+    sign_in_as_admin(client)
+    response = client.post("/referrers/referrer-alpha-member/lifecycle",
+                           json={"status": "INACTIVE", "effective_month": "2026-11"})
+    assert response.status_code == 200
+    assert referrer_registry.resolve_referrer("Alpha Member")["lifecycle_status"] == "INACTIVE"
