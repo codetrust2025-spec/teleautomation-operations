@@ -50,13 +50,13 @@ function stubServer({
     const value = String(url);
     if (value.endsWith("/referrers")) {
       return json({ status: "ok", referrers: [
-        { id: "referrer-thrilok", name: "Thrilok", aliases: [] },
+        { id: "referrer-thomas", name: "Thomas", aliases: [] },
         { id: "referrer-venu", name: "Venu", aliases: [] },
       ] });
     }
     if (value.includes("/candidates/stats?")) {
       const paid = server.store.reduce((sum, row) => sum + row.amount, 0);
-      return json({ status: "ok", stats: { top_performers: [{ name: "Thrilok", net_payable: OWED - paid }] } });
+      return json({ status: "ok", stats: { top_performers: [{ name: "Thomas", net_payable: OWED - paid }] } });
     }
     if (options.method === "POST" && value.endsWith("/handler-expenses/extract")) {
       server.extracts.push(options.body);
@@ -94,7 +94,7 @@ function stubServer({
 async function openModal(expectedOwed = OWED) {
   render(
     <PayoutModal
-      handlerNames={["Thrilok", "Venu"]}
+      handlerNames={["Thomas", "Venu"]}
       ownedSummary={{}}
       onClose={() => {}}
       onChanged={() => {}}
@@ -105,8 +105,8 @@ async function openModal(expectedOwed = OWED) {
       formatDate={(value) => value}
     />,
   );
-  await waitFor(() => expect(screen.getByRole("option", { name: "Thrilok" })).toBeInTheDocument());
-  fireEvent.change(screen.getByRole("combobox", { name: "Referrer *" }), { target: { value: "referrer-thrilok" } });
+  await waitFor(() => expect(screen.getByRole("option", { name: "Thomas" })).toBeInTheDocument());
+  fireEvent.change(screen.getByRole("combobox", { name: "Referrer *" }), { target: { value: "referrer-thomas" } });
   await waitFor(() => expect(screen.getByText(inr(expectedOwed), { selector: ".payout-modal__summary strong" })).toBeInTheDocument());
 }
 
@@ -161,7 +161,7 @@ describe("attaching the screenshot", () => {
     attach();
     await waitFor(() => expect(server.extracts).toHaveLength(1));
     const form = server.extracts[0];
-    expect(form.get("reference")).toBe("Thrilok");
+    expect(form.get("reference")).toBe("Thomas");
     expect(form.get("fresh")).toBe("1");
     expect(form.get("file")).toBeInstanceOf(File);
     expect(form.get("analysis_id")).toMatch(/^[0-9a-f]{32}$/);
@@ -242,7 +242,7 @@ describe("the saved amount is the one read", () => {
     await waitFor(() => expect(saveButton()).toBeEnabled());
     fireEvent.click(saveButton());
     await waitFor(() => expect(window.__TA_CONFIRM_VALUE__.confirm).toHaveBeenCalledWith(expect.objectContaining({
-      message: `${inr(42500)} (read from the screenshot) will be deducted from Thrilok’s outstanding amount. Continue?`,
+      message: `${inr(42500)} (read from the screenshot) will be deducted from Thomas’s outstanding amount. Continue?`,
     })));
   });
 
@@ -486,7 +486,7 @@ describe("editing an expense", () => {
     // The list shows the current month, so an expense being edited has to sit in it.
     // A fixed date stops exercising the edit path as soon as the month rolls over.
     const inCurrentMonth = `${new Date().toISOString().slice(0, 7)}-06`;
-    server.store.push({ id: "e-0", reference: "Thrilok", amount: 3000, category: "commission", note: "", date: inCurrentMonth, proofs: [] });
+    server.store.push({ id: "e-0", reference: "Thomas", amount: 3000, category: "commission", note: "", date: inCurrentMonth, proofs: [] });
     await openModal(OWED - 3000);
     fireEvent.click(await findEditableRow());
     expect(amountField()).not.toHaveAttribute("readonly");

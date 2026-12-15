@@ -21,8 +21,8 @@ def isolated_registry(monkeypatch, tmp_path):
                         "is_active": True,
                     },
                     {
-                        "id": "referrer-thrilok",
-                        "name": "Thrilok",
+                        "id": "referrer-thomas",
+                        "name": "Thomas",
                         "aliases": [],
                         "is_active": True,
                     },
@@ -40,7 +40,7 @@ def isolated_registry(monkeypatch, tmp_path):
     monkeypatch.setattr(
         referrer_registry,
         "_dynamic_reference_names",
-        lambda: ["SAMPLE REFERRER", "Thrilok"],
+        lambda: ["SAMPLE REFERRER", "Thomas"],
     )
     return referrers_path, accounts_path
 
@@ -98,7 +98,7 @@ def test_active_identifier_cannot_belong_to_two_referrers(isolated_registry):
 
     with pytest.raises(ValueError, match="already belongs"):
         referrer_registry.add_payment_account(
-            "referrer-thrilok",
+            "referrer-thomas",
             {"upi_id": "OWNER @ OKAXIS"},
             actor="admin",
         )

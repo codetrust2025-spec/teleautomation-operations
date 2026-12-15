@@ -30,7 +30,7 @@ from tests.test_booking_analysis_names_its_node import (  # noqa: F401 - `pool` 
     pool,
 )
 
-CANDIDATE = {"id": "cand-1", "name": "Ravi", "reference": "Thrilok", "payment": 0, "service_type": "profile"}
+CANDIDATE = {"id": "cand-1", "name": "Ravi", "reference": "Thomas", "payment": 0, "service_type": "profile"}
 
 
 def read_receipt(*_args, **_kwargs) -> dict:
@@ -39,7 +39,7 @@ def read_receipt(*_args, **_kwargs) -> dict:
                     images=["aW1hZ2U="], workload="payment_screenshot_vision", max_retries=0)
     return {"is_payment_screenshot": True, "amount": 5000, "status": "success",
             "deterministic_verified": True, "verification_state": "VERIFIED_REFERRER_PAYMENT",
-            "utr_number": "829368041653", "receiver_name": "B THRILOKNATH", "deterministic_reasons": []}
+            "utr_number": "829368041653", "receiver_name": "B THOMASNATH", "deterministic_reasons": []}
 
 
 def refuse_receipt(*_args, **_kwargs) -> dict:
@@ -70,11 +70,11 @@ def client(pool, monkeypatch) -> TestClient:
     monkeypatch.setattr("features.payment_verification_engine.verify_payment_screenshot", read_receipt)
     monkeypatch.setattr("features.ollama_resume_extract.extract_resume_with_ollama", read_resume)
     monkeypatch.setattr("features.referrer_registry.resolve_referrer",
-                        lambda name: {"id": "referrer-thrilok", "name": "Thrilok"})
+                        lambda name: {"id": "referrer-thomas", "name": "Thomas"})
     monkeypatch.setattr(handler_expenses, "create_expense", lambda body: {"id": "exp-1", **body})
     monkeypatch.setattr(handler_expenses, "add_proof", lambda eid, **kwargs: {"id": "exp-proof-1"})
     monkeypatch.setattr(handler_expenses, "list_expenses",
-                        lambda **kwargs: [{"id": "exp-1", "reference": "Thrilok", "amount": 5000,
+                        lambda **kwargs: [{"id": "exp-1", "reference": "Thomas", "amount": 5000,
                                            "category": "commission"}])
 
     app = FastAPI()
@@ -93,7 +93,7 @@ def post_proof(client: TestClient, analysis_id: str):
 
 def post_expense(client: TestClient, analysis_id: str):
     return client.post("/handler-expenses",
-                       data={"reference": "Thrilok", "amount": "5000", "category": "commission",
+                       data={"reference": "Thomas", "amount": "5000", "category": "commission",
                              "analysis_id": analysis_id},
                        files={"file": ("receipt.png", b"receipt", "image/png")})
 

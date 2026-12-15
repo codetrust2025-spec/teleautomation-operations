@@ -178,7 +178,7 @@ describe("referrer payment accounts", () => {
       if (value.endsWith("/referrers")) {
         return response({
           status: "ok",
-          referrers: [{ id: "referrer-thrilok", name: "Thrilok", aliases: [] }],
+          referrers: [{ id: "referrer-thomas", name: "Thomas", aliases: [] }],
         });
       }
       if (value.includes("/candidates/stats?")) {
@@ -186,7 +186,7 @@ describe("referrer payment accounts", () => {
           status: "ok",
           stats: {
             top_performers: [{
-              name: "Thrilok",
+              name: "Thomas",
               commission_total: 27000,
               salary_total: 15000,
               auto_earnings_total: 42000,
@@ -200,7 +200,7 @@ describe("referrer payment accounts", () => {
 
     render(
       <PayoutModal
-        handlerNames={["Thrilok"]}
+        handlerNames={["Thomas"]}
         ownedSummary={{}}
         initialMonth="2026-07"
         onClose={() => {}}
@@ -212,14 +212,14 @@ describe("referrer payment accounts", () => {
       />,
     );
 
-    await waitFor(() => expect(screen.getByRole("option", { name: "Thrilok" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("option", { name: "Thomas" })).toBeInTheDocument());
     fireEvent.change(screen.getByRole("combobox", { name: "Referrer *" }), {
-      target: { value: "referrer-thrilok" },
+      target: { value: "referrer-thomas" },
     });
 
     await waitFor(() => expect(screen.getByText("₹42,000")).toBeInTheDocument());
     expect(fetch).toHaveBeenCalledWith(
-      "/api/candidates/stats?month=2026-07&reference=Thrilok",
+      "/api/candidates/stats?month=2026-07&reference=Thomas",
       { credentials: "include" },
     );
     expect(screen.getByLabelText("Expense amount (₹) *")).toHaveAttribute("max", "42000");
@@ -327,7 +327,7 @@ describe("referrer payment accounts", () => {
         stats={{
           top_performers: [
             { name: "Venugopal", count: 2, net_payable: 10000 },
-            { name: "Thrilok", count: 2, net_payable: -4000 },
+            { name: "Thomas", count: 2, net_payable: -4000 },
             { name: "Sample Referrer", count: 1, net_payable: -1500 },
           ],
         }}
@@ -448,12 +448,12 @@ describe("referrer payment accounts", () => {
           status: "ok",
           referrers: [
             { id: "referrer-pavan", name: "Sample Referrer" },
-            { id: "referrer-thrilok", name: "Thrilok" },
+            { id: "referrer-thomas", name: "Thomas" },
           ],
         });
       }
       if (String(url).includes("/candidates/stats?")) {
-        const name = String(url).includes("Thrilok") ? "Thrilok" : "Sample Referrer";
+        const name = String(url).includes("Thomas") ? "Thomas" : "Sample Referrer";
         return response({
           status: "ok",
           stats: { top_performers: [{ name, net_payable: 5000 }] },
@@ -464,7 +464,7 @@ describe("referrer payment accounts", () => {
 
     render(
       <PayoutModal
-        handlerNames={["Sample Referrer", "Thrilok"]}
+        handlerNames={["Sample Referrer", "Thomas"]}
         ownedSummary={{}}
         onClose={() => {}}
         apiBase="/api"
@@ -485,13 +485,13 @@ describe("referrer payment accounts", () => {
       target: { value: "1000" },
     });
 
-    fireEvent.change(referrer, { target: { value: "referrer-thrilok" } });
+    fireEvent.change(referrer, { target: { value: "referrer-thomas" } });
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     expect(referrer).toHaveValue("referrer-pavan");
     expect(screen.getByLabelText("Expense amount (₹) *")).toHaveValue(1000);
 
-    fireEvent.change(referrer, { target: { value: "referrer-thrilok" } });
-    await waitFor(() => expect(referrer).toHaveValue("referrer-thrilok"));
+    fireEvent.change(referrer, { target: { value: "referrer-thomas" } });
+    await waitFor(() => expect(referrer).toHaveValue("referrer-thomas"));
     expect(screen.getByLabelText("Expense amount (₹) *")).toHaveValue(null);
     delete window.__TA_CONFIRM_VALUE__;
   });
@@ -599,17 +599,17 @@ describe("referrer payment accounts", () => {
     vi.setSystemTime(new Date("2026-08-01T12:00:00+05:30"));
     vi.stubGlobal("fetch", vi.fn((url) => {
       if (String(url).endsWith("/referrers")) {
-        return response({ status: "ok", referrers: [{ id: "referrer-thrilok", name: "Thrilok" }] });
+        return response({ status: "ok", referrers: [{ id: "referrer-thomas", name: "Thomas" }] });
       }
       if (String(url).includes("/candidates/stats?")) {
-        return response({ status: "ok", stats: { top_performers: [{ name: "Thrilok", net_payable: 32000 }] } });
+        return response({ status: "ok", stats: { top_performers: [{ name: "Thomas", net_payable: 32000 }] } });
       }
       return response({ status: "ok", expenses: [], available_months: [] });
     }));
 
     render(
       <PayoutModal
-        handlerNames={["Thrilok"]}
+        handlerNames={["Thomas"]}
         ownedSummary={{}}
         onClose={() => {}}
         apiBase="/api"
@@ -620,9 +620,9 @@ describe("referrer payment accounts", () => {
       />,
     );
 
-    await waitFor(() => expect(screen.getByRole("option", { name: "Thrilok" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("option", { name: "Thomas" })).toBeInTheDocument());
     fireEvent.change(screen.getByRole("combobox", { name: "Referrer *" }), {
-      target: { value: "referrer-thrilok" },
+      target: { value: "referrer-thomas" },
     });
 
     const monthSelect = screen.getByRole("combobox", { name: "Filter expense history by month" });
@@ -652,7 +652,7 @@ describe("referrer lifecycle Active / Inactive / All filter", () => {
         return response({
           status: "ok",
           referrers: [
-            { id: "referrer-thrilok", name: "Thrilok", is_active: true, lifecycle_status: "ACTIVE", inactive_effective_month: "" },
+            { id: "referrer-thomas", name: "Thomas", is_active: true, lifecycle_status: "ACTIVE", inactive_effective_month: "" },
             { id: "referrer-venugopal", name: "Venugopal", is_active: false, lifecycle_status: "INACTIVE", inactive_effective_month: "2026-10" },
           ],
         });
@@ -671,7 +671,7 @@ describe("referrer lifecycle Active / Inactive / All filter", () => {
     expect(screen.getByRole("button", { name: "All" })).toBeInTheDocument();
 
     // Default = Active: only the active referrer is listed.
-    expect(await screen.findByText("Thrilok")).toBeInTheDocument();
+    expect(await screen.findByText("Thomas")).toBeInTheDocument();
     expect(screen.queryByText("Venugopal")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Active" })).toHaveAttribute("aria-pressed", "true");
   });
@@ -680,11 +680,11 @@ describe("referrer lifecycle Active / Inactive / All filter", () => {
     stubReferrers();
     render(<ReferrerPaymentAccounts apiBase="/api" referrerName="all" />);
 
-    await screen.findByText("Thrilok");
+    await screen.findByText("Thomas");
     fireEvent.click(screen.getByRole("button", { name: "Inactive" }));
 
     expect(await screen.findByText("Venugopal")).toBeInTheDocument();
-    expect(screen.queryByText("Thrilok")).not.toBeInTheDocument();
+    expect(screen.queryByText("Thomas")).not.toBeInTheDocument();
     expect(screen.getByText("Inactive from 2026-10")).toBeInTheDocument();
   });
 
@@ -692,18 +692,18 @@ describe("referrer lifecycle Active / Inactive / All filter", () => {
     stubReferrers();
     render(<ReferrerPaymentAccounts apiBase="/api" referrerName="all" />);
 
-    await screen.findByText("Thrilok");
+    await screen.findByText("Thomas");
     fireEvent.click(screen.getByRole("button", { name: "All" }));
 
     expect(await screen.findByText("Venugopal")).toBeInTheDocument();
-    expect(screen.getByText("Thrilok")).toBeInTheDocument();
+    expect(screen.getByText("Thomas")).toBeInTheDocument();
   });
 
   it("Reactivate posts the ACTIVE lifecycle change for the inactive referrer", async () => {
     const fetchMock = stubReferrers();
     render(<ReferrerPaymentAccounts apiBase="/api" referrerName="all" />);
 
-    await screen.findByText("Thrilok");
+    await screen.findByText("Thomas");
     fireEvent.click(screen.getByRole("button", { name: "Inactive" }));
     await screen.findByText("Venugopal");
     fireEvent.click(screen.getByRole("button", { name: "Reactivate" }));
@@ -721,12 +721,12 @@ describe("referrer lifecycle Active / Inactive / All filter", () => {
     const fetchMock = stubReferrers();
     render(<ReferrerPaymentAccounts apiBase="/api" referrerName="all" />);
 
-    await screen.findByText("Thrilok");
+    await screen.findByText("Thomas");
     fireEvent.change(screen.getByLabelText("Effective month"), { target: { value: "2026-11" } });
     fireEvent.click(screen.getByRole("button", { name: "Mark inactive" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
-      "/api/referrers/referrer-thrilok/lifecycle",
+      "/api/referrers/referrer-thomas/lifecycle",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ status: "INACTIVE", effective_month: "2026-11" }),

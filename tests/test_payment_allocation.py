@@ -74,7 +74,7 @@ def test_allocation_is_idempotent():
 # -- through the candidate row ----------------------------------------------
 
 def bgv_row(payment):
-    return {"id": "c1", "name": "sakthivek", "reference": "Thrilok",
+    return {"id": "c1", "name": "sakthivek", "reference": "Thomas",
             "service_type": "profile_service", "expected_payment": 50000,
             "payment": payment, "bgv_certificates": True}
 
@@ -96,7 +96,7 @@ def test_sakthivek_row_splits_and_earns_correctly():
 
 def test_bgv_contributes_nothing_to_earnings():
     row = cs._with_computed(bgv_row(30000))
-    assert cs.handler_earning_allocations(row) == {"thrilok": 10000}
+    assert cs.handler_earning_allocations(row) == {"thomas": 10000}
     # The extra Rs 10,000 sitting against BGV earns nobody anything.
     assert row["total_handler_earnings"] == 10000
 

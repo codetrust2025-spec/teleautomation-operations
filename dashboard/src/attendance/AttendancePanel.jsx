@@ -12,6 +12,7 @@ import { List, ListRow } from '../components/ui/List.jsx'
 import { DataTable } from '../components/ui/DataTable.jsx'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
 import { DateField } from '../components/ui/DateRangePicker.jsx'
+import { TeamManagement } from './TeamManagement.jsx'
 
 const ATTENDANCE_PAGE_SIZES = [10, 25, 50]
 
@@ -229,6 +230,8 @@ export function AttendancePanel() {
       </Card>}
 
       {isAdmin && <>
+        <TeamManagement onOpenAttendanceHistory={openHistory} onChanged={loadAdmin} />
+
         <Card headingLevel={2}
           title="Attendance processing control"
           footer={shutdowns.audit_events?.length > 0 ? `Audit trail: ${shutdowns.audit_events.length} recorded shutdown transitions. Latest: ${shutdowns.audit_events[0].action} ${shutdowns.audit_events[0].scope.toLowerCase()}.` : null}
@@ -246,7 +249,7 @@ export function AttendancePanel() {
             tableId="attendance.users" pageLabel="Users attendance"
             stickyHeader
             rowKey={row => `shutdown:${row.account_id}`}
-            empty="No active handler accounts found."
+            empty="No handler has an enabled sign-in. Team members without one, and former members, are under Team management."
             columns={[
               { key: 'handler', header: 'Handler', primary: true, render: row => <>{row.display_name}<small className="ui-table__note">{row.username}</small></> },
               { key: 'status', card: 'status', header: 'Processing status', render: row => { const state = shutdowns.handlers?.[row.account_id] || {}; const label = state.active ? (state.scope === 'GLOBAL' ? 'Shutdown by global control' : 'Shutdown') : 'Active'; return <Badge tone={state.active ? 'danger' : 'success'}>{label}</Badge> } },
@@ -267,7 +270,7 @@ export function AttendancePanel() {
             tableId="attendance.users" pageLabel="Users attendance"
             stickyHeader
             rowKey={row => row.account_id}
-            empty="No active handler accounts found."
+            empty="No handler has an enabled sign-in. Team members without one, and former members, are under Team management."
             columns={[
               { key: 'name', header: 'Name', primary: true, render: row => <><Button variant="link" onClick={() => openHistory(row)}>{row.display_name}</Button><small className="ui-table__note">{row.username}</small></> },
               { key: 'today', header: 'Today status', render: row => <Badge tone={row.today_status === 'VERIFIED' ? 'success' : row.today_status === 'NOT_MARKED' || !row.today_status ? 'warning' : 'neutral'}>{overviewStatus(row)}</Badge> },

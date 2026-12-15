@@ -119,19 +119,19 @@ def test_referrer_sponsored_payment_creates_future_commission_recovery(
     monkeypatch.setenv("PAYMENT_VERIFICATION_LEDGER_FILE", str(tmp_path / "ledger.json"))
     monkeypatch.setenv(
         "PAYMENT_REFERRER_RECEIVERS_JSON",
-        json.dumps([{"name": "Thrilok", "upi_ids": ["thrilok@upi"]}]),
+        json.dumps([{"name": "Thomas", "upi_ids": ["thomas@upi"]}]),
     )
     # A referrer-sponsored payment verifies only when the receiver account
     # links to a canonical registered referrer, so register it here too.
     monkeypatch.setenv(
-        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, "Thrilok"
+        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, "Thomas"
         )
     )
     _install_extractor(
         monkeypatch,
         _extraction(
-            receiver_name="Thrilok",
-            receiver_upi_id="thrilok@upi",
+            receiver_name="Thomas",
+            receiver_upi_id="thomas@upi",
             receiver_type="referrer",
             utr_number="REFERRER1234",
         ),
@@ -142,7 +142,7 @@ def test_referrer_sponsored_payment_creates_future_commission_recovery(
         source_module="candidate_payment_proof",
         expected_amount=5000,
         entity_name="Candidate",
-        referrer_hint="Thrilok",
+        referrer_hint="Thomas",
         purpose="candidate_payment",
     )
 
@@ -152,9 +152,9 @@ def test_referrer_sponsored_payment_creates_future_commission_recovery(
     assert result["verification_state"] == "VERIFIED_REFERRER_PAYMENT"
     assert result["booking_eligible"] is True
     summary = engine.recovery_summary_by_referrer(month="2026-07")
-    assert summary["thrilok"]["total"] == 5000
-    assert summary["thrilok"]["commission_already_received"] == 2500
-    assert summary["thrilok"]["recoverable_company_share"] == 2500
+    assert summary["thomas"]["total"] == 5000
+    assert summary["thomas"]["commission_already_received"] == 2500
+    assert summary["thomas"]["recoverable_company_share"] == 2500
 
 
 def test_unknown_receiver_is_pending_not_credited(monkeypatch, tmp_path):
@@ -208,7 +208,7 @@ def test_referrer_name_only_is_manual_review(monkeypatch, tmp_path):
     _install_extractor(
         monkeypatch,
         _extraction(
-            receiver_name="Thrilok",
+            receiver_name="Thomas",
             receiver_upi_id="",
             receiver_type="referrer",
             utr_number="NAMEONLY1234",
@@ -221,7 +221,7 @@ def test_referrer_name_only_is_manual_review(monkeypatch, tmp_path):
         expected_amount=5000,
         entity_id="candidate-1",
         entity_name="Candidate",
-        referrer_hint="Thrilok",
+        referrer_hint="Thomas",
         purpose="candidate_payment",
     )
 
@@ -304,19 +304,19 @@ def test_negative_settlement_becomes_carry_forward_not_cash_payment(
     monkeypatch.setenv("PAYMENT_VERIFICATION_LEDGER_FILE", str(tmp_path / "ledger.json"))
     monkeypatch.setenv(
         "PAYMENT_REFERRER_RECEIVERS_JSON",
-        json.dumps([{"name": "Thrilok", "upi_ids": ["thrilok@upi"]}]),
+        json.dumps([{"name": "Thomas", "upi_ids": ["thomas@upi"]}]),
     )
     # A referrer-sponsored payment verifies only when the receiver account
     # links to a canonical registered referrer, so register it here too.
     monkeypatch.setenv(
-        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, "Thrilok"
+        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, "Thomas"
         )
     )
     _install_extractor(
         monkeypatch,
         _extraction(
-            receiver_name="Thrilok",
-            receiver_upi_id="thrilok@upi",
+            receiver_name="Thomas",
+            receiver_upi_id="thomas@upi",
             utr_number="RECOVERY5000",
         ),
     )
@@ -325,11 +325,11 @@ def test_negative_settlement_becomes_carry_forward_not_cash_payment(
         source_module="candidate_payment_proof",
         expected_amount=5000,
         entity_name="Candidate",
-        referrer_hint="Thrilok",
+        referrer_hint="Thomas",
     )
 
     statement = engine.settlement_statement(
-        "Thrilok", month="2026-07", gross_commission=2500
+        "Thomas", month="2026-07", gross_commission=2500
     )
     assert statement["commission_already_received_directly"] == 2500
     assert statement["recoverable_company_share"] == 2500
@@ -687,7 +687,7 @@ def test_concurrent_same_transaction_posts_once(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("amount", [1500, 5000, 10000, 15000, 30500, 31000])
-def test_thrilok_exact_full_phone_is_amount_independent(
+def test_thomas_exact_full_phone_is_amount_independent(
     monkeypatch, tmp_path, amount
 ):
     monkeypatch.setenv("PAYMENT_VERIFICATION_LEDGER_FILE", str(tmp_path / "ledger.json"))
@@ -696,9 +696,9 @@ def test_thrilok_exact_full_phone_is_amount_independent(
         json.dumps(
             [
                 {
-                    "id": "thrilok-phone",
+                    "id": "thomas-phone",
                     "name": "SAMPLE REFERRER TWO",
-                    "referrer_id": "referrer-thrilok",
+                    "referrer_id": "referrer-thomas",
                     "payment_phone_number": "+91 90000 00110",
                     "verification_status": "VERIFIED",
                 }
@@ -708,7 +708,7 @@ def test_thrilok_exact_full_phone_is_amount_independent(
     # A referrer-sponsored payment verifies only when the receiver account
     # links to a canonical registered referrer, so register it here too.
     monkeypatch.setenv(
-        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, ("referrer-thrilok", "SAMPLE REFERRER TWO")
+        "REFERRER_REGISTRY_FILE", _write_referrer_registry(tmp_path, ("referrer-thomas", "SAMPLE REFERRER TWO")
         )
     )
     _install_extractor(
@@ -719,22 +719,22 @@ def test_thrilok_exact_full_phone_is_amount_independent(
             receiver_name="SAMPLE REFERRER TWO",
             receiver_upi_id="",
             receiver_phone_number="9000000110",
-            utr_number=f"THRILOK{amount}",
+            utr_number=f"THOMAS{amount}",
         ),
     )
 
     result = engine.verify_payment_screenshot(
-        f"thrilok-{amount}".encode(),
+        f"thomas-{amount}".encode(),
         source_module="public_slot_payment_proof",
         expected_amount=amount,
         entity_id=f"candidate-{amount}",
         entity_name="Candidate",
-        referrer_hint="Thrilok",
+        referrer_hint="Thomas",
         payment_scope="ROUND",
     )
 
     assert result["verification_state"] == "VERIFIED_REFERRER_PAYMENT"
-    assert result["matched_referrer_id"] == "referrer-thrilok"
+    assert result["matched_referrer_id"] == "referrer-thomas"
     assert result["receiver_match"] == "phone"
     assert result["booking_eligible"] is True
 
@@ -797,9 +797,9 @@ def test_masked_phone_is_incomplete_and_never_auto_approved(monkeypatch, tmp_pat
         json.dumps(
             [
                 {
-                    "id": "thrilok-phone",
+                    "id": "thomas-phone",
                     "name": "SAMPLE REFERRER TWO",
-                    "referrer_id": "referrer-thrilok",
+                    "referrer_id": "referrer-thomas",
                     "payment_phone_number": "+919000000003",
                     "verification_status": "VERIFIED",
                 }
@@ -818,11 +818,11 @@ def test_masked_phone_is_incomplete_and_never_auto_approved(monkeypatch, tmp_pat
     )
 
     result = engine.verify_payment_screenshot(
-        b"masked-thrilok",
+        b"masked-thomas",
         source_module="public_slot_payment_proof",
         expected_amount=5000,
         entity_id="candidate-masked",
-        referrer_hint="Thrilok",
+        referrer_hint="Thomas",
     )
 
     assert result["verification_state"] == "INCOMPLETE_PAYMENT_EVIDENCE"
@@ -836,10 +836,10 @@ def test_received_from_sender_maps_only_credited_to_owner(monkeypatch, tmp_path)
         json.dumps(
             [
                 {
-                    "id": "thrilok-upi",
+                    "id": "thomas-upi",
                     "name": "SAMPLE REFERRER TWO",
-                    "referrer_id": "referrer-thrilok",
-                    "upi_id": "thrilok@upi",
+                    "referrer_id": "referrer-thomas",
+                    "upi_id": "thomas@upi",
                     "verification_status": "VERIFIED",
                 },
                 {
@@ -857,7 +857,7 @@ def test_received_from_sender_maps_only_credited_to_owner(monkeypatch, tmp_path)
         _extraction(
             direction="RECEIVED_FROM",
             receiver_name="SAMPLE REFERRER TWO",
-            receiver_upi_id="thrilok@upi",
+            receiver_upi_id="thomas@upi",
             credited_to_identifier="referrer3@upi",
             utr_number="DIRECTION123",
         ),

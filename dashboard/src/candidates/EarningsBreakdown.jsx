@@ -352,6 +352,16 @@ export default function EarningsBreakdown({
                       {/* One chevron, turned when open, in a small hit target. */}
                       <span className="earn-expand-icon" aria-hidden="true">▸</span>
                       <strong>{p.name}</strong>
+                      {/* Left the team (Attendance → Team management): the row
+                          and every figure stay; it is only labelled. */}
+                      {p.team_status === "former" && (
+                        <span
+                          className="ui-badge earn-former"
+                          title="Left the team. Their earnings history and any balance still owed are shown unchanged."
+                        >
+                          Former{p.team_inactive_from ? ` · from ${p.team_inactive_from}` : ""}
+                        </span>
+                      )}
                     </td>
                     <td data-label="Leads" className="earn-td--num">{p.count || 0}</td>
                     <td data-label="Done" className="earn-td--num earn-green">

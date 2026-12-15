@@ -57,10 +57,10 @@ function toNumber(text) {
 }
 
 describe("the handler calculation reconciles with the closing balance", () => {
-  // Thrilok, Jul 2026: commission 27,000 + salary 15,000 = 42,000 owed,
+  // Thomas, Jul 2026: commission 27,000 + salary 15,000 = 42,000 owed,
   // 42,000 paid out, 5,000 carried in. Closing must stay +5,000.
   const SALARIED = {
-    name: "Thrilok",
+    name: "Thomas",
     count: 4,
     completed: 0,
     revenue_total: 54000,

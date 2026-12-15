@@ -47,7 +47,7 @@ SAFE_MOBILE = re.compile(
 SAFE_UPI_LOCAL = re.compile(
     r"^(?:[xX]+\d*|\d{3,4}|(?:test|example|sample|synthetic|fake|dummy|company|"
     r"referrer|payee|owner|sender|receiver|stranger|attacker|unknown|different|"
-    r"someone|somebody|real|shared|first|second|acc|john|pawan|thrilok|ferrer|a|b)"
+    r"someone|somebody|real|shared|first|second|acc|john|pawan|thomas|ferrer|a|b)"
     r"[A-Za-z0-9._\-]*)$", re.I)
 #: The company's own registered handle, the handle derived from its registered
 #: phone, and the near-misses tests use to prove those two are not forgiving.

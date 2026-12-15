@@ -18,7 +18,7 @@ const MONTH_OPTIONS = [
 ];
 
 const PERFORMER = {
-  name: "Thrilok",
+  name: "Thomas",
   count: 0,
   salary_total: 15000,
   auto_earnings_total: 15000,

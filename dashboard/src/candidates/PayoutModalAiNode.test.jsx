@@ -48,10 +48,10 @@ function stubServer() {
   vi.stubGlobal("fetch", vi.fn((url, options = {}) => {
     const value = String(url);
     if (value.endsWith("/referrers")) {
-      return json({ status: "ok", referrers: [{ id: "referrer-thrilok", name: "Thrilok", aliases: [] }] });
+      return json({ status: "ok", referrers: [{ id: "referrer-thomas", name: "Thomas", aliases: [] }] });
     }
     if (value.includes("/candidates/stats?")) {
-      return json({ status: "ok", stats: { top_performers: [{ name: "Thrilok", net_payable: 20000 }] } });
+      return json({ status: "ok", stats: { top_performers: [{ name: "Thomas", net_payable: 20000 }] } });
     }
     if (options.method === "PATCH") {
       server.patches.push(value);
@@ -73,7 +73,7 @@ function stubServer() {
     }
     return json({
       status: "ok", available_months: [],
-      expenses: [{ id: "exp-7", reference: "Thrilok", amount: 3000, category: "commission", note: "", date: today() }],
+      expenses: [{ id: "exp-7", reference: "Thomas", amount: 3000, category: "commission", note: "", date: today() }],
     });
   }));
   server.answer = (body) => act(async () => answerProof({ ok: true, json: () => Promise.resolve(body) }));
@@ -83,7 +83,7 @@ function stubServer() {
 async function openModal() {
   render(
     <PayoutModal
-      handlerNames={["Thrilok"]}
+      handlerNames={["Thomas"]}
       ownedSummary={{}}
       onClose={() => {}}
       onChanged={() => {}}
@@ -94,8 +94,8 @@ async function openModal() {
       formatDate={(value) => value}
     />,
   );
-  await waitFor(() => expect(screen.getByRole("option", { name: "Thrilok" })).toBeInTheDocument());
-  fireEvent.change(screen.getByRole("combobox", { name: "Referrer *" }), { target: { value: "referrer-thrilok" } });
+  await waitFor(() => expect(screen.getByRole("option", { name: "Thomas" })).toBeInTheDocument());
+  fireEvent.change(screen.getByRole("combobox", { name: "Referrer *" }), { target: { value: "referrer-thomas" } });
   await waitFor(() => expect(screen.getByText("₹20000")).toBeInTheDocument());
 }
 

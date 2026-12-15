@@ -656,3 +656,6 @@
     letter-spacing: .06em;
   }
 }
+
+/* A former team member's row: labelled, never hidden. */
+.earn-former { margin-left: 6px; vertical-align: middle; }

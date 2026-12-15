@@ -9665,6 +9665,19 @@ def stats(
             if (p.get("ref_key") or _reference_key(p.get("name") or "")) == scope_key
         ]
 
+    # Label, never filter: whether each person is on the team now. A member
+    # who has left still has history and may still be owed money, so their
+    # row stays exactly as computed; the page only says they are former.
+    # Judged against today, whatever month is being viewed.
+    _team_index, _team_month = _lifecycle_index()
+    for p in top_performers:
+        fields = _team_index.get(" ".join(str(p.get("name") or "").strip().lower().split())) or {}
+        former = not _reference_active_now(
+            p.get("name") or "", None, index=_team_index, current_month=_team_month,
+        )
+        p["team_status"] = "former" if former else "active"
+        p["team_inactive_from"] = (fields.get("inactive_effective_month") or None) if former else None
+
     result = {
         "total": total,
         "by_stage": by_stage,
