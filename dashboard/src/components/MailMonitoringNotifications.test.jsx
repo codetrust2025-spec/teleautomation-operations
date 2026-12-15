@@ -445,7 +445,7 @@ describe("booking result filter", () => {
     // The summary (sidebar, bell) is never filtered...
     expect(summaryRequests.every((path) => !path.includes("?"))).toBe(true);
     // ...but the badge counts what the All Alerts table holds under the filter.
-    await waitFor(() => expect(allTab.querySelector(".mail-alerts__count").textContent).toBe("1"));
+    await waitFor(() => expect(allTab.querySelector(".ui-tabs__count").textContent).toBe("1"));
     expect(allTab).toHaveAttribute("title", "1 of 109 match the filters");
     expect(listRequests.some((p) => p.get("limit") === "1" && p.get("booking_result") === "booked" && !p.has("is_read") && !p.has("priority"))).toBe(true);
   });

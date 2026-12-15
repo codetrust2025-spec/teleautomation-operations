@@ -108,7 +108,7 @@ const main = () => document.querySelector('main')
 
 /** Data Room's tabs are buttons named with their count ("Daybreak 0"); open one by its label. */
 async function openDataRoomTab(label) {
-  const tab = await waitFor(() => [...main().querySelectorAll('.dr-tab')].find(button => button.querySelector('.dr-tab-label')?.textContent === label) || Promise.reject(new Error(`no ${label} tab`)))
+  const tab = await waitFor(() => [...main().querySelectorAll('.dr-tabs [role="tab"]')].find(button => button.querySelector('.ui-tabs__label')?.textContent === label) || Promise.reject(new Error(`no ${label} tab`)))
   await act(async () => { fireEvent.click(tab) })
 }
 

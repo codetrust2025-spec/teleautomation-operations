@@ -97,7 +97,7 @@ const PAGES = [
   {
     label: 'Data Room',
     oldTitle: /^data room$/i,
-    keeps: () => [screen.getByRole('navigation', { name: 'Data room sections' })],
+    keeps: () => [screen.getByRole('tablist', { name: 'Data room sections' })],
   },
   {
     label: 'Attendance',

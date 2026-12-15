@@ -240,9 +240,10 @@ describe('how it is wired into the page', () => {
   )
 
   it('is a third tab beside Linked and Pending Gmail', () => {
-    expect(panel).toContain('setMailboxListMode("reconnect")')
-    expect(panel.indexOf('Pending Gmail <span>'))
-      .toBeLessThan(panel.indexOf('Reconnect <span>'))
+    // The common Tabs: onChange={setMailboxListMode} picks "reconnect".
+    expect(panel).toContain('onChange={setMailboxListMode}')
+    expect(panel.indexOf('{ id: "pending", label: "Pending Gmail"'))
+      .toBeLessThan(panel.indexOf('{ id: "reconnect", label: "Reconnect"'))
   })
 
   it('counts what the list actually holds', () => {
