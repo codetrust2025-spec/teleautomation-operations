@@ -2,7 +2,7 @@ import { useRequestSearch } from "../hooks/useRequestSearch.js";
 import { FilterDisclosure } from "./ui/FilterDisclosure.jsx";
 import { OperatorPreferenceScope, useChoicePreference } from "../hooks/useOperatorPreference.js";
 import { useContext } from "react";
-import { handleTabListKeys } from "./ui/Tabs.jsx";
+import { Tabs } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
 import {
@@ -882,15 +882,22 @@ export function MailCategoryPage({ category }) {
     onRefresh: () => load(),
   });
   return <section className={`mcp mcp--${category}${phone && !toolsOpen ? " mcp--tools-closed" : ""}`}>
-    <div className="mcp-tiles" role="tablist" onKeyDown={handleTabListKeys} aria-label={`${page.title} tabs`}>
-      {CATEGORY_TILES.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tile === t.id} tabIndex={(tile === t.id) ? 0 : -1}
-        title={t.id === "retry" ? `${CATEGORY_NAME[category]} alerts waiting for AI retry` : `${t.label} ${CATEGORY_NAME[category]} alerts`}
-        className={`mcp-tile mcp-tile--${t.id}${tile === t.id ? " mcp-tile--active" : ""}`}
-        onClick={() => { setTile(t.id); setOffset(0); }}>
-        <span className="mcp-tile__icon"><Glyph name={(phoneWidth && t.phoneIcon) || t.icon} size={22} /></span>
-        <span className="mcp-tile__text"><span className="mcp-tile__label">{(phoneWidth && t.short) || t.label}</span><span className="mcp-tile__count">{counts[t.id] ?? 0}</span></span>
-      </button>)}
-    </div>
+    <Tabs
+      label={`${page.title} tabs`}
+      className="mcp-tiles"
+      value={tile}
+      onChange={(id) => { setTile(id); setOffset(0); }}
+      tabs={CATEGORY_TILES.map((t) => ({
+        id: t.id,
+        label: t.label,
+        short: t.short,
+        icon: <Glyph name={(phoneWidth && t.phoneIcon) || t.icon} size={16} />,
+        count: counts[t.id] ?? 0,
+        title: t.id === "retry" ? `${CATEGORY_NAME[category]} alerts waiting for AI retry` : `${t.label} ${CATEGORY_NAME[category]} alerts`,
+        // AI Retry's count keeps its violet, as on the Selection phone page.
+        tone: t.id === "retry" ? "purple" : undefined,
+      }))}
+    />
 
     {phoneLayout && <MobileSectionBar
       title={`${CATEGORY_NAME[category]} Alerts`}
@@ -948,13 +955,14 @@ export function MailCategoryPage({ category }) {
         only Selection's All Mails / By Candidate switch. */}
     {(!phoneLayout || category === "selection") && <div className={`mcp-results${phoneLayout ? " mcp-results--phone" : ""}`}>
       {!phoneLayout && <h2><Glyph name="mail" size={24} />{CATEGORY_NAME[category]} Alerts</h2>}
-      {category === "selection" && <div className="mcp-view" role="tablist" onKeyDown={handleTabListKeys} aria-label="Show alerts">
-      {SELECTION_VIEWS.map((view) => <button key={view.id} type="button" role="tab" aria-selected={selectionView === view.id} tabIndex={(selectionView === view.id) ? 0 : -1}
-        className={`mcp-view__option${selectionView === view.id ? " mcp-view__option--active" : ""}`}
-        onClick={() => { if (view.id === selectionView) return; setData((value) => ({ ...value, groups: [], emails: [], total: 0 })); setOffset(0); setSelectionView(view.id); if (!preferenceAccount) storeSelectionView(view.id); }}>
-        <Glyph name={view.id === "mails" ? "mail" : "layers"} size={17} />{view.label}
-      </button>)}
-    </div>}
+      {category === "selection" && <Tabs
+        label="Show alerts"
+        size="sm"
+        className="mcp-view"
+        value={selectionView}
+        onChange={(id) => { if (id === selectionView) return; setData((value) => ({ ...value, groups: [], emails: [], total: 0 })); setOffset(0); setSelectionView(id); if (!preferenceAccount) storeSelectionView(id); }}
+        tabs={SELECTION_VIEWS.map((view) => ({ id: view.id, label: view.label, icon: <Glyph name={view.id === "mails" ? "mail" : "layers"} size={15} /> }))}
+      />}
       {!phoneLayout && <span>{plural(data.total, perEmail ? "Email" : "Candidate")}</span>}
     </div>}
 

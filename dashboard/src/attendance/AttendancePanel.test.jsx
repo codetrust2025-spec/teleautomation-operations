@@ -9,7 +9,7 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => authValue }))
 vi.mock('./AttendanceContext.jsx', () => ({ useAttendance: () => attendanceValue }))
 // These tests feed the panel's own requests in order; Team management makes
 // its own and is covered, wired into this panel, in TeamManagement.test.jsx.
-vi.mock('./TeamManagement.jsx', () => ({ TeamManagement: () => null }))
+vi.mock('./TeamManagement.jsx', () => ({ TeamManagement: () => <p data-testid="team-management" /> }))
 
 describe('attendance and earnings panel', () => {
   afterEach(() => cleanup())
@@ -44,6 +44,8 @@ describe('attendance and earnings panel', () => {
     render(<AttendancePanel />)
     expect(screen.queryByRole('heading', { name: 'Public holidays' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Salary recommendations' })).not.toBeInTheDocument()
+    // Team management, with its + Add member, is the admin's alone.
+    expect(screen.queryByTestId('team-management')).not.toBeInTheDocument()
     // A handler's panel reads its own check-out state and nothing else. It
     // used to fetch nothing at all, so this asserts the admin endpoints stay
     // unreached rather than that the panel is silent.
@@ -76,6 +78,7 @@ describe('attendance and earnings panel', () => {
       }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ global: { active: false }, handlers: {}, audit_events: [] }) })
     render(<AttendancePanel />)
+    expect(await screen.findByTestId('team-management')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'All Users Attendance' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Your verified attendance' })).not.toBeInTheDocument()
     expect(screen.queryByText('Attendance eligibility tier')).not.toBeInTheDocument()

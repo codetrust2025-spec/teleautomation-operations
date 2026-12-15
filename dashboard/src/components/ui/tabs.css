@@ -1,0 +1,143 @@
+/*
+ * The one tab bar (components/ui/Tabs.jsx), drawn after the Daily Ops
+ * counters (owner, 15 Dec 2026). Wider screens: the counters' quiet chip, the
+ * current tab in its tone's border with the same soft glow. Phones: the Daily
+ * Ops phone card, tinted, with a bar along its foot, 44px high. A count is the
+ * counters' bold number in the tab's tone; a zero is greyed. The row scrolls
+ * sideways rather than wrapping or squeezing names.
+ */
+.ui-tabs {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  /* Room for the current tab's glow inside the scroller. */
+  padding: 4px 2px;
+  margin-block: -4px;
+}
+.ui-tabs::-webkit-scrollbar { display: none; }
+/* More tabs beyond an edge: that edge fades (set by Tabs.jsx as it scrolls). */
+.ui-tabs[data-more="end"] {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+.ui-tabs[data-more="start"] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px);
+  mask-image: linear-gradient(90deg, transparent, #000 28px);
+}
+.ui-tabs[data-more="both"] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+
+.ui-tabs__tab {
+  --tab-tone: #60a5fa;
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #94a3b8;
+  font: 600 13px/1.2 var(--font-ui, system-ui, sans-serif);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.ui-tabs__tab:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+}
+.ui-tabs__tab.is-active,
+.ui-tabs__tab.is-active:hover:not(:disabled) {
+  border-color: var(--tab-tone);
+  background: rgba(96, 165, 250, 0.08);
+  color: #f8fafc;
+  box-shadow: 0 0 8px rgba(99, 102, 241, 0.2);
+}
+/* Inset, so the scroller cannot clip it. */
+.ui-tabs__tab:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px rgba(96, 165, 250, 0.9);
+}
+.ui-tabs__tab:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.ui-tabs__icon { flex: none; opacity: 0.85; }
+.ui-tabs__tab.is-active .ui-tabs__icon { opacity: 1; color: var(--tab-tone); }
+.ui-tabs__label { min-width: 0; }
+.ui-tabs__label--short { display: none; }
+
+.ui-tabs__count {
+  flex: none;
+  color: var(--tab-tone);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ui-tabs__count--zero { color: #64748b; }
+
+/* The Daily Ops status tones. */
+.ui-tabs__tab--blue { --tab-tone: #60a5fa; }
+.ui-tabs__tab--green { --tab-tone: #4ade80; }
+.ui-tabs__tab--amber { --tab-tone: #fbbf24; }
+.ui-tabs__tab--red { --tab-tone: #f87171; }
+.ui-tabs__tab--purple { --tab-tone: #a78bfa; }
+.ui-tabs__tab--slate { --tab-tone: #94a3b8; }
+.ui-tabs__tab--yellow { --tab-tone: #fde047; }
+.ui-tabs__tab--orange { --tab-tone: #fb923c; }
+
+/* A switch inside a section (Table / Chart, All Mails / By Candidate). */
+.ui-tabs--sm { gap: 4px; }
+.ui-tabs--sm .ui-tabs__tab { min-height: 30px; padding: 0 10px; font-size: 12px; gap: 6px; }
+.ui-tabs--sm .ui-tabs__count { font-size: 13px; }
+
+.ui-tabs--fill .ui-tabs__tab { flex: 1 0 auto; }
+
+@media (max-width: 767px) {
+  .ui-tabs { gap: 8px; }
+  .ui-tabs__tab {
+    min-height: 44px;
+    padding: 0 14px;
+    border-color: rgba(148, 163, 184, 0.2);
+    border-radius: 12px;
+    background: #141924;
+    color: #e2e8f0;
+  }
+  .ui-tabs__tab.is-active,
+  .ui-tabs__tab.is-active:hover:not(:disabled) {
+    border-color: var(--tab-tone);
+    background: color-mix(in srgb, var(--tab-tone) 16%, transparent);
+    box-shadow: inset 0 -3px 0 var(--tab-tone);
+  }
+  .ui-tabs__tab:focus-visible { box-shadow: inset 0 0 0 2px rgba(96, 165, 250, 0.9); }
+  .ui-tabs__count { font-size: 15px; font-weight: 800; }
+  /* The full name stays for assistive technology; the short one is drawn. */
+  .ui-tabs__label--full {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .ui-tabs__label--short { display: inline; }
+  .ui-tabs--sm .ui-tabs__tab { min-height: 40px; padding: 0 12px; font-size: 12.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-tabs__tab { transition: none; }
+}

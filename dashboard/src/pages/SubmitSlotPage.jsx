@@ -1,4 +1,4 @@
-import { handleTabListKeys } from "../components/ui/Tabs.jsx";
+import { Tabs } from "../components/ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Spinner } from '../Loader.jsx'
 import { SubmitSlotFileDrop } from './SubmitSlotFileDrop.jsx'
@@ -1588,18 +1588,20 @@ export function SubmitSlotPage() {
           </div>
         </header>
 
-        <div className="sbs-tabs" role="tablist" aria-label="Slot booking" onKeyDown={handleTabListKeys}>
-          <button type="button" role="tab" id="slot-tab-book" aria-controls="slot-panel-book" aria-selected={tab === 'book'} tabIndex={(tab === 'book') ? 0 : -1}
-            className={`sbs-tab${tab === 'book' ? ' sbs-tab--active' : ''}`}
-            onClick={() => { setTab('book'); setError(''); setSuccess('') }}>
-            Book slot
-          </button>
-          <button type="button" role="tab" id="slot-tab-confirmed" aria-controls="slot-panel-confirmed" aria-selected={tab === 'confirmed'} tabIndex={(tab === 'confirmed') ? 0 : -1}
-            className={`sbs-tab${tab === 'confirmed' ? ' sbs-tab--active' : ''}`}
-            onClick={() => { setTab('confirmed'); setError(''); setSuccess('') }}>
-            Confirmed slots
-          </button>
-        </div>
+        {/* The common Tabs; ids slot-tab-book / slot-panel-book and
+            slot-tab-confirmed / slot-panel-confirmed, as before. */}
+        <Tabs
+          label="Slot booking"
+          className="sbs-tabs"
+          idPrefix="slot"
+          fill
+          value={tab}
+          onChange={id => { setTab(id); setError(''); setSuccess('') }}
+          tabs={[
+            { id: 'book', label: 'Book slot' },
+            { id: 'confirmed', label: 'Confirmed slots' },
+          ]}
+        />
 
         {!loading && readErrors[tab] && (
           <div className="sbs-body">

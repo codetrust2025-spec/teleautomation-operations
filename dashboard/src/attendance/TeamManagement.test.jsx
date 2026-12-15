@@ -91,9 +91,9 @@ describe('team management', () => {
     expect(await screen.findByText('Alpha Member')).toBeInTheDocument()
     expect(screen.queryByText('Beta Member')).not.toBeInTheDocument()
     expect(teamCalls()[0].url).toContain('/attendance/admin/team?status=active')
-    expect(screen.getByRole('button', { name: 'Active · 1' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('tab', { name: 'Active 1' })).toHaveAttribute('aria-selected', 'true')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Former · 1' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Former 1' }))
     expect(await screen.findByText('Beta Member')).toBeInTheDocument()
     expect(screen.queryByText('Alpha Member')).not.toBeInTheDocument()
     expect(teamCalls().at(-1).url).toContain('status=former')
@@ -102,7 +102,7 @@ describe('team management', () => {
     expect(screen.getByText('₹80,000 owed')).toBeInTheDocument()
     expect(screen.getByText(/Salary is still counted/)).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'All · 2' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'All 2' }))
     expect(await screen.findByText('Alpha Member')).toBeInTheDocument()
     expect(screen.getByText('Beta Member')).toBeInTheDocument()
     captureLayout('attendance-team-all')
@@ -150,7 +150,7 @@ describe('team management', () => {
     const reactivate = vi.fn(() => ({ status: 'ok', member: FORMER }))
     vi.stubGlobal('fetch', routeFetch({ '/reactivate': (_path, options) => reactivate(JSON.parse(options.body)) }))
     render(<TeamManagement />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Former · 1' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Former 1' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Reactivate' }))
     const dialog = await screen.findByRole('dialog', { name: 'Reactivate Beta Member' })
     const submit = within(dialog).getByRole('button', { name: 'Reactivate' })
@@ -167,8 +167,13 @@ describe('team management', () => {
       if (options.method === 'POST') return { ok: false, json: async () => ({ detail: "'Alpha Member' matches Alpha Member, who is already in the team list (active)." }) }
       return { ok: true, json: async () => ({}) }
     }))
+    // Inside the shell, + Add member is in the page header and opens the same form.
+    const slot = document.createElement('div')
+    slot.id = 'page-header-actions'
+    document.body.appendChild(slot)
     render(<TeamManagement />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Add member' }))
+    fireEvent.click(await within(slot).findByRole('button', { name: 'Add member' }))
+    slot.remove()
     const dialog = await screen.findByRole('dialog', { name: 'Add team member' })
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Alpha Member' } })
     // A password is only asked for with a username.
@@ -188,7 +193,7 @@ describe('team management', () => {
 
   it("a former member's history opens their attendance history in the panel", async () => {
     render(<AttendancePanel />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Former · 1' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Former 1' }))
     await screen.findByText('Beta Member')
     fireEvent.click(screen.getByRole('button', { name: 'History' }))
     const dialog = await screen.findByRole('dialog', { name: 'Beta Member: history' })

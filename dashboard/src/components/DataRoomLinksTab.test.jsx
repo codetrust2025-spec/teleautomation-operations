@@ -252,8 +252,8 @@ describe('the Key Links table', () => {
 describe('the Key Links tab in the Data Room', () => {
   it('lists all nine links once the tab is opened', async () => {
     render(<ConfirmProvider><DataRoomPanel /></ConfirmProvider>)
-    const tab = await screen.findByRole('button', { name: /Key Links/ })
-    await waitFor(() => expect(tab.querySelector('.dr-tab-count').textContent).toBe('9'))
+    const tab = await screen.findByRole('tab', { name: /Key Links/ })
+    await waitFor(() => expect(tab.querySelector('.ui-tabs__count').textContent).toBe('9'))
     fireEvent.click(tab)
     await screen.findByText(LINKS[0].title, { selector: '.dr-kl-title' })
     expect(document.querySelectorAll('.dr-page .dr-kl-table tbody tr.dr-kl-row')).toHaveLength(9)

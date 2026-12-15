@@ -53,17 +53,8 @@
   padding: 8px 20px 12px;
 }
 .desig-review__toolbar .cand-input { min-width: 0; }
-.desig-review__counts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 20px 8px; font-size: 12px; }
-.desig-review__count {
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 999px;
-  padding: 2px 10px;
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-}
-.desig-review__count--active { border-color: #3b82f6; background: rgba(59, 130, 246, 0.18); font-weight: 600; }
+/* Status filter: the common Tabs (components/ui/Tabs.jsx), with counts. */
+.desig-review__counts { margin: 0 20px 8px; }
 /* One column no wider than the list: an auto column grows to the widest card,
    which on a phone pushed every card past the screen (14 Dec 2026). */
 .desig-review__list { overflow: auto; padding: 0 20px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -111,7 +102,8 @@
 
 @media (max-width: 767px) {
   .desig-review { width: 100vw; max-height: 100dvh; border-radius: 0; }
-  .desig-review__toolbar, .desig-review__counts, .desig-review__list { padding-left: 12px; padding-right: 12px; }
+  .desig-review__toolbar, .desig-review__list { padding-left: 12px; padding-right: 12px; }
+  .desig-review__counts { margin-left: 12px; margin-right: 12px; }
   .desig-review__toolbar > * { flex: 1 1 140px; }
 }
 

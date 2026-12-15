@@ -291,7 +291,7 @@ describe('the phone stylesheet', () => {
       if (prelude === '.m-visually-hidden') return false // a utility, used only by phone components
       // Phone-only labels (13 Dec 2026 trim), hidden everywhere else: they
       // hide, they lay nothing out.
-      if (prelude.replace(/\s+/g, ' ') === '.cand-tabs__short, .submit-slot-drop-copy__touch') return false
+      if (prelude.replace(/\s+/g, ' ') === '.submit-slot-drop-copy__touch') return false
       if (prelude.startsWith('@keyframes')) return false
       const max = prelude.match(/^@media \(max-width: (\d+)px\)$/)
       if (max) return Number(max[1]) > 767

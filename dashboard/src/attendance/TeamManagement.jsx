@@ -7,7 +7,8 @@ import { Dialog } from '../components/ui/Dialog.jsx'
 import { Alert, Badge, EmptyState } from '../components/ui/Feedback.jsx'
 import { Field, FormRow, Input } from '../components/ui/Field.jsx'
 import { List, ListRow } from '../components/ui/List.jsx'
-import { SegmentedControl } from '../components/ui/SegmentedControl.jsx'
+import { Tabs } from '../components/ui/Tabs.jsx'
+import { AddAction } from '../components/ui/AddAction.jsx'
 
 /*
  * Team management (payroll administrator only; the server refuses anyone
@@ -143,17 +144,16 @@ export function TeamManagement({ onOpenAttendanceHistory, onChanged }) {
     <Card headingLevel={2}
       title="Team management"
       description="Who is on the team now. Former members keep their history and any balance still owed."
-      actions={<Button variant="primary" onClick={() => setDialog({ kind: 'add' })}>Add member</Button>}
     >
-      <SegmentedControl
+      {/* The page's + Add, in the header before Search and the bell. */}
+      <AddAction placement="header" label="Add member" onClick={() => setDialog({ kind: 'add' })} />
+      <Tabs
         label="Show team members"
+        size="sm"
         className="attendance-team__filter"
         value={filter}
         onChange={value => { setNotice(''); setFilter(value) }}
-        options={FILTERS.map(value => ({
-          value,
-          label: `${FILTER_LABELS[value]}${counts[value] != null ? ` · ${counts[value]}` : ''}`,
-        }))}
+        tabs={FILTERS.map(value => ({ id: value, label: FILTER_LABELS[value], count: counts[value] }))}
       />
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}

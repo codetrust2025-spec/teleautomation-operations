@@ -46,7 +46,7 @@ afterEach(() => {
 
 async function openOpportunities() {
   render(<DataRoomPanel />)
-  const tab = await screen.findByRole('button', { name: /Opportunities/ })
+  const tab = await screen.findByRole('tab', { name: /Opportunities/ })
   fireEvent.click(tab)
   return screen.getByRole('region', { name: 'Operations opportunities' })
 }
@@ -91,7 +91,7 @@ describe('the Opportunities tab', () => {
 
   it('is not offered on the other tabs', async () => {
     render(<DataRoomPanel />)
-    await screen.findByRole('button', { name: /Opportunities/ })
+    await screen.findByRole('tab', { name: /Opportunities/ })
     expect(screen.queryByRole('button', { name: 'Add opportunity' })).toBeNull()
   })
 })

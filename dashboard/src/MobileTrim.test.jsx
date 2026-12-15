@@ -42,7 +42,7 @@ describe('the trim stylesheet', () => {
     expect(main.lastIndexOf("import './styles/mobile.css'")).toBeGreaterThan(main.lastIndexOf("import './styles/ui.css'"))
   })
 
-  it('reaches only phones: every block is a max-width query of 767px or less, bar two that hide phone labels', () => {
+  it('reaches only phones: every block is a max-width query of 767px or less, bar one that hides a phone label', () => {
     const found = blocks(strip(TRIM))
     expect(found.length).toBeGreaterThan(2)
     for (const [prelude, body] of found) {
@@ -51,7 +51,7 @@ describe('the trim stylesheet', () => {
         expect(Number(prelude.match(/(\d+)px/)[1])).toBeLessThanOrEqual(767)
       } else {
         // Outside a phone query: only the phone-only labels, hidden.
-        expect(prelude.split(',').map(s => s.trim()).sort()).toEqual(['.cand-tabs__short', '.submit-slot-drop-copy__touch'])
+        expect(prelude.split(',').map(s => s.trim()).sort()).toEqual(['.submit-slot-drop-copy__touch'])
         expect(body.trim()).toBe('display: none;')
       }
     }
@@ -76,12 +76,14 @@ describe('the trim stylesheet', () => {
 describe('Candidates tabs on a phone', () => {
   const module = read('candidates/candidatesModule.jsx')
   it('show "List" and "Pending" while keeping "Candidates" and "Pending Works" in their names', () => {
-    expect(module).toMatch(/<span className="cand-tabs__full">Candidates<\/span>\s*<span className="cand-tabs__short"> List<\/span>/)
-    expect(module).toMatch(/aria-label="Pending Works"\s*>\s*<span className="cand-tabs__full">Pending Works<\/span>\s*<span className="cand-tabs__short">Pending<\/span>/)
+    // The common Tabs carry the short phone names.
+    expect(module).toMatch(/\{ id: "candidates", label: "Candidates", short: "List" \}/)
+    expect(module).toMatch(/\{ id: "pending", label: "Pending Works", short: "Pending" \}/)
     // Phones hide the long words without removing them from the name.
-    const rules = strip(TRIM)
-    expect(rules).toMatch(/\.cand-tabs__full \{\s*position: absolute;[^}]*clip: rect\(0 0 0 0\)/)
-    expect(rules).toMatch(/\.cand-tabs__short \{ display: inline; \}/)
+    const tabs = read('components/ui/tabs.css')
+    const phone = strip(tabs.slice(tabs.indexOf('@media (max-width: 767px)')))
+    expect(phone).toMatch(/\.ui-tabs__label--full \{\s*position: absolute;[^}]*clip: rect\(0 0 0 0\)/)
+    expect(phone).toMatch(/\.ui-tabs__label--short \{ display: inline; \}/)
   })
 })
 

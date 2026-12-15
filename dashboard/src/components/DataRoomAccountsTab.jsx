@@ -809,7 +809,8 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
               onExport={() => setExporting(true)}
             />
           )}
-          <AddAction label="Add credential" iconSize={14} className="dr-add-btn" onClick={openAdd} />
+          {/* In the page header, before Search and the bell. */}
+          <AddAction placement="header" label="Add credential" onClick={openAdd} />
         </div>
       </div>
       {exporting && <AccountsExportModal items={filtered} typeFilter={activeFilter} query={search.trim()} onClose={closeExport} />}

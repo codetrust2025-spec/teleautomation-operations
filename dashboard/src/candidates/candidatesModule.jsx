@@ -1,6 +1,6 @@
 import { useTableColumns } from "../components/ui/TableColumns.jsx";
 import { useChoicePreference } from "../hooks/useOperatorPreference.js";
-import { handleTabListKeys } from "../components/ui/Tabs.jsx";
+import { Tabs } from "../components/ui/Tabs.jsx";
 import { formatIstCalendarDay, istDayIso } from "../utils/istTime.js";
 /**
  * Candidates tracker UI — extracted from production teleautomation-app.jsx.
@@ -23,7 +23,7 @@ import { Icon } from "../components/ui/Icon.jsx";
 import { ContactActions } from "../components/ui/ContactActions.jsx";
 import { CandidatesFilterBar, countActiveFilters, sortCandidates } from "./CandidatesFilterBar.jsx";
 import { useFilterReset } from "../components/ui/ResetFilters.jsx";
-import { CandidatesMoreMenu, HeaderAction } from "./CandidatesMoreMenu.jsx";
+import { CandidatesMoreMenu } from "./CandidatesMoreMenu.jsx";
 import { CandidateDesignationField, classificationDraft } from "../designations/CandidateDesignationField.jsx";
 import { DesignationOverviewCard } from "../designations/DesignationOverviewCard.jsx";
 import { DesignationReviewPanel } from "../designations/DesignationReviewPanel.jsx";
@@ -4491,30 +4491,17 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
             </span>
           )}
           <span className="cand-earn-summary-spacer" />
-          <div
+          <Tabs
+            label="View as"
+            size="sm"
             className="cand-earn-viewtoggle"
-            role="tablist" onKeyDown={handleTabListKeys}
-            aria-label="View as"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={a === "table"} tabIndex={(a === "table") ? 0 : -1}
-              className={`cand-earn-viewtoggle-btn${a === "table" ? " is-active" : ""}`}
-              onClick={() => i("table")}
-            >
-              <span aria-hidden={true}>☰</span> Table
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={a === "chart"} tabIndex={(a === "chart") ? 0 : -1}
-              className={`cand-earn-viewtoggle-btn${a === "chart" ? " is-active" : ""}`}
-              onClick={() => i("chart")}
-            >
-              <span aria-hidden={true}>📊</span> Chart
-            </button>
-          </div>
+            value={a}
+            onChange={i}
+            tabs={[
+              { id: "table", label: "Table", icon: "list" },
+              { id: "chart", label: "Chart", icon: "bar-chart" },
+            ]}
+          />
         </div>
         {a === "chart" ? <_Component24 rows={l} pct={h} /> : null}
         <div className="cand-earn-tablewrap" hidden={a !== "table"}>
@@ -6804,53 +6791,20 @@ function CandidatesPanelImpl() {
   return (
     <div className="cand-page cand-page--candidates">
       {/* No page title here: the shell header already names the page. */}
-      <nav
+      <Tabs
+        label="Candidates sections"
         className="cand-tabs"
-        role="tablist" onKeyDown={handleTabListKeys}
-        aria-label="Candidates sections"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={candTab === "overview"} tabIndex={(candTab === "overview") ? 0 : -1}
-          className={`cand-tabs__btn${candTab === "overview" ? " cand-tabs__btn--active" : ""}`}
-          onClick={() => setCandTab("overview")}
-        >
-          Overview
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={candTab === "candidates"} tabIndex={(candTab === "candidates") ? 0 : -1}
-          className={`cand-tabs__btn${candTab === "candidates" ? " cand-tabs__btn--active" : ""}`}
-          onClick={() => setCandTab("candidates")}
-        >
-          {/* Phones show "List" (13 Dec 2026 mockup) so four tabs share the
-              width; the name stays "Candidates", with "List" in it. */}
-          <span className="cand-tabs__full">Candidates</span>
-          <span className="cand-tabs__short"> List</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={candTab === "performers"} tabIndex={(candTab === "performers") ? 0 : -1}
-          className={`cand-tabs__btn${candTab === "performers" ? " cand-tabs__btn--active" : ""}`}
-          onClick={() => setCandTab("performers")}
-        >
-          Earnings
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={candTab === "pending"} tabIndex={(candTab === "pending") ? 0 : -1}
-          className={`cand-tabs__btn${candTab === "pending" ? " cand-tabs__btn--active" : ""}`}
-          onClick={() => setCandTab("pending")}
-          aria-label="Pending Works"
-        >
-          <span className="cand-tabs__full">Pending Works</span>
-          <span className="cand-tabs__short">Pending</span>
-        </button>
-      </nav>
+        value={candTab}
+        onChange={setCandTab}
+        tabs={[
+          { id: "overview", label: "Overview" },
+          // Phones show "List" (13 Dec 2026 mockup) so four tabs share the
+          // width; the name stays "Candidates", with "List" in it.
+          { id: "candidates", label: "Candidates", short: "List" },
+          { id: "performers", label: "Earnings" },
+          { id: "pending", label: "Pending Works", short: "Pending" },
+        ]}
+      />
       {/* Search, Filters and Sort (owner, 24 Nov): every filter sits in one
           popup with Apply and Reset; the page's actions keep their own line. */}
       <CandidatesFilterBar
@@ -6921,10 +6875,8 @@ function CandidatesPanelImpl() {
             },
           ]}
         />
-        {/* + Add sits in the shell header beside the account button. */}
-        <HeaderAction>
-          <AddAction label="Add candidate" short="Add" size="sm" iconSize={16} className="cand-header-add" onClick={q} />
-        </HeaderAction>
+        {/* + Add sits in the shell header, before Search and the bell. */}
+        <AddAction placement="header" label="Add candidate" onClick={q} />
       </CandidatesFilterBar>
       {candTab === "overview" && c && (
         <>

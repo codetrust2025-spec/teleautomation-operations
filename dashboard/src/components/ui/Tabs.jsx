@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon.jsx'
+import './tabs.css'
 
 export function handleTabListKeys(event) {
   const { key, target, currentTarget } = event
@@ -15,21 +16,129 @@ export function handleTabListKeys(event) {
 }
 
 /**
- * Sections of one page, as a row of buttons on a rule. The current one is
- * underlined in the accent (the only "current item" use of blue); the panels
- * themselves are the page's to render, so a page can keep both mounted.
- *
- *   <Tabs label="AI Controls sections" tabs={[{ id: 'a', label: 'A', icon: 'code' }]} value={tab} onChange={setTab} />
+ * The ids that tie a tab to its panel, for a page that renders the panel:
+ *   <section role="tabpanel" {...tabPanelProps('data-room', tab)}>
  */
-export function Tabs({ label, tabs, value, onChange, className = '' }) {
+export function tabIds(prefix, id) {
+  const slug = String(id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  return { tab: `${prefix}-tab-${slug}`, panel: `${prefix}-panel-${slug}` }
+}
+export function tabPanelProps(prefix, id) {
+  const ids = tabIds(prefix, id)
+  return { role: 'tabpanel', id: ids.panel, 'aria-labelledby': ids.tab }
+}
+
+/** Which ends of the row have tabs scrolled out of sight: '', start, end, both. */
+function hiddenEnds(list) {
+  if (!list || list.scrollWidth <= list.clientWidth + 1) return ''
+  const start = list.scrollLeft > 1
+  const end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1
+  return start && end ? 'both' : start ? 'start' : end ? 'end' : ''
+}
+
+/** Scrolls the row, never the page, so the current tab is in view. */
+function revealCurrent(list) {
+  if (!list || list.scrollWidth <= list.clientWidth) return
+  const current = list.querySelector('[aria-selected="true"]')
+  if (!current) return
+  const start = current.offsetLeft
+  const end = start + current.offsetWidth
+  const inset = 16
+  if (start < list.scrollLeft + inset) list.scrollLeft = Math.max(0, start - inset)
+  else if (end > list.scrollLeft + list.clientWidth - inset) list.scrollLeft = Math.min(list.scrollWidth - list.clientWidth, end - list.clientWidth + inset)
+}
+
+/**
+ * The one tab bar of Operations (owner, 15 Dec 2026): every page's sections,
+ * views and status lists, drawn after the Daily Ops counters. A quiet chip per
+ * tab; the current one takes its tone's border and glow on wider screens and
+ * the Daily Ops phone card (tinted, with a bar along its foot) on phones. A
+ * count, where a tab has one, is the counters' bold number in that tone. The
+ * row scrolls sideways when the tabs do not fit, keeping the current tab in
+ * view, as the Daily Ops counters do on a phone.
+ *
+ * The panels are the page's to render, so a page can keep both mounted.
+ *
+ *   <Tabs label="Data Room sections" value={tab} onChange={setTab} tabs={[
+ *     { id: 'links', label: 'Key Links', count: 4 },
+ *     { id: 'pending', label: 'Pending Works', short: 'Pending' },
+ *   ]} />
+ *
+ * Each tab:
+ *   id, label    what the tab is called (kept as each page named it)
+ *   short        a shorter name for phones; the label stays on wider screens
+ *   count        a number shown beside the name; leave it out for no counter
+ *   tone         the count's colour: blue (default), green, amber, red,
+ *                purple, slate, yellow, orange (the Daily Ops status tones)
+ *   icon         an Icon name or an element drawn before the name
+ *   title, ariaLabel, disabled, hidden, className
+ *
+ * The bar:
+ *   label        its accessible name
+ *   idPrefix     names each tab and points it at its panel (tabIds); the
+ *                page gives the panel tabPanelProps(idPrefix, id)
+ *   size         'md' (a page's sections) | 'sm' (a switch inside a section)
+ *   fill         tabs share the row's width when they fit
+ */
+export function Tabs({ label, tabs, value, onChange, idPrefix, size = 'md', fill = false, className = '', ...rest }) {
+  const listRef = useRef(null)
+  const [more, setMore] = useState('')
+  const shown = (tabs || []).filter(tab => tab && !tab.hidden)
+  useEffect(() => {
+    revealCurrent(listRef.current)
+    setMore(hiddenEnds(listRef.current))
+  }, [value, shown.length])
+  // The row's far edge fades while more tabs wait beyond it.
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return undefined
+    const update = () => setMore(hiddenEnds(list))
+    list.addEventListener('scroll', update, { passive: true })
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null
+    observer?.observe(list)
+    return () => { list.removeEventListener('scroll', update); observer?.disconnect() }
+  }, [])
+  const classes = ['ui-tabs', size === 'sm' ? 'ui-tabs--sm' : '', fill ? 'ui-tabs--fill' : '', className].filter(Boolean).join(' ')
   return (
-    <nav className={['ui-tabs', className].filter(Boolean).join(' ')} aria-label={label}>
-      {tabs.map(tab => (
-        <button key={tab.id} type="button" className="ui-tabs__tab" aria-pressed={value === tab.id} onClick={() => onChange(tab.id)}>
-          {tab.icon && <Icon name={tab.icon} />}{tab.label}
-        </button>
-      ))}
-    </nav>
+    <div ref={listRef} role="tablist" aria-label={label} className={classes} data-more={more || undefined} onKeyDown={handleTabListKeys} {...rest}>
+      {shown.map(tab => {
+        const selected = value === tab.id
+        const hasCount = tab.count !== undefined && tab.count !== null && tab.count !== ''
+        // A short phone name inside the full one ("Pending" in "Pending
+        // Works") would be read twice, so the full name is the tab's name;
+        // otherwise both are read ("Candidates List"), so the visible word is
+        // always part of what assistive technology hears.
+        const shortInside = tab.short && String(tab.label).toLowerCase().includes(String(tab.short).toLowerCase())
+        const ariaLabel = tab.ariaLabel || (shortInside ? `${tab.label}${hasCount ? ` ${tab.count}` : ''}` : undefined)
+        const icon = typeof tab.icon === 'string'
+          ? <Icon name={tab.icon} size={size === 'sm' ? 14 : 15} className="ui-tabs__icon" aria-hidden="true" />
+          : tab.icon ? <span className="ui-tabs__icon" aria-hidden="true">{tab.icon}</span> : null
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={idPrefix ? tabIds(idPrefix, tab.id).tab : undefined}
+            aria-controls={idPrefix ? tabIds(idPrefix, tab.id).panel : tab.controls}
+            aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
+            aria-label={ariaLabel}
+            title={tab.title}
+            disabled={tab.disabled}
+            data-tab={tab.id}
+            className={['ui-tabs__tab', tab.tone ? `ui-tabs__tab--${tab.tone}` : '', selected ? 'is-active' : '', tab.className].filter(Boolean).join(' ')}
+            onClick={() => onChange(tab.id)}
+          >
+            {icon}
+            {tab.short
+              ? <><span className="ui-tabs__label ui-tabs__label--full">{tab.label}</span>{' '}<span className="ui-tabs__label ui-tabs__label--short">{tab.short}</span></>
+              : <span className="ui-tabs__label">{tab.label}</span>}
+            {hasCount && ' '}
+            {hasCount && <span className={`ui-tabs__count${Number(tab.count) === 0 ? ' ui-tabs__count--zero' : ''}`}>{tab.count}</span>}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

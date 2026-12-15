@@ -1,5 +1,5 @@
 import { useChoicePreference } from "../hooks/useOperatorPreference.js";
-import { handleTabListKeys } from "./ui/Tabs.jsx";
+import { Tabs } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
 import { formatIstDate, formatIstTime, istDayIso, parseInstant } from "../utils/istTime.js";
@@ -16,6 +16,7 @@ import { designationName } from "../designations/designationsApi.js";
 import { ContactActions } from "./ui/ContactActions.jsx";
 import { useMobilePage } from "./mobile/MobilePage.jsx";
 import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery.js";
+import { AddAction } from "./ui/AddAction.jsx";
 
 const request = async (path, options = {}) => {
   const isGet = !options.method || options.method === "GET";
@@ -548,6 +549,15 @@ export default function RecruitmentMailPanelRedesign() {
   const [mailboxListMode, setMailboxListMode] = useChoicePreference("ai-mail.mailbox-view", "linked", ["linked", "pending", "reconnect"]);
   const reconnectAutomation = useReconnectStatus(mailboxListMode === "reconnect");
   const [showAddMailbox, setShowAddMailbox] = useState(false);
+  // The header's + Add is far from the form it opens: bring the form into
+  // view and put the cursor in its first field.
+  const addMailboxFormRef = useRef(null);
+  useEffect(() => {
+    if (!showAddMailbox) return;
+    const form = addMailboxFormRef.current;
+    form?.scrollIntoView?.({ block: "nearest" });
+    form?.querySelector("select, input")?.focus({ preventScroll: true });
+  }, [showAddMailbox]);
   const [newMailboxCandidateId, setNewMailboxCandidateId] = useState("");
   const [newMailboxEmail, setNewMailboxEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -1022,39 +1032,17 @@ export default function RecruitmentMailPanelRedesign() {
                 above it. The tablist stays its own element: search and a button
                 are not tabs and must not sit inside it. */}
             <div className="sot-list-toolbar">
-              <div
+              <Tabs
+                label="Mailbox list"
                 className="sot-mailbox-view-tabs"
-                role="tablist" onKeyDown={handleTabListKeys}
-                aria-label="Mailbox list"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mailboxListMode === "linked"} tabIndex={(mailboxListMode === "linked") ? 0 : -1}
-                  className={mailboxListMode === "linked" ? "active" : ""}
-                  onClick={() => setMailboxListMode("linked")}
-                >
-                  <i aria-hidden="true">&#9993;</i> Linked <span>{rows.length}</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mailboxListMode === "pending"} tabIndex={(mailboxListMode === "pending") ? 0 : -1}
-                  className={mailboxListMode === "pending" ? "active" : ""}
-                  onClick={() => setMailboxListMode("pending")}
-                >
-                  <i aria-hidden="true">!</i> Pending Gmail <span>{pendingMailboxCandidates.length}</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mailboxListMode === "reconnect"} tabIndex={(mailboxListMode === "reconnect") ? 0 : -1}
-                  className={mailboxListMode === "reconnect" ? "active" : ""}
-                  onClick={() => setMailboxListMode("reconnect")}
-                >
-                  <i aria-hidden="true">&#8635;</i> Reconnect <span>{reconnectWorklistTotal}</span>
-                </button>
-              </div>
+                value={mailboxListMode}
+                onChange={setMailboxListMode}
+                tabs={[
+                  { id: "linked", label: "Linked", icon: "mail", count: rows.length },
+                  { id: "pending", label: "Pending Gmail", icon: "info", count: pendingMailboxCandidates.length, tone: "amber" },
+                  { id: "reconnect", label: "Reconnect", icon: "refresh", count: reconnectWorklistTotal },
+                ]}
+              />
               {/* A reading, not a filter: there is no Active list to show,
                   so it is a <p> rather than a fourth tab that would do
                   nothing when pressed. */}
@@ -1064,19 +1052,22 @@ export default function RecruitmentMailPanelRedesign() {
               </p>
               <div className="sot-list-toolbar-actions">
                 {!phone && <SearchInput value={search} onChange={setSearch} />}
-                <button
-                  type="button"
-                  className="sot-add-mailbox-button"
-                  onClick={() => setShowAddMailbox((visible) => !visible)}
+                {/* The page's + Add, in the header before Search and the
+                    bell; the form it opens has its own Cancel. */}
+                <AddAction
+                  placement="header"
+                  label="Add Gmail"
+                  onClick={() => setShowAddMailbox(true)}
                   aria-expanded={showAddMailbox}
-                >
-                  {showAddMailbox ? "Cancel" : "+ Add Gmail"}
-                </button>
+                  aria-controls={showAddMailbox ? "sot-add-mailbox-form" : undefined}
+                />
               </div>
             </div>
             </div>
             {showAddMailbox && (
               <form
+                id="sot-add-mailbox-form"
+                ref={addMailboxFormRef}
                 className="sot-add-mailbox-form"
                 onSubmit={connectNewMailbox}
               >
@@ -1118,6 +1109,13 @@ export default function RecruitmentMailPanelRedesign() {
                   }
                 >
                   {busy ? "Starting…" : "Connect Gmail"}
+                </button>
+                <button
+                  type="button"
+                  className="cand-btn cand-btn--ghost"
+                  onClick={() => setShowAddMailbox(false)}
+                >
+                  Cancel
                 </button>
               </form>
             )}

@@ -67,7 +67,7 @@ describe("the mockup's screen", () => {
     await openAllAlerts();
     captureLayout("mail-alerts-mockup", document.querySelector(".mail-alerts"));
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Unread Invitations0", "AI Retry Pending2", "Booking Failed18", "All Alerts232",
+      "Unread Invitations 0", "AI Retry Pending 2", "Booking Failed 18", "All Alerts 232",
     ]);
     expect(screen.getByRole("tab", { name: /^All Alerts/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByLabelText("Search notifications")).toHaveAttribute("placeholder", "Search candidate, email, company or subject");

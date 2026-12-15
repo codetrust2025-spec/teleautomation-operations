@@ -272,7 +272,9 @@ describe('how it is wired in', () => {
   it('adds the tab beside the existing three', () => {
     expect(module).toContain('Pending Works')
     expect(module.indexOf('Earnings')).toBeLessThan(module.indexOf('Pending Works'))
-    expect(module).toContain('setCandTab("pending")')
+    // The common Tabs report the chosen id to setCandTab.
+    expect(module).toContain('{ id: "pending", label: "Pending Works"')
+    expect(module).toContain('onChange={setCandTab}')
   })
 
   it('renders the tab body', () => {

@@ -1,7 +1,7 @@
 // Selection Related on an iPhone follows its approved mockup (16 Nov 2026):
-// five counters in one row with short labels, "Search mail alerts...", and the
-// phone rules scoped to Selection and to phones, so desktop and Interview
-// Related are untouched (checked pixel for pixel with dashboard/visual).
+// "Search mail alerts..." and the phone rules scoped to Selection and to
+// phones. Its five counters are the common Tabs (15 Dec 2026), with the
+// mockup's short labels on phones.
 import React from "react";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -24,14 +24,16 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ groups: [], emails: [], notifications: [], total: 0, companies: [], summary: {} }), { status: 200, headers: { "Content-Type": "application/json" } })));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const labels = async (name) => within(await screen.findByRole("tablist", { name })).getAllByRole("tab")
-  .map((t) => t.querySelector(".mcp-tile__label").textContent);
+// What a phone draws: the short label where a tab has one (Tabs.jsx shows
+// it under 768px and keeps the full name for assistive technology).
+const labels = async (name, onPhone) => within(await screen.findByRole("tablist", { name })).getAllByRole("tab")
+  .map((t) => (onPhone && t.querySelector(".ui-tabs__label--short")) || t.querySelector(".ui-tabs__label")).map((l) => l.textContent);
 
 describe("Selection Related on a phone", () => {
   it("labels the counters as the mockup does and says what the search searches", async () => {
     phone(true);
     render(<ConfirmProvider><MailCategoryPage category="selection" /></ConfirmProvider>);
-    expect(await labels("Selection Related tabs")).toEqual(["Unread", "Opened", "AI Retry", "Booking", "All Alerts"]);
+    expect(await labels("Selection Related tabs", true)).toEqual(["Unread", "Opened", "AI Retry", "Booking", "All Alerts"]);
     expect(screen.getByLabelText("Search notifications")).toHaveAttribute("placeholder", "Search mail alerts...");
     // The full meaning stays in the tab's title.
     expect(screen.getByRole("tab", { name: /Booking/ })).toHaveAttribute("title", "Booking failed Selection alerts");
@@ -47,7 +49,7 @@ describe("Selection Related on a phone", () => {
   it("gives Interview Related phones the same five short counters, keeping its own search wording", async () => {
     phone(true);
     render(<ConfirmProvider><MailCategoryPage category="interview" /></ConfirmProvider>);
-    expect(await labels("Interview Related tabs")).toEqual(["Unread", "Opened", "AI Retry", "Booking", "All Alerts"]);
+    expect(await labels("Interview Related tabs", true)).toEqual(["Unread", "Opened", "AI Retry", "Booking", "All Alerts"]);
     expect(screen.getByLabelText("Search notifications")).toHaveAttribute("placeholder", "Search");
   });
 });
@@ -55,14 +57,9 @@ describe("Selection Related on a phone", () => {
 describe("the phone stylesheet", () => {
   const block = CSS.slice(CSS.indexOf("/* Selection Related on an iPhone, matched"));
   const rules = block.replace(/\/\*[\s\S]*?\*\//g, "");
-  it("puts all five counters in one row on phones, Selection and Interview", () => {
-    expect(block).toMatch(/^[\s\S]*?@media \(max-width: 640px\) \{/);
-    expect(block).toMatch(/:is\(\.mcp--selection, \.mcp--interview\) \.mcp-tiles \{ grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
-    expect(block).toMatch(/:is\(\.mcp--selection, \.mcp--interview\) \.mcp-tile \{ flex-direction: column;/);
-  });
-  it("scopes every rule in the phone block to Selection Related (counters: Interview Related too)", () => {
+  it("scopes every rule in the phone block to Selection Related", () => {
     const selectors = [...rules.matchAll(/^\s*([^@/{}\n][^{}]*)\{/gm)].map((m) => m[1].trim());
-    expect(selectors.length).toBeGreaterThan(40);
+    expect(selectors.length).toBeGreaterThan(25);
     for (const selector of selectors) for (const part of selector.replaceAll(":is(.mcp--selection, .mcp--interview)", ".mcp--selection").split(",")) expect(part).toMatch(/mcp--selection/);
   });
   it("keeps phone inputs at 16px so iOS never zooms into them", () => {
@@ -72,17 +69,21 @@ describe("the phone stylesheet", () => {
   });
 });
 
-describe("all five counters in one row at every width (16 Nov 2026)", () => {
-  it("lays the counters out in five columns, not four", () => {
-    expect(CSS).toMatch(/\.mcp-tiles \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
-    expect(CSS).not.toMatch(/\.mcp-tiles[^{]*\{[^}]*repeat\(4,/);
+describe("the counters are the common Tabs (15 Dec 2026)", () => {
+  it("draws no tile layout of its own: no grid, container query or tile rules remain", () => {
+    expect(CSS).not.toMatch(/\.mcp-tile\b/);
+    expect(CSS).not.toMatch(/@container mcp-tiles/);
+    expect(CSS).not.toMatch(/\.mcp-tiles \{[^}]*grid-template-columns/);
   });
-  it("stacks a counter too narrow for icon beside text instead of clipping it", () => {
-    expect(CSS).toMatch(/\.mcp-tiles \{[^}]*container: mcp-tiles \/ inline-size;/);
-    const narrow = CSS.slice(CSS.indexOf("@container mcp-tiles (max-width: 915px)"));
-    expect(narrow).toMatch(/^@container[^{]*\{\s*\.mcp-tile \{ flex-direction: column;/);
-  });
-  it("styles the Interview Related phone counters with the Selection mockup's rules", () => {
-    expect(CSS).toMatch(/:is\(\.mcp--selection, \.mcp--interview\) \.mcp-tiles \{ grid-template-columns: repeat\(5/);
+  it("keeps every counter's count and its full name in the tab", async () => {
+    phone(true);
+    render(<ConfirmProvider><MailCategoryPage category="interview" /></ConfirmProvider>);
+    const tabs = within(await screen.findByRole("tablist", { name: "Interview Related tabs" })).getAllByRole("tab");
+    expect(tabs).toHaveLength(5);
+    for (const tab of tabs) {
+      expect(tab).toHaveClass("ui-tabs__tab");
+      expect(tab.querySelector(".ui-tabs__count").textContent).toMatch(/^\d+$/);
+    }
+    expect(tabs[3]).toHaveAccessibleName(/^Booking failed/);
   });
 });

@@ -14,7 +14,7 @@ import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
 import { Button } from './ui/Button.jsx'
 import { Card as KitCard, StatTile } from './ui/Card.jsx'
 import { Alert, Badge } from './ui/Feedback.jsx'
-import { Disclosure, Tabs } from './ui/Tabs.jsx'
+import { Disclosure, Tabs, tabPanelProps } from './ui/Tabs.jsx'
 import { useMobilePage } from './mobile/MobilePage.jsx'
 import { readAiRecruitmentConfigOrThrow } from '../notifications/aiRecruitmentConfig.js'
 
@@ -302,12 +302,12 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
   useMobilePage({ onRefresh: refresh })
   return <div className="ai-controls ui-page">
     <div className="ai-controls-toolbar"><p>Operations AI Control Center</p><div><span>Last refreshed: {updated ? formatIstTime(updated) : 'Not yet'}</span><Button disabled={loading} onClick={refresh}><Icon name="refresh" />{loading ? 'Refreshing…' : 'Refresh'}</Button></div></div>
-    <Tabs label="AI Controls sections" className="ai-controls-tabs" tabs={TABS.map(([name, icon]) => ({ id: name, label: name, icon }))} value={tab} onChange={setTab} />
+    <Tabs label="AI Controls sections" className="ai-controls-tabs" idPrefix="ai-controls" tabs={TABS.map(([name, icon]) => ({ id: name, label: name, icon }))} value={tab} onChange={setTab} />
     {!!Object.keys(errors).length && <Alert className="ai-controls-errors">{Object.entries(errors).map(([key, message]) => <span key={key}>{key}: {message}</span>)}</Alert>}
     {notice && <Alert tone="info" className="ai-controls-notice">{notice}</Alert>}
     {/* Both panels stay mounted, so an unsaved model draft, a filter or an open
         history survives a look at the other tab. */}
-    <section aria-label="AI Management panel" hidden={tab !== 'AI Management'}>{management}</section>
-    <section aria-label="Monitoring panel" hidden={tab !== 'Monitoring'}>{monitoring}</section>
+    <section aria-label="AI Management panel" {...tabPanelProps('ai-controls', 'AI Management')} hidden={tab !== 'AI Management'}>{management}</section>
+    <section aria-label="Monitoring panel" {...tabPanelProps('ai-controls', 'Monitoring')} hidden={tab !== 'Monitoring'}>{monitoring}</section>
   </div>
 }

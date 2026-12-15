@@ -143,7 +143,8 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
         <div>
           <h2 className="dr-section-title">Key Links</h2>
         </div>
-        <AddAction label="Add link" iconSize={14} onClick={openAdd} />
+        {/* In the page header, before Search and the bell. */}
+        <AddAction placement="header" label="Add link" onClick={openAdd} />
       </div>
 
       <div className="dr-tab-stats">

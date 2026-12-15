@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Button } from './Button.jsx'
 import { Card, CardGrid, StatTile } from './Card.jsx'
 import { Alert, Badge, EmptyState, Toast } from './Feedback.jsx'
@@ -207,14 +207,16 @@ describe('styles/ui.css and styles/tokens.css', () => {
 })
 
 describe('Tabs and Disclosure', () => {
-  it('marks the current tab pressed and reports the one chosen', () => {
+  it('marks the current tab selected and reports the one chosen', () => {
     const onChange = vi.fn()
     render(<Tabs label="Sections" tabs={[{ id: 'a', label: 'First', icon: 'code' }, { id: 'b', label: 'Second' }]} value="a" onChange={onChange} />)
-    const nav = screen.getByRole('navigation', { name: 'Sections' })
-    const [first, second] = nav.querySelectorAll('button')
-    expect(first).toHaveAttribute('aria-pressed', 'true')
-    expect(first).toHaveClass('ui-tabs__tab')
-    expect(second).toHaveAttribute('aria-pressed', 'false')
+    const list = screen.getByRole('tablist', { name: 'Sections' })
+    const [first, second] = within(list).getAllByRole('tab')
+    expect(first).toHaveAttribute('aria-selected', 'true')
+    expect(first).toHaveClass('ui-tabs__tab', 'is-active')
+    expect(first).toHaveAttribute('tabindex', '0')
+    expect(second).toHaveAttribute('aria-selected', 'false')
+    expect(second).toHaveAttribute('tabindex', '-1')
     expect(second.textContent).toBe('Second')
     fireEvent.click(second)
     expect(onChange).toHaveBeenCalledWith('b')

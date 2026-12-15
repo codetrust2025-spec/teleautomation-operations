@@ -100,7 +100,8 @@ export function DataRoomPromptsTab({ prompts = [], onReload }) {
         <div>
           <h2 className="dr-section-title">Prompts</h2>
         </div>
-        <AddAction label="Add prompt" iconSize={14} onClick={openAdd} />
+        {/* In the page header, before Search and the bell. */}
+        <AddAction placement="header" label="Add prompt" onClick={openAdd} />
       </div>
 
       <div className="dr-tab-stats">

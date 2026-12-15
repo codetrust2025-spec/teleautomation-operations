@@ -13,6 +13,7 @@ import {
   useDesignationTaxonomy,
 } from './designationsApi.js'
 import './designations.css'
+import { Tabs } from '../components/ui/Tabs.jsx'
 
 function History({ candidateId }) {
   const [items, setItems] = useState(null)
@@ -89,19 +90,16 @@ export function DesignationReviewPanel({ open, onClose }) {
         </div>
       )}
     >
-      <div className="desig-review__counts" role="group" aria-label="Filter by status">
-        {['all', ...STATUS_ORDER].map((s) => (
-          <button
-            key={s}
-            type="button"
-            className={`desig-review__count${status === s ? ' desig-review__count--active' : ''}`}
-            aria-pressed={status === s}
-            onClick={() => setStatus(s)}
-          >
-            {s === 'all' ? `All ${data?.records ?? ''}` : `${statusLabel(s)} ${counts[s] ?? 0}`}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Filter by status"
+        size="sm"
+        className="desig-review__counts"
+        value={status}
+        onChange={setStatus}
+        tabs={['all', ...STATUS_ORDER].map((s) => (s === 'all'
+          ? { id: s, label: 'All', count: data?.records }
+          : { id: s, label: statusLabel(s), count: counts[s] ?? 0 }))}
+      />
       <div className="desig-review__toolbar">
         <input
           className="cand-input"

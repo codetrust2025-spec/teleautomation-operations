@@ -1,7 +1,7 @@
 import { useRequestSearch } from "../hooks/useRequestSearch.js";
 import { useChoicePreference, useOperatorPreference } from "../hooks/useOperatorPreference.js";
 import { FilterDisclosure } from "./ui/FilterDisclosure.jsx";
-import { handleTabListKeys } from "./ui/Tabs.jsx";
+import { Tabs } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
 import { subscribeMailEvents, subscribeMailStatus, traceMailAlert } from "../notifications/mailEventStream.js";
@@ -726,29 +726,20 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   return <section className={`mail-alerts${category ? ` mail-alerts--${category}` : ""}`}>
     {categoryPage && <p className={`mail-category-intro mail-category-intro--${category}`}>{categoryPage.description}</p>}
     <div className="mail-alerts__tabbar">
-      <nav className="mail-alerts__tabs" role="tablist" onKeyDown={handleTabListKeys} aria-label={categoryPage ? `${categoryPage.title} tabs` : "Mail alerts filter tabs"}>
-        {MAIL_TABS.map((tab) => {
+      <Tabs
+        label={categoryPage ? `${categoryPage.title} tabs` : "Mail alerts filter tabs"}
+        value={activeTab}
+        onChange={switchTab}
+        tabs={MAIL_TABS.map((tab) => {
           const count = tabCounts[tab.id] ?? 0;
-          const isActive = activeTab === tab.id;
-          const filteredNote = filtersActive && filteredCounts
-            ? `${count} of ${tabTotals[tab.id] ?? 0} match the filters`
-            : undefined;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive} tabIndex={(isActive) ? 0 : -1}
-              title={filteredNote}
-              className={`mail-alerts__tab${isActive ? " mail-alerts__tab--active" : ""}`}
-              onClick={() => switchTab(tab.id)}
-            >
-              <span className="mail-alerts__tab-label">{tabLabel(tab)}</span>
-              <span className={`mail-alerts__count${count === 0 ? " mail-alerts__count--zero" : ""}`}>{count}</span>
-            </button>
-          );
+          return {
+            id: tab.id,
+            label: tabLabel(tab),
+            count,
+            title: filtersActive && filteredCounts ? `${count} of ${tabTotals[tab.id] ?? 0} match the filters` : undefined,
+          };
         })}
-      </nav>
+      />
     </div>
     <div className="mail-alerts__toolbar">
       {!phone && <label className="mail-alerts__search">

@@ -40,6 +40,7 @@ import { useMobilePage } from '../components/mobile/MobilePage.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { cleanDesignation, designationFilterOptions, designationName, useDesignationTaxonomy } from '../designations/designationsApi.js'
 import { DateRangePicker } from '../components/ui/DateRangePicker.jsx'
+import { Tabs } from '../components/ui/Tabs.jsx'
 
 /**
  * Bookings Analytics (21 Oct): the interview booking analytics that used to
@@ -84,6 +85,9 @@ const STATUS_TONE = {
   released_for_reschedule: 'violet',
   re_service: 'yellow',
 }
+
+// The analytics tones by the common Tabs' names (Tabs.jsx).
+const TAB_TONE = { violet: 'purple' }
 
 function rankColor(rank) {
   return rank <= TOP_LIMIT ? PALETTE[(rank - 1) % PALETTE.length] : OTHERS_COLOR
@@ -499,13 +503,18 @@ function InterviewsView({ range, filters, initialStatus, period, onClose }) {
         <ResetFilters filters={filterReset} className="ba-reset" />
         <span className="ba-muted">{state.loading ? 'Loading…' : `${shown.length} of ${state.rows.length}`}</span>
       </div>
-      <div className="ba-status-tabs" role="tablist" aria-label="Interview status">
-        {STATUS_FILTERS.filter(entry => entry.filterValue === '' || counts[entry.filterValue] || entry.filterValue === status).map(entry => (
-          <button key={entry.filterValue || 'all'} type="button" role="tab" aria-selected={status === entry.filterValue} className={`ba-status-tab ba-tone--${entry.filterValue ? STATUS_TONE[entry.value] : 'blue'}${status === entry.filterValue ? ' is-active' : ''}`} onClick={() => setStatus(entry.filterValue)}>
-            {entry.label}<b>{counts[entry.filterValue] || 0}</b>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Interview status"
+        className="ba-status-tabs"
+        value={status}
+        onChange={setStatus}
+        tabs={STATUS_FILTERS.filter(entry => entry.filterValue === '' || counts[entry.filterValue] || entry.filterValue === status).map(entry => ({
+          id: entry.filterValue,
+          label: entry.label,
+          count: counts[entry.filterValue] || 0,
+          tone: entry.filterValue ? TAB_TONE[STATUS_TONE[entry.value]] || STATUS_TONE[entry.value] : 'blue',
+        }))}
+      />
       {state.error && <Alert className="ba-error"><span>{state.error}</span><Button variant="link" onClick={() => setReload(n => n + 1)}>Try again</Button></Alert>}
       <div className="ba-table-wrap ba-table-wrap--interviews">
         <table className="ba-table ba-table--interviews" aria-label="Interviews">

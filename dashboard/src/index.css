@@ -1840,19 +1840,6 @@ body {
 }
 .action-row--compact { gap: var(--space-1); }
 
-.segmented-control {
-  display: inline-flex;
-  gap: var(--space-1);
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-inset);
-}
-.segmented-control .btn {
-  min-height: 26px;
-  border-radius: var(--radius-sm);
-}
-
 .action-group {
   display: flex;
   flex-wrap: wrap;
@@ -13271,38 +13258,8 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 }
 .cand-earn-summary-spacer { flex: 1; }
 
-.cand-earn-viewtoggle {
-  display: inline-flex;
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  padding: 2px;
-  gap: 2px;
-}
-.cand-earn-viewtoggle-btn {
-  background: transparent;
-  border: none;
-  color: var(--text-dim, #94a3b8);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 5px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  letter-spacing: 0.02em;
-  transition: all 0.15s ease;
-}
-.cand-earn-viewtoggle-btn:hover:not(.is-active) {
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text, #e5e7eb);
-}
-.cand-earn-viewtoggle-btn.is-active {
-  background: linear-gradient(180deg, rgba(99, 102, 241, 0.30), rgba(99, 102, 241, 0.15));
-  color: #c7d2fe;
-  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.40);
-}
+/* Table / Chart: the common Tabs (size sm). */
+.cand-earn-viewtoggle { flex: 0 0 auto; }
 
 /* ── Chart view ─────────────────────────────────────────────────────── */
 .cand-earn-chart {
@@ -14643,54 +14600,14 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 }
 
 /* Data room — business opportunities & partners */
-.dr-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding: 4px;
-  border-radius: 10px;
-  background: rgba(15, 23, 42, 0.55);
-  border: 1px solid rgba(148, 163, 184, 0.14);
+/* The section tabs are the common Tabs (components/ui/Tabs.jsx); the strip
+   stays pinned to the top of the page while a long table scrolls under it. */
+.cand-page.dr-page > .dr-tabs {
   position: sticky;
   top: 0;
   z-index: 6;
-}
-.dr-tab {
-  flex: 1 1 140px;
-  padding: 10px 14px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: #94a3b8;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.dr-tab:hover {
-  color: #e2e8f0;
-  background: rgba(255, 255, 255, 0.04);
-}
-.dr-tab--active {
-  background: rgba(99, 102, 241, 0.28);
-  color: #f1f5f9;
-}
-.dr-tab-count {
-  min-width: 1.4rem;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.18);
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.dr-tab--active .dr-tab-count {
-  background: rgba(99, 102, 241, 0.35);
-  color: #e0e7ff;
+  margin-bottom: 12px;
+  background: #0f1117;
 }
 .dr-page-error {
   margin: 0 0 12px;
@@ -14698,31 +14615,10 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 /* The tab strip opens the page now that it has no title of its own (the shell
    header names it), so it drops the gap .cand-page puts above later blocks. */
 .cand-page.dr-page > .dr-tabs:first-child {
-  margin-top: 0;
+  margin-top: -4px;
 }
-/* Phones (20 Oct): the five tabs wrapped into a grid of pills, two to a row,
-   and "Accounts & Logins 33" broke onto two lines with its count below. They
-   are one row now that scrolls sideways, each label beside its count on one
-   line, the open one scrolled into view. */
 @media (max-width: 767px) {
-  .cand-page.dr-page > .dr-tabs {
-    flex-wrap: nowrap;
-    gap: 4px;
-    margin-bottom: 8px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .cand-page.dr-page > .dr-tabs::-webkit-scrollbar { display: none; }
-  .cand-page.dr-page > .dr-tabs .dr-tab {
-    flex: 0 0 auto;
-    min-height: 40px;
-    padding: 8px 12px;
-    white-space: nowrap;
-    scroll-snap-align: start;
-  }
+  .cand-page.dr-page > .dr-tabs { margin-bottom: 8px; }
 }
 /* Accounts & Logins (20 Oct): every credential in one table -- the dashboard's
    logins beside the service accounts -- narrowed by one Account type filter.
@@ -16789,43 +16685,8 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   color: #a5b4fc;
   flex-shrink: 0;
 }
-.sbs-tabs {
-  display: flex;
-  gap: 0.25rem;
-  padding: 0.4rem 0.85rem 0;
-}
-.sbs-tab {
-  flex: 1;
-  padding: 0.35rem 0;
-  border-radius: 0.45rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  background: transparent;
-  border: 1px solid rgba(148,163,184,0.12);
-  color: var(--text-muted, #a8b4c4);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.sbs-tab--active {
-  background: rgba(99,102,241,0.18);
-  border-color: rgba(99,102,241,0.35);
-  color: #c7d2fe;
-  font-weight: 600;
-}
-.sbs-tab__badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1rem;
-  height: 1rem;
-  padding: 0 0.2rem;
-  border-radius: 999px;
-  font-size: 0.58rem;
-  font-weight: 700;
-  background: rgba(99,102,241,0.35);
-  color: #c7d2fe;
-  margin-left: 0.3rem;
-}
+/* Book slot / Confirmed slots: the common Tabs (components/ui/Tabs.jsx). */
+.sbs-tabs { margin: 0.4rem 0.85rem 0; }
 .sbs-loading { display: flex; justify-content: center; padding: 2rem 0; }
 .sbs-body { padding: 0.85rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.85rem; }
 .sbs-form { display: flex; flex-direction: column; gap: 0.85rem; }
@@ -17631,34 +17492,7 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 .ops-dash-kpi--active.ops-dash-kpi--red { border-color: #ef4444; }
 
 /* Candidates page — stats and top performers visible */
-/* Candidates page tabs */
-.cand-tabs {
-  display: flex;
-  gap: 0.25rem;
-  padding: 0 0 0.75rem;
-  border-bottom: 1px solid rgba(148,163,184,0.1);
-  margin-bottom: 0.75rem;
-}
-.cand-tabs__btn {
-  flex: 1;
-  padding: 0.6rem 0.75rem;
-  border-radius: 0.6rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  background: transparent;
-  border: 1px solid rgba(148,163,184,0.1);
-  color: var(--text-muted, #a8b4c4);
-  cursor: pointer;
-  transition: all 0.15s;
-  text-align: center;
-}
-.cand-tabs__btn:hover { background: rgba(99,102,241,0.08); }
-.cand-tabs__btn--active {
-  background: rgba(99,102,241,0.18);
-  border-color: rgba(99,102,241,0.35);
-  color: #c7d2fe;
-  font-weight: 600;
-}
+/* Candidates page tabs: components/ui/Tabs.jsx (tabs.css) draws them. */
 /* Overview quick actions — HIDDEN */
 .cand-overview-actions { display: none; }
 .cand-overview-actions__title { font-size: 0.8rem; font-weight: 600; color: var(--text-muted, #a8b4c4); margin: 0 0 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
@@ -18712,8 +18546,7 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 .sbs-screen .sbs-header { padding: 12px 16px 0; }
 .sbs-screen .sbs-header__title { font-size: 1.05rem; }
 .sbs-screen .sbs-header__icon { width: 28px; height: 28px; }
-.sbs-screen .sbs-tabs { padding: 8px 16px 0; gap: 8px; }
-.sbs-screen .sbs-tab { min-height: 36px; font-size: 0.8125rem; }
+.sbs-screen .sbs-tabs { margin: 8px 14px 0; }
 .sbs-screen .sbs-body { padding: 12px 16px 16px; gap: 12px; }
 .sbs-screen .sbs-form { gap: 12px; }
 .sbs-screen .sbs-field { gap: 4px; }
@@ -18766,7 +18599,7 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   /* No backdrop-filter or clipping here: either would hold the pinned bar. */
   .sbs-screen .sbs-card { max-width: none; min-height: 100dvh; border: 0; border-radius: 0; overflow: visible; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .sbs-screen .sbs-header { padding: 12px 16px 0; }
-  .sbs-screen .sbs-tabs { padding: 8px 16px 0; }
+  .sbs-screen .sbs-tabs { margin: 8px 14px 0; }
   /* Room under the last field for the pinned bar. */
   .sbs-screen .sbs-body { padding: 12px 16px calc(80px + env(safe-area-inset-bottom, 0px)); }
   /* Company and Interview round share a row; the icon and arrow sit closer
@@ -18976,25 +18809,13 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 .business-header__page-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .business-header__page-actions:empty { display: none; }
 .business-header__page-actions + .business-header__user-wrap { margin-left: 10px; }
-.cand-header-add.cand-btn {
+.ui-add-action--header.cand-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 40px; padding: 0 16px; border-radius: 12px; font-size: 14px; font-weight: 600; white-space: nowrap;
 }
 
-.cand-page.cand-page--candidates > .cand-tabs {
-  gap: 0; padding: 0; margin: 0 0 14px; justify-content: space-between;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-}
-.cand-page.cand-page--candidates > .cand-tabs > .cand-tabs__btn {
-  flex: 0 1 auto; min-height: 44px; padding: 0 10px; margin-bottom: -1px;
-  border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent;
-  color: #a7b2c5; font-size: 14px; font-weight: 500; white-space: nowrap;
-}
-.cand-page.cand-page--candidates > .cand-tabs > .cand-tabs__btn:hover { background: transparent; color: #e2e8f0; }
-.cand-page.cand-page--candidates > .cand-tabs > .cand-tabs__btn--active {
-  border-bottom-color: #8b8cf8; color: #c7c8ff; font-weight: 600; background: transparent;
-}
-.cand-page.cand-page--candidates > .cand-tabs > .cand-tabs__btn:focus-visible { outline: 2px solid rgba(129, 140, 248, 0.8); outline-offset: -2px; }
+/* The tab bar (components/ui/Tabs.jsx) sits 14px above the toolbar. */
+.cand-page.cand-page--candidates > .cand-tabs { margin: -4px 0 10px; }
 
 /* Toolbar: one flowing row after the search. */
 .cand-page.cand-page--candidates > .cand-bar.cand-bar {
@@ -19049,15 +18870,12 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   .desktop-main:has(.cand-page--candidates) .business-header__eyebrow-more { display: none; }
   .desktop-main:has(.cand-page--candidates) .business-menu-button { width: 44px; height: 44px; min-width: 44px; }
   .desktop-main:has(.cand-page--candidates) .desktop-header__user { width: 44px; height: 44px; min-width: 44px; }
-  .cand-header-add.cand-btn { min-height: 44px; padding: 0 16px; }
+  .ui-add-action--header.cand-btn { min-height: 44px; padding: 0 16px; }
 
   /* 16px page padding, no second inset. */
   .business-body:has(> .cand-page--candidates) { padding: 12px 16px 24px; }
   .business-body > .cand-page.cand-page--candidates { padding: 0; }
 
-  .cand-page.cand-page--candidates > .cand-tabs { overflow-x: auto; scrollbar-width: none; }
-  .cand-page.cand-page--candidates > .cand-tabs::-webkit-scrollbar { display: none; }
-  .cand-page.cand-page--candidates > .cand-tabs > .cand-tabs__btn { padding: 0 6px; }
 
   /* Search full width, then Filters · Sort · Active · More in one row.
      Sort takes what the other three leave, and its longest option ("Amount
@@ -19204,8 +19022,6 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 /* Tabs first, then the toolbar, at every width (desktop had the toolbar above). */
 .cand-page.cand-page--candidates > .cand-bar.cand-bar { order: -1; }
 @media (min-width: 600px) {
-  .cand-page.cand-page--candidates > .cand-tabs { justify-content: flex-start; gap: 8px; }
-  .cand-page.cand-page--candidates > .cand-tabs > .cand-tabs__btn { padding: 0 14px; }
   .cand-page.cand-page--candidates > .cand-bar.cand-bar {
     grid-template-columns: minmax(240px, 1fr) auto minmax(150px, 200px) auto auto; justify-content: stretch;
   }

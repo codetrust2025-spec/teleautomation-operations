@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import React from "react";
 import { ActionMenu } from "../components/ui/ActionMenu.jsx";
 
 /**
@@ -11,24 +10,4 @@ import { ActionMenu } from "../components/ui/ActionMenu.jsx";
  */
 export function CandidatesMoreMenu({ items }) {
   return <ActionMenu items={items} label="More actions" iconSize={18} iconClassName="cand-bar__more-icon" />;
-}
-
-/** The shell header's page-action slot (App.jsx), once it is on the page. */
-function useHeaderSlot() {
-  const [slot, setSlot] = useState(null);
-  useEffect(() => {
-    setSlot(document.getElementById("page-header-actions"));
-  }, []);
-  return slot;
-}
-
-/**
- * Puts `children` in the shell header beside the account button when the page
- * runs inside the app shell; anywhere else (a panel rendered on its own) they
- * stay where they are written.
- */
-export function HeaderAction({ children, fallback = true }) {
-  const slot = useHeaderSlot();
-  if (slot) return createPortal(children, slot);
-  return fallback ? children : null;
 }

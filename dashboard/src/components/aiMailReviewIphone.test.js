@@ -77,7 +77,8 @@ describe('AI Mail Review on a phone', () => {
   })
 
   it('keeps the three list tabs on one row, and search full width', () => {
-    expect(rule(`${P} .sot-mailbox-toolbar .sot-mailbox-view-tabs`)).toMatch(/grid-template-columns:\s*repeat\(3,\s*auto\)/)
+    // One full-width row of the common Tabs, scrolling if it must.
+    expect(rule(`${P} .sot-mailbox-toolbar .sot-mailbox-view-tabs`)).toMatch(/flex:\s*1 1 100%/)
     expect(rule(`${P} .sot-mailbox-toolbar .sot-list-toolbar-actions`)).toMatch(/display:\s*contents/)
     const search = rule(`${P} .sot-mailbox-toolbar .sot-list-toolbar-actions .sot-search`)
     expect(search).toMatch(/flex:\s*1 1 100%/)

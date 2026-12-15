@@ -42,7 +42,7 @@ async function open() {
   await screen.findByText('Last run: qwen2.5:7b on Jagadeesh', { exact: false })
   return view
 }
-const tab = name => screen.getByRole('button', { name, exact: true })
+const tab = name => screen.getByRole('tab', { name, exact: true })
 const heading = name => screen.queryByRole('heading', { name })
 const MANAGEMENT = ['AI Model and Installed Models', 'AI Nodes', 'AI Policies', 'Workload Configurations']
 const MONITORING = ['System Health and Diagnostics', 'Queue Statistics', 'Live Gateway Activity', 'Recruitment Event History']
@@ -50,11 +50,13 @@ const MONITORING = ['System Health and Diagnostics', 'Queue Statistics', 'Live G
 describe('AI Controls: two tabs', () => {
   it('has exactly AI Management and Monitoring, management first', async () => {
     await open()
-    const tabs = within(screen.getByRole('navigation', { name: 'AI Controls sections' })).getAllByRole('button')
+    const tabs = within(screen.getByRole('tablist', { name: 'AI Controls sections' })).getAllByRole('tab')
     expect(tabs.map(b => b.textContent)).toEqual(['AI Management', 'Monitoring'])
-    expect(tabs[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    // Each tab names its panel, and the panel is labelled by its tab.
+    expect(screen.getByRole('tabpanel', { name: 'AI Management' })).toHaveAttribute('id', tabs[0].getAttribute('aria-controls'))
     for (const gone of ['Overview', 'Models', 'Nodes', 'Policies', 'Workloads', 'Queues', 'Logs']) {
-      expect(screen.queryByRole('button', { name: gone, exact: true })).not.toBeInTheDocument()
+      expect(screen.queryByRole('tab', { name: gone, exact: true })).not.toBeInTheDocument()
     }
   })
 
@@ -64,7 +66,7 @@ describe('AI Controls: two tabs', () => {
     for (const name of MONITORING) expect(heading(name)).not.toBeInTheDocument()
     captureLayout('ai-controls-management', view.container)
     fireEvent.click(tab('Monitoring'))
-    expect(tab('Monitoring')).toHaveAttribute('aria-pressed', 'true')
+    expect(tab('Monitoring')).toHaveAttribute('aria-selected', 'true')
     for (const name of MONITORING) expect(heading(name)).toBeInTheDocument()
     for (const name of MANAGEMENT) expect(heading(name)).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'AI Mail model' })).not.toBeInTheDocument()

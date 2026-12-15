@@ -60,6 +60,75 @@ describe('AddAction', () => {
   })
 })
 
+// The page's + Add (owner, 15 Dec 2026): Candidates' purple + in the shell
+// header, before Search and the bell, on every page that creates records.
+describe('AddAction in the page header', () => {
+  const SRC = join(HERE, '..', '..')
+  const source = file => readFileSync(join(SRC, file), 'utf8').replace(/\r\n/g, '\n')
+  afterEach(() => document.getElementById('page-header-actions')?.remove())
+
+  it('goes into the header slot, reads + Add and is named for what it adds', () => {
+    const slot = document.createElement('div')
+    slot.id = 'page-header-actions'
+    document.body.appendChild(slot)
+    const onClick = vi.fn()
+    render(<section className="page"><AddAction placement="header" label="Add link" onClick={onClick} /></section>)
+    const button = within(slot).getByRole('button', { name: 'Add link' })
+    expect(button).toHaveTextContent('Add')
+    expect(button).toHaveClass('cand-btn', 'cand-btn--primary', 'cand-btn--sm', 'ui-add-action--header')
+    expect(button).toHaveAttribute('title', 'Add link')
+    expect(document.querySelector('.page button')).toBeNull()
+    fireEvent.click(button)
+    expect(onClick).toHaveBeenCalledOnce()
+  })
+
+  it('stays where it is written outside the shell', () => {
+    render(<section className="page"><AddAction placement="header" label="Add offer" /></section>)
+    expect(document.querySelector('.page .ui-add-action--header')).toHaveAccessibleName('Add offer')
+  })
+
+  it('sits before Search and the notification bell, each its own component', () => {
+    const app = source('App.jsx')
+    const slot = app.indexOf('id="page-header-actions"')
+    expect(slot).toBeGreaterThan(0)
+    expect(slot).toBeLessThan(app.indexOf('<SearchAction'))
+    expect(app.indexOf('<SearchAction')).toBeLessThan(app.indexOf('<NotificationAction'))
+    for (const other of ['SearchAction', 'NotificationAction']) {
+      expect(source('components/ui/AddAction.jsx')).not.toContain(other)
+      expect(source(`components/ui/${other}.jsx`)).not.toContain('AddAction')
+    }
+  })
+
+  it('keeps the Candidates look: 40px, 12px corners, 14px type; a 44px + alone on phones', () => {
+    const css = source('index.css')
+    const mobile = source('styles/mobile.css')
+    expect(css).toMatch(/\.ui-add-action--header\.cand-btn \{[^}]*min-height: 40px;[^}]*border-radius: 12px;[^}]*font-size: 14px;/)
+    expect(mobile).toMatch(/\.business-header__page-actions \.ui-add-action--header > span \{ display: none; \}/)
+    expect(mobile).toMatch(/\.business-header \.ui-add-action--header \{ min-width: 44px !important; \}/)
+  })
+
+  it('is every page\'s Add: no page keeps its own add button for the same form', () => {
+    const pages = {
+      'candidates/candidatesModule.jsx': ['Add candidate'],
+      'components/DataRoomAccountsTab.jsx': ['Add credential'],
+      'components/DataRoomPanel.jsx': ['Add opportunity'],
+      'components/DataRoomPromptsTab.jsx': ['Add prompt'],
+      'components/DataRoomLinksTab.jsx': ['Add link'],
+      'components/DataRoomOffersTab.jsx': ['Add offer'],
+      'attendance/TeamManagement.jsx': ['Add member'],
+      'components/RecruitmentMailPanelRedesign.jsx': ['Add Gmail'],
+    }
+    for (const [file, labels] of Object.entries(pages)) {
+      const text = source(file)
+      for (const label of labels) expect(text, file).toMatch(new RegExp(`<AddAction\\s+placement="header"\\s+label="${label}"`))
+      // Every AddAction on these pages is the header one.
+      expect(text.match(/<AddAction\b/g)?.length, file).toBe(text.match(/<AddAction\s+placement="header"/g)?.length)
+    }
+    expect(source('components/RecruitmentMailPanelRedesign.jsx')).not.toContain('+ Add Gmail')
+    expect(source('attendance/TeamManagement.jsx')).not.toMatch(/actions=\{<Button[^>]*>Add member/)
+  })
+})
+
 describe('CopyAction', () => {
   it('copies, says Copied for a moment, then goes back', async () => {
     vi.useFakeTimers()

@@ -133,7 +133,7 @@ describe("RecruitmentMailPanel", () => {
   });
   it("centralizes AI management while retaining email controls and navigation", async () => {
     render(<ConfirmProvider><RecruitmentMailPanel /></ConfirmProvider>);
-    await screen.findByRole("button", { name: "+ Add Gmail" });
+    await screen.findByRole("button", { name: "Add Gmail" });
     const toolbar = document.querySelector(".sot-header-actions");
     expect(within(toolbar).getByRole("combobox", { name: "Global candidate filter" })).toBeInTheDocument();
     expect(within(toolbar).getByRole("button", { name: /refresh/i })).toBeInTheDocument();
@@ -160,7 +160,7 @@ describe("RecruitmentMailPanel", () => {
       screen.queryByRole("heading", { name: "Candidate Mailboxes" }),
     ).not.toBeInTheDocument();
     expect(
-      await screen.findByRole("button", { name: "+ Add Gmail" }),
+      await screen.findByRole("button", { name: "Add Gmail" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("combobox", { name: "Global candidate filter" }),
@@ -184,7 +184,7 @@ describe("RecruitmentMailPanel", () => {
         <RecruitmentMailPanel />
       </ConfirmProvider>,
     );
-    await screen.findByRole("button", { name: "+ Add Gmail" });
+    await screen.findByRole("button", { name: "Add Gmail" });
     const toolbar = document.querySelector(".sot-header-actions");
     const reset = () => within(toolbar).getByRole("button", { name: "Reset Filters" });
     expect(reset()).toBeDisabled();
@@ -210,15 +210,17 @@ describe("RecruitmentMailPanel", () => {
       </ConfirmProvider>,
     );
     const addButton = await screen.findByRole("button", {
-      name: "+ Add Gmail",
+      name: "Add Gmail",
     });
     fireEvent.click(addButton);
     expect(
       screen.getByRole("heading", { name: "Connect Gmail" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Cancel" }),
-    ).toBeInTheDocument();
+    // The header's + Add only opens the form; the form closes itself.
+    expect(addButton).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("heading", { name: "Connect Gmail" })).toBeNull();
+    expect(addButton).toHaveAttribute("aria-expanded", "false");
   });
   it("refreshes monitoring data without reloading the page", async () => {
     render(
@@ -250,7 +252,7 @@ describe("RecruitmentMailPanel", () => {
       </ConfirmProvider>,
     );
     const addButton = await screen.findByRole("button", {
-      name: "+ Add Gmail",
+      name: "Add Gmail",
     });
     fireEvent.click(addButton);
     expect(
@@ -349,7 +351,7 @@ describe("RecruitmentMailPanel", () => {
       </ConfirmProvider>,
     );
     fireEvent.click(
-      await screen.findByRole("button", { name: "+ Add Gmail" }),
+      await screen.findByRole("button", { name: "Add Gmail" }),
     );
     fireEvent.change(screen.getByLabelText("Candidate Gmail owner"), {
       target: { value: "c1" },

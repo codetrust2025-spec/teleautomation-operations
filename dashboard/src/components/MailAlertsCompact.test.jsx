@@ -168,7 +168,7 @@ describe("the controls", () => {
     renderScreen();
     await waitFor(() => expect(rows()).toHaveLength(20));
     const tabs = document.querySelector(".mail-alerts__tabbar");
-    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Unread Invitations6", "AI Retry Pending17", "Booking Failed0", "All Alerts184"]);
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Unread Invitations 6", "AI Retry Pending 17", "Booking Failed 0", "All Alerts 184"]);
     const toolbar = document.querySelector(".mail-alerts__toolbar");
     expect(tabs.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const name of ["Search notifications", "Candidate filter", "Alert type filter", "Booking result filter", "Sort"]) {

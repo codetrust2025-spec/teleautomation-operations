@@ -27,66 +27,8 @@
 /* The live pill beside the page title in the shell header. */
 .business-header__live { flex: none; }
 
-/* Counters = tabs: all five in one compact row at every width (16 Nov 2026;
-   four columns had pushed All Alerts onto a second row). */
-.mcp-tiles {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  container: mcp-tiles / inline-size;
-  padding: 8px;
-  border: 1px solid var(--mcp-border);
-  border-radius: 14px;
-  background: var(--mcp-bg-card);
-}
-.mcp-tile {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.mcp-tile + .mcp-tile::before {
-  position: absolute;
-  top: 20%;
-  bottom: 20%;
-  left: 0;
-  width: 1px;
-  background: var(--mcp-border);
-  content: "";
-}
-.mcp-tile:hover { background: rgba(148, 163, 184, 0.06); }
-.mcp-tile:focus-visible { outline: 2px solid var(--mcp-blue); outline-offset: 2px; }
-.mcp-tile--active { background: rgba(59, 130, 246, 0.12); box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.45), inset 0 -3px 0 var(--mcp-blue); }
-.mcp-tile--active::before, .mcp-tile--active + .mcp-tile::before { display: none; }
-.mcp-tile__icon { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border-radius: 11px; }
-.mcp-tile--unread .mcp-tile__icon { background: #1d3a6e; color: #8ec5ff; }
-.mcp-tile--opened .mcp-tile__icon { background: #1e3aa8; color: #dbe6ff; }
-.mcp-tile--retry .mcp-tile__icon { background: #4c2a96; color: #ddd0ff; }
-.mcp-tile--all .mcp-tile__icon { background: #22345a; color: #c7d2fe; }
-.mcp-tile--booking .mcp-tile__icon { background: #1f3147; color: #dbe3ef; }
-.mcp-tile__text { display: flex; min-width: 0; flex-direction: column; gap: 1px; }
-.mcp-tile__label { overflow: hidden; color: var(--mcp-text-2); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
-.mcp-tile__count { color: var(--mcp-text); font-size: 24px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-/* A counter too narrow for icon beside text (a row under ~916px: tablets, a
-   narrow desktop window, the sidebar open) stacks icon over label over count,
-   as the approved Selection Related iPhone mockup draws it, so nothing clips. */
-@container mcp-tiles (max-width: 915px) {
-  .mcp-tile { flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; padding: 8px 4px 6px; text-align: center; }
-  .mcp-tile__icon { width: 36px; height: 36px; border-radius: 9px; }
-  .mcp-tile__icon .mcp-glyph { width: 19px; height: 19px; }
-  .mcp-tile__text { align-items: center; max-width: 100%; }
-  .mcp-tile__label { max-width: 100%; font-size: 13px; }
-  .mcp-tile__count { font-size: 22px; }
-  .mcp-tile + .mcp-tile::before { top: 12%; bottom: 12%; }
-}
+/* Counters = tabs: the common Tabs (components/ui/Tabs.jsx), one row that
+   scrolls sideways when the five do not fit. */
 
 /* Search, company, status and Reset Filters in one row. */
 .mcp-filters { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; }
@@ -530,12 +472,6 @@
 /* iPhone (320-430px), as the mockup draws it. */
 @media (max-width: 640px) {
   .mcp { gap: 10px; padding: 0 2px 22px; font-size: 13.5px; }
-  .mcp-tiles { padding: 6px 2px; border-radius: 12px; }
-  .mcp-tile { gap: 5px; padding: 5px 4px; }
-  .mcp-tile__icon { width: 30px; height: 30px; border-radius: 8px; }
-  .mcp-tile__icon .mcp-glyph { width: 16px; height: 16px; }
-  .mcp-tile__label { font-size: 11.5px; letter-spacing: -0.01em; }
-  .mcp-tile__count { font-size: 19px; }
   /* Search across the row, Reset Filters' icon at its end, over the status
      filter; company and status side by side under it, as wide as before. */
   .mcp-filters { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -587,10 +523,6 @@
 @media (max-width: 640px) {
   .mcp-list { gap: 8px; }
   .mcp--interview .mcp-list { gap: 8px; }
-}
-/* The narrowest phones: the counters keep one row with the icon above. */
-@media (max-width: 385px) {
-  .mcp-tile { flex-direction: column; align-items: flex-start; gap: 4px; padding: 5px 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mcp-chevron .mcp-glyph { transition: none; }
@@ -747,11 +679,9 @@
 /* Selection Related on an iPhone, matched to the approved mockup (owner,
    16 Nov 2026; an iPhone 430pt wide). Phones only and Selection only: desktop
    and Interview Related keep the rules above. Kept last so it wins over the
-   phone and unread rules. The mockup's sizes: five counters in one row (icon
-   over label over count), 41px fields with their icons, a 39px tool row, cards
+   phone and unread rules. The mockup's sizes: 41px fields with their icons, a 39px tool row, cards
    with a 54px logo, 18px names and 23px pills. Inputs stay 16px (iOS zoom).
-   The counter rules (.mcp-tile*) also serve Interview Related phones, so both
-   pages show all five counters in one row (16 Nov 2026). */
+   The counters are the common Tabs on both pages (15 Dec 2026). */
 @media (max-width: 640px) {
   .mcp--selection { gap: 14px; margin-top: -4px; --mcp-text-2: #d3dae4; }
   /* The mockup's page is navy-black, a shade darker than the shell's grey. */
@@ -763,22 +693,6 @@
   .business-desktop-app:has(.mcp--selection) .business-header__title { font-size: 19px; font-weight: 800; }
   .business-desktop-app:has(.mcp--selection) .business-header__live { gap: 7px; min-height: 22px; padding: 0 11px; background: #063b22; color: #4ade80; font-size: 13px; }
   .business-desktop-app:has(.mcp--selection) .desktop-header__user { flex: none; width: 33px; min-width: 33px; height: 33px; font-size: 13px; }
-
-  :is(.mcp--selection, .mcp--interview) .mcp-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px; border-color: #1e2a3a; border-radius: 12px; background: #080e19; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile { flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; min-height: 84px; padding: 6px 2px 3px; border-radius: 10px; text-align: center; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile:hover { background: transparent; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile + .mcp-tile::before { top: 10%; bottom: 10%; background: #2d3c4d; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__icon { width: 31px; height: 31px; margin-bottom: 1px; border-radius: 7px; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__icon .mcp-glyph { width: 18px; height: 18px; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--unread .mcp-tile__icon { background: #0060aa; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--opened .mcp-tile__icon { background: #0040d4; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--retry .mcp-tile__icon { background: #7229c9; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--booking .mcp-tile__icon { background: #1f3147; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--all .mcp-tile__icon { background: #21427e; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__text { align-items: center; gap: 0; max-width: 100%; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__label { max-width: 100%; color: #e8ecf2; font-size: 13px; letter-spacing: 0; line-height: 16px; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__count { font-size: 23px; line-height: 27px; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--active { background: #09193e; box-shadow: inset 0 0 0 2px #1d5fe0; }
 
   .mcp--selection .mcp-filters { gap: 14px 12px; }
   .mcp--selection .mcp-search,
@@ -864,7 +778,6 @@
   .business-desktop-app:has(.mcp--selection) .business-header__live { gap: 5px; padding: 0 8px; font-size: 11px; }
   .mcp--selection .mcp-download__button { gap: 6px; padding: 0 9px; }
   .mcp--selection .mcp-sound output { display: none; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__label { font-size: 11.5px; }
   .mcp--selection .mcp-group__head { column-gap: 11px; }
   .mcp--selection .mcp-logo { width: 48px; height: 46px; }
   .mcp--selection .mcp-logo--md span { font-size: 10px; }
@@ -937,16 +850,8 @@
   .mcp--selection .mcp-mail__when { justify-self: end; }
 }
 
-/* By Candidate / All Mails (Selection Related, 29 Nov 2026): two equal halves
-   of one control, the active one filled in the page's blue. */
-.mcp--selection .mcp-view { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-top: 2px;
-  border: 1px solid var(--mcp-border, rgba(148, 163, 184, .2)); border-radius: 12px; background: rgba(15, 23, 42, .55); }
-.mcp--selection .mcp-view__option { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 12px;
-  border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--mcp-text-2, #94a3b8);
-  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
-.mcp--selection .mcp-view__option:hover { color: var(--mcp-text, #e8ecf2); }
-.mcp--selection .mcp-view__option:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
-.mcp--selection .mcp-view__option--active { border-color: #3b82f6; background: rgba(59, 130, 246, .18); color: #dbeafe; }
+/* By Candidate / All Mails (Selection Related): the common Tabs, size sm. */
+.mcp--selection .mcp-view { margin-top: 2px; }
 
 /* Selection Related on a phone, compact (owner, 29 Nov 2026): the counters
    lose their icon squares, the search shares its row with a Filters button
@@ -954,12 +859,6 @@
    Candidate switch takes the title's line, so the mails start high. */
 .mcp--selection .mcp-more { display: none; }
 @media (max-width: 640px) {
-  .mcp--selection .mcp-tiles .mcp-tile { min-height: 52px; padding: 6px 2px 5px; justify-content: center; }
-  .mcp--selection .mcp-tiles .mcp-tile__icon { display: none; }
-  .mcp--selection .mcp-tiles .mcp-tile__label { font-size: 12.5px; line-height: 15px; }
-  .mcp--selection .mcp-tiles .mcp-tile__count { font-size: 21px; line-height: 24px; }
-  .mcp--selection .mcp-tiles .mcp-tile--unread .mcp-tile__count { color: #60a5fa; }
-  .mcp--selection .mcp-tiles .mcp-tile--retry .mcp-tile__count { color: #c084fc; }
 
   .mcp--selection .mcp-filters { display: flex; flex-wrap: wrap; gap: 10px 8px; }
   .mcp--selection .mcp-filters .mcp-search { flex: 1 1 calc(100% - 130px); min-width: 0; order: 1; }
@@ -983,7 +882,6 @@
   .mcp--selection.mcp--tools-closed .mcp-tools { display: none; }
 
   .mcp--selection .mcp-results h2 { display: none; }
-  .mcp--selection .mcp-results .mcp-view { flex: 1 1 auto; margin: 0; padding: 3px; }
-  .mcp--selection .mcp-results .mcp-view__option { min-height: 34px; font-size: 14px; gap: 6px; }
+  .mcp--selection .mcp-results .mcp-view { flex: 1 1 auto; }
   .mcp--selection .mcp-results > span { font-size: 14px; }
 }

@@ -34,10 +34,10 @@
      the title keeps its room; the button keeps its aria-label. */
   .business-header .business-header__page-actions { flex: 0 0 auto; gap: 4px; }
   .business-header .business-header__page-actions + .business-header__user-wrap { margin-left: 2px; }
-  .business-header .business-header__page-actions .cand-header-add {
+  .business-header .business-header__page-actions .ui-add-action--header {
     width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 12px;
   }
-  .business-header .business-header__page-actions .cand-header-add > span { display: none; }
+  .business-header .business-header__page-actions .ui-add-action--header > span { display: none; }
   .m-header-tools { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; }
   .m-header-icon {
     position: relative;
@@ -386,8 +386,8 @@
   .m-header-icon { width: 40px; height: 40px; }
   .business-header .business-menu-button { flex: 0 0 36px; width: 36px; height: 36px; }
   .business-header .desktop-header__user { width: 36px; height: 36px; min-width: 36px; }
-  /* With a page action in the header (Candidates: Add) the bell gives its
-     room to the title; Mail Alerts stays one tap away under More. */
+  /* With a page's + Add in the header the bell gives its room to the
+     title; Mail Alerts stays one tap away under More. */
   .business-header:has(.business-header__page-actions:not(:empty)) .m-header-tools > .m-header-icon:not(.m-header-search-toggle) { display: none; }
   .desktop-header.business-header { gap: 4px; }
   .daily-ops-page .ops-topbar__kpis { gap: 6px; }
@@ -465,7 +465,6 @@
    move, fold or shrink their labels; each keeps its behaviour and its name. */
 
 /* Phone-only short labels are not drawn on wider screens. */
-.cand-tabs__short,
 .submit-slot-drop-copy__touch { display: none; }
 
 @media (max-width: 767px) {
@@ -490,17 +489,8 @@
     font-size: 16px !important;
   }
 
-  /* ── Candidates: four tabs share the width ─────────────────────────── */
-  .cand-page.cand-page--candidates > .cand-tabs > .cand-tabs__btn {
-    display: flex; align-items: center; justify-content: center;
-    flex: 1 1 0; min-width: 0; padding: 0 4px;
-  }
-  .cand-page.cand-page--candidates > .cand-tabs { justify-content: stretch; overflow: visible; }
-  .cand-tabs__full {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
-  .cand-tabs__short { display: inline; }
+  /* ── Candidates: four tabs share the width (short names: Tabs.jsx) ─── */
+  .cand-page.cand-page--candidates > .cand-tabs .ui-tabs__tab { flex: 1 1 0; min-width: 0; padding: 0 6px; }
 
   /* Overview: every counter card shows. index.css hid the 5th to 7th under
      600px, which left Pending collections, Handler payouts (the only way in to
@@ -579,34 +569,7 @@
   .ui-table-columns li > label { min-height: 44px; }
 
   /* ── Selection / Interview Related ─────────────────────────────────── */
-  /* The five counters are one row of chips; each still filters the list. */
-  section.mcp .mcp-tiles {
-    display: flex; gap: 8px; padding: 0 0 2px; margin-bottom: 4px;
-    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-    border: 0; border-radius: 0; background: transparent;
-  }
-  section.mcp .mcp-tiles::-webkit-scrollbar { display: none; }
-  /* Its far edge fades while more chips wait to the right. */
-  section.mcp .mcp-tiles {
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
-    padding-right: 24px;
-  }
-  section.mcp .mcp-tiles .mcp-tile {
-    flex: 0 0 auto; flex-direction: row; align-items: center; gap: 6px;
-    min-height: 44px; padding: 0 14px;
-    border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 999px;
-    background: transparent; box-shadow: none; text-align: left;
-  }
-  section.mcp .mcp-tiles .mcp-tile::before { display: none; }
-  section.mcp .mcp-tiles .mcp-tile--active { border-color: #3b82f6; background: rgba(59, 130, 246, 0.16); box-shadow: none; }
-  section.mcp .mcp-tiles .mcp-tile__icon { display: none; }
-  section.mcp .mcp-tiles .mcp-tile__text { flex-direction: row; align-items: baseline; gap: 6px; }
-  section.mcp .mcp-tiles .mcp-tile__label { color: #e2e8f0; font-size: 14px; font-weight: 600; }
-  section.mcp .mcp-tiles .mcp-tile--active .mcp-tile__label { color: #dbeafe; }
-  section.mcp .mcp-tiles .mcp-tile__count { color: #94a3b8; font-size: 13px; font-weight: 700; }
-  section.mcp .mcp-tiles .mcp-tile--active .mcp-tile__count { color: #bfdbfe; }
-  /* The heading row holds only Selection's All Mails / By Candidate switch. */
+  /* The five counters are the common Tabs (one scrolling row of chips). */
   section.mcp .mcp-results--phone .mcp-view { flex: 1 1 auto; }
   /* The company line may take two lines instead of cutting the name. */
   section.mcp .mcp-email__company {
@@ -627,13 +590,8 @@
   .mcp-filter-sheet .mcp-sound--sheet output { min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
 
   /* ── Data Room ─────────────────────────────────────────────────────── */
-  /* The tab strip shows that it scrolls: its far edge fades. */
-  .cand-page.dr-page > .dr-tabs {
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-    padding-right: 28px;
-  }
-  .cand-page.dr-page > .dr-tabs .dr-tab { min-height: 44px; }
+  /* The tab strip is the common Tabs: 44px, its far edge fading while more
+     tabs wait beyond it. */
   /* Opportunities: the four counts are one row of chips. */
   /* !important only to outrank index.css's own !important phone rule for
      every .cand-stats card (two columns, 148px tall). */
@@ -696,22 +654,9 @@
   .dr-modal-backdrop > .dr-modal .dr-modal-actions .cand-btn { min-height: 44px; }
 
   /* ── AI Mail Review ────────────────────────────────────────────────── */
-  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs {
-    grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 3px;
-    border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px;
-  }
-  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs button {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 5px;
-    min-width: 0; min-height: 44px; padding: 4px 6px; border-radius: 9px;
-    font-size: 13px; line-height: 1.15; white-space: normal; text-align: center;
-  }
-  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs button span { margin: 0; }
-  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs button.active { background: rgba(59, 130, 246, 0.16); }
-  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs button.active::after { content: none; }
   .sot-mailboxes-page .sot-action-menu summary { width: 44px; height: 44px; border-radius: 10px; }
   .sot-mailboxes-page .sot-action-menu[open] button { min-height: 44px; }
   .sot-mailboxes-page .sot-header-actions > :is(button, .sot-manage-ai-controls, .sot-reset) { display: inline-flex; align-items: center; min-height: 44px; }
-  .sot-mailboxes-page .sot-add-mailbox-button { min-height: 44px; }
 
   /* ── AI Controls ───────────────────────────────────────────────────── */
   .ai-controls details > summary { display: flex; align-items: center; min-height: 44px; }
@@ -765,7 +710,7 @@
   .business-header .business-header__live::before { width: 8px; height: 8px; }
   .business-header .business-header__live:not(.mail-live--live) { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
   .business-header .business-menu-button { width: 44px; height: 44px; min-width: 44px !important; }
-  .business-header .cand-header-add { min-width: 44px !important; }
+  .business-header .ui-add-action--header { min-width: 44px !important; }
   .m-menu-wrap > .m-icon-button { width: 44px; min-width: 44px !important; }
   /* Search and Mail Alerts stay 44px on the smallest phones too (the 360px block had made them 40). */
   .m-header-tools > .m-header-icon { width: 44px; height: 44px; }
@@ -792,7 +737,6 @@
   .selection-alarm__volume input[type="range"] { min-height: 44px !important; }
 
   /* Selection / Interview Related. */
-  section.mcp .mcp-view__option { min-height: 44px !important; }
   section.mcp .mcp-pages button { min-height: 44px !important; min-width: 44px !important; }
   section.mcp .mcp-pages__size select { min-width: 64px !important; }
 
@@ -822,7 +766,6 @@
   .dr-page .dr-reach-line a { display: inline-flex; align-items: center; min-height: 44px !important; }
 
   /* Slot Booking. */
-  .sbs-tab,
   .sbs-link-btn { min-height: 44px !important; }
   .sbs-picker__toggle { min-width: 44px !important; min-height: 44px !important; }
 }
@@ -878,7 +821,7 @@
   .mail-detail > footer button { flex: 1 1 40%; min-height: 44px; }
 
   /* Everyone's earnings: one card per handler. */
-  .cand-earn-modal .cand-earn-viewtoggle-btn { min-height: 44px; }
+  .cand-earn-modal .cand-earn-viewtoggle .ui-tabs__tab { min-height: 44px; }
   .cand-earn-modal .cand-modal-footer .cand-btn { min-height: 44px; flex: 1 1 auto; }
   .cand-earn-modal .cand-earn-tablewrap { overflow-x: visible; padding: 0 12px 12px; }
   .cand-earn-modal .cand-earn-table,
@@ -964,7 +907,7 @@
   .ui-dialog__close { min-width: 44px !important; min-height: 44px !important; }
   .auth-input--password { padding-right: 56px; }
   .auth-password-toggle { right: 2px; width: 44px; height: 44px; }
-  .sot-add-mailbox-form .sot-primary-button { min-height: 44px; }
+  .sot-add-mailbox-form :is(.sot-primary-button, .cand-btn) { min-height: 44px; }
 
   /* Daybreak sync. */
   .dr-db-counts .dr-status { min-height: 44px; }

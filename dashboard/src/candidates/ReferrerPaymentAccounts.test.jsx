@@ -666,14 +666,14 @@ describe("referrer lifecycle Active / Inactive / All filter", () => {
     stubReferrers();
     render(<ReferrerPaymentAccounts apiBase="/api" referrerName="all" />);
 
-    expect(await screen.findByRole("button", { name: "Active" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Inactive" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "All" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Active" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Inactive" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "All" })).toBeInTheDocument();
 
     // Default = Active: only the active referrer is listed.
     expect(await screen.findByText("Thomas")).toBeInTheDocument();
     expect(screen.queryByText("Venugopal")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Active" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("tab", { name: "Active" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("Inactive shows only departed referrers with their effective month", async () => {
@@ -681,7 +681,7 @@ describe("referrer lifecycle Active / Inactive / All filter", () => {
     render(<ReferrerPaymentAccounts apiBase="/api" referrerName="all" />);
 
     await screen.findByText("Thomas");
-    fireEvent.click(screen.getByRole("button", { name: "Inactive" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Inactive" }));
 
     expect(await screen.findByText("Venugopal")).toBeInTheDocument();
     expect(screen.queryByText("Thomas")).not.toBeInTheDocument();
@@ -693,7 +693,7 @@ describe("referrer lifecycle Active / Inactive / All filter", () => {
     render(<ReferrerPaymentAccounts apiBase="/api" referrerName="all" />);
 
     await screen.findByText("Thomas");
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("tab", { name: "All" }));
 
     expect(await screen.findByText("Venugopal")).toBeInTheDocument();
     expect(screen.getByText("Thomas")).toBeInTheDocument();
@@ -704,7 +704,7 @@ describe("referrer lifecycle Active / Inactive / All filter", () => {
     render(<ReferrerPaymentAccounts apiBase="/api" referrerName="all" />);
 
     await screen.findByText("Thomas");
-    fireEvent.click(screen.getByRole("button", { name: "Inactive" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Inactive" }));
     await screen.findByText("Venugopal");
     fireEvent.click(screen.getByRole("button", { name: "Reactivate" }));
 

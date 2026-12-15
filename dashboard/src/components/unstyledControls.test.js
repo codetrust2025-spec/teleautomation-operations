@@ -47,22 +47,12 @@ describe('controls that shipped without rules', () => {
     expect(hasRule('mail-alerts__btn--danger')).toBe(true)
   })
 
-  it('styles the mailbox view tablist', () => {
+  it('draws the mailbox view tablist with the common Tabs, which style the current tab and space its count', () => {
+    // Since 15 Dec 2026 the tabs are components/ui/Tabs.jsx: tabs.css gives the
+    // current tab its state and the count its own space, so the list keeps no
+    // rules of its own that could disagree.
     expect(hasRule('sot-mailbox-view-tabs')).toBe(true)
-  })
-
-  it('gives the tablist an active state, since the markup sets class="active"', () => {
-    // RecruitmentMailPanelRedesign renders className={mode === "linked" ? "active" : ""}.
-    // Without a rule for it, both tabs look identical and the selected one is
-    // indistinguishable.
-    expect(/\.sot-mailbox-view-tabs\s+button\.active/.test(css)).toBe(true)
-  })
-
-  it('spaces the count and hint inside each tab', () => {
-    // They are separate <span>/<small> elements, so with no rule the tab reads
-    // "Linked 1616 active" with nothing between the parts.
-    expect(/\.sot-mailbox-view-tabs\s+button\s+span/.test(css)).toBe(true)
-    expect(/\.sot-mailbox-view-tabs\s+button\s+small/.test(css)).toBe(true)
+    expect(/\.sot-mailbox-view-tabs\s+button/.test(css)).toBe(false)
   })
 })
 

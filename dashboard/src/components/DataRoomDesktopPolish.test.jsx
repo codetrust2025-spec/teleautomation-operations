@@ -44,7 +44,7 @@ describe('the Data Room tabs', () => {
   it('no longer include Interview Data', async () => {
     render(<DataRoomPanel />)
     await screen.findByText('Ops Gmail (Current)')
-    const labels = [...document.querySelectorAll('.dr-tab .dr-tab-label')].map(l => l.textContent)
+    const labels = screen.getAllByRole('tab').map(t => t.querySelector('.ui-tabs__label').textContent)
     expect(labels).toEqual(['Credentials', 'Opportunities', 'Prompts', 'Key Links', 'Offers', 'Daybreak'])
     expect(screen.queryByText(/Interview Data/i)).toBeNull()
   })
@@ -52,11 +52,11 @@ describe('the Data Room tabs', () => {
   it('mark the open tab for assistive tech as well as visually', async () => {
     render(<DataRoomPanel />)
     await screen.findByText('Ops Gmail (Current)')
-    const open = document.querySelector('.dr-tab--active')
-    expect(open).toHaveAttribute('aria-current', 'page')
-    expect(open.querySelector('.dr-tab-label').textContent).toBe('Credentials')
-    expect(open.querySelector('.dr-tab-count').textContent).toBe('1')
-    expect(document.querySelectorAll('.dr-tab[aria-current]')).toHaveLength(1)
+    const open = document.querySelector('.dr-tabs .ui-tabs__tab.is-active')
+    expect(open).toHaveAttribute('aria-selected', 'true')
+    expect(open.querySelector('.ui-tabs__label').textContent).toBe('Credentials')
+    expect(open.querySelector('.ui-tabs__count').textContent).toBe('1')
+    expect(document.querySelectorAll('.dr-tabs [aria-selected="true"]')).toHaveLength(1)
   })
 })
 

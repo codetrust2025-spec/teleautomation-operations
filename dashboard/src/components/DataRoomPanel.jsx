@@ -1,6 +1,6 @@
 import { useChoicePreference } from '../hooks/useOperatorPreference.js'
 import { FilterDisclosure } from "./ui/FilterDisclosure.jsx";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { useDialogA11y } from '../hooks/useDialogA11y.js'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -17,6 +17,7 @@ import { ContactActions } from './ui/ContactActions.jsx'
 import { useMobilePage } from './mobile/MobilePage.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { AddAction } from './ui/AddAction.jsx'
+import { Tabs } from './ui/Tabs.jsx'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -169,12 +170,6 @@ export function DataRoomPanel() {
     }
   }, [isAdmin, activeTab, visibleTabs])
 
-  // On a phone the tabs are one row that scrolls sideways: keep the open one in view.
-  const tabsRef = useRef(null)
-  useEffect(() => {
-    tabsRef.current?.querySelector('.dr-tab--active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [activeTab])
-
   const loadCredentials = useCallback(async () => {
     if (!isAdmin) {
       setCredentials(null)
@@ -322,20 +317,15 @@ export function DataRoomPanel() {
     <div className="cand-page dr-page">
       {/* No page header: the shell header already names the page. Each tab
           carries its own title and actions, Add opportunity included. */}
-      <nav className="dr-tabs" aria-label="Data room sections" ref={tabsRef}>
-        {visibleTabs.map(tab => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`dr-tab${activeTab === tab.id ? ' dr-tab--active' : ''}`}
-            aria-current={activeTab === tab.id ? 'page' : undefined}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            <span className="dr-tab-label">{tab.label}</span>
-            <span className="dr-tab-count">{tabCounts[tab.id] ?? 0}</span>
-          </button>
-        ))}
-      </nav>
+      {/* The common Tabs: the admin-only tabs are already left out of
+          visibleTabs for anyone else, so a handler sees Opportunities only. */}
+      <Tabs
+        label="Data room sections"
+        className="dr-tabs"
+        value={activeTab}
+        onChange={setActiveTab}
+        tabs={visibleTabs.map(tab => ({ id: tab.id, label: tab.label, count: tabCounts[tab.id] ?? 0 }))}
+      />
 
       {error && <div className="dr-error dr-page-error" role="alert">{error}{' '}<button type="button" className="cand-btn" onClick={load}>Retry</button></div>}
 
@@ -379,7 +369,8 @@ export function DataRoomPanel() {
           <div>
             <h2 id="dr-partners-title" className="dr-section-title">Operations opportunities</h2>
           </div>
-          <AddAction label="Add opportunity" iconSize={14} onClick={openNew} />
+          {/* In the page header, before Search and the bell. */}
+          <AddAction placement="header" label="Add opportunity" onClick={openNew} />
         </div>
 
       <div className="cand-stats">

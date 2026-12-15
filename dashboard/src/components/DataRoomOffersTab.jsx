@@ -245,7 +245,8 @@ export function DataRoomOffersTab({ offers = [], onReload }) {
         <div>
           <h2 className="dr-section-title">Offer Letters</h2>
         </div>
-        <AddAction label="Add offer" iconSize={14} onClick={openAdd} />
+        {/* In the page header, before Search and the bell. */}
+        <AddAction placement="header" label="Add offer" onClick={openAdd} />
       </div>
 
       <div className="dr-tab-stats">

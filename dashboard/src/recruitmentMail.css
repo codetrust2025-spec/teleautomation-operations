@@ -875,25 +875,12 @@
 .sot-overview-actions .sot-search {
   flex: 1 1 360px;
 }
-.sot-add-mailbox-button {
-  flex: 0 0 auto;
-  min-height: 44px;
-  border: 1px solid #327eea;
-  border-radius: 9px;
-  padding: 0 16px;
-  color: #fff;
-  background: #2367d1;
-  font-weight: 750;
-}
-.sot-add-mailbox-button:hover {
-  border-color: #67a5ff;
-  background: #2d75e4;
-}
+/* Add Gmail is the page's + Add in the shell header (AddAction). */
 .sot-add-mailbox-form {
   display: grid;
   grid-template-columns:
     minmax(230px, 1.2fr) minmax(220px, 1fr) minmax(240px, 1fr)
-    auto;
+    auto auto;
   align-items: end;
   gap: 14px;
   margin-top: 18px;
@@ -942,7 +929,8 @@
   border-color: var(--sot-blue);
   box-shadow: 0 0 0 2px rgb(50 132 255 / 15%);
 }
-.sot-add-mailbox-form .sot-primary-button {
+.sot-add-mailbox-form .sot-primary-button,
+.sot-add-mailbox-form .cand-btn {
   min-height: 42px;
   white-space: nowrap;
 }
@@ -1827,57 +1815,11 @@
    never matched a rule and the controls fell through to browser defaults —
    grey `2px outset` buttons on an otherwise dark page.
 
-   Both follow patterns this file already establishes, because the markup was
-   written against them: the tablist is the same shape as `.sot-tabs` (buttons
-   carrying `class="active"`), and the clear button sits beside `.mail-live`
-   in the monitoring header. */
+   The clear button follows a pattern this file already establishes: it sits
+   beside `.mail-live` in the monitoring header. */
 
-.sot-mailbox-view-tabs {
-  display: flex;
-  gap: 14px;
-  margin: 18px 0 0;
-  border-bottom: 1px solid var(--sot-border, #21344d);
-}
-.sot-mailbox-view-tabs button {
-  position: relative;
-  border: 0;
-  padding: 12px 18px 14px;
-  background: transparent;
-  color: #9cacc2;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.sot-mailbox-view-tabs button:hover,
-.sot-mailbox-view-tabs button.active {
-  color: #54a0ff;
-}
-/* The count and the "N active" hint are separate elements inside the button,
-   so they need spacing of their own or they run into the label — which is why
-   the tabs read "Linked 1616 active" with no gaps at all. */
-.sot-mailbox-view-tabs button span {
-  margin-left: 6px;
-  border-radius: 999px;
-  padding: 1px 7px;
-  background: rgba(148, 163, 184, 0.16);
-  color: inherit;
-  font-size: 11px;
-}
-.sot-mailbox-view-tabs button small {
-  margin-left: 6px;
-  color: #6f8199;
-  font-size: 11px;
-  font-weight: 500;
-}
-.sot-mailbox-view-tabs button.active::after {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  content: "";
-  background: var(--sot-blue, #3284ff);
-}
+/* The mailbox list tabs (Linked, Pending Gmail, Reconnect) are the common
+   Tabs (components/ui/Tabs.jsx). */
 
 /* `.mail-detail select` sets `background:` — the
    shorthand, which resets background-image to none. With the base rule's
@@ -2308,11 +2250,6 @@
   flex-wrap: wrap;
   margin: 0 0 2px;
 }
-.sot-list-toolbar .sot-mailbox-view-tabs {
-  margin: 0;
-  border-bottom: 0;
-  flex: 1 1 auto;
-}
 .sot-list-toolbar-actions {
   display: flex;
   align-items: center;
@@ -2400,13 +2337,9 @@
   min-width: 420px;
 }
 /* The tabs keep their natural width and the gap before the actions absorbs
-   what is left. Letting them shrink instead broke "Pending Gmail" and the
-   "22 active" note onto second lines. */
+   what is left; squeezed, the row scrolls rather than wrapping a name. */
 .sot-mailbox-toolbar .sot-mailbox-view-tabs {
-  flex: 0 0 auto;
-}
-.sot-mailbox-toolbar .sot-mailbox-view-tabs button {
-  white-space: nowrap;
+  flex: 0 1 auto;
 }
 /* The search is what gives way first when the row is tight: wide enough to
    type an address into, and allowed to shrink before anything is pushed out. */
@@ -2499,17 +2432,6 @@
   color: var(--sot-green, #22c55e);
   font-variant-numeric: tabular-nums;
 }
-/* The tab icons carry the tone the chips used to: the row reads at a glance
-   without three bordered boxes to do it. */
-.sot-mailbox-toolbar .sot-mailbox-view-tabs button > i {
-  margin-right: 6px;
-  font-style: normal;
-  opacity: 0.75;
-}
-.sot-mailbox-toolbar .sot-mailbox-view-tabs button:nth-child(2) > i {
-  color: var(--sot-amber, #f59e0b);
-  opacity: 1;
-}
 /* Hairlines instead of boxes: one row of items, separated rather than framed. */
 .sot-mailbox-toolbar .sot-list-toolbar {
   gap: 10px;
@@ -2589,18 +2511,9 @@
 
   /* toolbar: tabs, then Active and Add Gmail, then search */
   .sot-mailboxes-page .sot-mailbox-toolbar .sot-list-toolbar { gap: 8px; }
-  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    flex: 1 1 100%;
-    gap: 4px;
-    width: 100%;
-  }
-  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs button { justify-content: center; min-width: 0; padding: 6px 4px; font-size: 12px; }
-  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs button i { display: none; }
+  .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-view-tabs { flex: 1 1 100%; }
   .sot-mailboxes-page .sot-mailbox-toolbar .sot-list-toolbar-actions { display: contents; }
   .sot-mailboxes-page .sot-mailbox-toolbar .sot-mailbox-status { order: 1; flex: 1 1 auto; }
-  .sot-mailboxes-page .sot-mailbox-toolbar .sot-add-mailbox-button { order: 1; flex: 0 0 auto; padding: 6px 12px; }
   .sot-mailboxes-page .sot-mailbox-toolbar .sot-list-toolbar-actions .sot-search { order: 2; flex: 1 1 100%; width: 100%; min-width: 0; }
   .sot-mailboxes-page .sot-search input { min-width: 0; text-overflow: ellipsis; }
 
@@ -3001,57 +2914,8 @@
   font-family: var(--font-ui);
 }
 
-/* Tabs: one strip, the current tab raised and underlined in the accent. */
-.mail-alerts__tabbar { padding-bottom: 12px; border-bottom: 1px solid var(--ma-line); }
-.mail-alerts__tabs {
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  max-width: 100%;
-  padding: 4px;
-  border: 1px solid var(--ma-border);
-  border-radius: 10px;
-  background: var(--ma-panel);
-}
-.mail-alerts__tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: 46px;
-  padding: 0 30px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ma-text);
-  font: 500 16px/1.2 var(--font-ui);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.mail-alerts__tab:hover:not(.mail-alerts__tab--active) { background: rgba(148, 163, 184, 0.06); }
-.mail-alerts__tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.mail-alerts__tab--active {
-  border-color: rgba(59, 130, 246, 0.45);
-  background: rgba(59, 130, 246, 0.12);
-  box-shadow: inset 0 -2px 0 #3b82f6;
-  color: var(--ma-strong);
-}
-.mail-alerts__tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.mail-alerts__count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 26px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: rgba(59, 130, 246, 0.3);
-  color: #e0ecff;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.mail-alerts__count--zero { background: rgba(148, 163, 184, 0.28); color: var(--ma-text); }
+/* Tabs: the common Tabs (components/ui/Tabs.jsx), above the toolbar. */
+.mail-alerts__tabbar { min-width: 0; }
 
 /* Search, Filter | Sort, Refresh. */
 .mail-alerts__toolbar { display: flex; align-items: center; gap: 18px; min-width: 0; }
@@ -3365,19 +3229,15 @@
   .mail-alerts__table .mail-alerts__col--action { width: 64px; }
   .mail-alerts__toolbar,
   .mail-alerts__toolbar-end { gap: 10px; }
-  .mail-alerts__tab { padding: 0 18px; }
   /* A long status wraps onto a second line here rather than being cut. */
   .mail-alerts .mail-status { white-space: normal; }
 }
 
-/* A narrow laptop, tablet or phone: the tabs two by two, search on a row of
+/* A narrow laptop, tablet or phone: search on a row of
    its own, and each mail a card -- candidate and received time, company,
    status, subject, and Open -- as the page was before under 1500px. */
 @media (max-width: 1180px) {
   .mail-alerts { gap: 12px; }
-  .mail-alerts__tabbar { padding-bottom: 10px; }
-  .mail-alerts__tabs { display: grid; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; width: 100%; }
-  .mail-alerts__tab { justify-content: space-between; padding: 0 14px; font-size: 15px; }
   .mail-alerts__toolbar { flex-wrap: wrap; gap: 10px; }
   .mail-alerts__search { flex: 1 1 100%; }
   .mail-alerts__toolbar-end { gap: 10px; margin-left: auto; }
@@ -3412,8 +3272,6 @@
   .mail-alerts__pager { justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 0; font-size: 14px; }
 }
 @media (max-width: 480px) {
-  .mail-alerts__tab { font-size: 14px; }
-  .mail-alerts__tab-label { white-space: normal; line-height: 1.2; }
   .mail-alerts__toolbar,
   .mail-alerts__toolbar-end { gap: 8px; }
   .mail-alerts__filter .ui-filter-disclosure__summary { padding: 0 12px; font-size: 14px; }

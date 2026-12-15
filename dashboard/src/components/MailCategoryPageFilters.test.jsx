@@ -123,7 +123,7 @@ const renderPage = (category, view) => {
   return render(<ConfirmProvider><MailCategoryPage category={category} /></ConfirmProvider>);
 };
 const tile = (name) => within(screen.getByRole("tablist", { name: /Related tabs$/ })).getByRole("tab", { name: new RegExp(name) });
-const tileCount = (name) => Number(tile(name).querySelector(".mcp-tile__count").textContent);
+const tileCount = (name) => Number(tile(name).querySelector(".ui-tabs__count").textContent);
 async function pick(label, value) {
   const select = await screen.findByRole("combobox", { name: label });
   await waitFor(() => expect([...select.options].map((o) => o.value)).toContain(value));

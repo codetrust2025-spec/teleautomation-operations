@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Tabs } from "../components/ui/Tabs.jsx";
 
 const EMPTY_FORM = {
   account_holder_name: "",
@@ -225,17 +226,17 @@ export default function ReferrerPaymentAccounts({
         </header>
 
         <div className="ref-lifecycle-filter" role="group" aria-label="Filter referrers by status">
-          {["active", "inactive", "all"].map((value) => (
-            <button
-              key={value}
-              type="button"
-              className={`cand-btn cand-btn--xs ${statusFilter === value ? "cand-btn--primary" : "cand-btn--ghost"}`}
-              aria-pressed={statusFilter === value}
-              onClick={() => setStatusFilter(value)}
-            >
-              {value === "active" ? "Active" : value === "inactive" ? "Inactive" : "All"}
-            </button>
-          ))}
+          <Tabs
+            label="Referrer status"
+            size="sm"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            tabs={[
+              { id: "active", label: "Active" },
+              { id: "inactive", label: "Inactive" },
+              { id: "all", label: "All" },
+            ]}
+          />
           <label htmlFor="ref-list-month" className="ref-lifecycle-filter__month-label">Effective month</label>
           <input
             id="ref-list-month"
