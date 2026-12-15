@@ -189,7 +189,7 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
                   <td className="dr-kl-title-cell" data-label="Title" data-card="title">
                     <span className="dr-kl-title" title={name}>{name}</span>
                   </td>
-                  <td className="dr-kl-url-cell" data-label="URL">
+                  <td className="dr-kl-url-cell" data-label="URL" data-card="plain">
                     {row.url ? (
                       <div className="dr-kl-url-wrap">
                         <a href={row.url} target="_blank" rel="noopener noreferrer" className="dr-link-url dr-kl-url" title={row.url}>
@@ -208,12 +208,12 @@ export function DataRoomLinksTab({ resources = [], onReload }) {
                       </div>
                     ) : <span className="dr-muted">—</span>}
                   </td>
-                  <td className={`dr-kl-desc-cell${description ? '' : ' dr-kl-desc-cell--empty'}`} data-label="Description">
+                  <td className={`dr-kl-desc-cell${description ? '' : ' dr-kl-desc-cell--empty'}`} data-label="Description" data-card={description ? 'plain' : 'hide'}>
                     {description
                       ? <span className="dr-kl-desc" title={description}>{description}</span>
                       : <span className="dr-muted">—</span>}
                   </td>
-                  <td className="dr-kl-actions-cell" data-label="Actions" data-card="actions">
+                  <td className="dr-kl-actions-cell" data-label="Actions" data-card="aside">
                     <div className="dr-kl-actions">
                       {row.url ? (
                         <a

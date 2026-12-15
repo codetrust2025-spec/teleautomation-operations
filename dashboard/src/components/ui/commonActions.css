@@ -100,15 +100,19 @@
     color: #8490a1; font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0;
   }
   .m-record-table.m-record-table.m-record-table tbody > tr > td:empty,
-  .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="hide"] { display: none !important; }
+  .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="hide"],
+  .m-record-table.m-record-table.m-record-table tbody > tr > td[class*="cell--empty"] { display: none !important; }
   /* Line 1: the record, its status at the end. */
-  .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="title"] { order: 1; flex: 1 1 auto; font-size: 15px; font-weight: 700; color: #f8fafc; }
-  .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="status"] { order: 2; margin-left: auto; }
+  /* The name gives way (it wraps) so the status stays at the end of its line. */
+  .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="title"] { order: 1; flex: 1 1 0%; min-width: 0; overflow-wrap: anywhere; font-size: 15px; font-weight: 700; color: #f8fafc; }
+  .m-record-table.m-record-table.m-record-table tbody > tr > td:is([data-card="status"], [data-card="aside"]) { order: 2; flex: 0 0 auto; margin-left: auto; }
   /* Line 3: when. */
   .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="when"] { order: 6; }
   /* Then what can be done. */
   .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="actions"] { order: 9; flex: 1 1 100%; justify-content: flex-end; gap: 8px; }
-  .m-record-table.m-record-table.m-record-table tbody > tr > td:is([data-card="title"], [data-card="status"], [data-card="actions"])::before { content: none; }
+  /* A detail that needs no name ("plain": a URL, a description) shows none. */
+  .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="plain"] { flex: 1 1 100%; }
+  .m-record-table.m-record-table.m-record-table tbody > tr > td:is([data-card="title"], [data-card="status"], [data-card="aside"], [data-card="actions"], [data-card="plain"])::before { content: none; }
   /* The empty state stays one plain line. */
   .m-record-table.m-record-table.m-record-table tbody > tr:has(> td[colspan]) { display: block !important; text-align: center; }
   .m-record-table.m-record-table.m-record-table tbody > tr > td[colspan] { display: block !important; width: 100% !important; }
