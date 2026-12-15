@@ -12,6 +12,10 @@ import { useReconnectStatus } from "../hooks/useReconnectStatus.js";
 import { readMailboxHealth } from "../notifications/mailboxHealth.js";
 import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
 import { EmploymentRelationshipsReview } from "./EmploymentRelationshipsReview.jsx";
+import { designationName } from "../designations/designationsApi.js";
+import { ContactActions } from "./ui/ContactActions.jsx";
+import { useMobilePage } from "./mobile/MobilePage.jsx";
+import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery.js";
 
 const request = async (path, options = {}) => {
   const isGet = !options.method || options.method === "GET";
@@ -217,11 +221,16 @@ export function MailboxRow({ row, busy, onAction }) {
             <span className="sot-avatar">{initials(row.candidate.name)}</span>
             <div>
               <strong>{row.candidate.name}</strong>
-              {/* Phone and candidate id are shown on separate labelled lines.
+              {/* Call / WhatsApp and the candidate id are on separate lines.
                   This table is used to diagnose duplicate identities, so two
                   candidate rows that share a phone number must stay visually
                   distinguishable by their real candidate id. */}
-              <small>Phone: {row.candidate.phone || "Not added"}</small>
+              <ContactActions
+                className="sot-contact"
+                phone={row.candidate.phone}
+                name={row.candidate.name}
+                fallback={<small>Phone: Not added</small>}
+              />
               <small>Candidate ID: {row.candidate.id}</small>
             </div>
           </div>
@@ -311,7 +320,7 @@ export function PendingMailboxTable({ candidates, busy, onConnect }) {
           <tr>
             <th>Candidate</th>
             <th>Phone</th>
-            <th>Technology</th>
+            <th>Technical Designation</th>
             <th>Email on profile</th>
             <th>Action</th>
           </tr>
@@ -331,9 +340,11 @@ export function PendingMailboxTable({ candidates, busy, onConnect }) {
                     </div>
                   </div>
                 </td>
-                <td data-label="Phone">{candidate.phone || "Not added"}</td>
-                <td data-label="Technology">
-                  {candidate.technology || "Not specified"}
+                <td data-label="Phone">
+                  <ContactActions phone={candidate.phone} name={candidate.name} fallback="Not added" />
+                </td>
+                <td data-label="Designation">
+                  {designationName(candidate)}
                 </td>
                 <td data-label="Email on profile">
                   {candidate.email ||
@@ -906,7 +917,7 @@ export default function RecruitmentMailPanelRedesign() {
         !needle ||
         `${candidate.name || ""} ${candidate.phone || ""} ${
           candidate.technology || ""
-        } ${candidate.email || ""}`
+        } ${candidate.designation || ""} ${candidate.email || ""}`
           .toLowerCase()
           .includes(needle)
       );
@@ -917,6 +928,17 @@ export default function RecruitmentMailPanelRedesign() {
     { value: candidateId, initial: "", set: setCandidateId },
     { value: search, initial: "", set: setSearch },
   ]);
+  // Phones: the header's search action (SearchAction) is this list's search,
+  // so the toolbar draws no box of its own there.
+  useMobilePage({
+    search: {
+      value: search,
+      onChange: setSearch,
+      placeholder: "Search name or Gmail",
+      label: "Search candidate or Gmail account",
+    },
+  });
+  const phone = useMediaQuery(PHONE_QUERY);
   return (
     // A div, not <main>: the shell's body is the page's one main landmark.
     <div className="sot-page sot-mailboxes-page">
@@ -1041,7 +1063,7 @@ export default function RecruitmentMailPanelRedesign() {
                 Active <span>{activeMailboxCount}</span>
               </p>
               <div className="sot-list-toolbar-actions">
-                <SearchInput value={search} onChange={setSearch} />
+                {!phone && <SearchInput value={search} onChange={setSearch} />}
                 <button
                   type="button"
                   className="sot-add-mailbox-button"

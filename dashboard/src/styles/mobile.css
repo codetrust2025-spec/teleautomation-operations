@@ -278,21 +278,39 @@
   .m-chip--on .m-chip__count { color: #bfdbfe; }
 
   /* ── Daily Ops ─────────────────────────────────────────────────────── */
-  /* Four status tabs across the width, the count above its label. */
+  /* The status strip (14 Dec 2026): all nine status cards in one row that
+     scrolls sideways under the thumb, the count above its label. Four and a
+     bit fill the width, so the next card peeks in at the edge; a card is never
+     narrower than its label, so no status reads cut short. The strip scrolls
+     on its own -- the page never does -- and a sideways swipe stops at its
+     ends instead of turning into the browser's back gesture. */
   .daily-ops-page .ops-topbar__kpis {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
-    overflow: visible; padding: 0;
+    display: flex; flex-wrap: nowrap; gap: 8px;
+    width: 100%; max-width: 100%; min-width: 0;
+    overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    /* No snapping: an older phone rule's proximity snap pulled the strip
+       back after it brought the chosen card into view. */
+    scroll-snap-type: none; scroll-padding-inline: 8px;
+    /* Room for the focus ring and the chosen card's border inside the clip. */
+    padding: 3px 2px; margin: -3px 0;
+    -webkit-mask-image: none; mask-image: none;
   }
+  .daily-ops-page .ops-topbar__kpis::-webkit-scrollbar { display: none; }
   .daily-ops-page .ops-topbar__kpis .ops-dash-kpi {
     position: relative;
-    width: auto; min-width: 0; height: auto; min-height: 60px;
+    flex: 0 0 auto; width: auto; min-width: calc((100% - 32px) / 4.35); max-width: none;
+    height: auto; min-height: 60px;
     flex-direction: column; justify-content: center; align-items: center; gap: 3px;
-    padding: 7px 2px 8px; border-radius: 12px;
+    padding: 7px 10px 8px; border-radius: 12px;
     border: 1px solid rgba(148, 163, 184, 0.2); background: #141924;
+    scroll-snap-align: none;
   }
+  .daily-ops-page .ops-topbar__kpis .ops-dash-kpi:hover { transform: none; }
+  .daily-ops-page .ops-topbar__kpis .ops-dash-kpi:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
   .daily-ops-page .ops-topbar__kpis .ops-dash-kpi__value { order: -1; font-size: 21px; font-weight: 800; line-height: 1.05; }
   .daily-ops-page .ops-topbar__kpis .ops-dash-kpi__label {
-    max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+    max-width: none; overflow: visible; white-space: nowrap;
     font-size: 11.5px; font-weight: 600; line-height: 1.2; color: #e2e8f0; text-transform: none; letter-spacing: -0.01em;
   }
   .daily-ops-page .ops-topbar__kpis .ops-dash-kpi--active {
@@ -331,12 +349,10 @@
 }
 
 /* ── Other pages ───────────────────────────────────────────────────────
-   Mail Alerts and Candidates hand their search to the header's search icon
-   (they register it with useMobilePage), so their own box is not drawn here.
-   It is the same search: what is typed in one is what the other holds. */
+   Every page with a search hands it to the header's search action
+   (components/ui/SearchAction.jsx, registered with useMobilePage) and leaves
+   its own box out on a phone, so no rule here hides one. */
 @media (max-width: 767px) {
-  .mail-alerts .mail-alerts__toolbar > .mail-alerts__search { display: none; }
-  .cand-bar .cand-bar__controls > .cand-bar__search { display: none; }
   /* Mail Alerts > Selection / Interview Related: Refresh is a word, not an
      icon, and the 40px icon-button box cut it off at the left edge. */
   .mcp .mcp-tools > .mcp-icon-btn:first-child { width: auto; min-width: 44px; padding: 0 12px; }
@@ -411,13 +427,11 @@
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Candidate"] { order: 1; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity { column-gap: 8px; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity strong { font-size: 15px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-phone { font-size: 13px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp { width: 24px; height: 24px; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-source { position: static; height: 20px; padding: 0 7px; }
 
   /* Line 2: company, technology, round; the screenshot at its end. */
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Company"] { order: 2; flex: 0 1 auto; max-width: 100%; align-items: center; color: #cbd5e1; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Technology"] { order: 3; flex: 0 1 auto; align-items: center; padding-left: 12px; color: #cbd5e1; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"] { order: 3; flex: 0 1 auto; align-items: center; padding-left: 12px; color: #cbd5e1; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] { order: 4; flex: 0 0 auto; align-items: center; padding-left: 12px; color: #cbd5e1; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"] { order: 5; margin-left: auto; padding-left: 8px; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb { width: 36px; height: 28px; border-radius: 6px; }
@@ -551,16 +565,13 @@
   .earn-section .earn-filter { flex: 1 1 auto; }
 
   /* Pending Works: cards read left to right; actions are finger-sized. */
-  .cand-page .cand-pending .cand-pending-table tbody td { align-items: flex-start; text-align: left; }
+  /* Each value sits right under its label, even beside a taller cell: the
+     column used space-between, which pushed a short designation to the bottom. */
+  .cand-page .cand-pending .cand-pending-table tbody td { align-items: flex-start; justify-content: flex-start; text-align: left; }
   .cand-page .cand-pending .cand-pending-table tbody td .cand-pending__detail { max-width: none; }
   .cand-page .cand-pending .cand-pending-action--row { min-height: 44px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
   .cand-page .cand-pending .cand-pending-refresh { min-height: 44px; }
   .cand-page .cand-pending .cand-pending__why { min-width: 44px; min-height: 44px; margin-left: 0; padding: 0 8px; font-size: 13px; }
-
-  /* A candidate's phone number (call / WhatsApp menu): a 44px tap height
-     without making the card taller. */
-  .cand-page .cand-phone-cell .cand-phone-trigger { position: relative; }
-  .cand-page .cand-phone-cell .cand-phone-trigger::after { content: ''; position: absolute; inset: -6px 0; }
 
   /* The Columns control (which fields the cards show) stays, one compact
      line under the list's controls. */
@@ -725,18 +736,10 @@
   .ba-table :is(th, td).ba-table__act { width: 46px; }
 
   /* ── Daily Ops cards ───────────────────────────────────────────────── */
-  /* WhatsApp: the 24px icon keeps its look inside a 44px target. */
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp {
-    position: relative; z-index: 1; overflow: visible;
-  }
-  /* The cell clips its overflow for the name's ellipsis; let the tap area
-     past that clip without letting text spill. */
+  /* The cell clips its overflow for the name's ellipsis; Call / WhatsApp's
+     44px targets reach past that clip without letting text spill. */
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] {
     overflow: clip; overflow-clip-margin: 12px;
-  }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp::after {
-    /* 2px more below: the card's own edge sits 9px above the icon. */
-    content: ''; position: absolute; inset: -11px -11px -13px;
   }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb { width: 44px; height: 44px; }
 
@@ -982,12 +985,15 @@
 }
 
 /* Tables that borrow .cand-table read as cards under 600px with the Candidates
-   list's labels by position ("Candidate", "Service" ...). Daybreak sync and
-   Active candidates name their own cells instead. */
+   list's labels by position ("Candidate", "Service" ...). Daybreak sync,
+   Active candidates and Data Room opportunities (whose Call / WhatsApp sat
+   under "Designation", 15 Dec 2026) name their own cells instead. */
 @media (max-width: 599px) {
   .dr-db-table tbody td::before,
+  .dr-table tbody td[data-label]::before,
   .cand-roster-table tbody td::before { content: attr(data-label) !important; display: block !important; }
   .dr-db-table tbody td:is(:last-child, :first-child),
+  .dr-table tbody td[data-label]:is(:last-child, :first-child),
   .cand-roster-table tbody td:is(:last-child, :first-child) { flex-direction: column; align-items: flex-start; }
   .dr-db-table tbody td.dr-db-pick { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
   .dr-db-table tbody td.dr-db-actions:empty { display: none; }
@@ -1016,4 +1022,37 @@
   .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td[data-label="Name"] { grid-column: 1 !important; grid-row: 1 !important; }
   .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td[data-label="#"] { grid-column: 2 !important; grid-row: 1 !important; align-items: flex-end; }
   .cand-page.cand-page--candidates .cand-roster-modal .cand-table .cand-name { white-space: normal; overflow-wrap: break-word; }
+}
+
+/* ── Edit interview slot on a phone (14 Dec 2026) ───────────────────────────
+   The dialog opens on the outcome: Attendance and the fields that outcome
+   asks for. The slot itself reads as one line with a pencil that opens its
+   fields. Cancel and the save button share one row with the trash icon, above
+   the home bar. The phone markup only renders under 767px (useMediaQuery), and
+   these rules stay inside the same query. */
+@media (max-width: 767px) {
+  .ops-slot-modal--phone .cand-modal-close { width: 44px !important; height: 44px !important; margin: -8px -10px -8px 0; }
+  .ops-slot-modal--phone .dark-select__trigger { min-height: 44px; font-size: 16px; }
+  .ops-slot-modal--phone .ops-slot-summary__row { display: flex; align-items: center; gap: 12px; }
+  .ops-slot-modal--phone .ops-slot-summary__text {
+    flex: 1 1 auto; min-width: 0; margin: 0;
+    display: flex; flex-direction: column; gap: 2px;
+    color: #e2e8f0; font-size: 15px; line-height: 1.4;
+  }
+  .ops-slot-modal--phone .ops-slot-summary__edit {
+    flex: none; min-height: 44px; min-width: 44px; padding: 0 14px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    color: #93c5fd; border-color: rgba(96, 165, 250, .45);
+  }
+  .ops-slot-modal--phone .ops-slot-modal__footer {
+    display: flex; flex-wrap: nowrap !important; align-items: center; gap: 8px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  }
+  .ops-slot-modal--phone .ops-slot-modal__footer > .cand-btn { min-height: 44px; margin: 0; }
+  .ops-slot-modal--phone .ops-slot-modal__footer > .cand-btn:not(.ops-slot-modal__remove--icon) { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+  .ops-slot-modal--phone .ops-slot-modal__remove--icon {
+    flex: none; width: 44px; min-width: 44px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #f87171; border-color: rgba(248, 113, 113, .4);
+  }
 }

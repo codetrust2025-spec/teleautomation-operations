@@ -145,6 +145,11 @@ describe('operations backend routes are reachable from the UI', () => {
     // Inventory only. Historical calendar mail must be reported and explicitly
     // selected for bounded recovery, never exposed as a bulk-book UI action.
     /^\/api\/mail-monitoring\/calendar-recovery-discovery$/,
+    // Audited salary correction and its audit log: an exceptional correction
+    // made against the exact record that was reviewed, backed up first. It is
+    // deliberately not a routine dashboard control.
+    /^\/handler-salaries\/\{reference\}\/end$/,
+    /^\/handler-salaries\/audit$/,
   ]
 
   // The client builds parameterised routes as template literals, so the literal

@@ -31,7 +31,7 @@ export function summariseValues(values, max = 2) {
 }
 
 // Profile and round are filtered by the Profile + Round control, not here.
-const FIELD_KEYS = ['candidate', 'attendee']
+const FIELD_KEYS = ['candidate', 'attendee', 'designation']
 
 function countValues(state) {
   return FIELD_KEYS.reduce((sum, key) => sum + state[key].length, 0)
@@ -143,7 +143,11 @@ export function DailyOpsFilterMenu({
   // Options
   candidateOptions = [],
   attendeeOptions = ['Nikhila', 'Bhavana', 'Tool'],
-  // Called with { candidate, attendee } as lists, and sort
+  // Designation (taxonomy ids), offered only where options are passed:
+  // [{ id, label, count }] from the range summary's designation_options.
+  designationFilter = [],
+  designationOptions = null,
+  // Called with { candidate, attendee, designation } as lists, and sort
   onApply,
 }) {
   const [open, setOpen] = useState(false)
@@ -157,11 +161,18 @@ export function DailyOpsFilterMenu({
     toFilterList(candidateFilter),
     toFilterList(attendeeFilter),
     sortOrder || DEFAULT_ROSTER_SORT,
+    toFilterList(designationFilter),
   ])
   const applied = useMemo(() => {
-    const [candidate, attendee, sort] = JSON.parse(appliedKey)
-    return { candidate, attendee, sort }
+    const [candidate, attendee, sort, designation] = JSON.parse(appliedKey)
+    return { candidate, attendee, sort, designation }
   }, [appliedKey])
+  const designationList = (designationOptions || []).map(item => ({
+    value: item.id,
+    label: item.label,
+    hint: item.count ? String(item.count) : '',
+  }))
+  const designationLabel = id => designationList.find(item => item.value === id)?.label || id
 
   const [draft, setDraft] = useState(applied)
   const setDraftField = key => value => setDraft(prev => ({ ...prev, [key]: value }))
@@ -177,11 +188,13 @@ export function DailyOpsFilterMenu({
   const summaryParts = [
     applied.candidate.length && summariseValues(applied.candidate, 1),
     applied.attendee.length && summariseValues(applied.attendee),
+    applied.designation.length && summariseValues(applied.designation.map(designationLabel), 1),
   ].filter(Boolean)
   const summary = summaryParts.join(' · ')
   const fullSummary = [
     applied.candidate.length && `Candidate: ${applied.candidate.join(', ')}`,
     applied.attendee.length && `Attendee: ${applied.attendee.join(', ')}`,
+    applied.designation.length && `Designation: ${applied.designation.map(designationLabel).join(', ')}`,
     applied.sort !== DEFAULT_ROSTER_SORT && `Sort: ${rosterSortLabel(applied.sort)}`,
   ].filter(Boolean).join('\n')
 
@@ -220,6 +233,7 @@ export function DailyOpsFilterMenu({
       candidate: state.candidate,
       attendee: state.attendee,
       sort: state.sort,
+      ...(designationOptions ? { designation: state.designation } : {}),
     })
     setOpen(false)
     triggerRef.current?.focus()
@@ -317,6 +331,18 @@ export function DailyOpsFilterMenu({
                   selected={draft.attendee}
                   onChange={setDraftField('attendee')}
                 />
+                {designationOptions && (
+                  <MultiSelectField
+                    id={`${panelId}-designation`}
+                    label="Designation"
+                    groupLabel="Designation filter"
+                    anyLabel="All designations"
+                    options={designationList}
+                    selected={draft.designation}
+                    onChange={setDraftField('designation')}
+                    layout="list"
+                  />
+                )}
                 <div className="ops-filter-field">
                   <label htmlFor={`${panelId}-sort`} className="ops-filter-field__label">
                     Sort by

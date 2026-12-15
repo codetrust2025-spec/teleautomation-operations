@@ -29,7 +29,7 @@ vi.mock('../context/ConfirmContext.jsx', () => ({
 
 import { DailyOpsPanel } from './DailyOpsPanel.jsx'
 import { captureLayout } from '../test/captureLayout.js'
-import { editDialog, openRowEdit, pick, rowOf, saveButton, setAttendance, setNote } from './rowEditTestHelpers.js'
+import { editDialog, openRowEdit, openSlotFields, pick, rowOf, saveButton, setAttendance, setNote } from './rowEditTestHelpers.js'
 
 const MESSAGE = 'Interview round is missing. Update the round before changing the status.'
 // A handler cannot set a round, so they are told who can (11 Dec 2026).
@@ -222,6 +222,7 @@ describe.each([['desktop', 1440], ['mobile', 440]])('No round, no status update 
     mockFetch([row('Kiran Testname', { interview_round: 'L1' })])
     await renderPanel('Kiran Testname')
     openRowEdit('Kiran Testname')
+    openSlotFields()
     expect(roundSelect()).toBeDisabled()
     expect(within(editDialog()).queryByText(/Only an admin can set/)).toBeNull()
   })

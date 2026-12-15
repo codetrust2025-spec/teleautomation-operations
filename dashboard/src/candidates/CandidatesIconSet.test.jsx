@@ -58,7 +58,8 @@ describe("the Candidates page", () => {
     expect(row.querySelector("svg.ta-icon--pencil, svg.ta-icon--trash")).toBeNull();
     expect(row.querySelector(".cand-pay-proofs svg.ta-icon--paperclip")).not.toBeNull();
     expect(row.querySelector(".cand-resume-status svg.ta-icon--file")).not.toBeNull();
-    expect(row.querySelector(".cand-phone-icon svg.ta-icon--phone")).not.toBeNull();
+    expect(row.querySelector(".contact-actions__btn--call svg.ta-icon--phone")).not.toBeNull();
+    expect(row.querySelector(".contact-actions__btn--whatsapp svg.ta-icon--whatsapp")).not.toBeNull();
   });
 
   it("no longer uses emoji for those controls", () => {

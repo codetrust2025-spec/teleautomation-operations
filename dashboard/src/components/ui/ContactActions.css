@@ -1,0 +1,83 @@
+/* Call + WhatsApp + Email (ContactActions.jsx, 15 Dec 2026): one look on every screen.
+   The link is the touch target; the disc inside it is what is drawn, so a
+   phone gets a 44px target without the icons growing past the line they sit
+   on. Selectors are doubled (.contact-actions .contact-actions__btn) so a
+   table's own `td a` or `.cand-table a` rules never restyle them. */
+.contact-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.contact-actions .contact-actions__btn {
+  --contact-tone: #60a5fa;
+  --contact-tint: rgba(96, 165, 250, 0.12);
+  --contact-tint-strong: rgba(96, 165, 250, 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--contact-tone);
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.contact-actions .contact-actions__btn--whatsapp {
+  --contact-tone: #25d366;
+  --contact-tint: rgba(37, 211, 102, 0.12);
+  --contact-tint-strong: rgba(37, 211, 102, 0.24);
+}
+.contact-actions .contact-actions__btn--email {
+  --contact-tone: #c4b5fd;
+  --contact-tint: rgba(196, 181, 253, 0.12);
+  --contact-tint-strong: rgba(196, 181, 253, 0.24);
+}
+.contact-actions .contact-actions__disc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--contact-tone) 45%, transparent);
+  background: var(--contact-tint);
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+.contact-actions .contact-actions__disc svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.contact-actions a.contact-actions__btn:hover .contact-actions__disc {
+  background: var(--contact-tint-strong);
+  border-color: var(--contact-tone);
+}
+.contact-actions a.contact-actions__btn:active .contact-actions__disc { transform: scale(0.94); }
+.contact-actions a.contact-actions__btn:focus { outline: none; }
+.contact-actions a.contact-actions__btn:focus-visible .contact-actions__disc {
+  background: var(--contact-tint-strong);
+  border-color: var(--contact-tone);
+  box-shadow: 0 0 0 2px var(--bg-base, #0b1220), 0 0 0 4px var(--contact-tone);
+}
+.contact-actions .contact-actions__btn--disabled {
+  --contact-tone: #64748b;
+  --contact-tint: rgba(100, 116, 139, 0.08);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Phones: 44px targets that meet edge to edge; the disc grows a little. */
+@media (max-width: 767px) {
+  .contact-actions { gap: 0; }
+  .contact-actions .contact-actions__btn { width: 44px; height: 44px; }
+  .contact-actions .contact-actions__disc { width: 34px; height: 34px; }
+  .contact-actions .contact-actions__disc svg { width: 17px; height: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .contact-actions .contact-actions__disc { transition: none; }
+}

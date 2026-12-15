@@ -80,11 +80,12 @@ describe("what the toolbar holds", () => {
     expect(toolbar.querySelectorAll("select")).toHaveLength(1);
     // Outside the app shell there is no header slot, so Add stays on the toolbar.
     expect(actions(toolbar)).toEqual(["Active list", "Add candidate"]);
-    expect(moreItems(toolbar)).toEqual(["Download active CSV", "Total expenditure", "Placement fees"]);
+    expect(moreItems(toolbar)).toEqual(["Download active CSV", "Designations", "Total expenditure", "Placement fees"]);
     fireEvent.click(within(toolbar).getByRole("button", { name: "Filters" }));
     const popup = screen.getByRole("dialog", { name: "Filters" });
     expect([...popup.querySelectorAll("select")].map((s) => s.getAttribute("aria-label"))).toEqual(
-      ["Filter by service type", "Filter by handler / reference", "Filter by month", "Filter by stage"],
+      ["Filter by service type", "Filter by handler / reference", "Filter by month", "Filter by stage",
+        "Filter by Technical Designation"],
     );
     expect(within(popup).getByText("Pending payments only").closest("label").querySelector(".cand-toggle-badge").textContent).toBe("3");
     expect(within(popup).getByRole("button", { name: "Reset Filters" })).toBeDisabled();
@@ -96,9 +97,11 @@ describe("what the toolbar holds", () => {
     auth.current = { role: "handler", reference: "Karthik", enabled: true };
     const toolbar = await renderToolbar();
     expect(actions(toolbar)).toEqual(["Active list", "Add candidate"]);
+    // The Designations verification review is the administrator's audit.
     expect(moreItems(toolbar)).toEqual(["Download active CSV"]);
     fireEvent.click(within(toolbar).getByRole("button", { name: "Filters" }));
-    expect(screen.getByRole("dialog", { name: "Filters" }).querySelectorAll("select")).toHaveLength(3);
+    // Type, month, stage and designation; no referrer, no verification status.
+    expect(screen.getByRole("dialog", { name: "Filters" }).querySelectorAll("select")).toHaveLength(4);
     // Reset Filters keeps the handler's own referrer.
     fireEvent.change(screen.getByLabelText("Filter by stage"), { target: { value: "dropped" } });
     fireEvent.click(screen.getByRole("button", { name: /^Apply/ }));

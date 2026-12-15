@@ -158,7 +158,7 @@ describe('the Status column (was Notes)', () => {
 
   it('still opens Edit from the rest of the row', async () => {
     await renderPanel()
-    fireEvent.click(screen.getByText('Person 2').closest('tr').querySelector('td[data-label="Technology"]'))
+    fireEvent.click(screen.getByText('Person 2').closest('tr').querySelector('td[data-label="Designation"]'))
     expect(await screen.findByText('Edit interview slot')).toBeTruthy()
   })
 

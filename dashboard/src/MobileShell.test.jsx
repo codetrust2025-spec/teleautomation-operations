@@ -37,7 +37,7 @@ vi.mock('./notifications/mailEventStream.js', async (importOriginal) => ({
 import App from './App.jsx'
 import { ConfirmProvider } from './context/ConfirmContext.jsx'
 import { AttendanceProvider } from './attendance/AttendanceContext.jsx'
-import { MobileHeaderSearch } from './components/mobile/MobileHeaderSearch.jsx'
+import { SearchAction } from './components/ui/SearchAction.jsx'
 import { MobileSheet } from './components/mobile/MobileSheet.jsx'
 import { MobileSectionBar } from './components/mobile/MobileSectionBar.jsx'
 import { publishGmailExpired } from './notifications/gmailExpired.js'
@@ -163,9 +163,10 @@ describe('on a phone', () => {
     await act(async () => {
       fireEvent.change(screen.getByRole('searchbox', { name: 'Search notifications' }), { target: { value: 'offer' } })
     })
-    // The page's box (hidden on a phone by the stylesheet) holds the same text.
-    const inline = document.querySelector('.mail-alerts__search input')
-    expect(inline).toHaveValue('offer')
+    // The header's search is the page's own: the page asks for what was
+    // typed, and draws no box of its own on a phone.
+    await waitFor(() => expect(calls.some(url => url.pathname === '/api/mail-monitoring/notifications' && url.searchParams.get('search') === 'offer')).toBe(true))
+    expect(document.querySelector('.mail-alerts__search')).toBeNull()
   })
 
   it('refreshes the page on a pull from the top, and not on a pull that starts lower down', async () => {
@@ -334,7 +335,7 @@ describe('the header search field', () => {
     React.useEffect(() => { setShown(value); onValue?.(value) }, [value, onValue])
     return (
       <>
-        <MobileHeaderSearch
+        <SearchAction
           search={{ value: shown, onChange: setValue, placeholder: 'Search', label: 'Search people' }}
           open
           onOpenChange={() => {}}

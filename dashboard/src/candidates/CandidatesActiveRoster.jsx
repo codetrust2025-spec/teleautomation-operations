@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
+import { ContactActions } from '../components/ui/ContactActions.jsx'
 import {
-  canonicalTechnology,
   fetchActiveRoster,
   triggerRosterDownload,
 } from './candidatesRosterUtils.js'
+import { designationFilterOptions, designationName, designationOptionsFromRows, rowMatchesDesignation, useDesignationTaxonomy } from '../designations/designationsApi.js'
 
 function formatStage(stage) {
   if (!stage) return '—'
@@ -23,15 +24,6 @@ function filterByMonth(rows, month) {
   return rows.filter((row) => rowMonth(row) === month)
 }
 
-function groupByTech(rows) {
-  const groups = {}
-  for (const row of rows) {
-    const tech = canonicalTechnology(row.technology)
-    if (!groups[tech]) groups[tech] = []
-    groups[tech].push(row)
-  }
-  return groups
-}
 
 export function CandidatesActiveRoster({
   open,
@@ -41,12 +33,13 @@ export function CandidatesActiveRoster({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [roster, setRoster] = useState(null)
-  const [techFilter, setTechFilter] = useState('all')
   const [month, setMonth] = useState('all')
-  // Reset Filters (shared): every deal month and every technology again.
+  const [designation, setDesignation] = useState('all')
+  const { taxonomy } = useDesignationTaxonomy(open)
+  // Reset Filters (shared): every deal month and designation again.
   const filterReset = useFilterReset([
     { value: month, initial: 'all', set: setMonth },
-    { value: techFilter, initial: 'all', set: setTechFilter },
+    { value: designation, initial: 'all', set: setDesignation },
   ])
 
   const load = useCallback(async () => {
@@ -55,8 +48,8 @@ export function CandidatesActiveRoster({
     try {
       const data = await fetchActiveRoster({ month: 'all', reference })
       setRoster(data)
-      setTechFilter('all')
       setMonth('all')
+      setDesignation('all')
     } catch (e) {
       setError(String(e.message || e))
       setRoster(null)
@@ -106,25 +99,19 @@ export function CandidatesActiveRoster({
     [allRows, month],
   )
 
-  const techGroups = useMemo(
-    () => groupByTech(monthFiltered),
-    [monthFiltered],
+  // The designations the month's candidates hold, most common first (the chips).
+  const present = useMemo(() => designationOptionsFromRows(monthFiltered), [monthFiltered])
+  // The filter lists the master's designations, as every page's filter does.
+  const designationOptions = useMemo(() => {
+    const counts = Object.fromEntries(present.map((o) => [o.value, o.count]))
+    if (!taxonomy) return present
+    return designationFilterOptions(taxonomy, counts)
+  }, [taxonomy, present])
+
+  const visibleRows = useMemo(
+    () => monthFiltered.filter((row) => rowMatchesDesignation(row, designation)),
+    [monthFiltered, designation],
   )
-
-  const techOptions = useMemo(() => {
-    const entries = Object.entries(techGroups).sort(
-      (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
-    )
-    return [
-      { value: 'all', label: `All technologies (${monthFiltered.length})` },
-      ...entries.map(([tech, items]) => ({ value: tech, label: `${tech} (${items.length})` })),
-    ]
-  }, [techGroups, monthFiltered.length])
-
-  const visibleRows = useMemo(() => {
-    if (techFilter === 'all') return monthFiltered
-    return techGroups[techFilter] || []
-  }, [monthFiltered, techFilter, techGroups])
 
   if (!open) return null
 
@@ -183,21 +170,19 @@ export function CandidatesActiveRoster({
         {error && <p className="cand-roster-error" role="alert">{error}</p>}
 
         {roster && !error && (
-          <div className="cand-roster-tech-bar" role="region" aria-label="Technology summary">
-            {Object.entries(techGroups)
-              .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
-              .map(([tech, items]) => (
-                <button
-                  key={tech}
-                  type="button"
-                  className={`cand-roster-tech-chip${techFilter === tech ? ' cand-roster-tech-chip--active' : ''}`}
-                  onClick={() => setTechFilter(prev => (prev === tech ? 'all' : tech))}
-                  title={`Filter to ${tech}`}
-                >
-                  <span className="cand-roster-tech-name">{tech}</span>
-                  <span className="cand-roster-tech-count">{items.length}</span>
-                </button>
-              ))}
+          <div className="cand-roster-tech-bar" role="region" aria-label="Designation summary">
+            {present.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                className={`cand-roster-tech-chip${designation === item.value ? ' cand-roster-tech-chip--active' : ''}`}
+                onClick={() => setDesignation(prev => (prev === item.value ? 'all' : item.value))}
+                title={`Filter to ${item.label}`}
+              >
+                <span className="cand-roster-tech-name">{item.label}</span>
+                <span className="cand-roster-tech-count">{item.count}</span>
+              </button>
+            ))}
           </div>
         )}
 
@@ -205,7 +190,7 @@ export function CandidatesActiveRoster({
           <select
             className="cand-input cand-input--compact"
             value={month}
-            onChange={e => { setMonth(e.target.value); setTechFilter('all') }}
+            onChange={e => setMonth(e.target.value)}
             aria-label="Filter by deal month"
           >
             {monthOptions.map(opt => (
@@ -214,12 +199,13 @@ export function CandidatesActiveRoster({
           </select>
           <select
             className="cand-input cand-input--compact"
-            value={techFilter}
-            onChange={e => setTechFilter(e.target.value)}
-            aria-label="Filter by technology"
+            value={designation}
+            onChange={e => setDesignation(e.target.value)}
+            aria-label="Filter by Technical Designation"
           >
-            {techOptions.map(opt => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            <option value="all">{`All designations (${monthFiltered.length})`}</option>
+            {designationOptions.map(opt => (
+              <option key={opt.value} value={opt.value}>{`${opt.label} (${opt.count || 0})`}</option>
             ))}
           </select>
           <ResetFilters filters={filterReset} className="cand-btn cand-btn--ghost cand-roster-reset" iconSize={14} />
@@ -236,7 +222,7 @@ export function CandidatesActiveRoster({
               <tr>
                 <th>#</th>
                 <th>Name</th>
-                <th>Technology</th>
+                <th>Technical Designation</th>
                 <th>Task</th>
                 <th>Phone</th>
               </tr>
@@ -261,9 +247,13 @@ export function CandidatesActiveRoster({
                   <td className="cand-cell-name" data-label="Name">
                     <span className="cand-name">{row.name}</span>
                   </td>
-                  <td data-label="Technology"><strong>{canonicalTechnology(row.technology) || '—'}</strong></td>
+                  <td data-label="Designation">
+                    {designationName(row)}
+                  </td>
                   <td data-label="Task">{formatStage(row.task)}</td>
-                  <td className="cand-cell-mono" data-label="Phone">{row.phone || '—'}</td>
+                  <td className="cand-cell-contact" data-label="Phone">
+                    <ContactActions phone={row.phone} name={row.name} fallback="—" />
+                  </td>
                 </tr>
               ))}
             </tbody>

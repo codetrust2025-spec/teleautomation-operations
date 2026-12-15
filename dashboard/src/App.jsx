@@ -22,7 +22,8 @@ import { Icon } from './components/ui/Icon.jsx'
 import { OperatorPreferenceScope } from './hooks/useOperatorPreference.js'
 import { PHONE_QUERY, useMediaQuery } from './utils/useMediaQuery.js'
 import { MobilePageProvider, useMobilePageState } from './components/mobile/MobilePage.jsx'
-import { MobileHeaderSearch } from './components/mobile/MobileHeaderSearch.jsx'
+import { SearchAction } from './components/ui/SearchAction.jsx'
+import { NotificationAction } from './components/ui/NotificationAction.jsx'
 import { MobileBottomNav, PHONE_NAV } from './components/mobile/MobileBottomNav.jsx'
 import { usePullToRefresh } from './components/mobile/usePullToRefresh.js'
 
@@ -355,19 +356,13 @@ function OperationsShell({ view, onNavigate }) {
           </div>
           {/* A page's own header action (Candidates: + Add) is portalled in here. */}
           <div id="page-header-actions" className="business-header__page-actions" />
+          {/* The common search and notification actions, each on its own:
+              the page on screen's search (none on a page with nothing to
+              search) and the Mail Alerts bell. Phones only, as on Daily Ops. */}
           {phone && (
             <div className="m-header-tools">
-              <MobileHeaderSearch search={mobilePage.search} open={headerSearchOpen} onOpenChange={setHeaderSearchOpen} />
-              <button
-                type="button"
-                className={`m-header-icon${view === 'mail-notifications' ? ' m-header-icon--current' : ''}`}
-                aria-label={mailUnread > 0 ? `Mail Alerts, ${mailUnread} unread` : 'Mail Alerts'}
-                aria-current={view === 'mail-notifications' ? 'page' : undefined}
-                onClick={() => navigate('mail-notifications')}
-              >
-                <Icon name="bell" size={21} strokeWidth={2} />
-                {mailUnread > 0 && <span className="m-header-icon__dot m-header-icon__dot--alert" aria-hidden="true" />}
-              </button>
+              <SearchAction open={headerSearchOpen} onOpenChange={setHeaderSearchOpen} />
+              <NotificationAction current={view === 'mail-notifications'} onOpen={() => navigate('mail-notifications')} />
             </div>
           )}
           <div className="desktop-header__actions business-header__user-wrap" ref={headerUserMenuRef}>

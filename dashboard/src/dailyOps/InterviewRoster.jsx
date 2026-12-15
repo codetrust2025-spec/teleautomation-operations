@@ -9,13 +9,14 @@ import { bookingSourceMeta as sharedBookingSourceMeta } from '../utils/bookingSo
 import { addDaysIso, todayIso } from './calendarDates.js'
 import { ALL_TIME_RANGE } from './dateRangePresets.js'
 import { publishPendingWorkChanged } from './PendingWorksProvider.jsx'
-import { SITTING_OUTCOMES, STATUS_OPTIONS, canonicalStatus, countStatusRows, emptyStatusCounts, matchesStatusFilter, statusLabel, statusTone } from './interviewStatuses.js'
+import { INTERVIEW_STATUSES, SITTING_OUTCOMES, STATUS_OPTIONS, canonicalStatus, countStatusRows, emptyStatusCounts, matchesStatusFilter, statusLabel, statusTone } from './interviewStatuses.js'
 import { DarkSelect } from './DarkSelect.jsx'
 import { Icon } from '../components/ui/Icon.jsx'
 import { CandidateSelectedBadge } from '../candidates/SelectedBadge.jsx'
 import { DEFAULT_ROSTER_SORT, sortRosterRows } from './rosterSort.js'
 import { rowCompanyName as companyOf } from './companyName.js'
-import { whatsappLink } from './whatsappMessage.js'
+import { whatsappMessage } from './whatsappMessage.js'
+import { ContactActions } from '../components/ui/ContactActions.jsx'
 import { appendFilterValues, describeFilterValues } from './filterParams.js'
 import { FeedbackStatusBadge } from './FeedbackStatusBadge.jsx'
 import { roundFilterLabel } from './ProfileRoundFilter.jsx'
@@ -26,6 +27,9 @@ import {
   ROUND_MISSING_HANDLER_MESSAGE, ROUND_MISSING_MESSAGE, bookingHasNoRound, formatDayLabel, isNonInterviewBooking, knownRound,
 } from './rosterRules.js'
 import { RecordStatusSheet } from './RecordStatusSheet.jsx'
+import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
+import { SearchSelect } from '../designations/DesignationPickers.jsx'
+import { designationName, designationOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
 // Everything that used to be defined here is still importable from here.
 export {
   INTERVIEW_ROUNDS, NON_INTERVIEW_BOOKING_TYPES, RESUME_MISSING_MESSAGE, RETIRED_INTERVIEW_ROUNDS,
@@ -52,32 +56,25 @@ function useFilterList(value) {
  * unchanged, and from screen readers, which read the cell's label.
  */
 /**
- * WhatsApp beside the candidate's number (owner, 24 Nov): opens a chat with a
- * short message from this card -- name, company and round -- asking for their
- * attendance while Pending, or their result once Attended. A link, so a click
- * never opens the row's Edit dialog. No usable number, no icon.
+ * Call and WhatsApp beside the candidate's name (owner, 24 Nov; one shared
+ * control since 15 Dec 2026): WhatsApp opens a chat with a short message from
+ * this card -- name, company and round -- asking for their attendance while
+ * Pending, or their result once Attended. Links, so a click never opens the
+ * row's Edit dialog. No number, no icons.
  */
-function WhatsAppLink({ row, status }) {
-  const href = whatsappLink({
-    name: row.name,
-    phone: row.phone,
-    company: companyOf(row),
-    round: knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : ''),
-    status,
-  })
-  if (!href) return null
+function CandidateContact({ row, status }) {
   return (
-    <a
-      className="ops-whatsapp"
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={`WhatsApp ${row.name}`}
-      aria-label={`WhatsApp ${row.name}`}
-      onClick={event => event.stopPropagation()}
-    >
-      <Icon name="whatsapp" size={15} strokeWidth={1.8} />
-    </a>
+    <ContactActions
+      className="ops-contact"
+      phone={row.phone}
+      name={row.name}
+      message={whatsappMessage({
+        name: row.name,
+        company: companyOf(row),
+        round: knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : ''),
+        status,
+      })}
+    />
   )
 }
 
@@ -91,7 +88,13 @@ export const ENDED_SECTION_TITLE = 'Ended — awaiting status update'
 // Upcoming, both at once.
 export const PENDING_SECTION_TITLE = 'Pending Status'
 export const PENDING_SECTION_EMPTY = 'All statuses are up to date.'
+/** The Status tab's token, named as its tab is ('pending' is Pending). */
+function interviewStatusFilterLabel(filterValue) {
+  return INTERVIEW_STATUSES.find(entry => entry.filterValue === filterValue)?.label || filterValue
+}
 export const UPCOMING_SECTION_EMPTY = 'No upcoming interviews.'
+/** What a finished read says when its filters leave nothing (owner, 14 Dec 2026). */
+export const FILTERED_EMPTY_HEADLINE = 'No interviews found'
 export const ENDED_AWAITING_STATUS = 'awaiting_status'
 /** How often an open roster re-reads when nothing has signalled a change. */
 export const ROSTER_POLL_MS = 30000
@@ -206,15 +209,22 @@ function feedbackOptionsFor(current) {
 // is a moment behind, short enough that it can never look like data loss.
 const RESOLVED_SUPPRESSION_MS = 60000
 
-const TECHNOLOGIES = [
-  '.NET', 'Angular', 'Automation Testing', 'AWS Admin', 'AWS Cloud', 'AWS DevOps',
-  'Azure Admin', 'Azure DevOps', 'Business Analyst', 'Cloud', 'Cloud DevOps',
-  'Data Analyst', 'Data Engineer', 'Databricks', 'DevOps', 'ETL', 'Full Stack',
-  'Java Backend', 'ML Engineer', 'MERN stack', 'Node JS', 'Oracle Fusion (Func)',
-  'Oracle Fusion (Tech Con)', 'Power BI', 'Python', 'React JS', 'Salesforce',
-  'SAP BASIS', 'SAP HANA', 'SAP MM', 'SAP Sales', 'ServiceNow', 'Snowflake',
-  'SQL', 'Testing',
-].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+/**
+ * The slot's Technical Designation choices: the designation master's names
+ * (features/designation_taxonomy.json), the same list every page offers. A
+ * value entered before the master is kept as it is, under its own name.
+ */
+export function slotDesignationOptions(taxonomy, current) {
+  const options = designationOptions(taxonomy).map((o) => ({ value: o.label, label: o.label, group: o.group }))
+  const held = String(current || '').trim()
+  if (held && !options.some((o) => o.value === held)) options.unshift({ value: held, label: held })
+  return options
+}
+
+/** A roster row's Technical Designation: one clean name. */
+export function rowDesignation(row) {
+  return { main: designationName(row) }
+}
 
 
 // `todayIso` comes from calendarDates.js: the roster, the period presets and
@@ -308,7 +318,50 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
   const [slotStatus, setSlotStatus] = useState(storedStatus)
   const [round, setRound] = useState(() => knownRound(row))
   const [technology, setTechnology] = useState((row.technology || '').trim())
+  const { taxonomy: designationTaxonomy } = useDesignationTaxonomy()
+  const technologyOptions = useMemo(() => slotDesignationOptions(designationTaxonomy, (row.technology || '').trim()), [designationTaxonomy, row.technology])
   const [error, setError] = useState('')
+  // Phones open on the outcome (owner, 14 Dec): Attendance and the fields the
+  // chosen outcome asks for. The slot's own fields (date, times, round,
+  // technology) sit behind a pencil, and Save changes then saves everything as
+  // the full form always has. Above 767px the dialog is the full form, as before.
+  const phone = useMediaQuery(PHONE_QUERY)
+  const [mode, setMode] = useState('status')
+  const statusMode = phone && mode === 'status'
+  // Keyboard focus stays in this dialog while it is open (owner, 14 Dec): it
+  // moves in on open, Tab and Shift+Tab wrap at either end, and on close it
+  // returns to what opened the dialog (the row). A declined Remove returns it
+  // to the trash/Remove button; the shared confirm unmounts without doing so.
+  const formRef = useRef(null)
+  const removeRef = useRef(null)
+  useEffect(() => {
+    const opener = document.activeElement
+    formRef.current?.focus({ preventScroll: true })
+    return () => {
+      if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true })
+    }
+  }, [])
+  function trapFocus(event) {
+    if (event.key !== 'Tab' || !formRef.current) return
+    const focusable = [...formRef.current.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter(el => !el.disabled && !el.hidden && !el.closest('[hidden]') && el.type !== 'hidden')
+    if (!focusable.length) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    const active = document.activeElement
+    if (event.shiftKey && (active === first || active === formRef.current)) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && (active === last || active === formRef.current)) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+  async function removeSlot() {
+    const removed = await onRemove(row)
+    // Declined: the dialog stays as it was, unsaved values and mode included.
+    if (removed === false) removeRef.current?.focus()
+  }
   // The remark is part of the attendance record, which only exists once an
   // outcome is logged. With no outcome there is nothing to edit, so the field
   // is shown disabled rather than letting a note be typed that cannot be saved.
@@ -389,7 +442,14 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
     event.preventDefault()
     setError('')
     try {
-      if (slotFieldsRequired && !technology) { setError('Please select the interview technology.'); return }
+      // The full form's required date and times are checked by the browser; on a
+      // phone those fields are behind the pencil, so the same rule opens them.
+      if (statusMode && slotFieldsRequired && (!date || !time || !timeEnd || !technology)) {
+        setMode('edit')
+        setError(!technology ? 'Please choose the Technical Designation.' : 'Please complete the date, start time and end time.')
+        return
+      }
+      if (slotFieldsRequired && !technology) { setError('Please choose the Technical Designation.'); return }
       if (statusBlocked) { setError(roundLocked ? ROUND_MISSING_HANDLER_MESSAGE : ROUND_MISSING_MESSAGE); return }
       if (resumeBlocked) { setError(RESUME_MISSING_MESSAGE); return }
       if (gmailBlocked) { setError(gmailMessage); return }
@@ -412,15 +472,20 @@ function SlotEditModal({ row, busy, onClose, onSave, onRemove, canCorrectRound =
   }
   return (
     <div className="cand-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
-      <form className="cand-modal ops-slot-modal" onSubmit={submit}>
+      <form className={`cand-modal ops-slot-modal${phone ? ` ops-slot-modal--phone ops-slot-modal--${statusMode ? 'status' : 'edit'}` : ''}`} onSubmit={submit} ref={formRef} tabIndex={-1} onKeyDown={trapFocus}>
         <header className="cand-modal-header"><div><h3 className="cand-modal-title">Edit interview slot</h3><p className="cand-modal-sub">{row.name}</p></div><button type="button" className="cand-modal-close" onClick={onClose} aria-label="Close">×</button></header>
         <div className="cand-modal-body">
-          <><label className="cand-field"><span className="cand-field-label">Date</span><input className="cand-input" type="date" value={date} onChange={event => setDate(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">Start time</span><input className="cand-input" type="time" value={time} onChange={event => setTime(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">End time</span><input className="cand-input" type="time" value={timeEnd} onChange={event => setTimeEnd(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field ops-slot-round-field"><span className="cand-field-label">Interview round</span><select className={`cand-input${roundMissing ? ' ops-slot-round-select--missing' : ''}`} value={round} onChange={event => setRound(event.target.value)} aria-label="Interview round" disabled={roundLocked}><option value="">{storedRound ? 'Select round' : (isNonInterviewBooking(row) ? 'No round (not an interview)' : ROUND_NEEDS_REVIEW)}</option>{RETIRED_INTERVIEW_ROUNDS.includes(storedRound) && <option value={storedRound}>{storedRound}</option>}{INTERVIEW_ROUNDS.map(name => <option key={name} value={name}>{name}</option>)}</select></label><label className="cand-field cand-field--span2"><span className="cand-field-label">Technology *</span><select className="cand-input" value={technology} onChange={event => setTechnology(event.target.value)} required={slotFieldsRequired}><option value="">Select technology</option>{technology && !TECHNOLOGIES.includes(technology) && <option value={technology}>{technology}</option>}{TECHNOLOGIES.map(name => <option key={name} value={name}>{name}</option>)}</select></label><label className="cand-field cand-field--span2"><span className="cand-field-label">Attendance</span><select className="cand-input ops-slot-status-select" value={slotStatus} onChange={event => setSlotStatus(event.target.value)} aria-label="Attendance" disabled={roundMissing} aria-describedby={roundMissing ? 'ops-slot-round-missing' : undefined}>{STATUS_OPTIONS.map(opt => <option key={opt.value || 'pending'} value={opt.value}>{opt.label}</option>)}</select>{roundMissing && <small id="ops-slot-round-missing" className="cand-field-hint ops-slot-round-hint" role="alert">{roundLocked ? ROUND_MISSING_HANDLER_MESSAGE : ROUND_MISSING_MESSAGE}</small>}{statusChanged && !roundMissing && <small className="cand-field-hint">{slotStatus ? `Saving marks this interview "${statusLabel(slotStatus)}".` : 'Saving returns this interview to Pending.'}</small>}{gmailGated && !roundMissing && (gmailCheck?.loading ? <small className="cand-field-hint ops-slot-gmail-hint">Checking the candidate's Gmail monitoring…</small> : gmailBlocked && <small className="cand-field-hint ops-slot-round-hint ops-slot-gmail-hint" role="alert">{gmailMessage}</small>)}</label>{changeNeedsAttendee && <div className="cand-field cand-field--span2"><span className="cand-field-label">Attendee</span><DarkSelect ariaLabel="Attendee (who attended the interview?)" value={attendee} options={ATTENDEES.map(name => ({ value: name, label: name }))} onChange={setAttendee} placeholder="Select attendee" required /></div>}{changeNeedsFeedback ? <div className="cand-field cand-field--span2"><span className="cand-field-label">Interview feedback <span className="cand-field-required-tag">Required</span></span><DarkSelect ariaLabel="Interview feedback" value={feedback} options={feedbackOptionsFor(feedback)} onChange={setFeedback} placeholder="Select feedback" required /></div> : (slotNoteFeedback && !statusChanged && <div className="cand-field cand-field--span2"><span className="cand-field-label">Interview feedback</span><span className={`ops-feedback-pill ops-feedback-pill--${slotNoteFeedback.tone}`} data-feedback={slotNoteFeedback.value} title={`Interview feedback: ${slotNoteFeedback.label}`}>{slotNoteFeedback.label}</span></div>)}<label className="cand-field cand-field--span2"><span className="cand-field-label">Notes{changeNeedsNote && <> <span className="cand-field-required-tag">Required</span></>}</span><input className="cand-input ops-slot-notes-input" value={remarkNote} onChange={event => setRemarkNote(event.target.value)} disabled={!canEditNote} aria-label="Notes" placeholder={canEditNote ? notePlaceholder : 'Available once attendance is recorded'} onFocus={event => { const el = event.target; const end = el.value.length; try { el.setSelectionRange(end, end) } catch { /* non-text inputs */ } }} /></label></>
+          {!statusMode && <><label className="cand-field"><span className="cand-field-label">Date</span><input className="cand-input" type="date" value={date} onChange={event => setDate(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">Start time</span><input className="cand-input" type="time" value={time} onChange={event => setTime(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field"><span className="cand-field-label">End time</span><input className="cand-input" type="time" value={timeEnd} onChange={event => setTimeEnd(event.target.value)} required={slotFieldsRequired} /></label><label className="cand-field ops-slot-round-field"><span className="cand-field-label">Interview round</span><select className={`cand-input${roundMissing ? ' ops-slot-round-select--missing' : ''}`} value={round} onChange={event => setRound(event.target.value)} aria-label="Interview round" disabled={roundLocked}><option value="">{storedRound ? 'Select round' : (isNonInterviewBooking(row) ? 'No round (not an interview)' : ROUND_NEEDS_REVIEW)}</option>{RETIRED_INTERVIEW_ROUNDS.includes(storedRound) && <option value={storedRound}>{storedRound}</option>}{INTERVIEW_ROUNDS.map(name => <option key={name} value={name}>{name}</option>)}</select></label><div className="cand-field cand-field--span2"><span className="cand-field-label">Technical Designation *</span><SearchSelect ariaLabel="Technical Designation" placeholder={designationTaxonomy ? 'Choose a designation' : 'Loading designations…'} options={technologyOptions} value={technology} onChange={setTechnology} /></div></>}
+          {statusMode && <div className="cand-field cand-field--span2 ops-slot-summary"><span className="cand-field-label">Slot</span><div className="ops-slot-summary__row"><p className="ops-slot-summary__text"><span>{formatDayLabel(date)} · {[time, timeEnd].filter(Boolean).map(formatClockTime).join(' – ') || 'No time'}</span><span>{round || (bookingHasNoRound(row) ? 'No round' : ROUND_NEEDS_REVIEW)} · {technology || 'No designation'}</span></p><button type="button" className="cand-btn cand-btn--ghost ops-slot-summary__edit" onClick={() => setMode('edit')} aria-label="Edit date, time, round and designation"><Icon name="pencil" size={16} /><span>Edit</span></button></div></div>}
+          {statusMode && !storedRound && !bookingHasNoRound(row) && <label className="cand-field ops-slot-round-field"><span className="cand-field-label">Interview round</span><select className={`cand-input${roundMissing ? ' ops-slot-round-select--missing' : ''}`} value={round} onChange={event => setRound(event.target.value)} aria-label="Interview round" disabled={roundLocked}><option value="">{storedRound ? 'Select round' : (isNonInterviewBooking(row) ? 'No round (not an interview)' : ROUND_NEEDS_REVIEW)}</option>{RETIRED_INTERVIEW_ROUNDS.includes(storedRound) && <option value={storedRound}>{storedRound}</option>}{INTERVIEW_ROUNDS.map(name => <option key={name} value={name}>{name}</option>)}</select></label>}
+          <><label className="cand-field cand-field--span2"><span className="cand-field-label">Attendance</span><select className="cand-input ops-slot-status-select" value={slotStatus} onChange={event => setSlotStatus(event.target.value)} aria-label="Attendance" disabled={roundMissing} aria-describedby={roundMissing ? 'ops-slot-round-missing' : undefined}>{STATUS_OPTIONS.map(opt => <option key={opt.value || 'pending'} value={opt.value}>{opt.label}</option>)}</select>{roundMissing && <small id="ops-slot-round-missing" className="cand-field-hint ops-slot-round-hint" role="alert">{roundLocked ? ROUND_MISSING_HANDLER_MESSAGE : ROUND_MISSING_MESSAGE}</small>}{statusChanged && !roundMissing && !phone && <small className="cand-field-hint">{slotStatus ? `Saving marks this interview "${statusLabel(slotStatus)}".` : 'Saving returns this interview to Pending.'}</small>}{gmailGated && !roundMissing && (gmailCheck?.loading ? <small className="cand-field-hint ops-slot-gmail-hint">Checking the candidate's Gmail monitoring…</small> : gmailBlocked && <small className="cand-field-hint ops-slot-round-hint ops-slot-gmail-hint" role="alert">{gmailMessage}</small>)}</label>{changeNeedsAttendee && <div className="cand-field cand-field--span2"><span className="cand-field-label">Attendee</span><DarkSelect ariaLabel="Attendee (who attended the interview?)" value={attendee} options={ATTENDEES.map(name => ({ value: name, label: name }))} onChange={setAttendee} placeholder="Select attendee" required /></div>}{changeNeedsFeedback ? <div className="cand-field cand-field--span2"><span className="cand-field-label">Interview feedback <span className="cand-field-required-tag">Required</span></span><DarkSelect ariaLabel="Interview feedback" value={feedback} options={feedbackOptionsFor(feedback)} onChange={setFeedback} placeholder="Select feedback" required /></div> : (slotNoteFeedback && !statusChanged && <div className="cand-field cand-field--span2"><span className="cand-field-label">Interview feedback</span><span className={`ops-feedback-pill ops-feedback-pill--${slotNoteFeedback.tone}`} data-feedback={slotNoteFeedback.value} title={`Interview feedback: ${slotNoteFeedback.label}`}>{slotNoteFeedback.label}</span></div>)}{(!statusMode || canEditNote || !!remarkNote) && <label className="cand-field cand-field--span2"><span className="cand-field-label">Notes{changeNeedsNote && <> <span className="cand-field-required-tag">Required</span></>}</span><input className="cand-input ops-slot-notes-input" value={remarkNote} onChange={event => setRemarkNote(event.target.value)} disabled={!canEditNote} aria-label="Notes" placeholder={canEditNote ? notePlaceholder : 'Available once attendance is recorded'} onFocus={event => { const el = event.target; const end = el.value.length; try { el.setSelectionRange(end, end) } catch { /* non-text inputs */ } }} /></label>}</>
           {(resumeMissing || resumeUpload.state === 'done') && <div className="cand-field cand-field--span2 ops-slot-resume"><span className="cand-field-label">Resume</span>{resumeUpload.state === 'done' ? <span className="ops-slot-resume__done" role="status">✓ {resumeUpload.message}</span> : <label className="cand-btn cand-btn--sm ops-slot-resume__pick">{resumeUpload.state === 'uploading' ? 'Uploading…' : 'Upload resume'}<input type="file" hidden accept=".pdf,.doc,.docx,application/pdf" aria-label="Upload resume" disabled={resumeUpload.state === 'uploading'} onChange={event => { uploadResume(event.target.files?.[0]); event.target.value = '' }} /></label>}{resumeBlocked && <small className="cand-field-hint ops-slot-round-hint" role="alert">{RESUME_MISSING_MESSAGE}</small>}{resumeUpload.state === 'error' && <small className="cand-field-hint ops-slot-round-hint" role="alert">{resumeUpload.message}</small>}</div>}
-          {roundHistory.length > 0 && <div className="cand-field cand-field--span2 ops-slot-round-history"><span className="cand-field-label">Round history</span><ul aria-label="Round history">{roundHistory.slice().reverse().map((entry, index) => <li key={`${entry.at || ''}-${index}`}><strong>{entry.from || 'Not specified'} → {entry.to}</strong> <span>{[entry.by, formatRoundChangeAt(entry.at)].filter(Boolean).join(' · ')}</span></li>)}</ul></div>}
+          {!statusMode && roundHistory.length > 0 && <div className="cand-field cand-field--span2 ops-slot-round-history"><span className="cand-field-label">Round history</span><ul aria-label="Round history">{roundHistory.slice().reverse().map((entry, index) => <li key={`${entry.at || ''}-${index}`}><strong>{entry.from || 'Not specified'} → {entry.to}</strong> <span>{[entry.by, formatRoundChangeAt(entry.at)].filter(Boolean).join(' · ')}</span></li>)}</ul></div>}
           {error && <p className="admin-error cand-field--span2">{error}</p>}
         </div>
-        <footer className="cand-modal-footer">{onRemove && <button type="button" className="cand-btn cand-btn--ghost ops-slot-modal__remove" onClick={() => onRemove(row)} disabled={busy}>Remove slot</button>}<button type="button" className="cand-btn cand-btn--ghost" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" className={`cand-btn cand-btn--primary${!canSubmit ? ' cand-btn--disabled' : ''}`} disabled={busy || !canSubmit} aria-disabled={busy || !canSubmit}>{busy ? 'Saving…' : 'Save changes'}</button></footer>
+        {phone
+          ? <footer className="cand-modal-footer ops-slot-modal__footer">{onRemove && <button type="button" ref={removeRef} className="cand-btn cand-btn--ghost ops-slot-modal__remove ops-slot-modal__remove--icon" onClick={removeSlot} disabled={busy} aria-label="Remove slot" title="Remove slot"><Icon name="trash" size={18} /></button>}<button type="button" className="cand-btn cand-btn--ghost" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" className={`cand-btn cand-btn--primary${!canSubmit ? ' cand-btn--disabled' : ''}`} disabled={busy || !canSubmit} aria-disabled={busy || !canSubmit}>{busy ? 'Saving…' : (statusMode ? 'Update Status' : 'Save changes')}</button></footer>
+          : <footer className="cand-modal-footer">{onRemove && <button type="button" ref={removeRef} className="cand-btn cand-btn--ghost ops-slot-modal__remove" onClick={removeSlot} disabled={busy}>Remove slot</button>}<button type="button" className="cand-btn cand-btn--ghost" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" className={`cand-btn cand-btn--primary${!canSubmit ? ' cand-btn--disabled' : ''}`} disabled={busy || !canSubmit} aria-disabled={busy || !canSubmit}>{busy ? 'Saving…' : 'Save changes'}</button></footer>}
       </form>
     </div>
   )
@@ -437,6 +502,7 @@ export function InterviewRoster({
   dashboardAttendeeFilter = '',
   dashboardRoundFilter = '',
   dashboardTechnologyFilter = '',
+  dashboardDesignationFilter = '',
   dashboardCandidateSearch = '',
   // The Candidate dropdown's choice. Exact, unlike the search text above.
   dashboardCandidate = '',
@@ -458,6 +524,11 @@ export function InterviewRoster({
   onAwaitingCountChange,
   onRosterMutate,
   onRosterCountsChange,
+  // Told how many interviews the list shows after every filter, the Status
+  // tab's included -- null while a read is out or after one failed, when the
+  // list has no number to give. The status counters are not this: they count
+  // the rows before the Status tab narrows them.
+  onResultCountChange,
   // Bumped by the panel's Refresh. The counters are tallied from these rows
   // now, so refreshing the summary alone would leave them on the old numbers.
   refreshNonce = 0,
@@ -512,6 +583,8 @@ export function InterviewRoster({
 
   const rosterCountsRef = useRef(onRosterCountsChange)
   rosterCountsRef.current = onRosterCountsChange
+  const resultCountRef = useRef(onResultCountChange)
+  resultCountRef.current = onResultCountChange
   const feedbackCountsRef = useRef(onFeedbackCountsChange)
   feedbackCountsRef.current = onFeedbackCountsChange
   const awaitingCountRef = useRef(onAwaitingCountChange)
@@ -615,10 +688,11 @@ export function InterviewRoster({
   const effectiveChannel = isDashboard ? dashboardCandidateTypeFilter : channelFilter
   const effectiveRound = useFilterList(isDashboard ? dashboardRoundFilter : '')
   const effectiveTechnology = useFilterList(isDashboard ? dashboardTechnologyFilter : '')
+  const effectiveDesignation = useFilterList(isDashboard ? dashboardDesignationFilter : '')
   const effectiveFeedback = useFilterList(isDashboard ? dashboardFeedbackFilter : '')
   serverFiltered.current = Boolean(
     effectiveAttendee.length || effectiveCandidate.length || effectiveSearch.trim()
-    || effectiveChannel || effectiveRound.length || effectiveTechnology.length,
+    || effectiveChannel || effectiveRound.length || effectiveTechnology.length || effectiveDesignation.length,
   )
 
   // The Status filter works on the rows already loaded, so a tick applies at
@@ -668,6 +742,7 @@ export function InterviewRoster({
       if (effectiveChannel) params.set('channel', effectiveChannel)
       appendFilterValues(params, 'round', effectiveRound)
       appendFilterValues(params, 'technology', effectiveTechnology)
+      appendFilterValues(params, 'designation', effectiveDesignation)
       const read = async query => {
         const res = await fetch(`${url}?${query}`, { credentials: 'include', cache: 'no-store' })
         if (!(res.headers.get('content-type') || '').includes('application/json')) {
@@ -721,6 +796,7 @@ export function InterviewRoster({
     effectiveChannel,
     effectiveRound,
     effectiveTechnology,
+    effectiveDesignation,
     hasRange,
     isSingleDayRange,
     upcomingOnly,
@@ -871,7 +947,7 @@ export function InterviewRoster({
       confirmLabel: 'Remove',
       variant: 'danger',
     })
-    if (!ok) return
+    if (!ok) return false
     setBusyId(row.id)
     setError('')
     try {
@@ -897,9 +973,11 @@ export function InterviewRoster({
     (effectiveChannel === 'profile' || effectiveChannel === 'profile_service') && 'profile-wise bookings',
     effectiveRound.length > 0 && `round ${describeFilterValues(effectiveRound.map(roundFilterLabel))}`,
     effectiveTechnology.length > 0 && `profile ${describeFilterValues(effectiveTechnology)}`,
+    effectiveDesignation.length > 0 && `designation ${describeFilterValues(effectiveDesignation.map(v => v.replace(/_/g, ' ')))}`,
     effectiveCandidate.length > 0 && `candidate ${describeFilterValues(effectiveCandidate)}`,
     effectiveFeedback.length > 0 && `status ${describeFilterValues(effectiveFeedback.map(v => feedbackMeta(v)?.label || v))}`,
     effectiveSearch.trim() && `search "${effectiveSearch.trim()}"`,
+    isDashboard && dashboardStatusFilter && `interview status ${interviewStatusFilterLabel(dashboardStatusFilter)}`,
   ].filter(Boolean)
   // This list is not about a date, so an empty one must not name one.
   const emptyHeadline = unresolvedOnly
@@ -911,8 +989,19 @@ export function InterviewRoster({
         : hasRange && dashboardFromDate !== dashboardToDate
       ? `No interviews between ${formatDayLabel(dashboardFromDate)} and ${formatDayLabel(dashboardToDate)}`
       : `No interviews on ${formatDayLabel(dashboardFromDate || day)}`
+  // Where the list looked, for a filtered empty one: the day or period, as the
+  // unfiltered headline names it.
+  const emptyScope = unresolvedOnly
+    ? ''
+    : pendingStatusOnly
+      ? ' among ended interviews'
+      : upcomingOnly
+        ? ' in upcoming interviews'
+        : hasRange && dashboardFromDate !== dashboardToDate
+          ? ` between ${formatDayLabel(dashboardFromDate)} and ${formatDayLabel(dashboardToDate)}`
+          : ` on ${formatDayLabel(dashboardFromDate || day)}`
   const emptyHint = activeFilterLabels.length
-    ? `Nothing matches ${activeFilterLabels.join(' · ')} — clear the filters${unresolvedOnly || pendingStatusOnly ? '.' : ', or pick another date.'}`
+    ? `Nothing matches ${activeFilterLabels.join(' · ')}${emptyScope} — clear the filters${unresolvedOnly || pendingStatusOnly ? '.' : ', or pick another date.'}`
     : unresolvedOnly
       ? 'Every interview on record has an outcome against it.'
       : pendingStatusOnly
@@ -937,9 +1026,13 @@ export function InterviewRoster({
     ? `Nothing matches ${activeFilterLabels.join(' · ')}.`
     : dashboardStatusFilter ? 'Nothing here matches the filters.' : ''
   const endedRows = statusRows.filter(isEndedAwaitingStatus)
+  // Filtered to nothing at all, the opening view says so first, as every
+  // other view does; its two sections stay, each with its count.
+  const narrowedToNothing = Boolean(narrowedHint) && statusRows.length === 0
   const rosterSections = combinedView
     ? [
-        { key: 'ended', title: PENDING_SECTION_TITLE, empty: narrowedHint || PENDING_SECTION_EMPTY,
+        { key: 'ended', title: PENDING_SECTION_TITLE,
+          empty: narrowedHint ? `${narrowedToNothing ? `${FILTERED_EMPTY_HEADLINE}. ` : ''}${narrowedHint}` : PENDING_SECTION_EMPTY,
           // One line on a phone: the rows carry their own Attended / Not attended.
           hint: 'Ended interviews waiting for an attendance status.',
           rows: endedRows },
@@ -955,6 +1048,23 @@ export function InterviewRoster({
       : upcomingOnly && !unresolvedOnly
         ? [{ key: 'upcoming', title: UPCOMING_SECTION_TITLE, empty: 'No upcoming interviews', rows: statusRows }]
         : [{ key: 'all', title: '', rows: statusRows }]
+
+  // What the list can honestly say about itself (owner, 14 Dec 2026). A read
+  // still out is not an empty result, and a failed read is not one either: it
+  // says it failed, and claims nothing about the day. Rows already on screen
+  // stay through a background re-read.
+  const listState = statusRows.length > 0
+    ? 'rows'
+    : loading
+      ? 'loading'
+      : error && shownRows.length === 0
+        ? 'error'
+        : 'empty'
+  const filteredEmpty = listState === 'empty' && (activeFilterLabels.length > 0 || Boolean(dashboardStatusFilter))
+  const resultCount = listState === 'rows' || listState === 'empty' ? statusRows.length : null
+  useEffect(() => {
+    resultCountRef.current?.(resultCount)
+  }, [resultCount])
 
   const scopeHint = handlerView
     ? `${reference} — your interview roster`
@@ -1017,11 +1127,11 @@ export function InterviewRoster({
 
       {error && <p className="admin-error" role="alert">{error}</p>}
 
-      {loading && shownRows.length === 0 ? (
-        <p className="ops-checklist-empty">Loading interview roster…</p>
-      ) : shownRows.length === 0 && !combinedView ? (
+      {listState === 'loading' ? (
+        <p className="ops-checklist-empty" role="status">Loading interview roster…</p>
+      ) : listState === 'error' ? null : listState === 'empty' && !combinedView ? (
         <div className="ops-checklist-empty ops-roster-empty" role="status">
-          <strong>{emptyHeadline}</strong>
+          <strong>{filteredEmpty ? FILTERED_EMPTY_HEADLINE : emptyHeadline}</strong>
           <span>{emptyHint}</span>
         </div>
       ) : (
@@ -1050,7 +1160,7 @@ export function InterviewRoster({
               <th>Time</th>
               <th>Candidate</th>
               <th>Company</th>
-              <th>Technology</th>
+              <th>Designation</th>
               <th>Round</th>
               {showAttendeeColumn && <th>Attendee</th>}
               <th>Attendance</th>
@@ -1096,7 +1206,7 @@ export function InterviewRoster({
                     <InviteTimeMark row={row} />
                   </td>
                   <td data-label="Candidate">
-                    {/* Name and number are one thing to read, so they are one
+                    {/* Name and Call / WhatsApp are one thing to read, so they are one
                         box to lay out: on a phone they stay together and the
                         booking-source chip wraps under them instead of being
                         squeezed onto their line. `display:contents` keeps this
@@ -1104,8 +1214,7 @@ export function InterviewRoster({
                     <span className="ops-interview-identity">
                       <strong title={row.name}>{row.name}</strong>
                       <CandidateSelectedBadge row={row} />
-                      {row.phone && <span className="ops-interview-phone">{row.phone}</span>}
-                      <WhatsAppLink row={row} status={status} />
+                      <CandidateContact row={row} status={status} />
                     </span>
                     {/* Every row said "Candidate booked" on a line of its own.
                         The source is still here, as a small chip that names it
@@ -1165,7 +1274,7 @@ export function InterviewRoster({
                           ? <span className="ops-interview-company__name" title={companyOf(row)}>{companyOf(row)}</span>
                           : <span className="ops-interview-company__none" title="The interview's original email and invite do not name the employer." aria-label={COMPANY_NOT_SPECIFIED}>{COMPANY_NOT_SPECIFIED}</span>}
                       </td>
-                      <td data-label="Technology"><CardIcon name="layers" />{row.technology || '—'}</td>
+                      <td data-label="Designation"><CardIcon name="layers" /><span>{rowDesignation(row).main}</span></td>
                       <td data-label="Round"><CardIcon name="list" />{knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : isNonInterviewBooking(row) ? <NotAnInterview row={row} /> : <RoundNeedsReview row={row} />)}</td>
                       {showAttendeeColumn && (
                         <td data-label="Attendee"><CardIcon name="user" />{row.interview_attendee_resolved || row.interview_attendee || 'Bhavana'}</td>
@@ -1209,7 +1318,7 @@ export function InterviewRoster({
           </div>
         </div>
       )}
-      {editing && <SlotEditModal row={editing.row} busy={busyId === editing.row.id} onClose={() => setEditing(null)} onRemove={async row => { await removeSlot(row); setEditing(null) }} onSave={values => saveSlotAndNote(editing.row, values)} canCorrectRound={canEditAttendee} onResumeUploaded={() => load({ silent: true })} />}
+      {editing && <SlotEditModal row={editing.row} busy={busyId === editing.row.id} onClose={() => setEditing(null)} onRemove={async row => { const removed = await removeSlot(row); if (removed !== false) setEditing(null); return removed }} onSave={values => saveSlotAndNote(editing.row, values)} canCorrectRound={canEditAttendee} onResumeUploaded={() => load({ silent: true })} />}
       {recording && (
         <RecordStatusSheet
           row={recording.row}

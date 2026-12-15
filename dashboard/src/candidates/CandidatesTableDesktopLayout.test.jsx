@@ -25,6 +25,7 @@ vi.mock("../dailyOps/PendingWorksProvider.jsx", () => ({
 }));
 
 import { CandidatesPanel } from "./candidatesModule.jsx";
+import { captureLayout } from "../test/captureLayout.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CSS = readFileSync(join(HERE, "..", "index.css"), "utf8").replace(/\r\n/g, "\n");
@@ -76,11 +77,13 @@ describe("phone and referrer under the name", () => {
     await renderTable();
     for (const [id, phone, ref] of [["r1", "9000000811", "Karthik"], ["r2", "9000000812", "Bhavana"], ["r3", "9000000804", "Karthik"]]) {
       const meta = rowById(id).querySelector(".cand-cell-name .cand-name-meta");
-      // Shown grouped for reading (12 Oct); the WhatsApp link keeps the number.
-      expect(meta.querySelector(".cand-phone-num").textContent).toBe(`${phone.slice(0, 5)} ${phone.slice(5)}`);
-      expect(meta.querySelector("a.cand-phone-trigger").getAttribute("href")).toBe(`https://wa.me/91${phone}`);
+      // Call and WhatsApp (15 Dec 2026): the links carry the number, the row does not print it.
+      expect(meta.textContent).not.toContain(phone.slice(5));
+      expect(meta.querySelector("a.contact-actions__btn--call").getAttribute("href")).toBe(`tel:+91${phone}`);
+      expect(meta.querySelector("a.contact-actions__btn--whatsapp").getAttribute("href")).toBe(`https://wa.me/91${phone}`);
       expect(meta.querySelector(".cand-name-meta__ref").textContent).toBe(ref);
     }
+    captureLayout("candidates-contact-actions");
   });
 
   it("are hidden wherever the Phone and Reference columns show: no second copy, even for a repeated name", () => {
@@ -149,8 +152,7 @@ describe("desktop CSS", () => {
     // The service tag stays inside its column; Technology and Reference start with clear space.
     expect(rules).toMatch(/td\.cand-cell-service \.cand-channel-tag \{\s*margin-left: 0;/);
     expect(rules).toMatch(/td\.cand-cell-tech,\n\s*\.cand-page--candidates \.cand-table td\.cand-cell-ref \{ padding-left: 12px; \}/);
-    // The phone chip fits its column; the resume chip and the actions do not crowd.
-    expect(rules).toMatch(/td\.cand-cell-phone \.cand-phone-trigger \{\s*max-width: 100%;/);
+    // The resume chip and the actions do not crowd.
     expect(rules).toMatch(/td\.cand-cell-resume \{ padding-right: 12px; overflow: hidden; \}/);
     expect(rules).toMatch(/td\.cand-cell-actions \{ padding-left: 10px; \}/);
     expect(rules).toMatch(/td\.cand-cell-actions \.cand-btn \+ \.cand-btn \{ margin-left: 6px; \}/);

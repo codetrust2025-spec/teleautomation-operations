@@ -150,6 +150,10 @@ function uniqueNonEmptyTags(values) {
 
 const ROUND_OPTIONS = ['Screening', 'L1', 'L2', 'Final', 'HR']
 
+// Verified payments that fall short of what the booking needs. Names neither
+// the amount owed nor how it is set: round-wise pricing stays off this page.
+const PAYMENT_SHORT_TEXT = 'The verified payment does not cover this booking yet. Attach the screenshot of the remaining payment.'
+
 /**
  * The round option an invite clearly names ("L1 Technical", "Technical Round 1" -> L1), or '' when it names none
  * of them or more than one. Setting the reader's own words ("L1 Technical") left the select showing nothing while
@@ -370,12 +374,13 @@ function dedupeCandidates(rows) {
   return [...byIdentity.values()].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
 }
 
-/** Technology for a round-wise booking.
+/** Technical Designation for a round-wise booking.
  *
  * /bookings/confirm refuses a round-wise booking without one, and the invite
- * only sometimes names it, so it has to be askable. The vocabulary is whatever
- * the roster already uses, but anything can be typed — a booking must never be
- * blocked because a technology is missing from a list.
+ * only sometimes names it, so it has to be askable. The suggestions are the
+ * standard designation names (`/public/slots/designations`, the designation
+ * master), but anything can be typed — a booking must never be blocked
+ * because a role is missing from a list.
  */
 function SlotTechnologyPicker({ options, value, onChange, disabled }) {
   const [open, setOpen] = useState(false)
@@ -399,9 +404,9 @@ function SlotTechnologyPicker({ options, value, onChange, disabled }) {
         <input className="sbs-input sbs-name-input" value={value}
           onChange={e => { onChange(e.target.value); setOpen(true) }}
           onFocus={() => setOpen(true)}
-          placeholder="Choose or type the technology" disabled={disabled}
+          placeholder="Choose or type the designation" disabled={disabled}
           aria-autocomplete="list" aria-expanded={open} aria-controls="sbs-technology-options" />
-        <button type="button" className="sbs-picker__toggle" onClick={() => setOpen(v => !v)} disabled={disabled} aria-label="Show technologies" aria-expanded={open}>
+        <button type="button" className="sbs-picker__toggle" onClick={() => setOpen(v => !v)} disabled={disabled} aria-label="Show designations" aria-expanded={open}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6"/></svg>
         </button>
       </div>
@@ -864,17 +869,17 @@ export function SubmitSlotPage() {
     setProfileKey(candidateOptionKey(inviteMatch.candidate))
   }, [name, loading, readErrors.book, inviteMatch])
 
-  // Suggestions only — the roster's existing technologies, offered so the common
-  // ones are one tap away. Anything else can still be typed.
-  const technologyOptions = useMemo(() => {
-    const seen = new Map()
-    for (const row of candidates || []) {
-      const value = String(row?.technology || '').trim()
-      if (!value || value.toLowerCase() === 'unspecified') continue
-      if (!seen.has(value.toLowerCase())) seen.set(value.toLowerCase(), value)
-    }
-    return [...seen.values()].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }))
-  }, [candidates])
+  // Suggestions only — the standard designation names from the designation
+  // master, the same names every page offers. Anything else can still be typed.
+  const [technologyOptions, setTechnologyOptions] = useState([])
+  useEffect(() => {
+    let live = true
+    fetch(`${API_BASE}/public/slots/designations`)
+      .then(response => (response.ok ? response.json() : null))
+      .then(data => { if (live && Array.isArray(data?.designations)) setTechnologyOptions(data.designations) })
+      .catch(() => {})
+    return () => { live = false }
+  }, [])
 
   const effectiveTechnology = (technology || parsedSlot?.technology || '').trim()
 
@@ -1009,6 +1014,12 @@ export function SubmitSlotPage() {
   // agreed off this page. The backend still enforces its own floor through
   // payment_complete and /bookings/confirm; the page simply never repeats it.
   const needsPaymentProof = Boolean(paymentRequired && !paymentComplete)
+  // Verified screenshots that do not yet add up to what this booking needs.
+  // Those receipts are done: what is missing is the rest of the payment, never
+  // the screenshot. Telling a candidate whose receipt was verified to "Attach
+  // the payment screenshot" sent them to upload the same receipt again, which
+  // the duplicate check then refused.
+  const paymentShort = Boolean(paymentProofIds.length && !paymentComplete)
   // A proof is filed under the candidate it belongs to -- round-wise by phone --
   // and changing the name or phone afterwards discards it. Screenshots are
   // therefore taken only once those are known, which is also the moment their
@@ -1516,9 +1527,19 @@ export function SubmitSlotPage() {
       if (!res.ok) {
         // Every round-wise payment refusal but one names the fee, and the page
         // shows no pricing for round-wise, so it says what to do instead.
+        // Verified payments the server found short are not a missing
+        // screenshot: asking for one sent the payer to re-upload a receipt
+        // already verified. Say the rest of the payment is missing instead.
+        const short = data.payment_reason === 'verified_payment_short'
         const paymentMessage = roundWise
-          ? 'Upload and verify the payment screenshot to continue.'
+          ? (short ? PAYMENT_SHORT_TEXT : 'Upload and verify the payment screenshot to continue.')
           : (data.message || 'Payment required.')
+        // The server re-derives the total, and it decides. If it finds the
+        // payment short, the upload reopens so the remaining payment can be
+        // attached beside the receipts already verified.
+        if (data.payment_due && short) {
+          setPaymentTotals(current => ({ ...(current || {}), payment_complete: false }))
+        }
         setError(data.payment_due ? paymentMessage : (data.message || 'Could not book slot'))
         return
       }
@@ -1774,14 +1795,14 @@ export function SubmitSlotPage() {
                 // has to be somewhere to select it. The invite fills it in when
                 // it names the technology; often it does not.
                 <label ref={technologyRef} className="sbs-field">
-                  <span className="sbs-label">Technology <span className="sbs-required" aria-hidden="true">*</span></span>
+                  <span className="sbs-label">Technical Designation <span className="sbs-required" aria-hidden="true">*</span></span>
                   <SlotTechnologyPicker
                     options={technologyOptions}
                     value={technology}
                     onChange={value => { setTechnology(value); setUserEditedFields(prev => ({ ...prev, technology: true })) }}
                     disabled={busy || parsing}
                   />
-                  {missingField === 'technology' && <span className="sbs-hint sbs-hint--warn" role="alert">Choose the technology for this interview.</span>}
+                  {missingField === 'technology' && <span className="sbs-hint sbs-hint--warn" role="alert">Choose the Technical Designation for this interview.</span>}
                 </label>
               )}
 
@@ -1916,7 +1937,7 @@ export function SubmitSlotPage() {
                       {!paymentUploadReady && roundWise && (
                         <span className="sbs-hint">Enter the client name and phone number first.</span>
                       )}
-                      {missingField === 'payment' && <span className="sbs-hint sbs-hint--warn" role="alert">{paymentAnalysing ? 'Wait for the payment to finish verifying.' : roundWise ? 'Attach the payment screenshot.' : profileLocked ? lockedText : 'Attach a payment screenshot that covers the amount due.'}</span>}
+                      {missingField === 'payment' && <span className="sbs-hint sbs-hint--warn" role="alert">{paymentAnalysing ? 'Wait for the payment to finish verifying.' : profileLocked ? lockedText : paymentShort ? PAYMENT_SHORT_TEXT : roundWise ? 'Attach the payment screenshot.' : 'Attach a payment screenshot that covers the amount due.'}</span>}
                     </>
                   )}
                   {/* The node reading the screenshots, while they are read. */}

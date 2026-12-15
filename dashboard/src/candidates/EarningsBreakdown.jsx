@@ -146,6 +146,7 @@ export default function EarningsBreakdown({
 
   const CLOSING_BALANCE_FORMULA =
     "Opening balance + earnings + salary − paid out";
+  const SETTLED_BEFORE_LEDGER_LABEL = "Settled Apr–May 2026, before the ledger";
 
   const scopeLabel = useMemo(() => {
     if (!month || month === "all") return null;
@@ -275,6 +276,9 @@ export default function EarningsBreakdown({
               const paid = Number(p.paid_out_total) || 0;
               const net = Number(p.net_payable) || 0;
               const priorBalance = Number(p.prior_balance) || 0;
+              // All-time only: earned minus paid in April–May 2026, which the
+              // ledger treats as settled outside it. Shown so the band adds up.
+              const settledBefore = Number(p.settled_before_ledger) || 0;
               const status = getStatus(net);
               const isExpanded = expanded === p.name;
               const cacheKey = candidateCacheKey(p.name);
@@ -388,6 +392,11 @@ export default function EarningsBreakdown({
                       {showOpeningBalance && (
                         <span className="earn-carry-fwd">
                           Opening balance: {signedCurrency(priorBalance)}
+                        </span>
+                      )}
+                      {settledBefore !== 0 && (
+                        <span className="earn-carry-fwd">
+                          {SETTLED_BEFORE_LEDGER_LABEL}: {signedCurrency(-settledBefore)}
                         </span>
                       )}
                     </td>
@@ -537,6 +546,12 @@ export default function EarningsBreakdown({
                                 <div className="earn-ledger-row" role="row">
                                   <span className="earn-ledger-label" role="rowheader">Recoveries</span>
                                   <span className="earn-ledger-value earn-red" role="cell">−{fmt(recoveries)}</span>
+                                </div>
+                              )}
+                              {settledBefore !== 0 && (
+                                <div className="earn-ledger-row" role="row">
+                                  <span className="earn-ledger-label" role="rowheader">{SETTLED_BEFORE_LEDGER_LABEL}</span>
+                                  <span className="earn-ledger-value" role="cell">{signedCurrency(-settledBefore)}</span>
                                 </div>
                               )}
                               <div className="earn-ledger-row earn-ledger-row--total" role="row">

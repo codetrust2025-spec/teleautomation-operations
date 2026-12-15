@@ -491,16 +491,16 @@ def validate_interview_invitation(
     roster (8 Dec 2026). The original words decide
     (`interview_round_evidence.invitation_purpose`): a booking needs an
     interview named in them, and a non-interview purpose naming the meeting
-    blocks it. Career consultations and BGV calls named outright in the title
-    stay bookable (owner, 23 Nov 2026). A cancellation is not checked: it books
-    nothing.
+    blocks it. A cancellation is not checked: it books nothing.
+
+    Career consultations and BGV calls named in the title used to be booked
+    from their invitations on purpose (owner, 23 Nov 2026). They are not
+    interviews, and since 15 Dec 2026 the owner has them refused like any
+    other non-interview meeting; one can still be booked by hand.
     """
     if classification not in {"interview_confirmed", "interview_rescheduled"}:
         return None
     sources = _invitation_sources(result, message)
-    for name, text in sources[:2]:
-        if round_evidence.non_interview_type_from_title(text)[0]:
-            return None
     verdict = round_evidence.invitation_purpose(sources)
     if verdict["status"] == "not_an_interview":
         raise BookingValidationError(

@@ -3,18 +3,11 @@
    block at the end of the sheet shows them. */
 .ops-card-icon { display: none; }
 
-/* WhatsApp beside the candidate's number on every booking (24 Nov): WhatsApp
-   green on the page's dark surface; a 32px target on a phone. */
-.ops-whatsapp {
-  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
-  width: 24px; height: 24px; margin-left: 6px; vertical-align: middle; border-radius: 999px;
-  color: #25d366; background: rgba(37, 211, 102, .12); border: 1px solid rgba(37, 211, 102, .35);
-  text-decoration: none;
-}
-.ops-whatsapp:hover, .ops-whatsapp:focus-visible { background: rgba(37, 211, 102, .22); border-color: #25d366; outline: none; }
+/* Call + WhatsApp beside the candidate's name on every booking (24 Nov; the
+   shared ContactActions since 15 Dec 2026, which draws and sizes them). */
+.ops-interview-identity .ops-contact { margin-left: 8px; }
 @media (max-width: 767px) {
-  .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp { width: 32px; height: 32px; margin-left: 2px; align-self: center; }
-  .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp svg { width: 17px; height: 17px; }
+  .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-contact { margin-left: 0; align-self: center; }
 }
 
 .ta-table-responsive--cards table,.ta-table-responsive--cards .cand-table,.ta-table-responsive--cards .ops-interview-table,.ta-table-responsive--cards .admin-table,.ta-table-responsive--cards .fleet-health-table,.ta-table-responsive--cards .dr-table{min-width:0!important;display:block;width:100%}
@@ -106,8 +99,7 @@ button.ops-status-badge:focus-visible{outline:2px solid rgba(96,165,250,.7);outl
 .ops-invite-zone{display:inline-block;margin-left:5px;padding:0 4px;border-radius:4px;font-size:10px;line-height:15px;font-weight:600;vertical-align:middle;color:#93c5fd;background:rgba(59,130,246,0.14);cursor:help}
 .ops-invite-zone--warn{color:#fca5a5;background:rgba(248,113,113,0.16)}
 .ops-interview-date{font-variant-numeric:tabular-nums;white-space:nowrap;color:#cbd5e1;font-weight:600}
-.ops-interview-phone{display:block;font-size:12px;color:#94a3b8;margin-top:2px}
-/* Name + number, grouped for the phone card. `display:contents` means the
+/* Name + Call / WhatsApp, grouped for the phone card. `display:contents` means the
    wrapper is not laid out at all here: the desktop sees the same two boxes
    inside the cell that it saw before this element existed. */
 .ops-interview-identity{display:contents}
@@ -635,6 +627,9 @@ button.ops-status-badge:focus-visible{outline:2px solid rgba(96,165,250,.7);outl
 /* Destructive "Remove slot" lives in the edit modal footer now; danger text on
    the shared ghost button, pushed to the left so it reads apart from Save. */
 .ops-slot-modal__remove{margin-right:auto;color:#f87171}
+/* The dialog takes focus itself when it opens, so the keyboard starts inside it;
+   the dialog as a whole draws no ring (its controls keep theirs). */
+.ops-slot-modal:focus{outline:none}
 /* Shared row-click Edit (utils/rowEdit.js): every editable table row looks and
    behaves like a Daily Ops row, and Delete sits where Daily Ops puts Remove slot. */
 tr.row-edit{cursor:pointer}
@@ -2078,7 +2073,6 @@ tr.row-edit :is(button,a){cursor:pointer}
 /* Booking source: a small chip on the phone-number line rather than a third
    line of "Candidate booked" in every row. The chip names itself on hover and
    to a screen reader; an AI booking also shows "AI". */
-.ops-dash-table--v3 td[data-label=Candidate] .ops-interview-phone{display:inline}
 .ops-booking-source{display:inline-flex;align-items:center;gap:2px;height:16px;margin-left:6px;padding:0 4px;border-radius:999px;border:1px solid rgba(148,163,184,.3);background:rgba(148,163,184,.1);color:#94a3b8;font-size:9px;font-weight:700;line-height:1;vertical-align:middle;cursor:default}
 .ops-booking-source--candidate{border-color:rgba(16,185,129,.3);background:rgba(16,185,129,.1);color:#6ee7b7}
 .ops-booking-source--auto{border-color:rgba(99,102,241,.4);background:rgba(99,102,241,.14);color:#c7d2fe}
@@ -2158,7 +2152,6 @@ tr.row-edit :is(button,a){cursor:pointer}
 @media (min-width: 901px) {
   .ops-dash-table--v3 thead th { font-size: 11px; letter-spacing: .05em; }
   .ops-dash-table--v3 tbody td { font-size: 12px; line-height: 1.35; padding-top: 6px; padding-bottom: 6px; }
-  .ops-dash-table--v3 tbody td .ops-interview-phone { font-size: 11px; }
   .ops-dash-table--v3 tbody td[data-label="Candidate"] strong,
   .ops-dash-table--v3 tbody td .ops-interview-company__name {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
@@ -2185,7 +2178,6 @@ tr.row-edit :is(button,a){cursor:pointer}
 }
 @media (min-width: 1181px) {
   .ops-dash-table--v3 tbody td { font-size: 13px; }
-  .ops-dash-table--v3 tbody td .ops-interview-phone { font-size: 12px; }
 }
 /* A row that opens Edit answers the pointer: its cells brighten while the
    status stripe and tone stay. The tint is an inset shadow, laid over each
@@ -2987,6 +2979,7 @@ tr.row-edit :is(button,a){cursor:pointer}
   font-variant-numeric: tabular-nums;
 }
 
+
 /* ── Profile + Round (Nov 2026) ───────────────────────────────────────────
    Booking type (Profile-wise / Round-wise) above the six interview rounds,
    built from the Levels menu pieces (ops-levels-*). */
@@ -3247,10 +3240,6 @@ tr.row-edit :is(button,a){cursor:pointer}
     flex: 1 1 auto;
   }
 
-  .ops-interview-identity .ops-interview-phone {
-    margin-top: 0;
-  }
-
   .ops-dash-table-wrap.ta-table-responsive--cards td[data-label=Candidate] .ops-booking-source,
   .ops-interview-table-wrap .ops-interview-table td[data-label=Candidate] .ops-booking-source {
     flex: 0 0 auto;
@@ -3374,7 +3363,7 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td::before { min-width: 0; padding-top: 0; font-size: 9.5px; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"],
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] { grid-column: span 3; }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Technology"],
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"],
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"],
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendee"] { grid-column: span 2; overflow-wrap: anywhere; }
   /* These values name themselves -- a date, a time range, a person and their
@@ -3514,7 +3503,7 @@ tr.row-edit :is(button,a){cursor:pointer}
   .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] { padding-right: 34px; }
   .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-booking-source__text) > td[data-label="Time"] { padding-right: 52px; }
   .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-source { right: 8px; padding: 0 6px; }
-  .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Technology"], [data-label="Round"]) { font-size: 13px; }
+  .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Designation"], [data-label="Round"]) { font-size: 13px; }
   .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards .ops-card-icon { margin-right: 6px; }
 }
 
@@ -3632,25 +3621,24 @@ tr.row-edit :is(button,a){cursor:pointer}
     grid-area: cand; flex-wrap: wrap; align-items: baseline; gap: 2px 10px;
   }
   .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity strong { font-size: 16px; font-weight: 700; color: #f8fafc; }
-  .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-phone { font-size: 14px; color: #94a3b8; }
   /* The booking source sits at the end of the date line, as in the mockup. */
   .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-source {
     position: absolute; top: 11px; right: 12px; height: 22px; padding: 0 8px;
   }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Company"] { grid-area: comp; align-items: center; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendee"] { grid-area: attd; }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Technology"] { grid-area: tech; }
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"] { grid-area: tech; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] { grid-area: round; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"]) {
     padding-right: 10px; border-right: 1px solid rgba(255, 255, 255, .12); min-height: 26px;
   }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Technology"], [data-label="Round"]) {
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Designation"], [data-label="Round"]) {
     padding: 0 8px 0 12px; align-items: flex-start; line-height: 1.3; overflow-wrap: anywhere; min-height: 26px;
   }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Technology"], [data-label="Round"]) {
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Designation"], [data-label="Round"]) {
     font-size: 14px; color: #e2e8f0;
   }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Technology"], [data-label="Round"]) .ops-card-icon { margin-top: 1px; }
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Designation"], [data-label="Round"]) .ops-card-icon { margin-top: 1px; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-company__name { font-weight: 500; color: inherit; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"] {
     grid-area: shot; order: 0; padding: 0; justify-content: flex-end; align-items: center;
@@ -3676,13 +3664,8 @@ tr.row-edit :is(button,a){cursor:pointer}
     border: 1px solid #3b82f6; background: rgba(59, 130, 246, .12); color: #dbeafe;
   }
 
-  /* 5. WhatsApp: the green outlined circle sits beside the number, centred on
-     the name line, with the same gap the name and number keep. */
+  /* 5. Call + WhatsApp sit beside the name, centred on the name line. */
   .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity { align-items: center; column-gap: 10px; }
-  .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp {
-    width: 30px; height: 30px; margin-left: 0; align-self: center;
-    background: rgba(37, 211, 102, .08); border: 1.5px solid rgba(37, 211, 102, .6);
-  }
 
   /* 6. Phone card fixes (29 Nov, owner screenshot):
      - the cards run to the same edges as the filters above them;
@@ -3701,13 +3684,13 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-booking-source__text) > td[data-label="Time"] { padding-right: 64px; }
   /* Words break only when one word cannot fit its column on its own line
      ("technologies", "Bhavana" stay whole). */
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Technology"], [data-label="Round"]),
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Designation"], [data-label="Round"]),
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-company__name { overflow-wrap: break-word; word-break: normal; }
   /* 7. No attendee on the phone card (owner, 29 Nov 2026): the company takes
      both detail rows. A one-word technology ("GoogleCloudPlatform") breaks
      inside its column instead of running under the screenshot. */
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendee"] { grid-area: attd; display: none; }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Technology"] { grid-area: tech; overflow-wrap: anywhere; min-width: 0; }
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"] { grid-area: tech; overflow-wrap: anywhere; min-width: 0; }
   /* 8. Card alignment (owner screenshot, 30 Nov):
      - the time follows the date's divider instead of sitting at the far end
        of the line, so the date line reads as one; the source chip keeps the

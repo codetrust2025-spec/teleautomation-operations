@@ -20,9 +20,15 @@ import { isSelectedCandidate, stageLabel } from "./candidateOutcome.js";
 import { consumePendingWorkOpenIntent } from "../dailyOps/PendingWorksProvider.jsx";
 import { PendingWorksTab } from "./PendingWorksTab.jsx";
 import { Icon } from "../components/ui/Icon.jsx";
+import { ContactActions } from "../components/ui/ContactActions.jsx";
 import { CandidatesFilterBar, countActiveFilters, sortCandidates } from "./CandidatesFilterBar.jsx";
 import { useFilterReset } from "../components/ui/ResetFilters.jsx";
 import { CandidatesMoreMenu, HeaderAction } from "./CandidatesMoreMenu.jsx";
+import { CandidateDesignationField, classificationDraft } from "../designations/CandidateDesignationField.jsx";
+import { DesignationOverviewCard } from "../designations/DesignationOverviewCard.jsx";
+import { DesignationReviewPanel } from "../designations/DesignationReviewPanel.jsx";
+import { designationLabel, designationName, fromTechnology, useDesignationTaxonomy } from "../designations/designationsApi.js";
+import { DesignationFilterFields } from "../designations/DesignationFilterFields.jsx";
 import { useRowEdit, ROW_EDIT_CLASS } from "../utils/rowEdit.js";
 import PayoutModal from "./PayoutModal.jsx";
 import "./PayoutModal.css";
@@ -1545,11 +1551,10 @@ export function partialName(current, complete) {
   }
   return shortened || remaining.length > 0;
 }
-// "React.js" is the roster's "React JS": the option whose letters match.
+// The resume's technology as written: the form reads it through the
+// designation master (fromTechnology), never as a designation of its own.
 function technologyOption(value) {
-  const raw = String(value ?? "").trim();
-  const key = (text) => String(text).toLowerCase().replace(/[^a-z0-9]/g, "");
-  return H8.find((option) => key(option) === key(raw)) || raw;
+  return String(value ?? "").trim();
 }
 /** A reading's four fields, each complete or "" (incomplete values are dropped). */
 // Words of resume section headings: a line holding one is never a person's name
@@ -2045,115 +2050,6 @@ export function ResumeSummary({ candidate }) {
   );
 }
 
-/** "90000 00998" / "+91 90000 00998" for reading; anything else as stored. */
-export function formatPhoneDisplay(raw) {
-  const text = String(raw || "").trim();
-  const digits = text.replace(/\D/g, "");
-  if (digits.length === 10) return `${digits.slice(0, 5)} ${digits.slice(5)}`;
-  if (digits.length === 12 && digits.startsWith("91")) {
-    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
-  }
-  return text;
-}
-function _Component23({
-  phone: e,
-  defaultCountry: t = "91",
-  inline: r = false,
-}) {
-  const n = (e || "").trim();
-  if (!n) {
-    return <span className="cand-phone-empty">—</span>;
-  }
-  const [a, i] = w.useState(false);
-  const [l, c] = w.useState("");
-  const o = w.useRef(null);
-  w.useEffect(() => {
-    if (!a) {
-      return;
-    }
-    function p(_) {
-      if (o.current && !o.current.contains(_.target)) {
-        i(false);
-      }
-    }
-    function m(_) {
-      if (_.key === "Escape") {
-        i(false);
-      }
-    }
-    document.addEventListener("mousedown", p);
-    document.addEventListener("keydown", m);
-    return () => {
-      document.removeEventListener("mousedown", p);
-      document.removeEventListener("keydown", m);
-    };
-  }, [a]);
-  w.useEffect(() => {
-    if (!l) {
-      return;
-    }
-    const p = setTimeout(() => c(""), 1600);
-    return () => clearTimeout(p);
-  }, [l]);
-  const u = n.replace(/[^\d+]/g, "");
-  const d = u.startsWith("+") ? u : u.length === 10 ? `+${t}${u}` : `+${u}`;
-  const f = d.replace(/^\+/, "");
-  const h = d;
-  const x = `https://wa.me/${f}`;
-  async function v(p) {
-    if (p != null) {
-      p.stopPropagation();
-    }
-    try {
-      await navigator.clipboard.writeText(n);
-      c("Copied");
-    } catch {
-      try {
-        const m = document.createElement("textarea");
-        m.value = n;
-        m.style.position = "fixed";
-        m.style.opacity = "0";
-        document.body.appendChild(m);
-        m.select();
-        document.execCommand("copy");
-        document.body.removeChild(m);
-        c("Copied");
-      } catch {
-        c("Copy failed");
-      }
-    }
-    i(false);
-  }
-  function g(p) {
-    p.stopPropagation();
-  }
-  return (
-    <span
-      className={`cand-phone-cell${r ? " cand-phone-cell--inline" : ""}`}
-      ref={o}
-      onClick={g}
-    >
-      <a
-        href={x}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="cand-phone-trigger"
-        title={`Open WhatsApp chat with ${n}`}
-        onClick={(p) => p.stopPropagation()}
-      >
-        <span className="cand-phone-icon" aria-hidden={true}>
-          <Icon name="phone" size={12} />
-        </span>
-        <span className="cand-phone-num">{formatPhoneDisplay(n)}</span>
-      </a>
-      {l && (
-        <span className="cand-phone-toast" role="status">
-          {l}
-        </span>
-      )}
-    </span>
-  );
-}
 const Cu = 20000;
 const k_ = 15000;
 const wi = 5000;
@@ -2306,34 +2202,6 @@ const V8 = [
     value: "dropped",
     label: "Dropped",
   },
-];
-const H8 = [
-  "SAP BASIS",
-  "SAP Sales",
-  "SAP MM",
-  "SAP HANA",
-  "Salesforce",
-  "ServiceNow",
-  "React JS",
-  "Angular",
-  "Java Backend",
-  "Node JS",
-  "Python",
-  "AWS Admin",
-  "AWS Cloud",
-  "AWS DevOps",
-  "Azure DevOps",
-  "Azure Admin",
-  "Cloud",
-  "Cloud DevOps",
-  "DevOps",
-  "Testing",
-  "ETL",
-  "Oracle Fusion (Tech Con)",
-  "Oracle Fusion (Func)",
-  "Data Engineer",
-  "Data Analyst",
-  "ML Engineer",
 ];
 function G8() {
   return {
@@ -2517,8 +2385,26 @@ export function CandidateEditModal({
     }
     return C;
   });
-  // "Other…" is a choice of its own: the typed technology may still be empty.
-  const [techOther, setTechOther] = w.useState(() => !H8.includes(l.technology) && String(l.technology || "") !== "");
+  // Technical Designation, stack and skills: chosen from the designation
+  // master and saved with the candidate (provisional until verified).
+  // The master is read when it is needed -- the list opened, or a new
+  // candidate's resume technology to read -- so opening the form asks nothing.
+  const [designationListWanted, setDesignationListWanted] = w.useState(false);
+  const { taxonomy: desigTaxonomy } = useDesignationTaxonomy(
+    designationListWanted || (!e && Boolean(String(l.technology || "").trim())),
+  );
+  const [designationDraft, setDesignationDraft] = w.useState(() => classificationDraft(e));
+  // A new candidate's resume technology chooses a designation only where it
+  // plainly names one; a vague value ("Cloud", "Testing") chooses nothing.
+  w.useEffect(() => {
+    if (e || designationDraft.designation_id || !desigTaxonomy) return;
+    const read = fromTechnology(desigTaxonomy, l.technology);
+    if (read.designation_id) {
+      setDesignationDraft((current) => current.designation_id ? current : {
+        ...current, designation_id: read.designation_id, stack_id: read.stack_id || "",
+      });
+    }
+  }, [l.technology, desigTaxonomy]);
   const [o, setProofs] = w.useState(() =>
     normalizePaymentProofs(e),
   );
@@ -2661,6 +2547,9 @@ export function CandidateEditModal({
     for (const key of RESUME_FIELDS) {
       const value = saved[key] || values[key];
       if (!value || sameResumeValue(key, now[key], value)) continue;
+      // A saved candidate's technology as entered is history: a resume never
+      // offers to replace it (the designation is chosen above instead).
+      if (key === "technology" && e && !(saved[key] && blankField(now, key))) continue;
       // The server filled a field the record had empty: the form takes it too,
       // unless the person has typed into it since opening the form.
       const serverFilled =
@@ -2804,39 +2693,6 @@ export function CandidateEditModal({
     input.onchange = () => B(input.checked);
     body.insertBefore(field, expected);
   }, [l.bgv_certificates]);
-  // Safari on iPhone does not reliably expose an input's datalist. Keep the
-  // desktop text field, but add a native select that CSS shows only on mobile.
-  w.useEffect(() => {
-    const input = document.querySelector(
-      '.cand-modal-body input[list="cand-tech-list"]',
-    );
-    const field = input == null ? undefined : input.closest(".cand-field");
-    if (!input || !field || field.querySelector(".cand-tech-mobile-select"))
-      return;
-    // Skip if using two-panel layout
-    const body = document.querySelector(".cand-modal .cand-modal-body");
-    if (body && body.querySelector(".cand-panel--left")) return;
-    field.classList.add("cand-tech-field");
-
-    const select = document.createElement("select");
-    select.className = "cand-input cand-tech-mobile-select";
-    select.setAttribute("aria-label", "Technology");
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "Select technology";
-    select.appendChild(placeholder);
-    Array.from(new Set([l.technology, ...H8].filter(Boolean))).forEach(
-      (value) => {
-        const option = document.createElement("option");
-        option.value = value;
-        option.textContent = value;
-        select.appendChild(option);
-      },
-    );
-    select.value = l.technology || "";
-    select.addEventListener("change", () => g("technology", select.value));
-    input.insertAdjacentElement("afterend", select);
-  }, [l.technology]);
   const k = Number(l.payment) || 0;
   const T =
     Number(l.expected_payment) ||
@@ -2890,8 +2746,8 @@ export function CandidateEditModal({
     }
     const isDropped = l.stage === "dropped";
     if (!isDropped) {
-      if (!l.technology || !l.technology.trim()) {
-        x("Technology is required — select or type a tech stack.");
+      if (!designationDraft.designation_id && (!e || !String(l.technology || "").trim())) {
+        x("Technical Designation is required — choose one from the list.");
         return;
       }
       if (!l.phone || !l.phone.trim() || l.phone.trim().length < 8) {
@@ -2965,6 +2821,15 @@ export function CandidateEditModal({
         slot_confirmed: !!l.slot_confirmed,
         slots_group_posted: !!l.slots_group_posted,
         logged_date: e ? undefined : l.date || "",
+        // A new candidate's technology is its designation's name; a saved
+        // candidate keeps the technology it was entered with.
+        technology:
+          !e && designationDraft.designation_id
+            ? designationLabel(desigTaxonomy, designationDraft.designation_id) || l.technology
+            : e && !String(l.technology || "").trim() && designationDraft.designation_id
+              ? designationLabel(desigTaxonomy, designationDraft.designation_id)
+              : l.technology,
+        classification: designationDraft.designation_id ? { ...designationDraft } : undefined,
       };
       try {
         await r(J);
@@ -3088,40 +2953,17 @@ export function CandidateEditModal({
                 ))}
               </select>
             </label>
-            <label className={`cand-field cand-tech-field${techOther ? " cand-tech-field--other" : ""}`}>
-              <span className="cand-field-label">Technology</span>
-              <select
-                className={`cand-input${warnClass("technology")}`}
-                value={techOther ? "_other_" : H8.includes(l.technology) ? l.technology : ""}
-                onChange={(C) => {
-                  if (C.target.value === "_other_") {
-                    setTechOther(true);
-                    g("technology", "");
-                  } else {
-                    setTechOther(false);
-                    g("technology", C.target.value);
-                  }
-                }}
-              >
-                <option value="">— Select —</option>
-                {H8.map((C) => (
-                  <option value={C} key={C}>
-                    {C}
-                  </option>
-                ))}
-                <option value="_other_">Other…</option>
-              </select>
-              {techOther && (
-                <input
-                  className="cand-input cand-tech-other"
-                  aria-label="Technology (type it)"
-                  value={l.technology}
-                  onChange={(C) => g("technology", C.target.value)}
-                  placeholder="Type technology"
-                />
-              )}
-              {warningNote("technology")}
-            </label>
+            <CandidateDesignationField
+              candidateId={e && e.id ? e.id : null}
+              row={e}
+              taxonomy={desigTaxonomy}
+              canEdit={i}
+              onWantTaxonomy={() => setDesignationListWanted(true)}
+              value={designationDraft}
+              onChange={setDesignationDraft}
+              invalid={Boolean(fieldWarning("technology"))}
+              warning={warningNote("technology")}
+            />
             <label className="cand-field">
               <span className="cand-field-label">Phone</span>
               <input
@@ -3818,7 +3660,12 @@ function J8({
         const v = scopedPerf
           ? Number(scopedPerf.paid_out_total) || 0
           : (e.handler_paid_out_total ?? e.handler_deductions_total ?? 0);
-        const g = scopedPerf ? Number(scopedPerf.net_payable) || 0 : x - v;
+        // The same closing balance the handler list below shows: earned minus
+        // paid leaves out opening balances, recoveries and, in the all-time
+        // view, the months settled before the ledger.
+        const g = scopedPerf
+          ? Number(scopedPerf.net_payable) || 0
+          : Number(e.net_handler_payout ?? x - v) || 0;
         const salaryTotal = scopedPerf
           ? Number(scopedPerf.salary_total) || 0
           : e.handler_salary_total || 0;
@@ -6330,7 +6177,7 @@ function mR() {
 const CANDIDATE_COLUMNS = [
   { key: "name", header: "Name", primary: true },
   { key: "service", header: "Service type" },
-  { key: "tech", header: "Technology" },
+  { key: "tech", header: "Technical Designation" },
   { key: "stage", header: "Stage" },
   { key: "pay", header: "Payment" },
   { key: "date", header: "Dates" },
@@ -6368,6 +6215,10 @@ function CandidatesPanelImpl() {
   const [sortBy, changeCandidateSort] = useChoicePreference("candidates.sort", "newest", ["newest", "oldest", "name", "balance", "paid"]);
   const [showExpenditure, setShowExpenditure] = w.useState(false);
   const [showPlacementFees, setShowPlacementFees] = w.useState(false);
+  const [showDesignations, setShowDesignations] = w.useState(false);
+  // The designation filter (a taxonomy id; "all" is none). Verification status
+  // is the administrators' review, not a filter here.
+  const [designationFilter, setDesignationFilter] = w.useState("all");
   const { confirm: U } = nc();
   const { gate: W, closeGate: H, runProtected: re } = cR();
   const ue = () =>
@@ -6419,6 +6270,9 @@ function CandidatesPanelImpl() {
       if (A) {
         ge.set("search", A);
       }
+      if (designationFilter !== "all") {
+        ge.set("designation", designationFilter);
+      }
       const Ge = new URLSearchParams();
       if (m !== "all") {
         Ge.set("month", m);
@@ -6463,7 +6317,7 @@ function CandidatesPanelImpl() {
     } finally {
       h(false);
     }
-  }, [g, m, y, service, T, A, a]);
+  }, [g, m, y, service, T, A, a, designationFilter]);
   w.useEffect(() => {
     fe();
   }, [fe]);
@@ -6858,6 +6712,12 @@ function CandidatesPanelImpl() {
       failure.shorterName = Boolean(Xe.shorter_name);
       throw failure;
     }
+    if (Xe.classification_error) {
+      // The candidate is saved; the designation change was refused (a
+      // verified record, changed by someone who is not an administrator).
+      fe();
+      throw new Error(`Saved, but the Technical Designation was not changed: ${Xe.classification_error}`);
+    }
     Oe();
     fe();
   }
@@ -6942,17 +6802,25 @@ function CandidatesPanelImpl() {
   // The Filters popup works on all five filters at once (24 Nov). A handler
   // is held to their own referrer, so Reset keeps it.
   const defaultFilters = w.useMemo(
-    () => ({ service: "all", reference: n && t ? t : "all", month: mR(), stage: "all", pending: false }),
+    () => ({
+      service: "all", reference: n && t ? t : "all", month: mR(), stage: "all", pending: false,
+      designation: "all",
+    }),
     [n, t],
   );
-  const appliedFilters = { service, reference: T, month: m, stage: g, pending: y };
+  const appliedFilters = {
+    service, reference: T, month: m, stage: g, pending: y,
+    designation: designationFilter,
+  };
   const applyFilters = (next) => {
     setService(next.service);
     if (a) S(next.reference);
     _(next.month);
     p(next.stage);
     k(Boolean(next.pending));
+    setDesignationFilter(next.designation || "all");
   };
+
   // Reset Filters (shared): the search and all five filters back to how the
   // page opens. Sort By, the tab and the Active list are views and stay.
   const filterReset = useFilterReset([
@@ -6972,6 +6840,10 @@ function CandidatesPanelImpl() {
     if (g !== "all") parts.push((dR.find((o) => o.value === g) || {}).label || g);
     if (a && T !== "all") parts.push(`Ref ${T}`);
     if (y) parts.push("Pending only");
+    if (designationFilter !== "all") {
+      const named = i.find((r) => r.designation_id === designationFilter);
+      parts.push(named ? designationName(named) : designationFilter.replace(/_/g, " "));
+    }
     return parts.join(" · ");
   })();
   // Two rows with one name (a repeat booking, or two people) read as the same
@@ -7054,12 +6926,13 @@ function CandidatesPanelImpl() {
         pendingCount={(c == null ? undefined : c.pending_count) || 0}
         summary={candTab === "candidates" ? filterSummary : ""}
         filterReset={filterReset}
+        renderExtraFields={(props) => <DesignationFilterFields {...props} />}
       >
         <button
           type="button"
           className="cand-btn cand-btn--ghost cand-btn--sm"
           onClick={() => setRo(true)}
-          title="View all in-progress candidates grouped by technology"
+          title="View all in-progress candidates grouped by Technical Designation"
           aria-label="Active list"
         >
           <Icon name="list" size={14} className="cand-bar__active-icon" />
@@ -7076,6 +6949,16 @@ function CandidatesPanelImpl() {
               ariaLabel: "Download active CSV",
               title: "Download CSV of all active (in-progress) candidates",
               onSelect: () => triggerRosterDownload({ month: "all", reference: T }),
+            },
+            // The verification review is the administrators' audit; other
+            // screens show only the clean designation name.
+            a && {
+              key: "designations",
+              icon: "list",
+              label: "Designations",
+              ariaLabel: "Designations",
+              title: "Every candidate's designation and stack, and the verification queue",
+              onSelect: () => setShowDesignations(true),
             },
             a && {
               key: "expenses",
@@ -7118,6 +7001,11 @@ function CandidatesPanelImpl() {
             handlerView={n}
             handlerName={t}
             scopeReference={T !== "all" ? T : n ? t : null}
+          />
+          <DesignationOverviewCard
+            month={m}
+            reference={T}
+            onReview={a ? () => setShowDesignations(true) : undefined}
           />
         </>
       )}
@@ -7214,7 +7102,7 @@ function CandidatesPanelImpl() {
                               className={`cand-name-meta${duplicateNames.has(String(ge.name || "").trim().toLowerCase()) ? " cand-name-meta--dup" : ""}`}
                               onClick={(Ze) => Ze.stopPropagation()}
                             >
-                              {ge.phone && <_Component23 phone={ge.phone} inline={true} />}
+                              {ge.phone && <ContactActions phone={ge.phone} name={ge.name} />}
                               {a && ge.reference && (
                                 <span className="cand-name-meta__ref" title={`Reference: ${ge.reference}`}>
                                   {ge.reference}
@@ -7239,7 +7127,10 @@ function CandidatesPanelImpl() {
                       ),
                       tech: () => (
                         <td className="cand-cell-tech">
-                          {ge.technology || "—"}
+                          {/* One clean name: the verification status and the
+                              technology as entered stay on the record, for
+                              the administrators' review. */}
+                          <span className="cand-tech-designation">{designationName(ge)}</span>
                           {/* Shown only where the Service type column folds away. */}
                           <span
                             className={`cand-tech-service cand-channel-tag cand-channel-tag--${ge.service_type === "round_wise" ? "roundwise" : "profile"}`}
@@ -7280,7 +7171,7 @@ function CandidatesPanelImpl() {
                           className="cand-cell-mono cand-cell-phone"
                           onClick={(Ze) => Ze.stopPropagation()}
                         >
-                          <_Component23 phone={ge.phone} />
+                          <ContactActions phone={ge.phone} name={ge.name} fallback={<span className="cand-phone-empty">—</span>} />
                         </td>
                       ),
                       ref: () => (
@@ -7381,6 +7272,10 @@ function CandidatesPanelImpl() {
           apiBase={ve}
         />
       )}
+      <DesignationReviewPanel
+        open={a && showDesignations}
+        onClose={() => setShowDesignations(false)}
+      />
       {showPlacementFees && (
         <PlacementFees
           onClose={() => setShowPlacementFees(false)}

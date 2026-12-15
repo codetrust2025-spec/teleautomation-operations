@@ -106,13 +106,18 @@ def test_the_models_own_summary_is_not_evidence(bookable):
     assert outcome["failure_code"] == "NOT_AN_INTERVIEW_INVITATION"
 
 
-def test_career_consultation_and_bgv_calls_named_in_the_title_stay_bookable(bookable):
-    """Owner, 23 Nov 2026: these are booked from their invitations on purpose."""
+@pytest.mark.parametrize(("subject", "body", "purpose"), [
+    ("Career Consultation with our advisor", "Your session is confirmed.", "a career consultation"),
+    ("BGV Verification | Test Candidate | QA | Example Systems",
+     "Kindly join the document verification call as discussed.", "a background verification"),
+])
+def test_career_consultations_and_bgv_calls_are_no_longer_auto_booked(bookable, subject, body, purpose):
+    """Owner, 15 Dec 2026, reversing 23 Nov: they are not interviews. One can still be booked by hand."""
     _audits, written = bookable
-    outcome = _execute(_ai_reading("Career Consultation"), subject="Career Consultation with our advisor",
-                       body="Your session is confirmed.")
-    assert outcome["status"] == "Auto Booked"
-    assert len(written) == 1
+    outcome = _execute(_ai_reading(subject), subject=subject, body=body)
+    assert written == []
+    assert outcome["failure_code"] == "NOT_AN_INTERVIEW_INVITATION"
+    assert purpose in outcome["message"]
 
 
 def test_a_blocked_invitation_reads_plainly_in_mail_alerts():
@@ -192,6 +197,7 @@ def test_calls_around_an_interview_are_not_the_interview(bookable, subject, body
 def test_an_employment_verification_call_is_a_bgv_booking_not_an_interview():
     """Production, 18 Nov 2026: a background-check vendor's "Online PF passbook
     validation ... Previous Employment Verification" call was booked as an HR
-    round. It is a BGV call, which the owner books as one (23 Nov 2026)."""
+    round. It is a BGV call: Daily Ops shows a hand-booked one as that type, and
+    since 15 Dec 2026 the mail agent no longer books one at all."""
     title = "Online PF passbook validation -VHSPSPL-TCSBA-05-11-2026-42-Asha Rao-Previous Employment Verification 1"
     assert evidence.non_interview_type_from_title(title)[0] == evidence.BGV_VERIFICATION

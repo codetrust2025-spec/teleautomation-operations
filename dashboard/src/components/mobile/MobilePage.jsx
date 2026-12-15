@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 /**
  * What the page on screen offers the phone shell (11 Dec 2026 mobile mockup):
@@ -13,7 +13,14 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 const MobilePageContext = createContext(null)
 
 export function MobilePageProvider({ children }) {
-  const [search, setSearch] = useState(null)
+  const [search, setSearchState] = useState(null)
+  // The search belongs to whoever offered it. A part of a page with nothing
+  // to search (Data Room's Links tab), or one leaving, takes back only its
+  // own: a parent that offers none must not wipe its open tab's search.
+  const setSearch = useCallback((owner, next) => setSearchState(current => {
+    if (next) return { ...next, owner }
+    return current?.owner === owner ? null : current
+  }), [])
   const [hasRefresh, setHasRefresh] = useState(false)
   const refreshRef = useRef(null)
   // Stable, so a page's registration effects run once per page, not on every
@@ -26,7 +33,7 @@ export function MobilePageProvider({ children }) {
     refresh,
     setSearch,
     setRefresh,
-  }), [search, hasRefresh, refresh, setRefresh])
+  }), [search, hasRefresh, refresh, setSearch, setRefresh])
   return <MobilePageContext.Provider value={value}>{children}</MobilePageContext.Provider>
 }
 
@@ -47,6 +54,7 @@ export function useMobilePageState() {
  */
 export function useMobilePage({ search = null, onRefresh = null } = {}) {
   const context = useContext(MobilePageContext)
+  const owner = useId()
   const onChangeRef = useRef(search?.onChange)
   onChangeRef.current = search?.onChange
   const refreshRef = useRef(onRefresh)
@@ -60,12 +68,12 @@ export function useMobilePage({ search = null, onRefresh = null } = {}) {
   useEffect(() => {
     if (!setSearch) return undefined
     if (searchValue === null) {
-      setSearch(null)
+      setSearch(owner, null)
       return undefined
     }
-    setSearch({ value: searchValue, placeholder, label, onChange: next => onChangeRef.current?.(next) })
+    setSearch(owner, { value: searchValue, placeholder, label, onChange: next => onChangeRef.current?.(next) })
     return undefined
-  }, [setSearch, searchValue, placeholder, label])
+  }, [setSearch, owner, searchValue, placeholder, label])
 
   const wantsRefresh = Boolean(onRefresh)
   useEffect(() => {
@@ -76,7 +84,7 @@ export function useMobilePage({ search = null, onRefresh = null } = {}) {
 
   // Leaving the page takes its search and refresh with it.
   useEffect(() => () => {
-    setSearch?.(null)
+    setSearch?.(owner, null)
     setRefresh?.(null)
-  }, [setSearch, setRefresh])
+  }, [setSearch, setRefresh, owner])
 }

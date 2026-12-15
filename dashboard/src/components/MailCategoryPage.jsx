@@ -17,6 +17,7 @@ import { formatIstDateTime, formatIstTime } from "../utils/istTime.js";
 import { OriginalEmail } from "./OriginalEmail.jsx";
 import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery.js";
 import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
+import { ContactActions } from "./ui/ContactActions.jsx";
 import "./MailCategoryPage.css";
 import {
   CLASSIFICATION_GROUPS, MAIL_CATEGORY_PAGES, displayLabel, mailAlertCategory,
@@ -315,7 +316,7 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
           title={`Not merged: ${association.evidence.join("; ")}. It joins ${association.name || "that"}'s process only if evidence or a review confirms it.`}>
           Unverified association · {association.name || "another process"}</span></span>}
         {!nested && <span className="mcp-group__meta">
-          {group.candidate_email && <span className="mcp-group__email" title={group.candidate_email}>{group.candidate_email}</span>}
+          {group.candidate_email && <ContactActions className="mcp-group__contact" email={group.candidate_email} name={name} />}
           <span className="mcp-group__company" title={company}>{company}</span>
         </span>}
       </div>
@@ -417,7 +418,7 @@ function CandidateCard({ candidate, category, expanded, onToggle, children }) {
       <div className="mcp-logo mcp-logo--lg mcp-logo--person" aria-hidden="true"><span>{initials(candidate.name)}</span></div>
       <div className="mcp-group__main">
         <strong className="mcp-group__name" title={candidate.name}>{candidate.name}</strong>
-        {candidate.email && <span className="mcp-group__meta"><span className="mcp-group__email" title={candidate.email}>{candidate.email}</span></span>}
+        {candidate.email && <span className="mcp-group__meta"><ContactActions className="mcp-group__contact" email={candidate.email} name={candidate.name} /></span>}
       </div>
       <button type="button" className={`mcp-chevron${expanded ? " mcp-chevron--open" : ""}`} aria-expanded={expanded} aria-controls={listId}
         aria-label={`${expanded ? "Hide" : "Show"} companies and emails for ${candidate.name}`} onClick={() => onToggle()}>

@@ -13,6 +13,9 @@ import { DataRoomDaybreakTab } from './DataRoomDaybreakTab.jsx'
 import { OPERATIONS_PUBLIC_URL } from '../config.js'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
 import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
+import { ContactActions } from './ui/ContactActions.jsx'
+import { useMobilePage } from './mobile/MobilePage.jsx'
+import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -56,42 +59,19 @@ const EMPTY_FORM = {
   inbox_ref: '',
 }
 
-function waHref(digits) {
-  const d = String(digits || '').replace(/\D/g, '')
-  if (d.length < 10) return null
-  const n = d.length > 10 && d.startsWith('91') ? d : d.length === 10 ? `91${d}` : d
-  return `https://wa.me/${n.replace(/\D/g, '')}`
-}
-
+/**
+ * How to reach a contact: Call, WhatsApp and Email, the shared ContactActions
+ * (15 Dec 2026). WhatsApp uses its own number when one is recorded.
+ */
 function ContactReach({ row }) {
-  const wa = row.whatsapp || (row.phone ? row.phone.replace(/\D/g, '').slice(-10) : '')
-  const waUrl = waHref(wa)
-  const lines = []
-  if (row.phone) {
-    lines.push(
-      <div key="phone" className="dr-reach-line">
-        <span className="dr-reach-label">Phone</span>
-        <a href={`tel:${String(row.phone).replace(/\s/g, '')}`}>{row.phone}</a>
-      </div>,
+  const hasContact = Boolean(String(row.phone || '').trim() || String(row.whatsapp || '').trim() || String(row.email || '').trim())
+  if (hasContact) {
+    return (
+      <div className="dr-contact">
+        <ContactActions phone={row.phone} whatsapp={row.whatsapp} email={row.email} name={row.name || row.username} />
+      </div>
     )
   }
-  if (waUrl) {
-    lines.push(
-      <div key="wa" className="dr-reach-line">
-        <span className="dr-reach-label">WhatsApp</span>
-        <a href={waUrl} target="_blank" rel="noopener noreferrer">{row.whatsapp || row.phone}</a>
-      </div>,
-    )
-  }
-  if (row.email) {
-    lines.push(
-      <div key="email" className="dr-reach-line">
-        <span className="dr-reach-label">Email</span>
-        <a href={`mailto:${row.email}`}>{row.email}</a>
-      </div>,
-    )
-  }
-  if (lines.length) return <div className="dr-contact">{lines}</div>
   return (
     <span className="dr-needs-contact" title="Capture WhatsApp, phone, or email — not Telegram">
       Add contact details
@@ -150,6 +130,15 @@ export function DataRoomPanel() {
     () => DATA_ROOM_TABS.filter(tab => (isAdmin || !tab.adminOnly) && (!tab.ownerOnly || role === 'admin')),
     [isAdmin, role],
   )
+  // Phones: the header's search action (SearchAction) searches the tab on
+  // screen. Opportunities' search is this panel's; Access and Daybreak offer
+  // their own, and a tab with none (Links, Offers, Prompts) shows no icon.
+  useMobilePage({
+    search: activeTab === 'partners'
+      ? { value: search, onChange: setSearch, placeholder: 'Search opportunities', label: 'Search opportunities' }
+      : null,
+  })
+  const phone = useMediaQuery(PHONE_QUERY)
 
   const tabCounts = useMemo(() => {
     const accounts = credentials?.service_accounts || []
@@ -402,13 +391,13 @@ export function DataRoomPanel() {
       </div>
 
       <div className="dr-filters cand-toolbar">
-        <input
+        {!phone && <input
           type="search"
           className="cand-input"
           placeholder="Search name, tech, notes…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-        />
+        />}
         <FilterDisclosure count={partnerReset.count}>
         <select
           className="cand-select"
@@ -461,31 +450,32 @@ export function DataRoomPanel() {
             )}
             {rows.map((row) => (
               <tr key={row.id} className={ROW_EDIT_CLASS} {...rowProps(row, row.name || row.summary || row.id)}>
-                <td>
+                <td data-label="Type">
                   <span className={`dr-badge dr-badge--${row.opportunity_type}`}>
                     {TYPE_LABELS[row.opportunity_type] || row.opportunity_type}
                   </span>
                 </td>
-                <td>
+                <td data-label="Name">
                   <strong>{row.name || '—'}</strong>
                   {row.username && <div className="dr-muted">@{row.username}</div>}
                 </td>
-                <td>
+                <td data-label="Reach">
                   <ContactReach row={row} />
                 </td>
-                <td>
+                <td data-label="Tech & offer">
                   <div>{row.tech_stack || '—'}</div>
                   {row.volume_hint && (
                     <div className="dr-muted dr-route">{row.volume_hint}</div>
                   )}
                 </td>
-                <td>
+                <td data-label="Status">
                   <span className={`dr-status dr-status--${row.status}`}>
                     {STATUS_LABELS[row.status] || row.status}
                   </span>
                 </td>
-                <td>{fmtWhen(row.last_contact_at)}</td>
+                <td data-label="Last contact">{fmtWhen(row.last_contact_at)}</td>
                 <td
+                  data-label="Summary"
                   className="dr-summary"
                   title={row.opportunity_type === 'dashboard_login' ? (row.notes || '') : (row.source_snippet || '')}
                 >

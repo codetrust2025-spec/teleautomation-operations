@@ -19,13 +19,38 @@ const DATE_PICKER_PRESETS = CALENDAR_PRESETS.filter(preset => preset.id !== 'tod
 import { Icon } from '../components/ui/Icon.jsx'
 import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
-import { MobileChoiceChips, MobileSheet, MobileSheetSection } from '../components/mobile/MobileSheet.jsx'
+import { MobileSheet, MobileSheetSection } from '../components/mobile/MobileSheet.jsx'
 import { MobileSectionBar } from '../components/mobile/MobileSectionBar.jsx'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
+import { designationFilterOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
 
-// Phones (11 Dec 2026 mockup): the four statuses an operator works through
-// sit as tabs; every status, these four included, is a chip in Filters and sort.
-const PHONE_TAB_COUNT = 4
+// Phones (14 Dec 2026, owner): every status is a card in one strip that
+// scrolls sideways, in the desktop order, so none of the nine is reachable only
+// through Filters and sort. The sheet no longer repeats them.
+
+/**
+ * Bring a status card fully into view inside the phone strip, moving only the
+ * strip: scrollIntoView would also scroll the page. Nothing happens when the
+ * card already shows whole, or when the strip does not scroll (desktop and
+ * tablet wrap their cards). Browsers leave a card that is focused while half
+ * off the edge half visible, so keyboard focus comes through here too.
+ */
+export function revealStatusCard(strip, card) {
+  if (!strip || !card || strip.scrollWidth <= strip.clientWidth) return
+  const box = strip.getBoundingClientRect()
+  const item = card.getBoundingClientRect()
+  // A little room either side, so the selected border is not flush with the edge.
+  const pad = 8
+  let delta = 0
+  if (item.left < box.left + pad) delta = item.left - box.left - pad
+  else if (item.right > box.right - pad) delta = item.right - box.right + pad
+  if (delta) strip.scrollLeft = Math.max(0, strip.scrollLeft + delta)
+}
+
+/** The chosen card, brought into view. */
+export function revealActiveStatus(strip) {
+  revealStatusCard(strip, strip?.querySelector('.ops-dash-kpi--active'))
+}
 
 /** What the phone's section bar calls the list on screen. */
 function phoneListTitle({ pendingStatusView, todayActive, selectedDate, selectedPreset }) {
@@ -174,6 +199,11 @@ export function DailyOpsPanel({
   // alternatives (Level HR or L2), different fields must all match.
   const [attendeeFilter, setAttendeeFilter] = useState([])
   const [roundFilter, setRoundFilter] = useState([])
+  // Designation (taxonomy ids from features/designation_taxonomy.json), any of them.
+  const [designationFilter, setDesignationFilter] = useState([])
+  // The designation filter lists the master's designations, the same names
+  // every page's filter offers, each with its bookings in the range.
+  const { taxonomy: designationTaxonomy } = useDesignationTaxonomy()
   // Booking type (Profile + Round's Profile-wise / Round-wise): both ticked
   // means the whole roster, one ticked sends it as `channel`.
   const [bookingTypeFilter, setBookingTypeFilter] = useState(ALL_BOOKING_TYPES)
@@ -211,6 +241,10 @@ export function DailyOpsPanel({
     setRosterCounts(counts)
     setSettledTally(meta?.settled === false ? '' : JSON.stringify(counts))
   }, [])
+  // How many interviews the list shows, every filter applied (owner, 14 Dec
+  // 2026): the list's title counts this, not the counters' total. null while
+  // the roster has no finished read to count.
+  const [resultCount, setResultCount] = useState(null)
   // Today's summary, read only for the opening view's counters (F4).
   const [todayStats, setTodayStats] = useState(null)
   const [refreshNonce, setRefreshNonce] = useState(0)
@@ -296,6 +330,7 @@ export function DailyOpsPanel({
       const params = new URLSearchParams({ from: range.from, to: range.to })
       appendFilterValues(params, 'attendee', attendeeFilter)
       appendFilterValues(params, 'round', roundFilter)
+      appendFilterValues(params, 'designation', designationFilter)
       if (bookingChannel) params.set('channel', bookingChannel)
       // The dropdown is a selection and the search box is a search: sent as
       // one `search`, "Ram Charan M S" also matched "Rama Krishna" on "ram".
@@ -337,7 +372,7 @@ export function DailyOpsPanel({
     } finally {
       if (revision === globalRequest.current) setLoading(false)
     }
-  }, [selectedDate, selectedPreset, attendeeFilter, roundFilter, bookingChannel, candidateSearch, candidateFilter, upcomingOnly, pendingStatusView, summaryReload])
+  }, [selectedDate, selectedPreset, attendeeFilter, roundFilter, designationFilter, bookingChannel, candidateSearch, candidateFilter, upcomingOnly, pendingStatusView, summaryReload])
 
   // Refresh has to move the counters, and they come from the roster's rows,
   // so it reloads the roster as well as the range summary. Declared after
@@ -358,6 +393,13 @@ export function DailyOpsPanel({
   const [filterSheetOpen, setFilterSheetOpen] = useState(false)
   const closeFilterSheet = useCallback(() => setFilterSheetOpen(false), [])
 
+  // The phone strip keeps the chosen status on screen, whoever chose it: a
+  // tap, Reset back to Scheduled, or a saved choice restored on load.
+  const kpiStrip = useRef(null)
+  useEffect(() => {
+    if (phone) revealActiveStatus(kpiStrip.current)
+  }, [phone, statusFilter])
+
   useEffect(() => {
     loadGlobal()
     return () => { globalRequest.current += 1 }
@@ -372,7 +414,7 @@ export function DailyOpsPanel({
   // A change between two finished reads is news; the first finished read
   // after a load or a view change is only the new baseline (it is the rows the
   // summary just read), and the Status and Feedback filters only narrow rows.
-  const summaryView = JSON.stringify([selectedPreset, selectedDate, upcomingOnly, pendingStatusView, attendeeFilter, roundFilter, bookingChannel, candidateFilter, candidateSearch.trim(), statusFilter, feedbackFilter])
+  const summaryView = JSON.stringify([selectedPreset, selectedDate, upcomingOnly, pendingStatusView, attendeeFilter, roundFilter, designationFilter, bookingChannel, candidateFilter, candidateSearch.trim(), statusFilter, feedbackFilter])
   const rosterTally = settledTally
   useEffect(() => {
     const last = rosterChange.current
@@ -384,6 +426,7 @@ export function DailyOpsPanel({
     const params = new URLSearchParams({ from: today, to: today })
     appendFilterValues(params, 'attendee', attendeeFilter)
     appendFilterValues(params, 'round', roundFilter)
+    appendFilterValues(params, 'designation', designationFilter)
     if (bookingChannel) params.set('channel', bookingChannel)
     appendFilterValues(params, 'candidate', candidateFilter)
     if (candidateSearch.trim()) params.set('search', candidateSearch.trim())
@@ -394,7 +437,7 @@ export function DailyOpsPanel({
         if (data && revision === todayRequest.current && global === globalRequest.current) setTodayStats(data)
       })
       .catch(() => { /* the last counts stay until the next read */ })
-  }, [rosterTally, summaryView, upcomingOnly, attendeeFilter, roundFilter, bookingChannel, candidateFilter, candidateSearch])
+  }, [rosterTally, summaryView, upcomingOnly, attendeeFilter, roundFilter, designationFilter, bookingChannel, candidateFilter, candidateSearch])
 
   // The status tabs describe the rows on screen, so they read the roster's own
   // tally. globalStats is a summary over a whole date range and ignores the
@@ -432,6 +475,7 @@ export function DailyOpsPanel({
     { value: statusFilter, initial: '', set: setStatusFilter },
     { value: attendeeFilter, initial: [], set: setAttendeeFilter },
     { value: roundFilter, initial: [], set: setRoundFilter },
+    { value: designationFilter, initial: [], set: setDesignationFilter },
     { value: bookingTypeFilter, initial: ALL_BOOKING_TYPES, set: setBookingTypeFilter, isActive: () => Boolean(bookingChannel) },
     { value: candidateFilter, initial: [], set: setCandidateFilter },
     { value: feedbackFilter, initial: [], set: setFeedbackFilter },
@@ -490,7 +534,9 @@ export function DailyOpsPanel({
         sortOrder={sortOrder}
         candidateOptions={candidateOptions}
         attendeeOptions={ATTENDEES}
-        onApply={({ candidate, attendee, sort }) => {
+        designationFilter={designationFilter}
+        designationOptions={dailyOpsDesignations(designationTaxonomy, rangeInterviews.designation_options)}
+        onApply={({ candidate, attendee, sort, designation }) => {
           // A field whose values did not change keeps its list, so Apply
           // with only a new sort order does not reload from the server.
           const keep = next => prev => (sameValues(prev, next) ? prev : next)
@@ -498,6 +544,7 @@ export function DailyOpsPanel({
           setCandidateFilter(keep(candidates))
           if (candidates.length) setCandidateSearch('')
           setAttendeeFilter(keep(toFilterList(attendee)))
+          setDesignationFilter(keep(toFilterList(designation)))
           if (sort) changeSortOrder(sort)
         }}
       />
@@ -548,8 +595,14 @@ export function DailyOpsPanel({
         {/* Placed in the space above the counters, so naming the scope
             moves nothing on the page. */}
         <p className="ops-topbar__scope" id="ops-kpi-scope">{scopeCaption}</p>
-        <div className="ops-topbar__kpis" role="group" aria-labelledby="ops-kpi-scope">
-          {(phone ? STATUS_TABS.slice(0, PHONE_TAB_COUNT) : STATUS_TABS).map(tab => {
+        <div
+          ref={kpiStrip}
+          className="ops-topbar__kpis"
+          role="group"
+          aria-labelledby="ops-kpi-scope"
+          onFocus={phone ? event => revealStatusCard(kpiStrip.current, event.target.closest('.ops-dash-kpi')) : undefined}
+        >
+          {STATUS_TABS.map(tab => {
             const token = tab.filterValue
             const isScheduled = tab.id === 'scheduled'
             const active = isScheduled ? statusFilter === '' : statusFilter === token
@@ -584,7 +637,7 @@ export function DailyOpsPanel({
         <>
           <MobileSectionBar
             title={phoneListTitle({ pendingStatusView, todayActive, selectedDate, selectedPreset })}
-            count={loading && !rosterCounts ? undefined : (interviews.count ?? 0)}
+            count={resultCount ?? undefined}
             updated={updatedLabel}
             onRefresh={refreshAll}
             refreshing={loading}
@@ -614,14 +667,8 @@ export function DailyOpsPanel({
               </>
             )}
           >
-            <MobileSheetSection title="Status">
-              <MobileChoiceChips
-                label="Status"
-                value={statusFilter}
-                onChange={setStatusFilter}
-                options={STATUS_TABS.map(tab => ({ value: tab.filterValue, label: tab.label, count: loading ? undefined : (interviews[tab.countKey] ?? 0) }))}
-              />
-            </MobileSheetSection>
+            {/* No Status section: the nine statuses are the strip above the
+                list (14 Dec 2026). Reset here still clears a chosen status. */}
             <MobileSheetSection title="View, date, round and sort">
               <div className="ops-roster-controls ops-roster-controls--sheet" aria-label="Roster controls">
                 <div className="ops-roster-controls__filters">{filterControls}</div>
@@ -694,6 +741,7 @@ export function DailyOpsPanel({
           }
           dashboardAttendeeFilter={attendeeFilter}
           dashboardRoundFilter={roundFilter}
+          dashboardDesignationFilter={designationFilter}
           dashboardCandidateTypeFilter={bookingChannel}
           dashboardCandidate={candidateFilter}
           dashboardCandidateSearch={candidateSearch}
@@ -706,9 +754,22 @@ export function DailyOpsPanel({
           onAwaitingCountChange={setAwaitingCount}
           unresolvedOnly={false}
           onRosterCountsChange={onRosterCounts}
+          onResultCountChange={setResultCount}
           onRosterMutate={loadGlobal}
         />
       </div>
     </div>
   )
+}
+
+
+/** The Daily Ops designation filter's options: the master's, with each one's bookings in the range. */
+export function dailyOpsDesignations(taxonomy, present) {
+  const counts = Object.fromEntries((present || []).map(item => [item.id, item.count || 0]))
+  if (!taxonomy) return present || []
+  return designationFilterOptions(taxonomy, counts).map(item => ({
+    id: item.value,
+    label: (present || []).find(p => p.id === item.value)?.label || item.label,
+    count: item.count,
+  }))
 }

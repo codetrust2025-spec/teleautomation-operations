@@ -17,6 +17,7 @@ import { OriginalEmail } from "./OriginalEmail.jsx";
 import { Icon } from "./ui/Icon.jsx";
 import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
 import { useMobilePage } from "./mobile/MobilePage.jsx";
+import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery.js";
 
 // Important candidate employment outcomes and actionable interview activity.
 // NOTE: "recruitment_walkin" is intentionally absent here. Walk-in audit
@@ -278,67 +279,6 @@ export function useMailLive(onUpdate) {
   useEffect(() => subscribeMailStatus(setStatus), []);
 
   return status;
-}
-
-export function MailNotificationBell({ compact = false }) {
-  const [open, setOpen] = useState(false);
-  const [summary, setSummary] = useState({ unread: 0 });
-  const [items, setItems] = useState([]);
-  const [toast, setToast] = useState(null);
-  const wrap = useRef(null);
-  const loadVersion = useRef(0);
-  const load = useCallback(async ({ since } = {}) => {
-    const version = ++loadVersion.current;
-    try {
-      const [summaryBody, listBody] = await Promise.all([
-        fetchMailSummary({ since }),
-        request("/api/mail-monitoring/notifications?limit=6&offset=0"),
-      ]);
-      if (version !== loadVersion.current) return;
-      setSummary(summaryBody.summary || {}); setItems(listBody.notifications || []);
-      publishMailUnread(summaryBody.summary?.unread);
-    } catch { /* API fallback will retry */ }
-  }, []);
-  const live = useMailLive((event, meta) => {
-    if (["notification_created", "notification_updated", "important_mail_detected", "mail_retry_pending", "connected"].includes(event?.event)) load({ since: meta?.at });
-    if (event?.event === "notification_created") {
-      setToast(event); window.setTimeout(() => setToast(null), 6000);
-    }
-  });
-  useEffect(() => {
-    load({ since: MOUNTED }); const id = window.setInterval(() => load(), 30000); return () => window.clearInterval(id);
-  }, [load]);
-  useEffect(() => {
-    // Ask up front so the first tracked mail doesn't spend its alert on a prompt.
-    if (typeof Notification !== "undefined" && Notification.permission === "default") {
-      Notification.requestPermission().catch(() => {});
-    }
-  }, []);
-  useEffect(() => {
-    const close = (event) => wrap.current && !wrap.current.contains(event.target) && setOpen(false);
-    document.addEventListener("mousedown", close); return () => document.removeEventListener("mousedown", close);
-  }, []);
-  const action = async (id, name) => {
-    await request(`/api/mail-monitoring/notifications/${id}/${name}`, { method: "POST", body: "{}" });
-    await load();
-  };
-  const unread = Number(summary.unread || 0);
-  return <div className={`mail-bell${compact ? " mail-bell--compact" : ""}`} ref={wrap}>
-    <button type="button" className="mail-bell__button" aria-label={`${unread} unread mail monitoring notifications`} title="Mail monitoring alerts" onClick={() => setOpen((value) => !value)}>
-      <span aria-hidden>📧</span>{unread > 0 && <span className="mail-bell__count">{unread > 99 ? "99+" : unread}</span>}
-    </button>
-    {open && <div className="mail-bell__popover">
-      <header><div><strong>Mail monitoring</strong><span className={`mail-live mail-live--${live.toLowerCase()}`}>{live}</span></div><button type="button" onClick={() => { setOpen(false); navigate("mail-notifications"); }}>View all</button></header>
-      <div className="mail-bell__list">{items.length ? items.map((item) => <article className={item.is_read ? "" : "is-unread"} key={item.id}>
-        <button type="button" className="mail-bell__main" onClick={() => { if (!item.is_read) action(item.id, "read"); setOpen(false); navigate("mail-notifications", { notificationId: item.id }); }}>
-          <strong>{item.candidate_name || "Candidate"} · {item.company_name || "Company pending"}</strong>
-          <span>{item.candidate_status || human(item.classification)}</span><small>{when(item.email_received_at || item.created_at)}</small>
-        </button>
-        <button type="button" className="mail-bell__toggle" onClick={() => action(item.id, item.is_read ? "unread" : "read")}>{item.is_read ? "Unread" : "Read"}</button>
-      </article>) : <p className="mail-empty">No mail alerts yet.</p>}</div>
-    </div>}
-    {toast && <button type="button" className="mail-alert-toast" onClick={() => { setToast(null); navigate("mail-notifications", { notificationId: toast.notification_id }); }}><strong>{toast.status || human(toast.classification)}</strong><span>{toast.candidate_name || "Candidate"}{toast.company_name ? ` · ${toast.company_name}` : ""}</span></button>}
-  </div>;
 }
 
 // Three compact tabs that sit above the filter row and instantly narrow results.
@@ -775,12 +715,14 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
       </td>
     </tr>;
   };
-  // Phones (11 Dec 2026): the header's search icon and pull-to-refresh drive
-  // this page's own search and Refresh.
+  // Phones (11 Dec 2026): the header's search action (SearchAction) and
+  // pull-to-refresh drive this page's own search and Refresh, so the page
+  // draws no search box of its own there.
   useMobilePage({
     search: { value: filters.search, onChange: (value) => set("search")({ target: { value } }), placeholder: "Search candidate, email, company or subject", label: "Search notifications" },
     onRefresh: () => load(),
   });
+  const phone = useMediaQuery(PHONE_QUERY);
   return <section className={`mail-alerts${category ? ` mail-alerts--${category}` : ""}`}>
     {categoryPage && <p className={`mail-category-intro mail-category-intro--${category}`}>{categoryPage.description}</p>}
     <div className="mail-alerts__tabbar">
@@ -809,10 +751,10 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
       </nav>
     </div>
     <div className="mail-alerts__toolbar">
-      <label className="mail-alerts__search">
+      {!phone && <label className="mail-alerts__search">
         <Icon name="search" size={18} aria-hidden="true" />
         <input aria-label="Search notifications" placeholder="Search candidate, email, company or subject" value={filters.search} onChange={set("search")} />
-      </label>
+      </label>}
       <div className="mail-alerts__filter">
         <FilterDisclosure count={panelFilterCount} label="Filter">
           {/* Beyond this many options a native select is unusable, so switch to a

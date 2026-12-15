@@ -79,7 +79,7 @@ describe('the invite is the first field', () => {
     await screen.findByLabelText('Company')
     chooseService('Round-wise')
     expect(labels().map(l => l.replace(/ \*$/, ''))).toEqual([
-      'Interview invite screenshot', 'Service type', 'Client name', 'Candidate phone', 'Technology', 'Company', 'Interview round',
+      'Interview invite screenshot', 'Service type', 'Client name', 'Candidate phone', 'Technical Designation', 'Company', 'Interview round',
       'Interview date & time (IST)',
     ])
   })
@@ -102,7 +102,7 @@ describe('choosing the service type after the invite is read keeps what it fille
     await screen.findByLabelText('Company')
     await readInvite()
     chooseService('Round-wise')
-    await waitFor(() => expect(screen.getByPlaceholderText(/technology/i).value).toBe('Python'))
+    await waitFor(() => expect(screen.getByPlaceholderText(/designation/i).value).toBe('Python'))
     // Round-wise names are the payment identity: offered, never entered.
     expect(nameBox().value).toBe('')
     expect(screen.getByRole('button', { name: 'Use “Ira Testwala”' })).toBeInTheDocument()

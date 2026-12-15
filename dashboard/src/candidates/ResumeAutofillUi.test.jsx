@@ -9,11 +9,19 @@
  * cut-short name, an incomplete number, another person's phone -- is shown as
  * Existing -> Resume to accept or keep field by field, with a warning at the
  * field (11 Oct). A blank on the resume never replaces anything.
+ *
+ * The technology a saved candidate was entered with is history (designation
+ * standardisation, 14 Dec 2026): a resume never offers to replace it. A new
+ * candidate's resume technology chooses the Technical Designation only where
+ * it plainly names one.
  */
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { CandidateEditModal } from "./candidatesModule.jsx";
 import { ConfirmProvider } from "../context/ConfirmContext.jsx";
 
@@ -49,12 +57,18 @@ const SAVED = {
   uploaded_at: "2026-09-25T06:00:00+00:00",
 };
 
+const TAXONOMY = JSON.parse(readFileSync(
+  resolve(dirname(fileURLToPath(import.meta.url)), "../../../features/designation_taxonomy.json"), "utf8"));
+
 /** Every resume request answers `payload`; `hold` keeps it until released. */
 function mockResumeUpload(payload, { hold = false } = {}) {
   const control = { release: null };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url) => {
+      if (String(url).includes("/designations/taxonomy")) {
+        return { ok: true, status: 200, json: async () => ({ status: "ok", taxonomy: TAXONOMY, can_edit: true }) };
+      }
       if (String(url).includes("resume")) {
         if (hold) await new Promise((resolve) => { control.release = resolve; });
         return { ok: true, status: 200, json: async () => payload };
@@ -79,6 +93,8 @@ function renderModal(candidate = {}) {
 }
 
 const field = (label) => screen.getByText(label, { selector: ".cand-field-label" }).closest("label").querySelector("input, select");
+const designationShown = () => screen.getByRole("button", { name: "Technical Designation" }).textContent.replace("▾", "").trim();
+const asEntered = () => screen.queryByTestId("technology-as-entered")?.textContent || "";
 const resumeInput = (container) =>
   Array.from(container.querySelectorAll('input[type="file"]')).find((n) => (n.getAttribute("accept") || "").includes("pdf"));
 
@@ -164,7 +180,7 @@ const keep = (key) => fireEvent.click(row(key).querySelector(".cand-btn--ghost")
 const warning = (key) => document.querySelector(`[data-field-warning="${key}"]`)?.textContent || "";
 
 describe("an existing candidate: only an empty field is filled; every other difference is offered", () => {
-  it("mirrors the empty field the server filled, and offers the differing phone and technology", async () => {
+  it("mirrors the empty field the server filled, offers the differing phone, and keeps the technology as entered", async () => {
     mockResumeUpload({
       status: "ok", resume: { id: "r1" }, candidate: { ...CANDIDATE, email: "asha.rao@example.test" },
       ai_extraction: RESUME_READING, autofill: { filled: { email: "asha.rao@example.test" }, skipped: {}, refused: "" },
@@ -175,10 +191,11 @@ describe("an existing candidate: only an empty field is filled; every other diff
     expect(screen.getByText("Filled from this resume: email. Existing details were kept.")).toBeInTheDocument();
     // Nothing else changed by itself...
     expect(field("Phone")).toHaveValue("9000000901");
-    expect(field("Technology")).toHaveValue("Salesforce");
-    // ...but each difference is shown Existing -> Resume, with a warning at the field.
+    expect(asEntered()).toBe(""); // only the designation shows; the technology stays on the record
+    // ...but each difference is shown Existing -> Resume, with a warning at the field;
+    // the technology as entered is history, never offered for replacement.
     expect(row("phone").textContent).toContain("9000000901 → 9000000999");
-    expect(row("technology").textContent).toContain("Salesforce → ServiceNow");
+    expect(row("technology")).toBeNull();
     expect(row("name")).toBeNull();
     expect(row("email")).toBeNull();
     expect(warning("phone")).toBe("Resume: 9000000999");
@@ -192,10 +209,8 @@ describe("an existing candidate: only an empty field is filled; every other diff
     const { container } = renderModal({ email: "asha@example.test" });
     await uploadResume(container);
     await waitFor(() => expect(row("phone")).not.toBeNull());
-    accept("technology");
-    expect(field("Technology")).toHaveValue("ServiceNow");
-    keep("phone");
-    expect(field("Phone")).toHaveValue("9000000901");
+    accept("phone");
+    expect(field("Phone")).toHaveValue("9000000999");
     keep("email");
     expect(field("Email")).toHaveValue("asha@example.test");
     expect(document.querySelector(".cand-resume-compare")).toBeNull();
@@ -332,14 +347,14 @@ describe("the field-level warnings", () => {
 describe("a new candidate: a confident reading fills the empty fields", () => {
   const reading = (data) => ({ status: "ok", success: true, data: { ...RESUME_READING, ...data } });
 
-  it("fills name, phone, email and technology, with a note", async () => {
+  it("fills name, phone, email, and the designation the technology plainly names, with a note", async () => {
     mockResumeUpload(reading({ phone: "+91 90000 00999", technology: "React.js" }));
     const { container } = renderModal(null);
     await uploadResume(container, "Asha.pdf");
     await waitFor(() => expect(field("Candidate name *")).toHaveValue("Asha Rao"));
     expect(field("Phone")).toHaveValue("9000000999");
     expect(field("Email")).toHaveValue("asha.rao@example.test");
-    expect(field("Technology")).toHaveValue("React JS");
+    await waitFor(() => expect(designationShown()).toBe("React.js Developer"));
     expect(screen.getByText("Filled from this resume: name, phone, email, technology.")).toBeInTheDocument();
     expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/public/slots/extract-resume-ai"))).toBe(true);
     // Read, not saved: a new candidate has no row to file it on, so no View or Download.
@@ -421,17 +436,16 @@ describe("the reported case: phone, email and technology differ from the resume 
     await waitFor(() => expect(row("phone")).not.toBeNull());
     expect(row("phone").textContent).toContain("9000000998 → 9000000777");
     expect(row("email").textContent).toContain("raghav@example.test → raghav.k@example.test");
-    expect(row("technology").textContent).toContain("SAP Sales → React JS");
+    expect(row("technology")).toBeNull();
     expect(row("name")).toBeNull();
     accept("phone");
     keep("email");
-    accept("technology");
     expect(warning("phone")).toBe("");
     fireEvent.click(screen.getByRole("button", { name: /Save changes/ }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     const sent = onSave.mock.calls[0][0];
     expect([sent.name, sent.phone, sent.email, sent.technology]).toEqual(
-      ["Raghavendrarao Kolla", "9000000777", "raghav@example.test", "React JS"]);
+      ["Raghavendrarao Kolla", "9000000777", "raghav@example.test", "SAP Sales"]);
   });
 });
 
@@ -482,7 +496,7 @@ describe("after Save and reopen, the complete values stay; a save never cuts the
     expect(field("Candidate name *")).toHaveValue("Raghavendrarao Kolla");
     expect(field("Phone")).toHaveValue("9000000777");
     expect(field("Email")).toHaveValue("raghav.k@example.test");
-    expect(field("Technology")).toHaveValue("React JS");
+    expect(asEntered()).toBe(""); // only the designation shows; the technology stays on the record
     await uploadResume(reopened.container);
     await readingDone();
     expect(field("Candidate name *")).toHaveValue("Raghavendrarao Kolla");
@@ -529,7 +543,7 @@ describe("one-word names (11 Oct: a one-word name's resume was refused as someon
   };
   const ROW = { name: "Asha", phone: "9000000611", email: "", technology: "Full Stack" };
 
-  it("fills the empty email, offers nothing for the same one-word name or phone, and offers the other technology", async () => {
+  it("fills the empty email, offers nothing for the same one-word name or phone, nor the technology as entered", async () => {
     mockResumeUpload({ status: "ok", resume: { id: "r1" }, candidate: ROW, ai_extraction: READ,
       autofill: { filled: { email: "asha.v59@example.test" }, skipped: {}, refused: "" } });
     const { container } = renderModal(ROW);
@@ -539,7 +553,7 @@ describe("one-word names (11 Oct: a one-word name's resume was refused as someon
     expect(screen.queryByText(/does not match this candidate/)).toBeNull();
     expect(row("name")).toBeNull();
     expect(row("phone")).toBeNull();
-    expect(row("technology").textContent).toContain("Full Stack → React JS");
+    expect(row("technology")).toBeNull();
     expect(field("Candidate name *")).toHaveValue("Asha");
     expect(field("Phone")).toHaveValue("9000000611");
   });
@@ -585,7 +599,7 @@ describe("a resume the server will not apply, confirmed as the same person (11 O
     expect(field("Email")).toHaveValue("");
   });
 
-  it("once confirmed, offers name, phone, email and technology to accept or keep -- still changing nothing", async () => {
+  it("once confirmed, offers name, phone and email to accept or keep -- still changing nothing", async () => {
     mockResumeUpload(refused);
     const { container } = renderModal(SHORT_NAME);
     await uploadResume(container);
@@ -593,7 +607,7 @@ describe("a resume the server will not apply, confirmed as the same person (11 O
     expect(row("name").textContent).toContain("Teja → Tejaswi Fakename");
     expect(row("phone").textContent).toContain("9000000501 → 9000000599");
     expect(row("email").textContent).toContain("empty → tejaswi.f@example.test");
-    expect(row("technology").textContent).toContain("ETL Test Engineer → Informatica PowerCenter");
+    expect(row("technology")).toBeNull();
     expect(confirmButton()).toBeNull();
     expect(field("Candidate name *")).toHaveValue("Teja");
     expect(field("Email")).toHaveValue("");
@@ -612,7 +626,6 @@ describe("a resume the server will not apply, confirmed as the same person (11 O
     accept("name");
     accept("email");
     keep("phone");
-    keep("technology");
     fireEvent.click(screen.getByRole("button", { name: /Save changes/ }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     const sent = onSave.mock.calls[0][0];

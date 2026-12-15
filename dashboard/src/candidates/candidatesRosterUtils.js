@@ -13,7 +13,16 @@ const TECH_ALIASES = {
   unspecified: 'Unspecified',
 }
 
-/** Merge spelling variants (React Js vs React JS) for roster chips/filters. */
+/**
+ * Merge spelling variants (React Js vs React JS) for roster chips/filters.
+ * Rows from the server carry `technology_canonical`, read through the shared
+ * taxonomy (features/designation_taxonomy.json); this list is only the
+ * fallback for a value typed in the browser before it is saved.
+ */
+export function rowTechnology(row) {
+  return row?.technology_canonical || canonicalTechnology(row?.technology)
+}
+
 export function canonicalTechnology(tech) {
   const raw = String(tech || '').trim()
   if (!raw) return 'Unspecified'
@@ -47,18 +56,26 @@ export function activeRosterDownloadUrl({ month, reference } = {}) {
 /** Build Excel-friendly CSV from visible rows (matches server export format). */
 export function buildRosterCsv(rows) {
   const sorted = [...rows].sort((a, b) => {
-    const ta = canonicalTechnology(a.technology).toLowerCase()
-    const tb = canonicalTechnology(b.technology).toLowerCase()
+    const ta = String(a.designation || '').toLowerCase()
+    const tb = String(b.designation || '').toLowerCase()
     if (ta !== tb) return ta.localeCompare(tb)
     return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' })
   })
   const escape = (v) => `"${spreadsheetText(v).replace(/"/g, '""')}"`
-  const lines = [['#', 'Name', 'Technology'].map(escape).join(',')]
+  // The same columns as the server's roster.csv: grouped by Technical
+  // Designation, the technology kept as it was entered.
+  const lines = [[
+    '#', 'Name', 'Technology (as entered)', 'Technical Designation', 'Technology stack', 'Secondary skills', 'Classification status',
+  ].map(escape).join(',')]
   sorted.forEach((row, i) => {
     lines.push([
       escape(i + 1),
       escape((row.name || '').trim()),
-      escape(canonicalTechnology(row.technology)),
+      escape(rowTechnology(row)),
+      escape(row.designation_display || row.designation || ''),
+      escape(row.technology_stack || ''),
+      escape((row.secondary_skills || []).join(', ')),
+      escape(row.classification_status_label || ''),
     ].join(','))
   })
   return `\ufeff${lines.join('\r\n')}\r\n`

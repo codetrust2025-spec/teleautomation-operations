@@ -318,6 +318,10 @@ describe("RecruitmentMailPanel", () => {
 
     const pendingTable = screen.getByRole("table");
     expect(within(pendingTable).getByText("Pending Profile")).toBeInTheDocument();
+    // Its Phone column holds Call / WhatsApp, not the number.
+    expect(within(pendingTable).queryByText("9111111111")).toBeNull();
+    expect(within(pendingTable).getByRole("link", { name: "Call Pending Profile" })).toHaveAttribute("href", "tel:+919111111111");
+    expect(within(pendingTable).getByRole("link", { name: "WhatsApp Pending Profile" })).toHaveAttribute("href", "https://wa.me/919111111111");
     expect(
       within(pendingTable).getByText("Profile in progress"),
     ).toBeInTheDocument();
@@ -461,7 +465,10 @@ describe("RecruitmentMailPanel", () => {
     // read as one during an identity investigation.  The label must match the
     // value it describes.
     expect(screen.queryByText(/Candidate ID: 9000000102/)).toBeNull();
-    expect(screen.getAllByText("Phone: 9000000102")).toHaveLength(2);
+    // The number is reached through Call / WhatsApp (15 Dec 2026), never printed.
+    expect(screen.queryByText(/9000000102/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Call Shared Phone One" })).toHaveAttribute("href", "tel:+919000000102");
+    expect(screen.getByRole("link", { name: "WhatsApp Shared Phone Two" })).toHaveAttribute("href", "https://wa.me/919000000102");
     // Two candidates sharing a phone stay distinguishable by their real ids.
     expect(
       screen.getByText("Candidate ID: candidate-alpha"),

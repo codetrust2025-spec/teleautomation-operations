@@ -4,7 +4,7 @@
  *
  * The stand-in is not a list of canned numbers. It holds interview rows and
  * answers `/candidates/interviews/global` and `/candidates/interviews/monitor`
- * the way the server does -- range, then technology and level, then the
+ * the way the server does -- range, then designation and level, then the
  * candidate selection, with `interviews.by_candidate` taken before the
  * candidate narrows the rows -- so every figure the page shows has to have
  * come through the API. Change the rows and the page has to follow; nothing
@@ -31,6 +31,18 @@ const PEOPLE = [
   ['Zubin Lastrow', 1, 'ETL'],
 ]
 const LEVELS = ['L1', 'L1', 'L2', 'Screening', '', 'Final', 'HR']
+// The designation each booking reads as (the server's, from the master); a
+// vague technology ("Python", "ETL") is Unclassified.
+const DESIGNATION_OF = {
+  'React JS': ['react_js_developer', 'React.js Developer'],
+  ServiceNow: ['servicenow_developer', 'ServiceNow Developer'],
+  'Power BI': ['power_bi_developer', 'Power BI Developer'],
+  'Java Full Stack': ['java_full_stack_developer', 'Java Full Stack Developer'],
+  Salesforce: ['salesforce_developer', 'Salesforce Developer'],
+  'Azure DevOps': ['azure_devops_engineer', 'Azure DevOps Engineer'],
+  Python: ['unclassified', 'Unclassified'],
+  ETL: ['unclassified', 'Unclassified'],
+}
 // Meena's profile is Closed / Completed (★ Selected); Ravi's round-wise work is
 // completed too, which stays Closed / Completed.
 const PLACED = 'Meena Sample'
@@ -49,6 +61,8 @@ function buildRows(people = PEOPLE) {
         name,
         technology,
         technology_resolved: technology,
+        designation_id: DESIGNATION_OF[technology][0],
+        designation: DESIGNATION_OF[technology][1],
         stage: name === PLACED || name === ROUND_DONE ? 'completed' : 'in_progress',
         service_type: name === ROUND_DONE ? 'round_wise' : 'profile_service',
         candidate_selected: name === PLACED,
@@ -80,7 +94,7 @@ function bucketList(map, keyName = 'count') {
 function select(url) {
   const p = url.searchParams
   let rows = ROWS.filter(row => row.date >= p.get('from') && row.date <= p.get('to'))
-  if (p.get('technology')) rows = rows.filter(row => row.technology === p.get('technology'))
+  if (p.get('designation')) rows = rows.filter(row => row.designation_id === p.get('designation'))
   if (p.get('round')) rows = rows.filter(row => (row.interview_round || 'Round not specified') === p.get('round'))
   const optionRows = rows
   if (p.get('candidate')) rows = rows.filter(row => row.name === p.get('candidate'))
@@ -100,16 +114,19 @@ function summary(url) {
     entry[row.interview_attendance_status || 'pending'] += 1
     byCandidate.set(row.name, entry)
   }
-  const levels = new Map(); const techs = new Map(); const people = new Map()
+  const levels = new Map(); const techs = new Map(); const people = new Map(); const designations = new Map()
   for (const row of rows) {
     tally(row.interview_attendance_status || 'pending', counts)
     tally(row.interview_round || 'Round not specified', levels)
     tally(row.technology, techs)
+    const d = designations.get(row.designation_id) || { id: row.designation_id, name: row.designation, count: 0 }
+    d.count += 1
+    designations.set(row.designation_id, d)
     tally(row.name, people)
   }
   return {
     status: 'ok',
-    booking_overview: { total: rows.length, by_candidate: bucketList(people).map(entry => ({ ...entry, selected: selected.has(entry.name) })), by_level: bucketList(levels), by_technology: bucketList(techs) },
+    booking_overview: { total: rows.length, by_candidate: bucketList(people).map(entry => ({ ...entry, selected: selected.has(entry.name) })), by_level: bucketList(levels), by_technology: bucketList(techs), by_designation: [...designations.values()] },
     interviews: {
       count: rows.length,
       pending_count: counts.get('pending') || 0,
@@ -218,7 +235,7 @@ describe('Top 10, search and View all', () => {
   })
 })
 
-describe('choosing a candidate, a level or a technology narrows the page', () => {
+describe('choosing a candidate, a level or a designation narrows the page', () => {
   it('a candidate: the counters follow, the list keeps everyone to switch to', async () => {
     await openPage()
     const [name, count] = PEOPLE[1]
@@ -227,23 +244,24 @@ describe('choosing a candidate, a level or a technology narrows the page', () =>
     expect(globalReads().at(-1).searchParams.get('candidate')).toBe(name)
     expect(bodyRows(topTable())).toHaveLength(10)
     expect(within(topTable()).getByRole('button', { name }).getAttribute('aria-pressed')).toBe('true')
-    // The technology card describes that one person now.
-    const techs = within(screen.getByRole('list', { name: 'Technologies' })).getAllByRole('button')
-    expect(techs.map(b => b.querySelector('.ba-bar__name').textContent)).toEqual([PEOPLE[1][2]])
+    // The designation card describes that one person now.
+    const shown = within(screen.getByRole('list', { name: 'Designations' })).getAllByRole('button')
+    expect(shown.map(b => b.querySelector('.ba-bar__name').textContent)).toEqual([DESIGNATION_OF[PEOPLE[1][2]][1]])
     // Choosing them again shows everyone.
     fireEvent.click(within(topTable()).getByRole('button', { name }))
     await waitFor(() => expect(kpiValue('Total bookings')).toBe(String(ROWS.length)))
   })
 
-  it('a technology: the others stay listed, dimmed, to switch to', async () => {
+  it('a designation: the others stay listed, dimmed, to switch to', async () => {
     await openPage()
-    const techList = () => within(screen.getByRole('list', { name: 'Technologies' }))
-    fireEvent.click(techList().getByRole('button', { name: /^React JS/ }))
+    const list = () => within(screen.getByRole('list', { name: 'Designations' }))
+    fireEvent.click(list().getByRole('button', { name: /^React\.js Developer/ }))
     const react = ROWS.filter(row => row.technology === 'React JS').length
     await waitFor(() => expect(kpiValue('Total bookings')).toBe(String(react)))
-    expect(globalReads().some(url => url.searchParams.get('technology') === 'React JS')).toBe(true)
-    expect(techList().getAllByRole('button').length).toBeGreaterThan(1)
-    expect(techList().getByRole('button', { name: /^React JS/ }).getAttribute('aria-pressed')).toBe('true')
+    expect(globalReads().some(url => url.searchParams.get('designation') === 'react_js_developer')).toBe(true)
+    expect(globalReads().every(url => !url.searchParams.has('technology'))).toBe(true)
+    expect(list().getAllByRole('button').length).toBeGreaterThan(1)
+    expect(list().getByRole('button', { name: /^React\.js Developer/ }).getAttribute('aria-pressed')).toBe('true')
     // Only React JS people are left in the candidate list.
     const names = bodyRows(topTable()).map(row => row.querySelector('.ba-table__name').textContent)
     expect(names.sort()).toEqual(PEOPLE.filter(([, , tech]) => tech === 'React JS').map(([name]) => name).sort())
@@ -381,7 +399,7 @@ describe('★ Selected', () => {
       range: { from: '2000-01-01', to: '2100-12-31' }, comparison: null, filters: {},
       summary: { interviews: { count: 3 } }, previous: null,
       candidates: [{ name: PLACED, count: 2, percent: 66.7, selected: true }, { name: ROUND_DONE, count: 1, percent: 33.3, selected: false }],
-      levels: [], technologies: [],
+      levels: [],
     })
     const lines = csv.replace(/^\uFEFF/, '').split('\r\n')
     expect(lines).toContain('Selected candidates,1')
@@ -433,5 +451,27 @@ describe('on a phone', () => {
     await openPage()
     expect(labels(counters())).toEqual(['Total bookings', 'Attended', 'Pending', 'Not attended', 'Cancelled', 'Rescheduled', 'Other outcomes'])
     expect(document.querySelector('.ba-kpis-more')).toBeNull()
+  })
+})
+
+
+describe('one way to group bookings (owner, 14 Dec 2026)', () => {
+  it('has no Technology filter, no Technology/Designation switch, and counts every Unclassified booking', async () => {
+    await openPage()
+    expect(screen.queryByRole('group', { name: 'Group bookings by' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Technologies' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Technology' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Technical Designation' })).toBeTruthy()
+    const unclassified = ROWS.filter(row => row.designation_id === 'unclassified').length
+    const bars = within(screen.getByRole('list', { name: 'Designations' })).getAllByRole('button')
+    const row = bars.find(b => b.querySelector('.ba-bar__name').textContent === 'Unclassified')
+    // Six bars are on the card; Unclassified may be among the rest in View all.
+    if (row) expect(row.textContent).toContain(String(unclassified))
+    fireEvent.click(screen.getByRole('button', { name: /^View all \d+/ }))
+    const view = screen.getByRole('dialog', { name: 'All designations' })
+    const all = within(within(view).getByRole('list', { name: 'Designations' })).getAllByRole('button')
+    expect(all.map(b => b.querySelector('.ba-bar__name').textContent).sort()).toEqual(
+      [...new Set(Object.values(DESIGNATION_OF).map(([, name]) => name))].sort(),
+    )
   })
 })
