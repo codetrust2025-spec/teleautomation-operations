@@ -29,17 +29,17 @@ def store(tmp_path, monkeypatch):
 
 
 ROWS = [
-    {"name": "Screen Person", "interview_round": "Screening", "interview_attendee": "Bhavana"},
-    {"name": "Lone One", "interview_round": "L1", "interview_attendee": "Bhavana"},
-    {"name": "Two Person", "interview_round": "L2", "interview_attendee": "Nikhila"},
-    {"name": "Three Person", "interview_round": "L3", "interview_attendee": "Bhavana"},
-    {"name": "Hr Person", "interview_round": "HR", "interview_attendee": "Bhavana"},
-    {"name": "Final Person", "interview_round": "Final", "interview_attendee": "Bhavana"},
-    {"name": "Assess Person", "interview_round": "Assessment", "interview_attendee": "Bhavana"},
+    {"name": "Screen Person", "interview_round": "Screening", "interview_attendee": "Staff Two"},
+    {"name": "Lone One", "interview_round": "L1", "interview_attendee": "Staff Two"},
+    {"name": "Two Person", "interview_round": "L2", "interview_attendee": "Staff One"},
+    {"name": "Three Person", "interview_round": "L3", "interview_attendee": "Staff Two"},
+    {"name": "Hr Person", "interview_round": "HR", "interview_attendee": "Staff Two"},
+    {"name": "Final Person", "interview_round": "Final", "interview_attendee": "Staff Two"},
+    {"name": "Assess Person", "interview_round": "Assessment", "interview_attendee": "Staff Two"},
     # A legacy label stored before rounds were normalised on save.
-    {"name": "Tech Person", "interview_round": "Technical", "interview_attendee": "Nikhila"},
-    {"name": "Blank Person", "interview_round": "", "interview_attendee": "Bhavana"},
-    {"name": "Missing Person", "interview_attendee": "Bhavana"},
+    {"name": "Tech Person", "interview_round": "Technical", "interview_attendee": "Staff One"},
+    {"name": "Blank Person", "interview_round": "", "interview_attendee": "Staff Two"},
+    {"name": "Missing Person", "interview_attendee": "Staff Two"},
 ]
 STANDARD = {"Screen Person", "Lone One", "Two Person", "Hr Person", "Final Person"}
 # L3 is retired (owner, 24 Nov): an interview that still says L3 is under Others.
@@ -68,7 +68,7 @@ def test_others_combines_with_rounds_as_an_alternative(store):
 
 def test_others_still_ands_with_the_other_filters(store):
     seed(store, ROWS)
-    monitor = store.interview_monitor(*SPAN, filter_round=["other"], filter_attendee=["Nikhila"])
+    monitor = store.interview_monitor(*SPAN, filter_round=["other"], filter_attendee=["Staff One"])
     assert names(monitor) == {"Tech Person"}
 
 

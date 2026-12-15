@@ -10,7 +10,7 @@ from features.candidate_store import (
 def test_below_tariff_agreed_payment_keeps_full_referral_percentage():
     krishna = {
         "name": "Krishna",
-        "reference": "Thrilok",
+        "reference": "Closure Admin",
         "service_type": "round_wise",
         "interview_scope": "internal",
         "expected_payment": 8_000,
@@ -66,7 +66,7 @@ def test_bgv_pass_through_remains_non_commissionable():
 
 def test_completed_profile_adds_both_complimentary_amounts_to_base_commission():
     row = {
-        "reference": "Charan",
+        "reference": "Preset Referrer",
         "stage": "completed",
         "service_type": "profile_service",
         "expected_payment": 20_000,
@@ -77,32 +77,32 @@ def test_completed_profile_adds_both_complimentary_amounts_to_base_commission():
     assert referrer_complimentary_amount(row) == 5_000
     assert admin_complimentary_amount(row) == 5_000
     assert handler_earning_allocations(row) == {
-        "charan": 15_000,
-        "thrilok": 5_000,
+        "preset referrer": 15_000,
+        "closure admin": 5_000,
     }
 
 
-def test_thrilok_receives_both_extras_when_he_is_the_referrer():
+def test_the_closure_admin_receives_both_extras_when_they_are_the_referrer():
     row = {
-        "reference": "Thrilok",
+        "reference": "Closure Admin",
         "stage": "completed",
         "service_type": "profile_service",
         "expected_payment": 20_000,
         "payment": 20_000,
     }
 
-    assert handler_earning_allocations(row) == {"thrilok": 20_000}
+    assert handler_earning_allocations(row) == {"closure admin": 20_000}
 
 
 def test_complimentary_amounts_require_completed_profile_service():
     incomplete_profile = {
-        "reference": "Charan",
+        "reference": "Preset Referrer",
         "stage": "in_progress",
         "service_type": "profile_service",
         "payment": 20_000,
     }
     completed_round = {
-        "reference": "Charan",
+        "reference": "Preset Referrer",
         "stage": "completed",
         "service_type": "round_wise",
         "payment": 8_000,

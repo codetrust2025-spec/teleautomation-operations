@@ -133,10 +133,10 @@ def test_the_attendance_function_can_still_set_feedback(store):
 # --- the name backfill used the same replacement ------------------------------------------
 
 def test_the_name_backfill_keeps_feedback(store):
-    add(store, "c1", name="PERLA ABHILASH")
+    add(store, "c1", name="SAMPLESUR VIRA")
     store.backfill_canonical_candidate_names()
     row = stored(store, "c1")
-    assert row["name"] == "Abilash Perla" and row["interview_feedback"] == "positive"
+    assert row["name"] == "Veera Samplesur" and row["interview_feedback"] == "positive"
 
 
 def test_a_candidate_with_no_feedback_ever_is_not_given_one(store):

@@ -843,9 +843,9 @@ def test_received_from_sender_maps_only_credited_to_owner(monkeypatch, tmp_path)
                     "verification_status": "VERIFIED",
                 },
                 {
-                    "id": "ravinder-upi",
+                    "id": "owner-booker-upi",
                     "name": "Sample Referrer Three",
-                    "referrer_id": "referrer-ravinder",
+                    "referrer_id": "referrer-owner-booker",
                     "upi_id": "referrer3@upi",
                     "verification_status": "VERIFIED",
                 },
@@ -872,7 +872,7 @@ def test_received_from_sender_maps_only_credited_to_owner(monkeypatch, tmp_path)
 
     assert result["verification_state"] == "VERIFIED_REFERRER_PAYMENT"
     assert result["receiver_registry_name"] == "Sample Referrer Three"
-    assert result["matched_referrer_id"] == "referrer-ravinder"
+    assert result["matched_referrer_id"] == "referrer-owner-booker"
     assert result["receiver_registry_name"] != "SAMPLE REFERRER TWO"
 
 

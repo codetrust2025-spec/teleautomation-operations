@@ -29,7 +29,7 @@ import pytest
 from features import candidate_store as cs
 
 
-def _row(cid, day, time="10:00 AM", end="11:00 AM", status="", superseded="", name=None, attendee="Bhavana"):
+def _row(cid, day, time="10:00 AM", end="11:00 AM", status="", superseded="", name=None, attendee="Staff Two"):
     return {
         "id": cid,
         "name": name or f"{cid} Fakename",
@@ -61,7 +61,7 @@ STILL_TO_COME = {"ahead_2d", "ahead_90d"}
 def roster(monkeypatch):
     rows = [
         _row("ended_400d", _iso(-400), name="Asha Fakename"),
-        _row("ended_5d", _iso(-5), attendee="Nikhila"),
+        _row("ended_5d", _iso(-5), attendee="Staff One"),
         _row("ended_1d", _iso(-1)),
         _row("ahead_2d", _iso(2), "03:00 PM", "04:00 PM"),
         # Beyond the 30 days the page asks for.
@@ -119,7 +119,7 @@ def test_the_button_count_is_the_pending_status_list_in_every_view(roster):
 
 
 def test_the_button_count_narrows_with_the_filters_as_the_list_does(roster):
-    for filters in ({"filter_attendee": ["Nikhila"]}, {"filter_search": "asha"}):
+    for filters in ({"filter_attendee": ["Staff One"]}, {"filter_search": "asha"}):
         listed = cs.interview_monitor(*WINDOW, pending_status=True, **filters)
         summary = cs.interview_global_summary(*WINDOW, **filters)
         assert summary["awaiting_status_count"] == listed["count"] == 1

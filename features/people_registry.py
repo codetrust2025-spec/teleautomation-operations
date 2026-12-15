@@ -13,14 +13,11 @@ data volume instead:
 The volume is in the host's nightly backup and its restore test, so the file
 travels with the data the rules apply to.
 
-Phase 1 (this module, while `features.people_registry_defaults` exists): the
-values the code carried until now are the fallback. At start-up the app writes
-them to the file when it is missing, then reads the file. `status()` says which
-source answered and `self_check()` proves, over the stored names, that the
-registry-driven rules give exactly the answers the old inline rules gave.
-
-Phase 2 removes the embedded values: a missing or malformed file then stops
-the service at start-up instead of quietly changing who a candidate is.
+The file is required. A missing or malformed file stops the service at
+start-up (`require`, called from main.py), so the host's release check rolls
+the release back instead of quietly changing who a candidate is. The values
+the code carried until 15 Dec 2026 seeded the file in phase 1 (da8172c), and
+`GET /api/people-registry/status` reports its source and digest, never a name.
 
 The file is read once per process (the service restarts on every release);
 `reload()` re-reads it.
@@ -30,17 +27,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import logging
 import os
 import re
-import tempfile
 import threading
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Iterable, Mapping
-
-_log = logging.getLogger(__name__)
+from typing import Any, Mapping
 
 REGISTRY_FILE_ENV = "PEOPLE_REGISTRY_FILE"
 REGISTRY_FILENAME = "people_registry.json"
@@ -81,9 +74,8 @@ class RegistryUnavailable(RuntimeError):
 @dataclass(frozen=True)
 class Registry:
     values: Mapping[str, Any]
-    source: str  # "file" | "embedded"
+    source: str  # "file"
     path: str
-    error: str = ""
     patterns: tuple = ()  # candidate_name_patterns, compiled
 
 
@@ -98,15 +90,6 @@ def registry_path() -> Path:
     from core.config import DATA_DIR
 
     return Path(DATA_DIR) / REGISTRY_FILENAME
-
-
-def _embedded() -> dict[str, Any] | None:
-    """Phase 1 fallback: the values the code carried. None once removed."""
-    try:
-        from features import people_registry_defaults
-    except ImportError:
-        return None
-    return json.loads(json.dumps(people_registry_defaults.EMBEDDED))
 
 
 def _validate(raw: Any) -> dict[str, Any]:
@@ -160,30 +143,26 @@ def _validate(raw: Any) -> dict[str, Any]:
     return out
 
 
-def _install(values: dict[str, Any], *, source: str, path: Path, error: str = "") -> Registry:
+def _install(values: dict[str, Any], *, source: str, path: Path) -> Registry:
     global _current
     patterns = tuple(
         (re.compile(rule["pattern"]), rule["name"]) for rule in values["candidate_name_patterns"]
     )
-    reg = Registry(values=MappingProxyType(values), source=source, path=str(path), error=error,
-                   patterns=patterns)
+    reg = Registry(values=MappingProxyType(values), source=source, path=str(path), patterns=patterns)
     _current = reg
     return reg
 
 
 def _load() -> Registry:
     path = registry_path()
-    error = ""
-    if path.is_file():
-        try:
-            return _install(_validate(json.loads(path.read_text(encoding="utf-8"))), source="file", path=path)
-        except (OSError, ValueError) as exc:
-            error = f"{type(exc).__name__}: {exc}"
-            _log.error("People registry %s is unreadable (%s)", path, error)
-    embedded = _embedded()
-    if embedded is None:
-        raise RegistryUnavailable(error or f"people registry file not found at {path}")
-    return _install(_validate(embedded), source="embedded", path=path, error=error)
+    if not path.is_file():
+        raise RegistryUnavailable(f"people registry file not found at {path}")
+    try:
+        values = _validate(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
+        raise RegistryUnavailable(f"people registry file at {path} is unreadable: "
+                                  f"{type(exc).__name__}: {exc}") from exc
+    return _install(values, source="file", path=path)
 
 
 def get() -> Registry:
@@ -201,38 +180,10 @@ def reload() -> Registry:
         return _load()
 
 
-def _write_private(path: Path, payload: dict[str, Any]) -> None:
-    """Atomic write, readable by the service user only."""
-    fd, tmp = tempfile.mkstemp(prefix=".people_registry.", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, ensure_ascii=False, indent=2, sort_keys=True)
-            fh.write("\n")
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-
-
-def ensure_seeded() -> dict[str, Any]:
-    """At start-up: write the embedded values to the file when it is missing.
-
-    Never overwrites an existing file, and never creates the data directory
-    itself. Returns `status()`.
-    """
-    with _lock:
-        path = registry_path()
-        embedded = _embedded()
-        if not path.exists() and embedded is not None and path.parent.is_dir():
-            _validate(embedded)
-            _write_private(path, embedded)
-            _log.info("People registry written to %s from the embedded values", path)
-        reload()
-        return status()
+def require() -> dict[str, Any]:
+    """At start-up: read the file now, and refuse to start without it."""
+    reload()
+    return status()
 
 
 def digest(values: Mapping[str, Any] | None = None) -> str:
@@ -257,23 +208,20 @@ def status() -> dict[str, Any]:
     for field, kind in FIELDS.items():
         value = reg.values[field]
         counts[field] = 1 if kind == "str" and value else (0 if kind == "str" else len(value))
-    embedded = _embedded()
     return {
         "source": reg.source,
         "path_configured": bool((os.getenv(REGISTRY_FILE_ENV) or "").strip()),
         "file_present": Path(reg.path).is_file(),
         "schema_version": SCHEMA_VERSION,
         "digest": digest(reg.values),
-        "embedded_fallback": embedded is not None,
-        "matches_embedded": (digest(_validate(embedded)) == digest(reg.values)) if embedded is not None else None,
         "counts": counts,
-        "error": reg.error,
     }
 
 
 # ── Rules ────────────────────────────────────────────────────────────────────
 # Small, data-driven forms of the rules that used to name people inline. Each
-# keeps the old rule's exact shape; `self_check` compares them over real names.
+# keeps the old rule's exact shape (phase 1 proved them equal over every
+# stored candidate name before the inline rules were deleted).
 
 
 def name_key(name: str | None) -> str:
@@ -307,35 +255,3 @@ def is_low_priority_name_key(key: str) -> bool:
 
 def interview_attendee_names() -> tuple[str, ...]:
     return tuple(get().values["interview_attendee_staff"]) + ("Tool",)
-
-
-def self_check(names: Iterable[str]) -> dict[str, Any]:
-    """Phase 1 proof: old inline rules and registry rules agree on every name.
-
-    Counts only; no name leaves this function.
-    """
-    try:
-        from features import people_registry_defaults as legacy
-    except ImportError:
-        return {"available": False, "reason": "the embedded rules have been removed (phase 2)"}
-    from features import candidate_store
-
-    distinct = sorted({str(n) for n in names if str(n or "").strip()})
-    mismatches = {"canonical_candidate_name": 0, "is_free_service_candidate": 0,
-                  "is_low_priority_slot_booker": 0, "search_hints": 0}
-    for name in distinct:
-        if candidate_store.canonical_candidate_name(name) != legacy.legacy_canonical_candidate_name(name):
-            mismatches["canonical_candidate_name"] += 1
-        if candidate_store.is_free_service_candidate(name) != legacy.legacy_is_free_service_candidate(name):
-            mismatches["is_free_service_candidate"] += 1
-        if candidate_store.is_low_priority_slot_booker(name) != legacy.legacy_is_low_priority_slot_booker(name):
-            mismatches["is_low_priority_slot_booker"] += 1
-        for word in legacy.EMBEDDED["candidate_search_hints"]:
-            if candidate_store.candidate_matches_search(name, word) != legacy.legacy_candidate_matches_search(name, word):
-                mismatches["search_hints"] += 1
-    return {
-        "available": True,
-        "names_checked": len(distinct),
-        "mismatches": mismatches,
-        "equivalent": not any(mismatches.values()),
-    }

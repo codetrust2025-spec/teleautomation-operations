@@ -207,12 +207,12 @@ async def startup() -> None:
 
     apply_migrations()
     ensure_schema()
-    try:
-        from features import people_registry
+    # The names business rules depend on live only in the private people
+    # registry file. Without it the service must not start: the release check
+    # then restores the previous release instead of serving wrong answers.
+    from features import people_registry
 
-        people_registry.ensure_seeded()
-    except Exception:  # noqa: BLE001 - phase 1 still answers from the embedded values
-        logging.getLogger(__name__).exception("Could not prepare the people registry file")
+    people_registry.require()
     try:
         from features.data_room_credentials_store import hash_stored_admin_password
 

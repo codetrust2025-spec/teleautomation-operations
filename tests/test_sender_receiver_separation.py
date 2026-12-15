@@ -1,6 +1,6 @@
 """The payer's own account must never be read as the payee's.
 
-Sowmya's Google Pay receipt names the payee as "To: J RAVINDER, PhonePe
+A candidate's Google Pay receipt names the payee as "To: O PAYEE, PhonePe
 ••••1111@ybl" and, below it, the payer's funding account as "State Bank of
 India 4485". The model put 4485 in `receiver_account_identifier`, and from there
 it was matched as the receiver's account: it matched no registered receiver, and
@@ -26,7 +26,7 @@ from features import payment_verification_engine as eng
 def sowmya_receipt(**overrides) -> dict:
     """The receipt as the model read it, sender leakage included."""
     row = {
-        "receiver_name": "J RAVINDER",
+        "receiver_name": "O PAYEE",
         "receiver_upi_id": "••••1111@ybl",
         "receiver_account_identifier": "State Bank of India 4485",
         "receiver_account": "State Bank of India 4485",
@@ -110,7 +110,7 @@ class TestAStrayIdentifierNoLongerVetoesTheReceiverUpi:
         registered account, with no masked handle that does, is still a
         conflict."""
         conflict = eng.classify_receiver({
-            "receiver_name": "J RAVINDER",
+            "receiver_name": "O PAYEE",
             "receiver_upi_id": "",
             "receiver_account": "4485",
             "receiver_phone_number": "",

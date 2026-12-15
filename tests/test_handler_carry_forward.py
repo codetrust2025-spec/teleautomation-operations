@@ -289,7 +289,7 @@ def test_complimentary_is_inside_commission_not_added_on_top(accounting):
     assert referrer["prior_balance"] == referrer["prior_commission"]
 
     # The closure admin earns their own 5,000, and it is likewise not doubled.
-    admin = carried["thrilok"]
+    admin = carried["closure admin"]
     assert admin["prior_commission"] == 5_000
     assert admin["prior_complimentary"] == 5_000
     assert admin["prior_balance"] == 5_000

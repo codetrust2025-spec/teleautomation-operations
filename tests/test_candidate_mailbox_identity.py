@@ -9,13 +9,13 @@ def test_duplicate_profile_rows_share_all_mailboxes(monkeypatch):
             "candidates": [
                 {
                     "id": "visible-profile",
-                    "name": "Ram Charan M S",
+                    "name": "Ravi Kiranx M S",
                     "phone": "",
                     "service_type": "profile_service",
                 },
                 {
                     "id": "legacy-profile",
-                    "name": "Reddy Charan M S",
+                    "name": "Rao Kiranx M S",
                     "phone": "9000000102",
                     "service_type": "profile_service",
                 },
@@ -55,13 +55,13 @@ def test_bulk_canonical_mailbox_ids_load_candidates_once(monkeypatch):
         "candidates": [
             {
                 "id": "visible-profile",
-                "name": "Ram Charan M S",
+                "name": "Ravi Kiranx M S",
                 "phone": "",
                 "service_type": "profile_service",
             },
             {
                 "id": "legacy-profile",
-                "name": "Reddy Charan M S",
+                "name": "Rao Kiranx M S",
                 "phone": "9000000102",
                 "service_type": "profile_service",
             },

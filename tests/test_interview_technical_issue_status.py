@@ -47,7 +47,7 @@ def booking(cid, name, day, **over):
         "id": cid, "name": name, "phone": PHONES[name],
         "service_type": "profile_service", "stage": "in_progress", "slot_confirmed": True,
         "date": day, "time": "12:30", "time_end": "13:00", "interview_round": "L1",
-        "interview_attendee": "Bhavana", "technology": "React JS", "reference": "Referrer One",
+        "interview_attendee": "Staff Two", "technology": "React JS", "reference": "Referrer One",
         "logged_date": "2026-09-25", "created_at": "2026-09-25T10:00:00+00:00",
     }
     base.update(over)
@@ -101,12 +101,12 @@ NOTE = "UltraViewer not working, mic issue"
 def test_technical_issue_is_stored_with_who_attended_and_the_note(store):
     seed(store, [booking("t1", "Ravi Fakename", "2026-10-15", interview_feedback="negative",
                          interview_attendance_status="attended", interview_attended=True)])
-    result = mark("t1", status="technical_issue", remark=NOTE, attendee="Nikhila", feedback="")
+    result = mark("t1", status="technical_issue", remark=NOTE, attendee="Staff One", feedback="")
     assert result["status"] == "ok"
     row = stored(store, "t1")
     assert row["interview_attendance_status"] == "technical_issue"
     assert row["interview_attendance_remark"] == NOTE
-    assert row["interview_attendee"] == "Nikhila"
+    assert row["interview_attendee"] == "Staff One"
     assert row["interview_attended"] is False
     assert row["interview_feedback"] == ""
     assert row["interview_attended_by"] == "Operations Admin"
@@ -119,7 +119,7 @@ def test_it_has_its_own_counter_and_bucket_and_leaves_the_others_alone(store):
         booking("a1", "Asha Fakename", "2026-10-14", interview_attendance_status="attended", interview_attended=True),
         booking("p1", "Kiran Fakename", "2026-10-16"),
     ])
-    assert mark("t1", status="technical_issue", remark=NOTE, attendee="Bhavana")["status"] == "ok"
+    assert mark("t1", status="technical_issue", remark=NOTE, attendee="Staff Two")["status"] == "ok"
     interviews = summary()["interviews"]
     assert interviews["count"] == 3
     assert interviews["technical_issue_count"] == 1
@@ -127,8 +127,8 @@ def test_it_has_its_own_counter_and_bucket_and_leaves_the_others_alone(store):
     assert interviews["pending_count"] == 1
     ravi = next(b for b in interviews["by_candidate"] if b["name"] == "Ravi Fakename")
     assert (ravi["technical_issue"], ravi["attended"], ravi["pending"]) == (1, 0, 0)
-    bhavana = next(b for b in interviews["by_attendee"] if b["name"] == "Bhavana")
-    assert bhavana["technical_issue"] == 1
+    staff_two = next(b for b in interviews["by_attendee"] if b["name"] == "Staff Two")
+    assert staff_two["technical_issue"] == 1
     roster = asyncio.run(route.candidates_interviews_monitor(
         None, from_date=ALL_TIME[0], to_date=ALL_TIME[1], attendee=None, search=None,
         channel=None, round=None, technology=None, candidate=None,
@@ -140,7 +140,7 @@ def test_it_has_its_own_counter_and_bucket_and_leaves_the_others_alone(store):
 
 def test_it_is_no_longer_waiting_for_an_outcome(store):
     seed(store, [booking("t1", "Ravi Fakename", "2026-10-15")])
-    assert mark("t1", status="technical_issue", remark=NOTE, attendee="Bhavana")["status"] == "ok"
+    assert mark("t1", status="technical_issue", remark=NOTE, attendee="Staff Two")["status"] == "ok"
     unresolved = asyncio.run(route.candidates_interviews_monitor(
         None, from_date=ALL_TIME[0], to_date=ALL_TIME[1], attendee=None, search=None,
         channel=None, round=None, technology=None, candidate=None,
@@ -152,7 +152,7 @@ def test_it_is_no_longer_waiting_for_an_outcome(store):
 def test_it_cannot_be_logged_before_the_interview(store):
     store._test_role["role"] = "attender"
     seed(store, [booking("f1", "Ravi Fakename", "2099-01-01")])
-    result = mark("f1", status="technical_issue", remark=NOTE, attendee="Bhavana")
+    result = mark("f1", status="technical_issue", remark=NOTE, attendee="Staff Two")
     assert result["status"] == "error"
     assert "on or after the interview date" in result["message"]
     assert stored(store, "f1").get("interview_attendance_status", "") == ""
@@ -161,7 +161,7 @@ def test_it_cannot_be_logged_before_the_interview(store):
 @pytest.mark.parametrize("status", ["attended", "not_attended", "cancelled", "rescheduled", "released_for_reschedule"])
 def test_every_existing_status_still_saves_as_itself(store, status):
     seed(store, [booking("s1", "Asha Fakename", "2026-10-14")])
-    body = {"status": status, "remark": "note", "attendee": "Bhavana"}
+    body = {"status": status, "remark": "note", "attendee": "Staff Two"}
     if status == "attended":
         body["feedback"] = "positive"
     assert mark("s1", **body)["status"] == "ok"
@@ -170,7 +170,7 @@ def test_every_existing_status_still_saves_as_itself(store, status):
 
 def test_the_timeline_names_it(store):
     seed(store, [booking("t1", "Ravi Fakename", "2026-10-15")])
-    assert mark("t1", status="technical_issue", remark=NOTE, attendee="Bhavana")["status"] == "ok"
+    assert mark("t1", status="technical_issue", remark=NOTE, attendee="Staff Two")["status"] == "ok"
     entries = candidate_timeline._booking_entries([stored(store, "t1")])
     titles = [e["title"] for e in entries if e]
     assert "Marked technical issue" in titles

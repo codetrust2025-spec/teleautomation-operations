@@ -1,6 +1,6 @@
 """Selecting one candidate scopes the whole Daily Ops view to that person.
 
-The Candidate dropdown is a selection, not a search: picking "Ram Charan M S"
+The Candidate dropdown is a selection, not a search: picking "Ravi Kiranx M S"
 must show that person's bookings and nobody else's -- not "Rama Krishna",
 which a loose match once let through on the shared "ram".
 
@@ -39,7 +39,7 @@ def seed(store, rows):
             "id": f"row{index}", "name": f"Candidate {index}",
             "phone": f"90000000{index:02d}", "stage": "in_progress",
             "task": "in_progress", "slot_confirmed": True,
-            "interview_round": "L2", "interview_attendee": "Bhavana",
+            "interview_round": "L2", "interview_attendee": "Staff Two",
             "service_type": "profile_service", "logged_date": "2026-06-01",
         }
         base.update(row)
@@ -52,11 +52,11 @@ def seed(store, rows):
 # Two different people whose names share the leading "ram", on two dates in the
 # range -- the shape the screenshot showed.
 ROWS = [
-    {"name": "Ram Charan M S", "date": "2026-07-03", "time": "12:30",
+    {"name": "Ravi Kiranx M S", "date": "2026-07-03", "time": "12:30",
      "time_end": "13:00", "technology": "Angular"},
     {"name": "Rama Krishna", "date": "2026-09-17", "time": "17:00",
      "time_end": "18:00", "technology": "Automation Testing"},
-    {"name": "Ram Charan M S", "date": "2026-09-20", "time": "10:00",
+    {"name": "Ravi Kiranx M S", "date": "2026-09-20", "time": "10:00",
      "time_end": "11:00", "technology": "Angular"},
 ]
 
@@ -65,23 +65,23 @@ SPAN = ("2026-07-01", "2026-09-30")
 
 def test_the_table_lists_only_the_selected_candidate(store):
     seed(store, ROWS)
-    monitor = store.interview_monitor(*SPAN, filter_candidate="Ram Charan M S")
+    monitor = store.interview_monitor(*SPAN, filter_candidate="Ravi Kiranx M S")
     names = {row["name"] for row in monitor["interviews"]}
-    assert names == {"Ram Charan M S"}
+    assert names == {"Ravi Kiranx M S"}
     assert monitor["count"] == 2
 
 
 def test_the_dropdown_label_suffix_is_not_part_of_the_selection(store):
-    # The option reads "Ram Charan M S (1)" on screen; the parenthesised count
+    # The option reads "Ravi Kiranx M S (1)" on screen; the parenthesised count
     # is a label, and the person is still the one the key resolves to.
     seed(store, ROWS)
-    monitor = store.interview_monitor(*SPAN, filter_candidate="Ram Charan M S (1)")
-    assert {row["name"] for row in monitor["interviews"]} == {"Ram Charan M S"}
+    monitor = store.interview_monitor(*SPAN, filter_candidate="Ravi Kiranx M S (1)")
+    assert {row["name"] for row in monitor["interviews"]} == {"Ravi Kiranx M S"}
 
 
 def test_the_status_counters_count_only_the_selected_candidate(store):
     seed(store, ROWS)
-    summary = store.interview_global_summary(*SPAN, filter_candidate="Ram Charan M S")
+    summary = store.interview_global_summary(*SPAN, filter_candidate="Ravi Kiranx M S")
     interviews = summary["interviews"]
     assert interviews["count"] == 2
     assert interviews["pending_count"] == 2
@@ -91,10 +91,10 @@ def test_the_booking_overview_describes_only_the_selected_candidate(store):
     # This is the regression: the pie, its total and its slices were read off
     # the rows before the candidate filter, so they stayed on every candidate.
     seed(store, ROWS)
-    summary = store.interview_global_summary(*SPAN, filter_candidate="Ram Charan M S")
+    summary = store.interview_global_summary(*SPAN, filter_candidate="Ravi Kiranx M S")
     overview = summary["booking_overview"]
     assert overview["total"] == 2
-    assert [c["name"] for c in overview["by_candidate"]] == ["Ram Charan M S"]
+    assert [c["name"] for c in overview["by_candidate"]] == ["Ravi Kiranx M S"]
     assert all("Rama Krishna" not in c["name"] for c in overview["by_candidate"])
     # The level and technology breakdowns beside the pie are the selection's too.
     assert {lvl["name"] for lvl in overview["by_level"]} == {"L2"}
@@ -105,9 +105,9 @@ def test_the_candidate_dropdown_still_lists_everyone_while_one_is_selected(store
     # The selection must stay changeable: narrowing the view must not empty the
     # list the view was narrowed from.
     seed(store, ROWS)
-    summary = store.interview_global_summary(*SPAN, filter_candidate="Ram Charan M S")
+    summary = store.interview_global_summary(*SPAN, filter_candidate="Ravi Kiranx M S")
     dropdown = {c["name"] for c in summary["interviews"]["by_candidate"]}
-    assert {"Ram Charan M S", "Rama Krishna"} <= dropdown
+    assert {"Ravi Kiranx M S", "Rama Krishna"} <= dropdown
 
 
 def test_with_no_candidate_selected_the_whole_period_is_counted(store):
@@ -117,4 +117,4 @@ def test_with_no_candidate_selected_the_whole_period_is_counted(store):
     assert summary["booking_overview"]["total"] == 3
     assert summary["interviews"]["count"] == 3
     names = {c["name"] for c in summary["booking_overview"]["by_candidate"]}
-    assert names == {"Ram Charan M S", "Rama Krishna"}
+    assert names == {"Ravi Kiranx M S", "Rama Krishna"}

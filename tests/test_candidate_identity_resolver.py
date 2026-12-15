@@ -25,7 +25,7 @@ from tests.identity_fakes import FakeIdentityCursor as FakeCursor, profile_row a
 
 
 def test_name_alias_rows_are_one_identity_without_naming_a_survivor():
-    """The Ram Charan shape: one row carries the phone, the other the name.
+    """The Ravi Kiranx shape: one row carries the phone, the other the name.
 
     Deliberately asserts only that the two ids are the same person. Which id
     should survive is a data decision that needs production evidence, and this
@@ -33,8 +33,8 @@ def test_name_alias_rows_are_one_identity_without_naming_a_survivor():
     """
     cur = FakeCursor(
         candidates=[
-            profile("bbb11111", "Ram Charan M S", phone=""),
-            profile("aaa22222", "Reddy Charan M S", phone="9000000102"),
+            profile("bbb11111", "Ravi Kiranx M S", phone=""),
+            profile("aaa22222", "Rao Kiranx M S", phone="9000000102"),
         ],
     )
 
@@ -125,8 +125,8 @@ def test_transitivity_across_phone_email_mailbox_name_and_explicit():
             profile("n1", "Chain Start", phone="9444444444"),
             profile("n2", "Chain Second", phone="09444444444"),
             profile("n3", "Chain Third", email="chain@example.com"),
-            profile("n4", "Reddy Charan M S"),
-            profile("n5", "Ram Charan M S"),
+            profile("n4", "Rao Kiranx M S"),
+            profile("n5", "Ravi Kiranx M S"),
             profile("n6", "Explicit Clone", canonical_candidate_id="n5"),
         ],
         # n2 -- personal email --> n3, and n3 -- mailbox --> n4
@@ -260,8 +260,8 @@ def test_name_edge_still_joins_when_only_one_identity_is_present():
     """
     cur = FakeCursor(
         candidates=[
-            profile("g1", "Ram Charan M S", phone=""),
-            profile("g2", "Reddy Charan M S", phone="9000000102"),
+            profile("g1", "Ravi Kiranx M S", phone=""),
+            profile("g2", "Rao Kiranx M S", phone="9000000102"),
         ],
     )
 

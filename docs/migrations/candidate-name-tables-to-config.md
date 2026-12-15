@@ -163,5 +163,22 @@ changes found while doing it:
   production; from then a missing or malformed file stops the service at
   start-up, and the host's release check rolls the release back.
 
+**Phase 2, same day.** With production reading `file`, equal to the embedded
+values and zero mismatches over every stored name, the embedded values and
+the old inline rules were deleted. `main.py` now calls
+`people_registry.require()` at start-up: no file, or a malformed one, and the
+service does not start, so the host's release check restores the previous
+release (for this change that is phase 1, which still works without the
+file). Tests read the synthetic `tests/fixtures/people_registry.json`, which
+keeps the real registry's shape and relationships (the owner is the default
+booker, the payout exclusion and the merge preference) with invented names.
+
+To change a rule about a person now, edit the file on the volume as the
+service user (it is mode 0600; keep a copy of the old one). The service reads
+it once per process, so the change takes effect at the next release through
+`teleautomation-deploy`, which verifies it. A rollback restores the image,
+not the file: if the service will not start, put the old copy back. `GET /api/people-registry/status` then
+shows the new digest.
+
 Names already in git history stay there: rewriting history needs its own
 approval.

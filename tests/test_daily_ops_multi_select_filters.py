@@ -26,10 +26,10 @@ def store(tmp_path, monkeypatch):
 
 
 ROWS = [
-    {"name": "Asha Varma", "interview_round": "HR", "interview_attendee": "Bhavana", "technology": "Python"},
-    {"name": "Bala Kumar", "interview_round": "L2", "interview_attendee": "Nikhila", "technology": "Java"},
-    {"name": "Chitra Rao", "interview_round": "L3", "interview_attendee": "Bhavana", "technology": "Java"},
-    {"name": "Dev Anand Test", "interview_round": "L1", "interview_attendee": "Bhavana", "technology": "Python"},
+    {"name": "Asha Varma", "interview_round": "HR", "interview_attendee": "Staff Two", "technology": "Python"},
+    {"name": "Bala Kumar", "interview_round": "L2", "interview_attendee": "Staff One", "technology": "Java"},
+    {"name": "Chitra Rao", "interview_round": "L3", "interview_attendee": "Staff Two", "technology": "Java"},
+    {"name": "Dev Anand Test", "interview_round": "L1", "interview_attendee": "Staff Two", "technology": "Python"},
     {"name": "Esha Pillai", "interview_round": "Final", "interview_attendee": "Tool", "technology": "Angular"},
 ]
 
@@ -65,7 +65,7 @@ def test_several_levels_are_alternatives(store):
 
 def test_different_fields_must_all_match(store):
     seed(store)
-    monitor = store.interview_monitor(*SPAN, filter_round=["HR", "L2", "L3"], filter_attendee=["Bhavana"])
+    monitor = store.interview_monitor(*SPAN, filter_round=["HR", "L2", "L3"], filter_attendee=["Staff Two"])
     assert names(monitor) == {"Asha Varma", "Chitra Rao"}
 
 
@@ -73,7 +73,7 @@ def test_every_field_takes_several_values(store):
     seed(store)
     monitor = store.interview_monitor(
         *SPAN,
-        filter_attendee=["Bhavana", "Tool"],
+        filter_attendee=["Staff Two", "Tool"],
         filter_technology=["Python", "Angular"],
         filter_candidate=["Asha Varma", "Esha Pillai", "Bala Kumar"],
     )
@@ -84,7 +84,7 @@ def test_every_field_takes_several_values(store):
 def test_a_single_string_still_filters_as_before(store):
     seed(store)
     assert names(store.daily_interview_roster(DAY, filter_round="L2")) == {"Bala Kumar"}
-    assert names(store.daily_interview_roster(DAY, filter_attendee="nikhila")) == {"Bala Kumar"}
+    assert names(store.daily_interview_roster(DAY, filter_attendee="staff one")) == {"Bala Kumar"}
 
 
 def test_no_values_means_no_filter(store):
@@ -127,7 +127,7 @@ def test_the_routes_read_repeated_query_parameters(store, monkeypatch):
     app.include_router(router_module.router)
     client = TestClient(app)
 
-    daily = client.get(f"/candidates/interviews/daily?date={DAY}&round=HR&round=L2&round=L3&attendee=Bhavana").json()
+    daily = client.get(f"/candidates/interviews/daily?date={DAY}&round=HR&round=L2&round=L3&attendee=Staff Two").json()
     assert names(daily) == {"Asha Varma", "Chitra Rao"}
 
     monitor = client.get(
@@ -186,7 +186,7 @@ def test_every_listed_profile_selects_the_rows_counted_under_it(store):
     # A Tool candidate with no technology is listed (and counted) under the
     # Data Analyst profile; ticking that profile must find the row. Matching
     # the raw stored value ("" -> Unspecified) found nothing.
-    seed(store, ROWS + [{"name": "Keerthana Demo", "interview_round": "L1", "interview_attendee": "Tool", "technology": ""}])
+    seed(store, ROWS + [{"name": "Compone Demo", "interview_round": "L1", "interview_attendee": "Tool", "technology": ""}])
     summary = store.interview_global_summary(*SPAN)
     assert store.TOOL_PROFILE_CANDIDATE_TECHNOLOGY in options(summary)
     for profile in options(summary):
