@@ -280,7 +280,11 @@ _NON_INTERVIEW_PURPOSES = (
     # video connections" (3 Sep 2026): the call before an interview is not one.
     ("a trial or test call", re.compile(
         r"\b(?:trial|test|mock|dry[\s-]?run)\s+(?:call|meeting|session)\b"
-        r"|\b(?:audio|video|connectivity|connection|system)\s+(?:and\s+(?:audio|video)\s+)?(?:check|test)\b", re.I)),
+        r"|\b(?:tech(?:nical)?|connectivity|connection|system)\s+check\s+(?:call|meeting|session)\b", re.I)),
+    # An instruction a real interview invite gives as often as a test call
+    # does, so it decides only when nothing in the mail says interview.
+    ("an audio or video check", re.compile(
+        r"\b(?:audio|video|connectivity|connection|system)\s+(?:and\s+(?:audio|video)\s+)?(?:check|test)\b", re.I)),
     # "Offer Acceptance Guidance" (3 Dec 2026): after the offer, not an interview.
     ("an offer discussion", re.compile(
         r"\boffer\s+(?:acceptance|discussion|roll[\s-]?out|release|negotiation|guidance)\b"
@@ -289,18 +293,97 @@ _NON_INTERVIEW_PURPOSES = (
         r"\btown\s*hall\b|\ball[\s-]hands\b|\bstand[\s-]?up\b|\bsprint\s+(?:planning|review|retro)"
         r"|\bknowledge\s+transfer\b|\bKT\s+session\b|\btraining\s+session\b|\bwebinar\b|\bworkshop\b"
         r"|\bpayroll\b|\bbank\s+(?:account\s+)?details\b", re.I)),
+    # A career-services firm's session (28 Sep 2026: "Career Consultation -
+    # <candidate> (<programme>)", with a consultant and a
+    # counsellor) arrives exactly like an employer's invite. It is not one.
+    ("a career consultation", re.compile(
+        r"\bcareer\s+(?:consultation|counsel+ing|guidance|coaching|mentoring|mentorship|advisory|advice"
+        r"|growth\s+pathway)\b"
+        r"|\b(?:counsel+ing|mentor(?:ing|ship)|coaching)\s+(?:session|call|meeting)\b"
+        r"|\b(?:resume|cv|linkedin|profile)\s+(?:review|building|makeover)\s+(?:session|call|meeting)\b", re.I)),
+    ("interview preparation", re.compile(
+        r"\b(?:mock|practice|dummy)\s+interviews?\b"
+        r"|\binterviews?\s+(?:prep|preparation|practice|coaching|training|tips|guidance|readiness)\b"
+        r"|\binterview\s*kick\s*start\b", re.I)),
+    # After selection, not part of it: 11 Sep and 18 Nov 2026, booked as
+    # interviews. The owner booked these on purpose until 15 Dec 2026.
+    ("a background verification", re.compile(
+        r"\bBGV\b|\bbackground\s+(?:verification|check|screening)\b|\b(?:previous\s+)?employment\s+verification\b"
+        r"|\b(?:PF|EPF|UAN)\s+(?:passbook\s+)?(?:validation|verification)\b|\bPF\s+passbook\b"
+        r"|\bpre[\s-]?employment\s+screening\b", re.I)),
+    ("an exit interview", re.compile(r"\bexit\s+interviews?\b", re.I)),
+)
+
+#: Purposes that name what a meeting *is*, as opposed to something asked of
+#: the candidate around it ("keep your documents ready", "check your audio").
+#: Only these outweigh an interview the mail mentions merely in passing.
+_MEETING_PURPOSES = frozenset({
+    "onboarding", "a trial or test call", "an offer discussion", "a career consultation",
+    "interview preparation", "a background verification", "an exit interview",
+})
+
+# -- an interview named, but not as this meeting (15 Dec 2026) ----------------
+#
+# The interview word decided on its own wherever it stood. Two kinds of
+# mention name an interview without the meeting being one:
+#
+# * another activity built on the word: a mock interview, interview
+#   preparation or coaching, an exit interview, a background "screening".
+#   These never count.
+# * a reference to another meeting: "a trial call before the interview to
+#   check the audio and video connections" (3 Sep 2026, booked and marked as
+#   an L1 interview), a "pre-interview" briefing. These count only when
+#   nothing names what the meeting itself is: "please join ten minutes before
+#   the interview" is about the interview it invites to.
+_OTHER_ACTIVITY_MENTION = re.compile(
+    r"\b(?:mock|practice|dummy|sample)\s+interviews?\b"
+    r"|\binterviews?\s+(?:prep|preparation|practice|coaching|training|tips|guidance|readiness|skills)\b"
+    r"|\binterview\s*kick\s*start\b"
+    r"|\bexit\s+interviews?\b"
+    r"|\b(?:background|pre[\s-]?employment|employment|bgv|drug|medical|health)\s+screening\b",
+    re.I,
+)
+_REFERENCE_MENTION = re.compile(
+    r"\b(?:before|prior\s+to|ahead\s+of|after|following)\s+(?:(?:the|your|an?|our|this|that|actual|main|real"
+    r"|client|scheduled|upcoming|final|technical|tech|L[1-3])\s+){0,3}interviews?\b"
+    r"|\bpre[\s-]?interview\b|\bpost[\s-]?interview\b",
+    re.I,
+)
+# A purpose word followed by a job word is a job title: "Onboarding
+# Specialist", "Background Verification Executive", "Career Counselling Lead".
+# Not when the job word labels a field: "career consultation Consultant: <name>".
+_ROLE_AFTER = re.compile(
+    r"\s+(?:analyst|specialist|associate|executive|manager|engineer|lead|consultant|coordinator|officer"
+    r"|developer|administrator|admin|counsel+or|advisor|trainer|role|position|opening|vacancy)s?\b(?!\s*:)",
+    re.I,
 )
 
 
-def _first_interview_phrase(text: str) -> str:
-    m = _INTERVIEW_EVIDENCE.search(_plain(text))
+def without_other_interviews(text, *, references: bool = True) -> str:
+    """The text with every mention of an interview that is not this meeting blanked out.
+
+    `references=False` keeps "before the interview" and the like, which may
+    well be about the very interview a mail invites to.
+    """
+    plain = _OTHER_ACTIVITY_MENTION.sub(" ", _plain(text))
+    return _REFERENCE_MENTION.sub(" ", plain) if references else plain
+
+
+def _first_interview_phrase(text: str, *, references: bool = False) -> str:
+    """The first words naming this meeting an interview; `references` admits passing ones."""
+    m = _INTERVIEW_EVIDENCE.search(without_other_interviews(text, references=not references))
     return m.group(0).strip() if m else ""
 
 
-def _first_purpose(text: str) -> tuple[str, str]:
+def _first_purpose(text: str, *, meeting_only: bool = False) -> tuple[str, str]:
     plain = _plain(text)
-    hits = [(m.start(), purpose, m.group(0).strip())
-            for purpose, pattern in _NON_INTERVIEW_PURPOSES if (m := pattern.search(plain))]
+    hits = []
+    for purpose, pattern in _NON_INTERVIEW_PURPOSES:
+        if meeting_only and purpose not in _MEETING_PURPOSES:
+            continue
+        found = next((m for m in pattern.finditer(plain) if not _ROLE_AFTER.match(plain, m.end())), None)
+        if found:
+            hits.append((found.start(), purpose, found.group(0).strip()))
     if not hits:
         return "", ""
     _, purpose, phrase = min(hits)
@@ -327,20 +410,34 @@ def invitation_purpose(sources: Iterable[tuple[str, object]]) -> dict:
     checked = [name for name, _ in titles + bodies]
     title_interview = next(((n, p) for n, t in titles if (p := _first_interview_phrase(t))), None)
     any_interview = title_interview or next(((n, p) for n, t in bodies if (p := _first_interview_phrase(t))), None)
+    # "Ten minutes before the interview": an interview, though maybe not this one.
+    passing = None if any_interview else next(
+        ((n, p) for n, t in bodies if (p := _first_interview_phrase(t, references=True))), None)
+    named = any_interview or passing
     base = {"purpose": "", "phrase": "", "source": "", "sources_checked": checked,
-            "interview_phrase": any_interview[1] if any_interview else "",
-            "interview_source": any_interview[0] if any_interview else ""}
+            "interview_phrase": named[1] if named else "",
+            "interview_source": named[0] if named else ""}
     for name, text in titles:
         purpose, phrase = _first_purpose(text)
+        if not purpose and (around := _REFERENCE_MENTION.search(_plain(text))):
+            # A title that places the meeting before or after an interview
+            # ("Test call before L1 interview", "Pre-interview briefing").
+            purpose, phrase = "a call before or after an interview", around.group(0).strip()
         if purpose and not title_interview:
             return {**base, "status": "not_an_interview", "purpose": purpose, "phrase": phrase, "source": name,
                     "reason": f'{name} names {purpose} ("{phrase}") and does not call the meeting an interview'}
     if not any_interview:
         for name, text in bodies:
-            purpose, phrase = _first_purpose(text)
+            # A passing mention of an interview yields only to what names the
+            # meeting itself: the trial call, the consultation, the BGV call.
+            purpose, phrase = _first_purpose(text, meeting_only=bool(passing))
             if purpose:
+                said = (f'mentions an interview only in passing ("{passing[1]}")' if passing
+                        else "nothing in the mail says interview")
                 return {**base, "status": "not_an_interview", "purpose": purpose, "phrase": phrase, "source": name,
-                        "reason": f'{name} is about {purpose} ("{phrase}") and nothing in the mail says interview'}
+                        "reason": f'{name} is about {purpose} ("{phrase}") and {said}'}
+        if passing:
+            return {**base, "status": "interview", "reason": f'{passing[0]} says "{passing[1]}"'}
         reason = ("no interview is named in " + ", ".join(checked)) if checked else "no original text to read"
         return {**base, "status": "insufficient", "reason": reason}
     return {**base, "status": "interview",

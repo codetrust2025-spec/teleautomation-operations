@@ -13,6 +13,8 @@ from typing import Any, Iterable
 from urllib.parse import unquote
 from zoneinfo import ZoneInfoNotFoundError
 
+from features import interview_round_evidence as round_evidence
+
 
 _INTERVIEW_RE = re.compile(r"\b(interview|technical round|managerial round|hr round)\b", re.I)
 
@@ -577,7 +579,13 @@ def _plain_text_interview_result(decoded: dict[str, Any]) -> dict[str, Any] | No
     # authenticated invitation that actually arrived in that mailbox.
     if not sender or not recipient:
         return None
-    if not _sender_authenticated(decoded, sender) or not _INTERVIEW_RE.search(text):
+    # The interview word has to name this meeting: not a mock interview, not
+    # "interview tips", not the trial call "before the interview".
+    if not _sender_authenticated(decoded, sender) or not _INTERVIEW_RE.search(
+        round_evidence.without_other_interviews(text)
+    ):
+        return None
+    if _names_a_non_interview_session((("email.subject", subject), ("email.body", body))):
         return None
     invitation = re.search(r"\b(invite|invitation|please\s+join|interview\s+details|interview\s+will\s+be)\b", text, re.I)
     meeting_links = [url.rstrip(".,);>") for url in _URL_RE.findall(text) if any(
@@ -698,8 +706,22 @@ def _accepts_as_interview(
     plainly an employer inviting this candidate -- unless the invitation names
     a meeting that only follows selection (`names_a_post_selection_meeting`):
     the employer is the same, the shape is the same, and it is not a round.
+
+    Since 15 Dec 2026 the keyword counts only where it names this meeting, and
+    a session the invitation names as something else refuses first, whatever
+    else it says: a career consultation, a mock interview or interview
+    preparation, the trial call "before the interview", a background check
+    (`_names_a_non_interview_session`).
     """
-    if _INTERVIEW_RE.search(" ".join((subject, invite["summary"], invite["description"][:500]))):
+    if _names_a_non_interview_session((
+        ("email.subject", subject), ("calendar.title", invite["summary"]),
+        ("calendar.description", invite["description"][:2000]),
+        ("email.body", str(decoded.get("body") or "")[:2000]),
+    )):
+        return False
+    if _INTERVIEW_RE.search(round_evidence.without_other_interviews(
+        " ".join((subject, invite["summary"], invite["description"][:500]))
+    )):
         return True
     if names_a_post_selection_meeting(
         (subject, invite["summary"]),
@@ -707,6 +729,23 @@ def _accepts_as_interview(
     ):
         return False
     return _is_employer_invitation(sender, recipient, invite)
+
+
+#: What the invitation reader calls a session that is no interview, even from
+#: an employer and even where the word "interview" appears: a career-services
+#: consultation, interview preparation or a mock interview, a trial or test
+#: call ahead of the real one, a background check, an exit interview (15 Dec
+#: 2026). Onboarding and the offer stay with `names_a_post_selection_meeting`.
+_NON_INTERVIEW_SESSIONS = frozenset({
+    "a career consultation", "interview preparation", "a trial or test call",
+    "a background verification", "an exit interview", "a call before or after an interview",
+})
+
+
+def _names_a_non_interview_session(sources) -> bool:
+    """Whether the invitation's own words, read in context, name such a session."""
+    verdict = round_evidence.invitation_purpose(sources)
+    return verdict["status"] == "not_an_interview" and verdict["purpose"] in _NON_INTERVIEW_SESSIONS
 
 
 def names_a_post_selection_meeting(titles: Iterable[str], texts: Iterable[str] = ()) -> bool:

@@ -81,10 +81,10 @@ def _findings(row: dict, src: dict) -> dict:
 
     message, reading = src["message"], src["reading"]
     out: dict[str, Any] = {}
+    # Career consultations and BGV calls are proposed too since 15 Dec 2026:
+    # the owner no longer books them from mail.
     purpose = evidence.invitation_purpose(booking._invitation_sources(reading, message))
-    title_type = next((t for _n, text in booking._invitation_sources(reading, message)[:2]
-                       if (t := evidence.non_interview_type_from_title(text)[0])), "")
-    if purpose["status"] != "interview" and not title_type:
+    if purpose["status"] != "interview":
         out["false_positive"] = {"status": purpose["status"], "purpose": purpose["purpose"],
                                  "phrase": purpose["phrase"], "source": purpose["source"],
                                  "reason": purpose["reason"], "proposal": "release this booking (not an interview)"}
