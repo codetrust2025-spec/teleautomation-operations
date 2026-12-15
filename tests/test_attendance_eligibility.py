@@ -321,7 +321,7 @@ def test_admin_overview_uses_stable_account_ids_and_excludes_admin(monkeypatch):
         def fetchall(self):
             return [
                 (
-                    "handler:referrer-thrilok", date(2026, 9, 1), at(11, 51),
+                    "handler:referrer-thomas", date(2026, 9, 1), at(11, 51),
                     "VERIFIED", True,
                 ),
             ]
@@ -339,16 +339,16 @@ def test_admin_overview_uses_stable_account_ids_and_excludes_admin(monkeypatch):
     monkeypatch.setattr(attendance, "_holidays", lambda *_args: {})
     result = attendance.admin_overview([
         {
-            "username": "thrilok", "role": "handler", "reference": "Thrilok",
-            "account_id": "handler:referrer-thrilok",
+            "username": "thomas", "role": "handler", "reference": "Thomas",
+            "account_id": "handler:referrer-thomas",
         },
         {
             "username": "operations_admin", "role": "admin",
             "display_name": "Operations Admin", "account_id": "admin:operations_admin",
         },
     ], now=at(13))
-    assert [row["display_name"] for row in result["users"]] == ["Thrilok"]
-    assert result["users"][0]["account_id"] == "handler:referrer-thrilok"
+    assert [row["display_name"] for row in result["users"]] == ["Thomas"]
+    assert result["users"][0]["account_id"] == "handler:referrer-thomas"
     assert result["users"][0]["today_status"] == "VERIFIED"
     assert result["users"][0]["attendance_ratio"] == 100.0
     assert result["users"][0]["eligibility_amount"] == 40_000
@@ -427,8 +427,8 @@ def test_admin_can_reach_salary_review_but_no_salary_changes_without_explicit_ap
 def test_attendance_admin_endpoints_reject_handlers_and_validate_selected_account(api_client, monkeypatch):
     client, attendance_api = api_client
     profiles = [{
-        "username": "thrilok", "role": "handler", "reference": "Thrilok",
-        "display_name": "Thrilok", "account_id": "handler:referrer-thrilok",
+        "username": "thomas", "role": "handler", "reference": "Thomas",
+        "display_name": "Thomas", "account_id": "handler:referrer-thomas",
     }]
     monkeypatch.setattr(
         attendance_api, "_attendance_handler_profiles",
@@ -449,12 +449,12 @@ def test_attendance_admin_endpoints_reject_handlers_and_validate_selected_accoun
     signed_in(client, username="operations_admin", role="admin", reference=None)
     overview = client.get("/attendance/admin/overview")
     assert overview.status_code == 200
-    assert overview.json()["users"][0]["account_id"] == "handler:referrer-thrilok"
+    assert overview.json()["users"][0]["account_id"] == "handler:referrer-thomas"
     history = client.get(
-        "/attendance/admin/history", params={"account_id": "handler:referrer-thrilok"},
+        "/attendance/admin/history", params={"account_id": "handler:referrer-thomas"},
     )
     assert history.status_code == 200
-    assert history.json()["profile"]["username"] == "thrilok"
+    assert history.json()["profile"]["username"] == "thomas"
     assert client.get(
         "/attendance/admin/history", params={"account_id": "admin:operations_admin"},
     ).status_code == 404

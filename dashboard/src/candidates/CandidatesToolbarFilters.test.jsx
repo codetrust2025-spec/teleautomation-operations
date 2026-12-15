@@ -193,13 +193,13 @@ describe("Candidates toolbar — surviving filters", () => {
     await renderPanel();
 
     fireEvent.change(document.querySelector(".cand-input--search"), {
-      target: { value: "Thrilok" },
+      target: { value: "Thomas" },
     });
 
     await waitFor(
       () =>
         expect(
-          listQueries().some((p) => p.get("search") === "Thrilok"),
+          listQueries().some((p) => p.get("search") === "Thomas"),
         ).toBe(true),
       { timeout: 2000 },
     );

@@ -4419,6 +4419,10 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
         owed: k,
         paid: T,
         net: S,
+        // Team management (Attendance): a member who has left keeps their
+        // row and every figure; it is only labelled.
+        former: m.team_status === "former",
+        formerFrom: m.team_inactive_from || "",
       };
     });
     p.sort((m, _) =>
@@ -4619,6 +4623,14 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                       <td data-label="#" className="cand-earn-col-rank">{m + 1}</td>
                       <td data-label="Handler" className="cand-earn-col-name">
                         <span className="cand-earn-name">{p.name}</span>
+                        {p.former && (
+                          <span
+                            className="ui-badge cand-earn-former"
+                            title="Left the team. Their earnings history and any balance still owed are shown unchanged."
+                          >
+                            Former{p.formerFrom ? ` · from ${p.formerFrom}` : ""}
+                          </span>
+                        )}
                         {p.revenue > 0 && (
                           <span
                             className="cand-earn-rev"

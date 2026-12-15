@@ -41,7 +41,7 @@ describe('morning attendance experience', () => {
     fetch.mockReturnValue(response(statusPayload({ name: 'Venu' })))
     render(<AttendanceProvider><div>Workspace</div></AttendanceProvider>)
     expect(await screen.findByRole('heading', { name: 'Good morning, Venu 👋' })).toBeInTheDocument()
-    expect(screen.queryByText(/Thrilok/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Thomas/)).not.toBeInTheDocument()
   })
 
   it('shows a different authenticated user their own name', async () => {

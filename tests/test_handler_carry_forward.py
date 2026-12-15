@@ -109,12 +109,12 @@ def accounting(tmp_path, monkeypatch):
 
 def test_previous_unpaid_balance_carries_forward_exactly_once(accounting):
     """June commission appears in July's opening once, and in August's once."""
-    accounting.write_candidates([_candidate("c1", "Thrilok", "2026-06", 20_000)])
+    accounting.write_candidates([_candidate("c1", "Thomas", "2026-06", 20_000)])
 
-    june_commission = cs._carry_forward_balances("2026-07")["thrilok"]["prior_commission"]
+    june_commission = cs._carry_forward_balances("2026-07")["thomas"]["prior_commission"]
     assert june_commission > 0
 
-    august = cs._carry_forward_balances("2026-08")["thrilok"]
+    august = cs._carry_forward_balances("2026-08")["thomas"]
     # Nothing happened in July, so August's opening must equal July's, not double it.
     assert august["prior_commission"] == june_commission
     assert august["prior_balance"] == june_commission
@@ -123,13 +123,13 @@ def test_previous_unpaid_balance_carries_forward_exactly_once(accounting):
 def test_referral_commission_counted_once_per_candidate(accounting):
     """Two candidates contribute exactly two allocations, never four."""
     accounting.write_candidates([
-        _candidate("c1", "Thrilok", "2026-06", 20_000),
-        _candidate("c2", "Thrilok", "2026-06", 20_000),
+        _candidate("c1", "Thomas", "2026-06", 20_000),
+        _candidate("c2", "Thomas", "2026-06", 20_000),
     ])
-    one = cs._carry_forward_balances("2026-07")["thrilok"]["prior_commission"]
+    one = cs._carry_forward_balances("2026-07")["thomas"]["prior_commission"]
 
-    accounting.write_candidates([_candidate("c1", "Thrilok", "2026-06", 20_000)])
-    half = cs._carry_forward_balances("2026-07")["thrilok"]["prior_commission"]
+    accounting.write_candidates([_candidate("c1", "Thomas", "2026-06", 20_000)])
+    half = cs._carry_forward_balances("2026-07")["thomas"]["prior_commission"]
 
     assert one == 2 * half
 
@@ -137,27 +137,27 @@ def test_referral_commission_counted_once_per_candidate(accounting):
 def test_salary_accrues_once_per_active_month(accounting):
     """Two prior months of an active salary accrue twice, not once and not thrice."""
     accounting.write_candidates([
-        _candidate("c1", "Thrilok", "2026-06", 10_000),
-        _candidate("c2", "Thrilok", "2026-07", 10_000),
+        _candidate("c1", "Thomas", "2026-06", 10_000),
+        _candidate("c2", "Thomas", "2026-07", 10_000),
     ])
     accounting.write_salaries({
-        "thrilok": {"reference": "Thrilok", "monthly_salary": 15_000,
+        "thomas": {"reference": "Thomas", "monthly_salary": 15_000,
                     "active_from": "2026-06", "active_until": None},
     })
-    assert cs._carry_forward_balances("2026-08")["thrilok"]["prior_salary"] == 30_000
+    assert cs._carry_forward_balances("2026-08")["thomas"]["prior_salary"] == 30_000
 
 
 def test_salary_respects_active_until(accounting):
     """A salary that ended does not keep accruing."""
     accounting.write_candidates([
-        _candidate("c1", "Thrilok", "2026-06", 10_000),
-        _candidate("c2", "Thrilok", "2026-07", 10_000),
+        _candidate("c1", "Thomas", "2026-06", 10_000),
+        _candidate("c2", "Thomas", "2026-07", 10_000),
     ])
     accounting.write_salaries({
-        "thrilok": {"reference": "Thrilok", "monthly_salary": 15_000,
+        "thomas": {"reference": "Thomas", "monthly_salary": 15_000,
                     "active_from": "2026-06", "active_until": "2026-06"},
     })
-    assert cs._carry_forward_balances("2026-08")["thrilok"]["prior_salary"] == 15_000
+    assert cs._carry_forward_balances("2026-08")["thomas"]["prior_salary"] == 15_000
 
 
 def test_generic_operations_admin_is_excluded_from_handler_salary_totals(tmp_path, monkeypatch):
@@ -171,8 +171,8 @@ def test_generic_operations_admin_is_excluded_from_handler_salary_totals(tmp_pat
                     "reference": "Operations Admin", "monthly_salary": 40_000,
                     "active_from": "2026-09", "active_until": "",
                 },
-                "thrilok": {
-                    "reference": "Thrilok", "monthly_salary": 40_000,
+                "thomas": {
+                    "reference": "Thomas", "monthly_salary": 40_000,
                     "active_from": "2026-09", "active_until": "",
                 },
             },
@@ -186,11 +186,11 @@ def test_generic_operations_admin_is_excluded_from_handler_salary_totals(tmp_pat
     )
 
     owed = handler_salaries.salary_owed_by_handler("2026-09")
-    assert set(owed) == {"thrilok"}
+    assert set(owed) == {"thomas"}
     assert handler_salaries.total_salary_owed("2026-09") == 40_000
     # The raw record remains available for operational/audit reconciliation.
     assert {row["reference"] for row in handler_salaries.list_salaries()} == {
-        "Operations Admin", "Thrilok",
+        "Operations Admin", "Thomas",
     }
     with pytest.raises(ValueError, match="not eligible"):
         handler_salaries.set_salary("Operations Admin", 40_000, "2026-09")
@@ -198,14 +198,14 @@ def test_generic_operations_admin_is_excluded_from_handler_salary_totals(tmp_pat
 
 def test_payout_reduces_the_balance_exactly_once(accounting):
     """A recorded payout is subtracted once, and a voided one not at all."""
-    accounting.write_candidates([_candidate("c1", "Thrilok", "2026-06", 20_000)])
-    gross = cs._carry_forward_balances("2026-07")["thrilok"]["prior_balance"]
+    accounting.write_candidates([_candidate("c1", "Thomas", "2026-06", 20_000)])
+    gross = cs._carry_forward_balances("2026-07")["thomas"]["prior_balance"]
 
     accounting.write_expenses([
-        {"id": "e1", "reference": "Thrilok", "amount": 5_000,
+        {"id": "e1", "reference": "Thomas", "amount": 5_000,
          "category": "commission", "date": "2026-06-20"},
     ])
-    after = cs._carry_forward_balances("2026-07")["thrilok"]
+    after = cs._carry_forward_balances("2026-07")["thomas"]
     assert after["prior_paid"] == 5_000
     assert after["prior_balance"] == gross - 5_000
 
@@ -216,14 +216,14 @@ def test_voided_payout_does_not_reduce_the_balance(accounting):
     This is how the real ledger avoids double-counting a transfer that is also
     recorded as a referrer recovery.
     """
-    accounting.write_candidates([_candidate("c1", "Thrilok", "2026-06", 20_000)])
+    accounting.write_candidates([_candidate("c1", "Thomas", "2026-06", 20_000)])
     accounting.write_expenses([
-        {"id": "e1", "reference": "Thrilok", "amount": 5_000, "category": "commission",
+        {"id": "e1", "reference": "Thomas", "amount": 5_000, "category": "commission",
          "date": "2026-06-20", "void_status": "RECLASSIFIED_TO_RECOVERY",
          "voided_at": "2026-06-21T00:00:00+00:00",
          "void_reason": "same transaction as recovery le_200d03469da441e0"},
     ])
-    assert cs._carry_forward_balances("2026-07")["thrilok"]["prior_paid"] == 0
+    assert cs._carry_forward_balances("2026-07")["thomas"]["prior_paid"] == 0
 
 
 def test_recovery_reduces_the_balance_exactly_once(accounting):
@@ -297,14 +297,14 @@ def test_complimentary_is_inside_commission_not_added_on_top(accounting):
 
 def test_negative_opening_becomes_a_carry_forward_receivable(accounting):
     """Overpaying a handler yields a receivable, not a negative amount to pay."""
-    accounting.write_candidates([_candidate("c1", "Thrilok", "2026-06", 10_000)])
-    earned = cs._carry_forward_balances("2026-07")["thrilok"]["prior_commission"]
+    accounting.write_candidates([_candidate("c1", "Thomas", "2026-06", 10_000)])
+    earned = cs._carry_forward_balances("2026-07")["thomas"]["prior_commission"]
     accounting.write_expenses([
-        {"id": "e1", "reference": "Thrilok", "amount": earned + 1_500,
+        {"id": "e1", "reference": "Thomas", "amount": earned + 1_500,
          "category": "commission", "date": "2026-06-20"},
     ])
 
-    opening = cs._carry_forward_balances("2026-07")["thrilok"]["prior_balance"]
+    opening = cs._carry_forward_balances("2026-07")["thomas"]["prior_balance"]
     assert opening == -1_500
 
     net_payable = opening  # no activity in July
@@ -329,22 +329,22 @@ def test_missing_accounting_store_marks_the_result_unreconciled(
     This is the test that would have caught the split defect. Before the fix
     every one of these cases returned a confident balance.
     """
-    accounting.write_candidates([_candidate("c1", "Thrilok", "2026-06", 20_000)])
+    accounting.write_candidates([_candidate("c1", "Thomas", "2026-06", 20_000)])
     getattr(accounting, attribute).unlink()
 
     assert source in cs.unavailable_accounting_sources()
 
-    row = cs._carry_forward_balances("2026-07")["thrilok"]
+    row = cs._carry_forward_balances("2026-07")["thomas"]
     assert row["unreconciled"] is True
     assert source in row["unreconciled_sources"]
 
 
 def test_all_sources_present_is_reconciled(accounting):
     """The flag must stay off in the healthy case, or it is just noise."""
-    accounting.write_candidates([_candidate("c1", "Thrilok", "2026-06", 20_000)])
+    accounting.write_candidates([_candidate("c1", "Thomas", "2026-06", 20_000)])
 
     assert cs.unavailable_accounting_sources() == []
-    row = cs._carry_forward_balances("2026-07")["thrilok"]
+    row = cs._carry_forward_balances("2026-07")["thomas"]
     assert row["unreconciled"] is False
     assert row["unreconciled_sources"] == []
 
@@ -355,13 +355,13 @@ def test_empty_store_is_not_the_same_as_a_missing_one(accounting):
     These two states produce identical arithmetic, which is exactly why they
     have to be distinguished explicitly.
     """
-    accounting.write_candidates([_candidate("c1", "Thrilok", "2026-06", 20_000)])
+    accounting.write_candidates([_candidate("c1", "Thomas", "2026-06", 20_000)])
 
     accounting.write_expenses([])
-    assert cs._carry_forward_balances("2026-07")["thrilok"]["unreconciled"] is False
+    assert cs._carry_forward_balances("2026-07")["thomas"]["unreconciled"] is False
 
     accounting.expenses.write_text("{ not json", encoding="utf-8")
-    row = cs._carry_forward_balances("2026-07")["thrilok"]
+    row = cs._carry_forward_balances("2026-07")["thomas"]
     assert row["unreconciled"] is True
     assert "handler_expenses" in row["unreconciled_sources"]
 
@@ -378,16 +378,16 @@ def test_carry_forward_chain_across_three_months(accounting):
     """
     accounting.write_aliases({"lukka pavan kalyan": "pavan kalyan"})
     accounting.write_candidates([
-        _candidate("c1", "Thrilok", "2026-06", 40_000),
-        _candidate("c2", "Thrilok", "2026-07", 40_000),
+        _candidate("c1", "Thomas", "2026-06", 40_000),
+        _candidate("c2", "Thomas", "2026-07", 40_000),
         _candidate("c3", "Pavan Kalyan", "2026-06", 20_000),
     ])
     accounting.write_salaries({
-        "thrilok": {"reference": "Thrilok", "monthly_salary": 15_000,
+        "thomas": {"reference": "Thomas", "monthly_salary": 15_000,
                     "active_from": "2026-06", "active_until": None},
     })
     accounting.write_expenses([
-        {"id": "e1", "reference": "Thrilok", "amount": 10_000,
+        {"id": "e1", "reference": "Thomas", "amount": 10_000,
          "category": "commission", "date": "2026-06-30"},
     ])
     accounting.write_ledger([
@@ -400,16 +400,16 @@ def test_carry_forward_chain_across_three_months(accounting):
     august = cs._carry_forward_balances("2026-08")
 
     # June: commission + one month of salary, less the payout.
-    assert july["thrilok"]["prior_salary"] == 15_000
-    assert july["thrilok"]["prior_paid"] == 10_000
-    assert july["thrilok"]["prior_balance"] == (
-        july["thrilok"]["prior_commission"] + 15_000 - 10_000
+    assert july["thomas"]["prior_salary"] == 15_000
+    assert july["thomas"]["prior_paid"] == 10_000
+    assert july["thomas"]["prior_balance"] == (
+        july["thomas"]["prior_commission"] + 15_000 - 10_000
     )
 
     # August: two months of salary, the same single payout, nothing doubled.
-    assert august["thrilok"]["prior_salary"] == 30_000
-    assert august["thrilok"]["prior_paid"] == 10_000
-    assert august["thrilok"]["prior_commission"] > july["thrilok"]["prior_commission"]
+    assert august["thomas"]["prior_salary"] == 30_000
+    assert august["thomas"]["prior_paid"] == 10_000
+    assert august["thomas"]["prior_commission"] > july["thomas"]["prior_commission"]
 
     # The recovery lands on Pavan Kalyan once, in both windows.
     assert july["pavan kalyan"]["prior_recoveries"] == 5_000

@@ -21,7 +21,7 @@ from features import payment_verification_engine as engine
 from features import receipt_amount, transaction_identity
 
 UTR = "829368041653"
-IMAGE = b"the-thrilok-receipt"
+IMAGE = b"the-thomas-receipt"
 OTHER_IMAGE = b"a-different-receipt"
 
 
@@ -216,7 +216,7 @@ def world(tmp_path, monkeypatch):
 @pytest.fixture()
 def receipt():
     """What the engine says about the next screenshot, and how it was asked."""
-    return {"verdict": verified(utr_number=UTR, payment_id="pay_1", sender_name="B Thriloknath"), "asked": []}
+    return {"verdict": verified(utr_number=UTR, payment_id="pay_1", sender_name="B Thomasnath"), "asked": []}
 
 
 @pytest.fixture()
@@ -227,7 +227,7 @@ def client(world, receipt, monkeypatch):
     from api.routers import expenses as routes
 
     monkeypatch.setattr("features.referrer_registry.resolve_referrer",
-                        lambda name: {"id": "referrer-thrilok", "name": "Thrilok"} if str(name).lower() == "thrilok" else None)
+                        lambda name: {"id": "referrer-thomas", "name": "Thomas"} if str(name).lower() == "thomas" else None)
 
     def read_receipt(image_data, mime_type="image/jpeg", **kwargs):
         receipt["asked"].append(kwargs)
@@ -242,7 +242,7 @@ def client(world, receipt, monkeypatch):
 
 
 def start(client, image=IMAGE, **form):
-    data = {"reference": "Thrilok", "date": "2026-10-06"}
+    data = {"reference": "Thomas", "date": "2026-10-06"}
     data.update(form)
     return client.post("/handler-expenses/extract", data=data, files={"file": ("receipt.png", image, "image/png")}).json()
 
@@ -256,7 +256,7 @@ def extract(client, image=IMAGE, **form):
 
 
 def save(client, image=IMAGE, **form):
-    data = {"reference": "Thrilok", "category": "commission", "date": "2026-10-06"}
+    data = {"reference": "Thomas", "category": "commission", "date": "2026-10-06"}
     data.update(form)
     return client.post("/handler-expenses", data=data, files={"file": ("receipt.png", image, "image/png")}).json()
 
@@ -297,7 +297,7 @@ class TestReadingTheAmount:
     def test_is_judged_as_a_payment_to_the_selected_referrer(self, client, receipt):
         extract(client)
         asked = receipt["asked"][0]
-        assert (asked["referrer_hint"], asked["referrer_id"], asked["purpose"]) == ("Thrilok", "referrer-thrilok", "handler_payout")
+        assert (asked["referrer_hint"], asked["referrer_id"], asked["purpose"]) == ("Thomas", "referrer-thomas", "handler_payout")
 
 
 class TestStartAndCollect:
@@ -421,7 +421,7 @@ class TestWhenTheAmountCannotBeRead:
         assert extract(client, reference="Nobody")["status"] == "error"
 
     def test_a_file_that_is_not_an_image_is_an_error(self, client):
-        body = client.post("/handler-expenses/extract", data={"reference": "Thrilok"},
+        body = client.post("/handler-expenses/extract", data={"reference": "Thomas"},
                            files={"file": ("receipt.txt", b"text", "text/plain")}).json()
         assert body["status"] == "error" and "image" in body["message"]
 

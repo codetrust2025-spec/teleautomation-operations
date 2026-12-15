@@ -51,13 +51,13 @@ def world(tmp_path, monkeypatch):
     return handler_expenses, engine
 
 
-def save(world, *, amount=42500, date="2026-10-06", utr=UTR, image=IMAGE, payment="pay_1", reference="Thrilok"):
+def save(world, *, amount=42500, date="2026-10-06", utr=UTR, image=IMAGE, payment="pay_1", reference="Thomas"):
     """Save an expense the way the route does: the receipt's identity goes in
     with the record, then the proof is attached."""
     store, engine = world
     row = store.create_expense({
         "reference": reference, "amount": amount, "date": date, "category": "commission",
-        "external_transaction_id": utr, "payer": "B Thriloknath",
+        "external_transaction_id": utr, "payer": "B Thomasnath",
         "payment_id": payment, "screenshot_hash": digest(image) if image else "",
     })
     if image:
@@ -282,7 +282,7 @@ def client(world, monkeypatch):
 
     store, engine = world
     monkeypatch.setattr("features.referrer_registry.resolve_referrer",
-                        lambda name: {"id": "referrer-thrilok", "name": "Thrilok"})
+                        lambda name: {"id": "referrer-thomas", "name": "Thomas"})
 
     # What the receipt in the next request shows. The amount saved is the one
     # read off the screenshot, so a test says what its screenshot shows.
@@ -294,7 +294,7 @@ def client(world, monkeypatch):
         return {"deterministic_verified": True, "deterministic_reasons": [], "payment_id": payment,
                 "amount": shown["amount"],
                 "utr_number": UTR if image_data == IMAGE else "900000000007",
-                "sender_name": "B Thriloknath"}
+                "sender_name": "B Thomasnath"}
 
     monkeypatch.setattr("features.payment_verification_engine.verify_payment_screenshot", read_receipt)
     app = FastAPI()
@@ -309,7 +309,7 @@ def post_expense(client, image=IMAGE, amount="42500", date="2026-10-06"):
     client.shown["amount"] = int(amount)
     return client.post(
         "/handler-expenses",
-        data={"reference": "Thrilok", "amount": amount, "category": "commission", "date": date},
+        data={"reference": "Thomas", "amount": amount, "category": "commission", "date": date},
         files={"file": ("receipt.png", image, "image/png")},
     ).json()
 

@@ -60,7 +60,7 @@ def _legacy_store(image, rows):
 
 
 def test_the_store_is_written_to_the_volume_not_the_image(store):
-    assert auth.admin_add_handler("referrer-thrilok", "Thrilok", "pw") is None
+    assert auth.admin_add_handler("referrer-thomas", "Thomas", "pw") is None
 
     assert os.path.isfile(store["volume"] / "auth" / "dashboard_handlers.yaml")
     assert not os.path.exists(store["image"] / "config" / "dashboard_handlers.yaml")
@@ -127,25 +127,26 @@ def test_the_old_store_wins_over_the_mirror(store, monkeypatch):
     assert auth.verify_credentials("referrer-ravinder", "stale") is False
 
 
-def test_removing_the_last_handler_is_not_undone_by_recovery(store, monkeypatch):
+def test_an_emptied_store_is_not_undone_by_recovery(store, monkeypatch):
     """An emptied store is a decision, not an absent store.
 
     Recovery keyed on "no handlers" rather than "no file" would resurrect
-    everyone an admin had just removed.
+    everyone the store no longer lists. (Nothing in the app deletes a login
+    any more; the store is emptied directly here to keep that rule pinned.)
     """
-    assert auth.admin_add_handler("referrer-thrilok", "Thrilok", "pw") is None
-    assert auth.admin_remove_handler("referrer-thrilok") is None
+    assert auth.admin_add_handler("referrer-one", "Referrer One", "pw") is None
+    auth._save_handlers_yaml([])
     monkeypatch.setattr(auth, "_handlers_from_credentials_copy", lambda: [
-        {"username": "referrer-thrilok", "reference": "Thrilok", "password": "pw"},
+        {"username": "referrer-one", "reference": "Referrer One", "password": "pw"},
     ])
     auth.reload_handler_accounts()
 
-    assert auth.verify_credentials("referrer-thrilok", "pw") is False
+    assert auth.verify_credentials("referrer-one", "pw") is False
 
 
 def test_the_store_is_not_readable_by_anything_else_on_the_volume(store):
     """It holds passwords exactly as typed, so the mode is part of the fix."""
-    assert auth.admin_add_handler("referrer-thrilok", "Thrilok", "pw") is None
+    assert auth.admin_add_handler("referrer-thomas", "Thomas", "pw") is None
 
     path = store["volume"] / "auth" / "dashboard_handlers.yaml"
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
@@ -159,12 +160,12 @@ def test_a_corrupt_store_does_not_take_the_admin_login_down_with_it(store):
     path.write_text("handlers: [{unclosed\n", encoding="utf-8")
     auth.reload_handler_accounts()
 
-    assert auth.verify_credentials("referrer-thrilok", "pw") is False
+    assert auth.verify_credentials("referrer-thomas", "pw") is False
     assert auth._load_handlers_yaml() == []
 
 
 def test_the_admin_account_is_untouched_by_any_of_this(store):
-    assert auth.admin_add_handler("referrer-thrilok", "Thrilok", "pw") is None
+    assert auth.admin_add_handler("referrer-thomas", "Thomas", "pw") is None
 
     profile = auth.resolve_operator_login("operations_admin", "admin-password")
     assert profile["role"] == "admin"
@@ -172,14 +173,14 @@ def test_the_admin_account_is_untouched_by_any_of_this(store):
 
 
 def test_a_shorter_username_keeps_the_same_attendance_identity(store):
-    assert auth.admin_add_handler("referrer-thrilok", "Thrilok", "pw") is None
-    before = auth.resolve_operator_login("referrer-thrilok", "pw")
+    assert auth.admin_add_handler("referrer-thomas", "Thomas", "pw") is None
+    before = auth.resolve_operator_login("referrer-thomas", "pw")
 
-    assert auth.admin_rename_handler("referrer-thrilok", "thrilok") is None
-    after = auth.resolve_operator_login("thrilok", "pw")
+    assert auth.admin_rename_handler("referrer-thomas", "thomas") is None
+    after = auth.resolve_operator_login("thomas", "pw")
 
-    assert auth.verify_credentials("referrer-thrilok", "pw") is False
-    assert after["username"] == "thrilok"
-    assert after["account_id"] == before["account_id"] == "handler:referrer-thrilok"
-    audited = next(row for row in auth.audit_operator_accounts()["users"] if row["username"] == "thrilok")
-    assert audited["account_id"] == "handler:referrer-thrilok"
+    assert auth.verify_credentials("referrer-thomas", "pw") is False
+    assert after["username"] == "thomas"
+    assert after["account_id"] == before["account_id"] == "handler:referrer-thomas"
+    audited = next(row for row in auth.audit_operator_accounts()["users"] if row["username"] == "thomas")
+    assert audited["account_id"] == "handler:referrer-thomas"

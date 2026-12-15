@@ -185,7 +185,7 @@ function accountFields({ kind, mode, service }) {
   ]
 }
 
-function VaultModal({ onDelete = null, title, fields, form, onChange, onSave, onClose, error, imagePanel }) {
+function VaultModal({ onDelete = null, deleteLabel = '', title, fields, form, onChange, onSave, onClose, error, imagePanel }) {
   // Mounted only while open, so the dialog is open for its whole life.
   const dialogRef = useDialogA11y(true, onClose)
   useEffect(() => {
@@ -264,7 +264,7 @@ function VaultModal({ onDelete = null, title, fields, form, onChange, onSave, on
           ))}
         </div>
         <div className="dr-modal-actions">
-          {onDelete && <button type="button" className="cand-btn cand-btn--ghost row-modal__delete" onClick={onDelete}>Delete</button>}
+          {onDelete && <button type="button" className="cand-btn cand-btn--ghost row-modal__delete" onClick={onDelete}>{deleteLabel || 'Delete'}</button>}
           <button type="button" className="cand-btn" onClick={onClose}>Cancel</button>
           <button type="button" className="cand-btn cand-btn--primary" onClick={onSave}>Save</button>
         </div>
@@ -570,10 +570,16 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
     setModal({ mode: 'edit', kind: 'login', username: login.username, login, form: { username: login.username, reference: login.reference || '', password: '', notes: login.notes || '' } })
   }
 
+  // A handler's login is never deleted (15 Dec 2026): its sign-in is switched
+  // off, audited, and the row and its history stay. Attendance -> Team
+  // management switches it back on.
   const deleteLogin = async (login) => {
-    const ok = await confirm({ title: 'Remove handler?', message: `Delete handler "${login.reference || login.username}"?`, confirmLabel: 'Delete', variant: 'danger' })
+    const name = login.reference || login.username
+    const ok = await confirm({ title: 'Switch off sign-in?', message: `${name} will no longer be able to sign in. The login and its history are kept; switch it back on in Attendance → Team management.`, confirmLabel: 'Switch off', variant: 'danger' })
     if (!ok) return false
-    await fetch(`${API_BASE}/data-room/credentials/handlers/${login.username}`, { method: 'DELETE', credentials: 'include' })
+    const res = await fetch(`${API_BASE}/data-room/credentials/handlers/${encodeURIComponent(login.username)}`, { method: 'DELETE', credentials: 'include' })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || data.status !== 'ok') { setModalError(data.message || data.detail || 'The sign-in could not be switched off.'); return false }
     onReload()
     return true
   }
@@ -1009,7 +1015,8 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
 
       {modal && (
         <VaultModal
-          onDelete={modal.mode === 'edit' ? deleteFromModal : null}
+          onDelete={modal.mode === 'edit' && !(modalKind(modal) === 'login' && modal.login?.disabled_at) ? deleteFromModal : null}
+          deleteLabel={modalKind(modal) === 'login' ? 'Switch off sign-in' : ''}
           title={modalKind(modal) === 'login'
             ? (modal.mode === 'create' ? 'Add dashboard login' : 'Edit dashboard login')
             : (modal.mode === 'create' ? 'Add credential' : 'Edit credential')}

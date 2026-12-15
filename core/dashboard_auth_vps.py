@@ -332,13 +332,34 @@ def _read_handlers_yaml(path: str) -> list[dict[str, str]]:
         pwd = str(row.get("password") or "").strip()
         if user and ref and pwd:
             account_id = str(row.get("account_id") or "").strip() or f"handler:{user.casefold()}"
-            out.append({
+            out.append(_with_access_fields({
                 "username": user,
                 "reference": ref,
                 "password": pwd,
                 "account_id": account_id,
-            })
+            }, row))
     return out
+
+
+# Sign-in access of a handler who has left. A login is switched off, never
+# deleted: deleting it is what used to make a former member's attendance
+# history unreachable, and an account that is merely off can be switched back
+# on with the same stable account_id. These fields travel with the row through
+# every read and write of both stores, so a recovery from the mirror cannot
+# quietly switch a departed member's sign-in back on.
+_ACCESS_FIELDS = ("disabled_at", "disabled_by", "disabled_reason")
+
+
+def _with_access_fields(out: dict[str, str], source: dict) -> dict[str, str]:
+    for field in _ACCESS_FIELDS:
+        value = str(source.get(field) or "").strip()
+        if value:
+            out[field] = value
+    return out
+
+
+def handler_login_disabled(row: dict | None) -> bool:
+    return bool(str((row or {}).get("disabled_at") or "").strip())
 
 
 def _handlers_from_credentials_copy() -> list[dict[str, str]]:
@@ -346,8 +367,9 @@ def _handlers_from_credentials_copy() -> list[dict[str, str]]:
 
     This is what survives a deployment that predates the move, so it is the
     only way to recover logins the old location has already lost. Every writer
-    keeps the two in step -- the sole caller of `admin_remove_handler` deletes
-    from both -- so this cannot resurrect an account somebody removed.
+    keeps the two in step, and nothing deletes a login any more (a departed
+    member's sign-in is switched off, with the access fields mirrored), so
+    this cannot switch back on an account somebody switched off.
     """
     try:
         from features import data_room_credentials_store as credentials_store
@@ -366,12 +388,12 @@ def _handlers_from_credentials_copy() -> list[dict[str, str]]:
         pwd = str(row.get("password") or "").strip()
         if user and ref and pwd:
             account_id = str(row.get("account_id") or "").strip() or f"handler:{user.casefold()}"
-            out.append({
+            out.append(_with_access_fields({
                 "username": user,
                 "reference": ref,
                 "password": pwd,
                 "account_id": account_id,
-            })
+            }, row))
     return out
 
 
@@ -439,13 +461,13 @@ def _save_handlers_yaml(rows: list[dict[str, str]]) -> None:
     directory = os.path.dirname(path)
     payload = {
         "handlers": [
-            {
+            _with_access_fields({
                 "username": r["username"],
                 "reference": r["reference"],
                 "password": r["password"],
                 "account_id": str(r.get("account_id") or "").strip()
                 or f"handler:{r['username'].casefold()}",
-            }
+            }, r)
             for r in rows
         ]
     }
@@ -524,19 +546,6 @@ def admin_add_handler(username: str, reference: str, password: str) -> str | Non
     return None
 
 
-def admin_remove_handler(username: str) -> str | None:
-    user = str(username or "").strip()
-    if not user:
-        return "Username required"
-    rows = _load_handlers_yaml()
-    filtered = [r for r in rows if r["username"].lower() != user.lower()]
-    if len(filtered) == len(rows):
-        return "Handler not found"
-    _save_handlers_yaml(filtered)
-    reload_handler_accounts()
-    return None
-
-
 def admin_rename_handler(username: str, new_username: str) -> str | None:
     """Change a login name without changing the employee's stable identity."""
     current = str(username or "").strip()
@@ -581,6 +590,59 @@ def admin_set_handler_password(username: str, password: str) -> str | None:
     return None
 
 
+def admin_set_handler_access(
+    username: str,
+    *,
+    enabled: bool,
+    actor: str = "",
+    reason: str = "",
+    disabled_at: str | None = None,
+) -> str | None:
+    """Switch a handler's sign-in off or back on. Nothing is deleted.
+
+    Off: the password check refuses the account and every session already
+    issued to it stops being accepted (``parse_session_token``). The row, its
+    password hash and its account_id stay, so attendance history keeps its key
+    and switching it back on restores the same identity.
+    """
+    user = str(username or "").strip()
+    if not user:
+        return "Username required"
+    rows = _load_handlers_yaml()
+    target = next((row for row in rows if row["username"].casefold() == user.casefold()), None)
+    if target is None:
+        return "Handler not found"
+    if enabled:
+        for field in _ACCESS_FIELDS:
+            target.pop(field, None)
+    else:
+        target["disabled_at"] = str(disabled_at or "").strip() or time.strftime(
+            "%Y-%m-%dT%H:%M:%SZ", time.gmtime()
+        )
+        target["disabled_by"] = str(actor or "").strip()[:120] or "admin"
+        if str(reason or "").strip():
+            target["disabled_reason"] = str(reason).strip()[:300]
+        else:
+            target.pop("disabled_reason", None)
+    _save_handlers_yaml(rows)
+    reload_handler_accounts()
+    return None
+
+
+def handler_access_fields(username: str) -> dict[str, str]:
+    """The stored sign-in access fields of one handler, for mirroring onward."""
+    handler = _handler_accounts().get(str(username or "").casefold()) or {}
+    return {field: handler[field] for field in _ACCESS_FIELDS if handler.get(field)}
+
+
+def handler_login_rows() -> list[dict[str, str]]:
+    """Every handler login, enabled or not, without its password."""
+    return [
+        {key: value for key, value in row.items() if key != "password"}
+        for row in _load_handlers_yaml()
+    ]
+
+
 def stored_handler_password(username: str) -> str:
     """The hash now on record for a handler, for mirroring it onward.
 
@@ -610,6 +672,10 @@ def handler_self_reset_password(username: str, reference: str, new_password: str
     # stranger which usernames exist before they had to guess anything else.
     handler = _handler_accounts().get(user.lower())
     if not handler or not _reference_matches(handler.get("reference") or "", ref):
+        return RESET_NO_MATCH
+    # A former member's sign-in is off; a reset must not be a way back in.
+    # Same answer as a wrong referrer, so it tells a stranger nothing.
+    if handler_login_disabled(handler):
         return RESET_NO_MATCH
     err = admin_set_handler_password(user, pwd)
     if err:
@@ -723,6 +789,8 @@ def resolve_operator_login(username: str, password: str) -> dict[str, Any] | Non
     ):
         return _complete_profile({"username": expected_user, "role": "admin", "reference": None})
     handler = _handler_accounts().get(user.lower())
+    if handler and handler_login_disabled(handler):
+        return None
     if handler and verify_password(pwd, handler["password"]):
         return _complete_profile({
             "username": handler["username"],
@@ -796,9 +864,14 @@ def parse_session_token(token: str | None) -> dict[str, Any] | None:
             return None
         role = str(payload.get("role") or "admin").strip() or "admin"
         ref = str(payload.get("ref") or "").strip() or None
-        if role == "handler" and not ref:
+        if role == "handler":
             handler = _handler_accounts().get(user.lower())
-            ref = handler.get("reference") if handler else None
+            # Switching a member's sign-in off ends the sessions they already
+            # hold, not only the next login: a token lives for seven days.
+            if handler_login_disabled(handler):
+                return None
+            if not ref:
+                ref = handler.get("reference") if handler else None
         return _complete_profile({
             "username": user,
             "role": role,
@@ -892,11 +965,12 @@ def audit_operator_accounts() -> dict[str, Any]:
             "name": profile["display_name"],
             "username": username,
             "role": "handler",
-            "active": bool(handler.get("password")),
+            "active": bool(handler.get("password")) and not handler_login_disabled(handler),
             "password_configured": bool(handler.get("password")),
             "account_id": profile["account_id"],
             "account_sources": ["config/dashboard_handlers.yaml"],
             "orphaned": False,
+            "disabled_at": handler.get("disabled_at") or None,
         }
 
     try:
