@@ -9,7 +9,7 @@ import secrets
 import time
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Body, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 router = APIRouter(prefix="/api/integrations/daybreak", tags=["daybreak"])
@@ -425,3 +425,39 @@ def generate_headline(
         raise HTTPException(status_code=503, detail="AI generation unavailable") from None
     except (ValueError, TypeError, json.JSONDecodeError):
         raise HTTPException(status_code=502, detail="AI generation returned an invalid result") from None
+
+
+# ── One-click sign-in to Daybreak (features/daybreak_sso.py) ───────────────────
+
+@router.post("/sso/start")
+async def daybreak_sso_start(request: Request):
+    """A one-time code for the signed-in payroll administrator, and where to post it."""
+    from core import dashboard_auth_vps as auth
+    from features import daybreak_sso
+    from features.daybreak_credential_sync import daybreak_url
+
+    profile = auth.operator_profile_from_cookies(dict(request.cookies))
+    if not (profile or {}).get("username"):
+        raise HTTPException(status_code=401, detail="Sign in to Operations first.")
+    if not auth.is_payroll_admin_profile(profile):
+        raise HTTPException(status_code=403, detail="Only the Operations administrator can open Daybreak from here.")
+    try:
+        issued = daybreak_sso.issue_code(str(profile.get("username")))
+    except daybreak_sso.SsoUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"status": "ok", "action": f"{daybreak_url()}/sso/operations", **issued}
+
+
+@router.post("/sso/redeem")
+async def daybreak_sso_redeem(body: dict = Body(default_factory=dict)):
+    """Daybreak, server to server: who this one-time code was issued to, once.
+
+    Public (Daybreak has no Operations session): the code is the credential.
+    A refusal says nothing about why.
+    """
+    from features import daybreak_sso
+
+    grant = daybreak_sso.redeem_code((body or {}).get("code"))
+    if grant is None:
+        raise HTTPException(status_code=403, detail="Sign-in refused.")
+    return {"status": "ok", **grant}

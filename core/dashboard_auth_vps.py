@@ -53,6 +53,10 @@ _PUBLIC_EXACT = frozenset({
     "/api/integrations/daybreak/headline",
     # The PUBLIC half of Operations' signing key for Daybreak's credential intake (a Daybreak release pins it).
     "/api/integrations/daybreak/intake-key",
+    # Daybreak, server to server, redeeming a one-time sign-in code an Operations
+    # administrator was just given (features/daybreak_sso.py). The code is the
+    # credential: 256 random bits, 60 seconds, one use.
+    "/api/integrations/daybreak/sso/redeem",
     # Where Google sends the account holder back after consent. A reconnect link
     # is opened by the Gmail account holder, who has no dashboard session. The
     # callback is not open: it rejects any `state` this service did not sign

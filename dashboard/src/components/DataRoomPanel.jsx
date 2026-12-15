@@ -370,7 +370,7 @@ export function DataRoomPanel() {
         <DataRoomOffersTab offers={credentials.offer_letters || []} onReload={loadCredentials} />
       )}
 
-      {activeTab === 'daybreak' && <DataRoomDaybreakTab />}
+      {activeTab === 'daybreak' && <DataRoomDaybreakTab canOpenDaybreak={role === 'admin'} />}
 
       {activeTab === 'partners' && (
       <section className="dr-section dr-partners-section dr-section--active" aria-labelledby="dr-partners-title">
