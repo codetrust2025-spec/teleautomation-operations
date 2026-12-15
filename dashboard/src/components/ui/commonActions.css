@@ -110,9 +110,11 @@
   .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="when"] { order: 6; }
   /* Then what can be done. */
   .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="actions"] { order: 9; flex: 1 1 100%; justify-content: flex-end; gap: 8px; }
-  /* A detail that needs no name ("plain": a URL, a description) shows none. */
+  /* A detail that needs no name ("plain": a URL, a description) shows none.
+     !important: page rules such as mobile.css's .dr-table td[data-label]::before
+     force the caption with !important, and the card decides here. */
   .m-record-table.m-record-table.m-record-table tbody > tr > td[data-card="plain"] { flex: 1 1 100%; }
-  .m-record-table.m-record-table.m-record-table tbody > tr > td:is([data-card="title"], [data-card="status"], [data-card="aside"], [data-card="actions"], [data-card="plain"])::before { content: none; }
+  .m-record-table.m-record-table.m-record-table tbody > tr > td:is([data-card="title"], [data-card="status"], [data-card="aside"], [data-card="actions"], [data-card="plain"])::before { content: none !important; }
   /* The empty state stays one plain line. */
   .m-record-table.m-record-table.m-record-table tbody > tr:has(> td[colspan]) { display: block !important; text-align: center; }
   .m-record-table.m-record-table.m-record-table tbody > tr > td[colspan] { display: block !important; width: 100% !important; }
