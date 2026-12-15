@@ -9,12 +9,58 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta, timezone
 from email.utils import parseaddr
-from typing import Any
+from typing import Any, Iterable
 from urllib.parse import unquote
 from zoneinfo import ZoneInfoNotFoundError
 
 
 _INTERVIEW_RE = re.compile(r"\b(interview|technical round|managerial round|hr round)\b", re.I)
+
+# Meetings that only happen after selection: onboarding, the offer, joining,
+# background and employment verification. They come from the same employer
+# domain, to the same candidate, as small Teams meetings, so the employer shape
+# alone cannot tell them from a round. Without this, the HR onboarding call
+# for a candidate's first day, an "Offer Acceptance Guidance" call, a BGV
+# document-verification call and a PF-passbook employment verification were
+# each auto-booked as an interview.
+#
+# The title is read for the meeting's name. A role named after the activity
+# ("Onboarding Specialist", "Background Verification Executive") is a job, so
+# a job-title word straight after the term keeps the invitation.
+_POST_SELECTION_TITLE_RE = re.compile(
+    r"\b(?:"
+    r"on-?\s?boarding|induction|orientation"
+    r"|pre-?\s?joining|joining\s+(?:formalities|kit|call|day|date|process|confirmation|session)"
+    r"|(?:date|day)\s+of\s+joining"
+    r"|welcome\s+(?:aboard|call|session|meeting)"
+    r"|offer\s+(?:acceptance|discussion|guidance|letter|rollout|roll-out|release|signing"
+    r"|negotiation|walkthrough|call|meeting)"
+    r"|documents?\s+(?:verification|collection|submission|validation)"
+    r"|background\s+(?:verification|check|screening)|bgv"
+    r"|employment\s+verification|(?:pf|uan)\s+(?:passbook\s+)?(?:validation|verification)"
+    r"|new\s+(?:joiner|hire|employee)s?"
+    r")\b"
+    r"(?!\s+(?:analyst|specialist|associate|executive|manager|engineer|lead|consultant"
+    r"|coordinator|officer|developer|administrator|admin)s?\b)",
+    re.I,
+)
+# A title that opens with a greeting ("Welcome To <Company> HR Connect") is a
+# welcome, not a round.
+_WELCOME_TITLE_RE = re.compile(r"^\W*welcome\s+to\b", re.I)
+# The covering note, read only for phrases addressed to someone already
+# selected. Single words are left out on purpose: "joining" alone is how every
+# invitation says "joining the discussion" or "Joining video calls made
+# simpler", and "onboarding" alone appears in job descriptions.
+_POST_SELECTION_TEXT_RE = re.compile(
+    r"\byour\s+first\s+day\b"
+    r"|\bwelcom(?:e|ing)\s+you\s+(?:aboard|onboard|to\s+the\s+team)\b|\bwelcome\s+aboard\b"
+    r"|\bonboarding\s+(?:team|process|formalities|session|call|documents?)\b"
+    r"|\b(?:smooth|your)\s+onboarding\b"
+    r"|\bjoining\s+formalities\b|\bdate\s+of\s+joining\b"
+    r"|\b(?:document|background|employment)\s+verification\s+(?:call|meeting|session)\b"
+    r"|\boffer\s+acceptance\b",
+    re.I,
+)
 
 # Consumer mail providers. An invitation from one of these is somebody's own
 # diary — a friend, a family event, the candidate inviting themselves — not an
@@ -649,11 +695,33 @@ def _accepts_as_interview(
 
     The keyword is still *sufficient* on its own, so nothing that worked before
     stops working. It is simply no longer *necessary* when the invitation is
-    plainly an employer inviting this candidate.
+    plainly an employer inviting this candidate -- unless the invitation names
+    a meeting that only follows selection (`names_a_post_selection_meeting`):
+    the employer is the same, the shape is the same, and it is not a round.
     """
     if _INTERVIEW_RE.search(" ".join((subject, invite["summary"], invite["description"][:500]))):
         return True
+    if names_a_post_selection_meeting(
+        (subject, invite["summary"]),
+        (invite["description"][:2000], str(decoded.get("body") or "")[:2000]),
+    ):
+        return False
     return _is_employer_invitation(sender, recipient, invite)
+
+
+def names_a_post_selection_meeting(titles: Iterable[str], texts: Iterable[str] = ()) -> bool:
+    """Whether an invitation is for onboarding, the offer, joining or verification.
+
+    `titles` are the subject and the calendar SUMMARY; `texts` the description
+    and the covering note. Only an invitation with no interview word reaches
+    this, so a title such as "Onboarding Specialist - Technical Round" is still
+    accepted by the keyword before it is asked.
+    """
+    for title in titles:
+        title = str(title or "")
+        if _POST_SELECTION_TITLE_RE.search(title) or _WELCOME_TITLE_RE.search(title):
+            return True
+    return any(_POST_SELECTION_TEXT_RE.search(str(text or "")) for text in texts)
 
 
 def trusted_interview_result(decoded: dict[str, Any], attachments: list[dict[str, Any]]) -> dict[str, Any] | None:
