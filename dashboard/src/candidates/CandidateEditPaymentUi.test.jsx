@@ -305,7 +305,7 @@ describe("5. Verification in progress", () => {
     const file = startUpload(container);
     await waitFor(() => expect(FakeXMLHttpRequest.instances.length).toBeGreaterThan(0));
 
-    expect(screen.getAllByText(/Verification in progress/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Verifying screenshot/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/20,000 pending/)).toBeNull();
     expect(screen.queryByText(/proof missing/i)).toBeNull();
     expect(screen.queryByText(/Outstanding/)).toBeNull();
@@ -323,14 +323,14 @@ describe("5. Verification in progress", () => {
     });
     act(() => xhr.onload());
 
-    await waitFor(() => expect(screen.queryByText(/Verification in progress/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Verifying screenshot/)).toBeNull());
     expect(receivedInput()).toHaveValue(20000);
     expect(document.querySelector(".cand-pay-status--paid")).toBeTruthy();
   });
 
   it("does not claim verification when nothing is being uploaded", () => {
     renderModal({ ...PROFILE, ...DERIVED });
-    expect(screen.queryByText(/Verification in progress/)).toBeNull();
+    expect(screen.queryByText(/Verifying screenshot/)).toBeNull();
   });
 });
 

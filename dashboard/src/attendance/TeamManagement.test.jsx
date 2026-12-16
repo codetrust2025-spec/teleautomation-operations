@@ -108,12 +108,13 @@ describe('team management', () => {
     captureLayout('attendance-team-all')
   })
 
-  it('explains the global shutdown and the empty attendance list without offering to change them', async () => {
+  it('states the global shutdown and the empty attendance list without offering to change them', async () => {
     vi.stubGlobal('fetch', routeFetch({ '/attendance/admin/team?status=': () => teamPayload('active', { counts: { active: 1, former: 1, all: 2, with_sign_in: 0 } }) }))
     render(<TeamManagement />)
-    expect(await screen.findByText(/Attendance processing is shut down for everyone/)).toBeInTheDocument()
-    expect(screen.getByText(/it removes no one from the team/)).toBeInTheDocument()
-    expect(screen.getByText(/the only account is the administrator’s/)).toBeInTheDocument()
+    // Owner, 16 Dec 2026: the state alone, no explanation after it.
+    expect(await screen.findByText(/^Attendance shut down for everyone/)).toBeInTheDocument()
+    expect(screen.getByText('No team member has a sign-in')).toBeInTheDocument()
+    expect(screen.queryByText(/removes no one|administrator’s|Use Edit/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Reactivate global/ })).not.toBeInTheDocument()
   })
 
@@ -128,8 +129,8 @@ describe('team management', () => {
 
     fireEvent.change(within(dialog).getByLabelText('Confirmed last working day'), { target: { value: '2026-09-15' } })
     expect(within(dialog).getByText('Oct 2026')).toBeInTheDocument()
-    expect(within(dialog).getByText(/nothing recalculated/)).toBeInTheDocument()
-    expect(within(dialog).getByText(/The account is kept, not deleted/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/^Balance:/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('checkbox', { name: /^Switch off sign-in/ })).toBeChecked()
     expect(submit).toBeDisabled()
 
     fireEvent.change(within(dialog).getByLabelText('Type Alpha Member to confirm'), { target: { value: 'alpha member' } })
@@ -143,7 +144,7 @@ describe('team management', () => {
     const [call] = teamCalls().filter(c => c.url.includes('/offboard'))
     expect(call.url).toContain('/attendance/admin/team/referrer-alpha-member/offboard')
     expect(call.options.method).toBe('POST')
-    expect(await screen.findByText(/Their history and balance are unchanged/)).toBeInTheDocument()
+    expect(await screen.findByText('Alpha Member is a former member from Oct 2026.')).toBeInTheDocument()
   })
 
   it('reactivates with sign-in restored only when ticked', async () => {

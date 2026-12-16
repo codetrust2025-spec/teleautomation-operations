@@ -17,7 +17,7 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
-import { ReconnectWorklist, ago, reminderSummary } from './ReconnectWorklist.jsx'
+import { ReconnectWorklist, reminderSummary } from './ReconnectWorklist.jsx'
 import {
   GMAIL_GRANT_DAYS,
   grantDaysRemaining,
@@ -279,32 +279,19 @@ describe('the automatic reminder status', () => {
     notices: [notice],
   }
 
-  it('says how long ago an account was detected, how often the team was told, and what is next', () => {
-    const text = reminderSummary(notice, NOW)
-    expect(text).toContain('Detected 2 days ago')
-    expect(text).toContain('team told 3×')
-    expect(text).toContain('next reminder')
-    expect(text).toContain('IST')
+  // Owner, 16 Dec 2026: no explanation box and no reminder sentences; the
+  // column holds the two values that matter, both from the server.
+  it('reads as values: reminders sent and the next one', () => {
+    expect(reminderSummary(notice)).toBe('3 sent · next 10 Sept, 9:00 am')
+    expect(reminderSummary({ ...notice, notice_count: 0, next_notice_at: null })).toBe('0 sent')
+    expect(reminderSummary(undefined)).toBe('—')
   })
 
-  it('says so plainly when the team has not been told yet', () => {
-    expect(reminderSummary({ ...notice, notice_count: 0 }, NOW)).toContain('team not told yet')
-    expect(reminderSummary(undefined, NOW)).toBe('Waiting for the next check')
-  })
-
-  it('counts minutes, hours and days', () => {
-    expect(ago(new Date(NOW - 5 * 60000).toISOString(), NOW)).toBe('5 min ago')
-    expect(ago(new Date(NOW - 5 * 3600000).toISOString(), NOW)).toBe('5 h ago')
-    expect(ago(daysAgo(3), NOW)).toBe('3 days ago')
-    expect(ago('', NOW)).toBe('')
-  })
-
-  it('shows the banner, the history of each account and a copy-link control', () => {
+  it('shows no explanation box while reminders run, only each account\'s values and a copy-link control', () => {
     render(<ReconnectWorklist rows={broken} busy={false} onAction={vi.fn()} automation={automation} />)
-    expect(screen.getByRole('status').textContent).toContain('Reminders are automatic')
-    expect(screen.getByRole('status').textContent).toContain('4 reconnected in the last 7 days')
-    expect(screen.getByRole('status').textContent).toContain('Only the Gmail account holder')
-    expect(screen.getByText(/team told 3×/)).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Reminders are automatic|twice a day|consent screen|reconnected in the last/)
+    expect(screen.getByText('3 sent · next 10 Sept, 9:00 am')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy()
   })
 
@@ -325,7 +312,7 @@ describe('the automatic reminder status', () => {
 
   it('warns when reminders are switched off', () => {
     render(<ReconnectWorklist rows={broken} busy={false} onAction={vi.fn()} automation={{ ...automation, enabled: false }} />)
-    expect(screen.getByRole('status').textContent).toContain('switched off')
+    expect(screen.getByRole('status').textContent).toBe('Automatic reminders off')
   })
 
   it('renders exactly as before when the status has not loaded', () => {

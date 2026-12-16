@@ -369,7 +369,7 @@ export function PendingMailboxTable({ candidates, busy, onConnect }) {
           ) : (
             <tr>
               <td colSpan={5} className="sot-empty">
-                Every in-progress profile candidate has a linked Gmail account.
+                No pending Gmail
               </td>
             </tr>
           )}

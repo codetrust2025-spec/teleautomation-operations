@@ -249,7 +249,7 @@ export function AttendancePanel() {
             tableId="attendance.users" pageLabel="Users attendance"
             stickyHeader
             rowKey={row => `shutdown:${row.account_id}`}
-            empty="No handler has an enabled sign-in. Team members without one, and former members, are under Team management."
+            empty="No handler has an enabled sign-in"
             columns={[
               { key: 'handler', header: 'Handler', primary: true, render: row => <>{row.display_name}<small className="ui-table__note">{row.username}</small></> },
               { key: 'status', card: 'status', header: 'Processing status', render: row => { const state = shutdowns.handlers?.[row.account_id] || {}; const label = state.active ? (state.scope === 'GLOBAL' ? 'Shutdown by global control' : 'Shutdown') : 'Active'; return <Badge tone={state.active ? 'danger' : 'success'}>{label}</Badge> } },
@@ -270,7 +270,7 @@ export function AttendancePanel() {
             tableId="attendance.users" pageLabel="Users attendance"
             stickyHeader
             rowKey={row => row.account_id}
-            empty="No handler has an enabled sign-in. Team members without one, and former members, are under Team management."
+            empty="No handler has an enabled sign-in"
             columns={[
               { key: 'name', header: 'Name', primary: true, render: row => <><Button variant="link" onClick={() => openHistory(row)}>{row.display_name}</Button><small className="ui-table__note">{row.username}</small></> },
               { key: 'today', header: 'Today status', render: row => <Badge tone={row.today_status === 'VERIFIED' ? 'success' : row.today_status === 'NOT_MARKED' || !row.today_status ? 'warning' : 'neutral'}>{overviewStatus(row)}</Badge> },
@@ -301,7 +301,7 @@ export function AttendancePanel() {
           </form>
           <List className="attendance-holiday-list">
             {holidays.filter(row => row.active).map(row => <ListRow key={row.holiday_date} title={formatDate(row.holiday_date)} meta={row.name} actions={<Button size="sm" variant="ghost" disabled={busy} onClick={() => removeHoliday(row.holiday_date)}>Remove</Button>} />)}
-            {holidays.filter(row => row.active).length === 0 && <EmptyState>No public holidays configured for this month.</EmptyState>}
+            {holidays.filter(row => row.active).length === 0 && <EmptyState>No holidays this month</EmptyState>}
           </List>
         </Card>
 
@@ -316,7 +316,7 @@ export function AttendancePanel() {
               meta={`${row.attended_working_days} / ${row.required_working_days} working days · ${row.attendance_ratio == null ? 'No ratio' : `${Number(row.attendance_ratio).toFixed(2)}%`}`}
               actions={<><Button variant="danger" disabled={busy} onClick={() => review(row.id, 'REJECT')}>Reject</Button><Button variant="primary" disabled={busy} onClick={() => review(row.id, 'APPROVE')}>Approve & apply</Button></>}
             />)}
-            {recommendations.length === 0 && <EmptyState>No salary changes are awaiting approval.</EmptyState>}
+            {recommendations.length === 0 && <EmptyState>None pending</EmptyState>}
           </List>
         </Card>
 

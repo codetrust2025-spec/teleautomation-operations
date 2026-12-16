@@ -75,7 +75,7 @@ function Worker({ worker, onApprove, onRevoke, busy }) {
           }}
         >
           <label>
-            Type the publicKeyCanonicalSha256 that machine-check printed on {worker.name} (at least 16 characters)
+            publicKeyCanonicalSha256 from machine-check on {worker.name}
             <input value={fingerprint} onChange={e => setFingerprint(e.target.value)} placeholder="first 16+ characters" autoComplete="off" />
           </label>
           <button type="submit" className="dr-add-btn" disabled={busy || fingerprint.replace(/[^0-9a-f]/gi, '').length < 16}>Approve</button>
@@ -172,7 +172,7 @@ export function DataRoomDaybreakTab({ canOpenDaybreak = false } = {}) {
     if (!ids.length) return
     const ok = await confirm({
       title: `Deliver ${ids.length} login${ids.length === 1 ? '' : 's'} to ${workerNames}?`,
-      message: `Each password is sealed to every enrolled worker and passed through Daybreak's queue. When a worker collects it, it replaces the password that worker held for the candidate. Nothing runs on Naukri because of this.`,
+      message: `Replaces the password each worker holds for these candidates. Nothing runs on Naukri.`,
       confirmLabel: 'Deliver',
     })
     if (!ok) return
@@ -188,7 +188,7 @@ export function DataRoomDaybreakTab({ canOpenDaybreak = false } = {}) {
   const addToDaybreak = async row => {
     const ok = await confirm({
       title: `Add ${row.label} to Daybreak?`,
-      message: `${row.label} (${row.email}) is not a Daybreak candidate. Confirm that this candidate agreed to Daybreak managing their Naukri headline. Daybreak adds them and their login is sealed to ${workerNames}. Daybreak's daily round only runs the candidates on its own list, so nothing is saved to Naukri until someone adds them there.`,
+      message: `Confirm ${row.label} (${row.email}) agreed to Daybreak managing their Naukri headline. Their login is sealed to ${workerNames}.`,
       confirmLabel: 'Candidate agreed · Add',
     })
     if (ok) await act(async () => [await call('/data-room/daybreak/deliveries', {
@@ -204,7 +204,7 @@ export function DataRoomDaybreakTab({ canOpenDaybreak = false } = {}) {
   const revoke = async worker => {
     const ok = await confirm({
       title: `Revoke approval of ${worker.name}'s key?`,
-      message: 'No login is sealed while an enrolled worker\'s key is not approved. Copies the worker already holds stay in its own vault.',
+      message: 'No new logins are sealed to this key. Copies already held stay in the worker\'s vault.',
       confirmLabel: 'Revoke', variant: 'danger',
     })
     if (ok) await act(() => call(`/data-room/daybreak/workers/${encodeURIComponent(worker.key_id)}/revoke`, { method: 'POST' }), `${worker.name}'s approval revoked.`)
@@ -241,7 +241,7 @@ export function DataRoomDaybreakTab({ canOpenDaybreak = false } = {}) {
       <h3 className="dr-db-h">Daybreak workers</h3>
       {view.remote_control && (
         <p className="dr-muted">
-          {view.remote_control.enabled ? 'Daybreak runs on its dedicated workers.' : 'Daybreak has not switched to its dedicated workers yet; they hold the logins ready.'}
+          {view.remote_control.enabled ? 'Daybreak runs on its dedicated workers.' : 'Dedicated workers ready, not in use yet'}
           {' '}Read from Daybreak {when(view.fetched_at)}.
         </p>
       )}

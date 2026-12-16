@@ -135,7 +135,7 @@ describe('AI Mail Review on a phone', () => {
     expect(areas('sot-pending-mailbox-table')).toContain('"candidate action"')
     const reconnect = areas('sot-reconnect-table')
     expect(reconnect).toContain('"candidate candidate"')
-    expect(reconnect).toContain('"reminders action"')
+    expect(reconnect).toContain('"reminders reminders" "grant action"')
   })
 
   it('never shrinks a field below 16px, which makes iOS Safari zoom on tap', () => {

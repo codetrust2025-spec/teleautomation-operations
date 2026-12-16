@@ -175,7 +175,7 @@ describe('a filtered read with nothing in it says so', () => {
     await tap('Attended')
     await waitFor(() => expect(emptyState()).not.toBeNull())
     expect(emptyState().querySelector('strong').textContent).toBe('No interviews found')
-    expect(document.querySelector('.ops-table-area').textContent).not.toContain('Every ended interview has its status recorded.')
+    expect(document.querySelector('.ops-table-area').textContent).not.toContain('All statuses recorded')
   })
 
   it('keeps the unfiltered empty day as it was: the day is named, not "found"', async () => {

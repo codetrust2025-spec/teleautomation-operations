@@ -613,12 +613,11 @@ describe("BGV summary on the candidate screen", () => {
     );
   }
 
-  it("states what was collected, what is owed, and that it is separate", () => {
+  it("states what was collected and what is owed", () => {
     renderBgv();
     const panel = document.querySelector(".cand-bgv-summary");
     expect(panel).toBeTruthy();
     expect(panel.textContent).toContain("₹10,000 collected of ₹30,000");
-    expect(panel.textContent).toContain("managed separately");
   });
 
   it("links through to the BGV case", () => {

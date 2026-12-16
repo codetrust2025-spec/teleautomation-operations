@@ -59,7 +59,7 @@ describe('DataRoomDaybreakTab', () => {
     expect(screen.getByText(/Signed in to Naukri on RTX 4060/)).toBeInTheDocument()
     expect(screen.getByText(/3 Naukri accounts · 2 match a Daybreak candidate by address · 1 not in Daybreak/)).toBeInTheDocument()
     expect(screen.getByText('Daybreak: Ravi K')).toBeInTheDocument()
-    expect(screen.getByText(/has not switched to its dedicated workers yet/)).toBeInTheDocument()
+    expect(screen.getByText(/Dedicated workers ready, not in use yet/)).toBeInTheDocument()
     expect(document.querySelector('input[type="password"]')).toBeNull()
   })
 
@@ -112,7 +112,7 @@ describe('DataRoomDaybreakTab', () => {
     mockFetch({ ...VIEW, workers: [WORKERS[0], { ...WORKERS[1], key: 'RSA-3072 RSA-OAEP-256' }] })
     render(<DataRoomDaybreakTab />)
     fireEvent.click(await screen.findByRole('button', { name: 'Approve key…' }))
-    expect(screen.getByText(/Type the publicKeyCanonicalSha256 that machine-check printed on Jagadeesh/)).toBeInTheDocument()
+    expect(screen.getByText(/publicKeyCanonicalSha256 from machine-check on Jagadeesh/)).toBeInTheDocument()
     expect(screen.getByText(/RSA-3072 RSA-OAEP-256/)).toBeInTheDocument()
   })
 

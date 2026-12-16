@@ -927,8 +927,7 @@ export function PaymentProofUploader({
       </div>
       {_ ? (
         <div className="cand-proofs-empty cand-proofs-empty--blocked">
-          <strong>Save the candidate first</strong>, then re-open this form to
-          attach payment screenshots.
+          Save the candidate to attach payment screenshots
         </div>
       ) : (
         <s.Fragment>
@@ -1953,7 +1952,7 @@ export function ResumeAutoFill({
                 <strong className="cand-resume-file-name" title={readOnlyFile.name}>
                   {readOnlyFile.name}
                 </strong>
-                <small>Read only. Upload it again after saving to keep it.</small>
+                <small>Read only · re-upload after saving</small>
               </span>
             </div>
           )
@@ -3260,7 +3259,7 @@ export function CandidateEditModal({
                 aria-live="polite"
               >
                 <span className="cand-receipt-verifying__dot" aria-hidden="true" />
-                Verification in progress — totals update when the screenshot is read.
+                Verifying screenshot…
               </div>
             ) : l.payment_is_proof_derived && (
               <div className="cand-field cand-receipt-breakdown">
@@ -3289,7 +3288,7 @@ export function CandidateEditModal({
               <div className="cand-field cand-bgv-summary">
                 <span className="cand-bgv-summary-text">
                   BGV Consultancy: {$n(l.bgv_received ?? 0)} collected of{" "}
-                  {$n(l.bgv_expected)} — managed separately
+                  {$n(l.bgv_expected)}
                 </span>
                 <a
                   className="cand-bgv-summary-link"
@@ -3301,10 +3300,8 @@ export function CandidateEditModal({
             )}
             {!verifying && l.payment_needs_reconciliation && (
               <div className="cand-field cand-receipt-warning">
-                Verified proofs account for {$n(l.verified_proof_total ?? 0)} of the{" "}
-                {$n(l.payment)} recorded — {$n(l.payment_reconciliation_gap ?? 0)}{" "}
-                unevidenced. Upload the missing receipt, or confirm the recorded
-                amount before reducing it.
+                {$n(l.payment_reconciliation_gap ?? 0)} unevidenced · proofs cover{" "}
+                {$n(l.verified_proof_total ?? 0)} of {$n(l.payment)}
               </div>
             )}
             {/* Money recorded and no payment proof at all.
@@ -3351,24 +3348,18 @@ export function CandidateEditModal({
             )}
             {!verifying && l.payment_evidenced_on && (
               <div className="cand-field cand-receipt-missing">
-                This row has no proof of its own, but the {l.payment_evidenced_on.date || "later"}{" "}
-                booking of the same candidate carries a verified proof covering
-                {" "}{$n(l.payment)}. It looks like the same payment recorded twice, so
-                it is not a missing receipt. Nothing here has been changed.
+                Verified proof on the {l.payment_evidenced_on.date || "later"} booking
+                {" "}· likely the same payment recorded twice
               </div>
             )}
             {!verifying && l.payment_proof_files_lost && (
               <div className="cand-field cand-receipt-missing">
-                A payment proof was uploaded, but its image is no longer stored
-                (files from before the 25 Aug server move were not carried
-                over). {$n(l.payment)} is the recorded figure and is unchanged;
-                upload the receipt again to evidence it.
+                Proof image no longer stored · {$n(l.payment)} recorded, unchanged
               </div>
             )}
             {!verifying && (l.payment ?? 0) > 0 && (l.proof_count ?? 0) === 0 && (
               <div className="cand-field cand-receipt-missing">
-                No payment proof on record. {$n(l.payment)} is the recorded
-                figure; upload the receipt to evidence it.
+                No payment proof on record
               </div>
             )}
             <div className="cand-field cand-pay-status-row">
@@ -3963,7 +3954,7 @@ function _Component26({
           <p className="cand-top-perf-sub">
             {c
               ? "No referred candidates yet for this period."
-              : "No candidates yet — add some to see who's bringing in business."}
+              : "No candidates yet"}
           </p>
         </header>
       </section>
@@ -4078,8 +4069,7 @@ function _Component26({
           <p className="cand-top-perf-empty">
             {v ? (
               <s.Fragment>
-                No candidates in <strong>{v}</strong>. Try a different month or
-                clear the filter.
+                No candidates in <strong>{v}</strong>
               </s.Fragment>
             ) : (
               <s.Fragment>No candidates yet.</s.Fragment>
@@ -4507,8 +4497,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
         <div className="cand-earn-tablewrap" hidden={a !== "table"}>
           {l.length === 0 ? (
             <div className="cand-exp-empty">
-              No handlers yet — assign at least one candidate to a reference and
-              they'll appear here.
+              No handlers yet
             </div>
           ) : (
             <table className="cand-earn-table">
@@ -4834,7 +4823,7 @@ function _Component24({ rows: e, pct: t }) {
   } else {
     return (
       <div className="cand-earn-chart cand-earn-chart--empty">
-        Nothing to plot yet — add candidates to populate this chart.
+        Nothing to plot yet
       </div>
     );
   }
@@ -4981,7 +4970,7 @@ export function PaymentProofsModal({ candidate: e, onClose: t, onEdit: r }) {
                 </span>
               )}
               {loading && proofs.length === 0 ? (
-                <span className="cand-payout-chunk">Loading payment proofsâ€¦</span>
+                <span className="cand-payout-chunk">Loading payment proofs…</span>
               ) : (
                 <span className="cand-payout-chunk">
                   <strong>{proofs.length}</strong> screenshot
@@ -5013,10 +5002,10 @@ export function PaymentProofsModal({ candidate: e, onClose: t, onEdit: r }) {
             </div>
           )}
           {loading && proofs.length === 0 ? (
-            <div className="cand-exp-empty">Loading payment proofsâ€¦</div>
+            <div className="cand-exp-empty">Loading payment proofs…</div>
           ) : !loadError && proofs.length === 0 ? (
             <div className="cand-exp-empty">
-              No payment screenshots attached to this candidate yet.
+              No payment screenshots
             </div>
           ) : proofs.length > 0 ? (
             <ul className="cand-proofs-grid">
@@ -5714,8 +5703,7 @@ function _Component30({ handler: e, onClose: t, onChanged: r }) {
             <div className="cand-exp-empty">Loading…</div>
           ) : n.length === 0 ? (
             <div className="cand-exp-empty">
-              No expenses logged{f !== "all" ? " for this month" : ""}. Use the
-              form above to add the first one.
+              No expenses logged{f !== "all" ? " for this month" : ""}
             </div>
           ) : (
             <ul className="cand-exp-list">
@@ -6923,8 +6911,11 @@ function CandidatesPanelImpl() {
         <p className="cand-table-legend">
           <span className="cand-table-legend__item">
             <span className="cand-table-legend__bar cand-table-legend__bar--unpaid" aria-hidden="true" />
+            Unpaid
+          </span>
+          <span className="cand-table-legend__item">
             <span className="cand-table-legend__bar cand-table-legend__bar--partial" aria-hidden="true" />
-            Balance due (red: nothing paid, amber: part paid)
+            Part paid
           </span>
           <span className="cand-table-legend__item">
             <span className="cand-table-legend__tick" aria-hidden="true">✓</span>

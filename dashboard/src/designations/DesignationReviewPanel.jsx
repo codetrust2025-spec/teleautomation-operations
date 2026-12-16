@@ -25,7 +25,7 @@ function History({ candidateId }) {
     return () => { live = false }
   }, [candidateId])
   if (items === null) return <p className="desig-editor__hint">Loading history…</p>
-  if (!items.length) return <p className="desig-editor__hint">No recorded changes yet: the designation shown is read from the Technology field.</p>
+  if (!items.length) return <p className="desig-editor__hint">No recorded changes</p>
   return (
     <ul className="desig-history" aria-label="Classification history">
       {items.map((h) => (

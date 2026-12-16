@@ -277,8 +277,7 @@ export function DataRoomOffersTab({ offers = [], onReload }) {
         return (
           <p className="dr-offer-photo-notice" role="note">
             {photos.length === 1 ? '1 offer letter is a photo' : `${photos.length} offer letters are photos`} of
-            one page, stored by the WhatsApp import in place of the PDF {photos.length === 1 ? 'it names' : 'each names'}.
-            Their other pages and annexures are not on the server. Upload each original PDF with ↑ to replace its photo.
+            one page · original PDF not stored
           </p>
         )
       })()}

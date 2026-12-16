@@ -239,7 +239,6 @@ export default function PlacementFees({ onClose, apiBase = "" }) {
         <header className="compexp-header">
           <div className="compexp-header-left">
             <h3 className="compexp-title">Placement fees</h3>
-            <p className="compexp-sub">% on CTC, due once a candidate is Selected or their offer is verified. No referrer share.</p>
           </div>
           <button type="button" className="cand-modal-close" onClick={onClose} aria-label="Close">×</button>
         </header>

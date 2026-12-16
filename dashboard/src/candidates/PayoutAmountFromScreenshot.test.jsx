@@ -184,7 +184,6 @@ describe("attaching the screenshot", () => {
     await openModal();
     attach();
     await waitFor(() => expect(readingBox()).toHaveTextContent("Read from the screenshot: ₹42,500"));
-    expect(readingBox()).toHaveTextContent("Check that it matches the payment before saving");
   });
 
   it("says when the same amount appears more than once on the receipt", async () => {
@@ -292,7 +291,7 @@ describe("when the amount cannot be read", () => {
     await openModal();
     attach();
     expect(await screen.findByRole("alert")).toHaveTextContent(cannotRead);
-    expect(readingBox()).toHaveTextContent("Nothing can be saved until the amount is read");
+    expect(readingBox()).toHaveTextContent("Amount required to save.");
     expect(amountField().value).toBe("");
     expect(saveButton()).toBeDisabled();
     expect(server.saves).toHaveLength(0);

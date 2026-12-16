@@ -60,7 +60,7 @@ describe("referrer payment accounts", () => {
       { credentials: "include" },
     ));
     expect(screen.queryByText(
-      "This name is not linked to the current referrer registry.",
+      "Not in the referrer registry",
     )).not.toBeInTheDocument();
   });
 
@@ -160,7 +160,7 @@ describe("referrer payment accounts", () => {
     })).toHaveValue("referrer-pirun-kelvar"));
     expect(screen.getByRole("combobox", { name: "Referrer *" })).toHaveValue("all");
     expect(screen.getByLabelText("Expense amount (₹) *")).toBeDisabled();
-    expect(screen.getByText("Select a referrer to view recent expenses.")).toBeInTheDocument();
+    expect(screen.getByText("Select a referrer")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("combobox", { name: "Referrer *" }), {
       target: { value: "referrer-pirun-kelvar" },
     });

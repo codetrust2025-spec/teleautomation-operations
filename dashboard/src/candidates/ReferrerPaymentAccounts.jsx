@@ -303,7 +303,7 @@ export default function ReferrerPaymentAccounts({
 
       {!referrer && !loading && (
         <p className="ref-pay-accounts__error">
-          This name is not linked to the current referrer registry.
+          Not in the referrer registry
         </p>
       )}
 

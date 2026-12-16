@@ -286,7 +286,6 @@ describe("more recorded as paid than was owed", () => {
     stubServer({ preloaded: FOUR });
     await openModal("2026-10", 0);
     expect(summary()).toContain(`Overpaid by ${inr(127500)}`);
-    expect(summary()).toContain("Check for a duplicate expense");
     expect(screen.getByRole("alert")).toHaveTextContent(`Overpaid by ${inr(127500)}`);
   });
 

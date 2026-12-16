@@ -226,7 +226,6 @@ export function PendingWorksTab({ onOpenCandidate }) {
     return (
       <div className="cand-pending-empty">
         <p className="cand-pending-empty__title">No pending work</p>
-        <p>Every active candidate has a reference and a phone number, and every Profile service candidate a resume.</p>
       </div>
     );
   }

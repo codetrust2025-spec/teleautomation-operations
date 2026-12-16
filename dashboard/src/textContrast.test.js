@@ -46,7 +46,6 @@ const RULES = [
   ['index.css', '.dr-tab-stat-title {', '#0d111b'],
   ['index.css', '.dr-creds-site-label {', '#0b1020'],
   ['index.css', '.dr-tab-table thead th {', '#0e1119'],
-  ['dailyOps.css', '.ops-roster-section-hint{', '#191a20'],
   ['dailyOps.css', '.ops-booking-pie__chart small{margin-top', '#0b111a'],
 ]
 

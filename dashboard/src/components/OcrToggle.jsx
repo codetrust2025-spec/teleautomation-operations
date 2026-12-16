@@ -46,8 +46,8 @@ export function OcrToggle() {
     const ok = await confirm({
       title: turningOff ? 'Turn OCR off for the whole project?' : 'Turn OCR on for the whole project?',
       message: turningOff
-        ? 'Tesseract stops running everywhere. Ollama handles every read alone, so some may fail and need manual entry.'
-        : 'Tesseract runs alongside Ollama again and cross-checks what the AI reads.',
+        ? 'Ollama reads alone; some reads may need manual entry.'
+        : 'Tesseract cross-checks what Ollama reads.',
       details: turningOff
         ? ['Invite extraction', 'Screenshot parsing', 'Payment and proof reading']
         : undefined,

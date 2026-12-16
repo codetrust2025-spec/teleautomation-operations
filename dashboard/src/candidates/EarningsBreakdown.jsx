@@ -171,10 +171,8 @@ export default function EarningsBreakdown({
   };
   const unreconciledNotice = unreconciledSources.length ? (
     <p className="earn-unreconciled" role="alert">
-      <strong>Balances are unreconciled.</strong>{" "}
-      These figures were calculated without{" "}
-      {unreconciledSources.map(s => SOURCE_LABELS[s] || s).join(", ")}, so amounts
-      shown as payable are incomplete and must not be paid against.
+      <strong>Balances unreconciled</strong>: missing{" "}
+      {unreconciledSources.map(s => SOURCE_LABELS[s] || s).join(", ")}. Do not pay against them.
     </p>
   ) : null;
 

@@ -436,7 +436,7 @@ export function DataRoomPanel() {
             {!loading && !error && rows.length === 0 && (
               <tr>
                 <td colSpan={7} className="dr-empty">
-                  No opportunities yet. Partner DMs are captured automatically when Karthik detects vendor or support-provider threads.
+                  No opportunities yet
                 </td>
               </tr>
             )}
@@ -603,7 +603,7 @@ export function DataRoomPanel() {
                 />
               </label>
               <label className="dr-form-full dr-form-internal">
-                Inbox reference (internal only — not for contacting partner)
+                Inbox reference (internal)
                 <input
                   className="cand-input"
                   value={editor.form.inbox_ref}

@@ -89,7 +89,7 @@ export default function AiMailModelSelector({ request, refreshToken, onSaved, ca
     <p className="sot-mail-model-current">Current: <strong>{data?.selection?.model || "Loading…"}</strong>
       <span> · {last ? `Last run: ${last.model} on ${last.node_label || last.node_id}` : "Node not recorded yet"}</span>
     </p>
-    {busy && <p className="sot-mail-model-notice" role="status">Validating model availability and structured mail JSON…</p>}
+    {busy && <p className="sot-mail-model-notice" role="status">Validating model…</p>}
     {notice && <p className="sot-mail-model-notice" role="status">{notice}</p>}
     <details className="sot-mail-model-details"><summary>Availability and validation</summary>
       <p>{(data?.nodes || []).map((node) => `${node.label}: ${node.available ? "online" : "offline"}`).join(" · ")}</p>

@@ -141,10 +141,7 @@ export function TeamManagement({ onOpenAttendanceHistory, onChanged }) {
   ]
 
   return (
-    <Card headingLevel={2}
-      title="Team management"
-      description="Who is on the team now. Former members keep their history and any balance still owed."
-    >
+    <Card headingLevel={2} title="Team management">
       {/* The page's + Add, in the header before Search and the bell. */}
       <AddAction placement="header" label="Add member" onClick={() => setDialog({ kind: 'add' })} />
       <Tabs
@@ -158,13 +155,9 @@ export function TeamManagement({ onOpenAttendanceHistory, onChanged }) {
       {error && <Alert>{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       {globalShutdown?.global_active && <Alert tone="warning">
-        Attendance processing is shut down for everyone{globalShutdown.event?.occurred_at ? ` (since ${dayLabel(globalShutdown.event.occurred_at)})` : ''}.
-        That pauses attendance only: it removes no one from the team, and nothing here changes it.
+        Attendance shut down for everyone{globalShutdown.event?.occurred_at ? ` since ${dayLabel(globalShutdown.event.occurred_at)}` : ''}
       </Alert>}
-      {payload && counts.with_sign_in === 0 && <Alert tone="info">
-        No team member has a sign-in, so attendance lists no handlers: the only account is the administrator’s.
-        Use Edit to give an active member a sign-in.
-      </Alert>}
+      {payload && counts.with_sign_in === 0 && <Alert tone="info">No team member has a sign-in</Alert>}
       {payload?.balance_error && <Alert tone="warning">{payload.balance_error}</Alert>}
       <DataTable
         rows={members}
@@ -218,9 +211,7 @@ function AddMemberDialog({ onClose, onDone }) {
     run(() => send('/attendance/admin/team', 'POST', body), `${name.trim()} was added to the team.`)
   }
   return (
-    <Dialog open title="Add team member" onClose={onClose} className="attendance-team__dialog"
-      note="The name is how their earnings are recorded, so it cannot be changed later. A name already on the team, active or former, is refused: reactivate them instead."
-    >
+    <Dialog open title="Add team member" onClose={onClose} className="attendance-team__dialog">
       <form onSubmit={submit} className="attendance-team__form">
         <Field label="Name"><Input value={name} onChange={event => setName(event.target.value)} maxLength={120} required autoComplete="off" /></Field>
         <FormRow columns="1fr 1fr">
@@ -250,9 +241,7 @@ function EditMemberDialog({ member, onClose, onDone }) {
     run(() => send(`/attendance/admin/team/${encodeURIComponent(member.id)}`, 'PATCH', body), `${member.name} was updated.`)
   }
   return (
-    <Dialog open title={`Edit ${member.name}`} onClose={onClose} className="attendance-team__dialog"
-      note="Role and permissions are unchanged here. The name stays: it is the key their earnings are recorded under."
-    >
+    <Dialog open title={`Edit ${member.name}`} onClose={onClose} className="attendance-team__dialog">
       <form onSubmit={submit} className="attendance-team__form">
         <Field label={login ? 'Sign-in username' : 'New sign-in username'}>
           <Input value={username} onChange={event => setUsername(event.target.value)} maxLength={80} autoComplete="off" required={!login} />
@@ -285,7 +274,7 @@ function OffboardDialog({ member, onClose, onDone }) {
       () => send(`/attendance/admin/team/${encodeURIComponent(member.id)}/offboard`, 'POST', {
         last_working_date: lastDay, end_sign_in: endSignIn, note, confirm_name: confirmName,
       }),
-      `${member.name} is now a former member from ${monthLabel(fromMonth)}. Their history and balance are unchanged.`,
+      `${member.name} is a former member from ${monthLabel(fromMonth)}.`,
     )
   }
   return (
@@ -294,18 +283,14 @@ function OffboardDialog({ member, onClose, onDone }) {
         <Field label="Confirmed last working day">
           <Input type="date" value={lastDay} onChange={event => setLastDay(event.target.value)} required />
         </Field>
-        {fromMonth && <p className="attendance-team__explain">
-          From <strong>{monthLabel(fromMonth)}</strong> they leave the current team, attendance and the list for new work.
-          Every month up to then keeps their records in every view.
-        </p>}
-        <ul className="attendance-team__kept" aria-label="Kept unchanged">
-          <li>Candidates, payments, expenses, salary record and attendance history: unchanged, nothing recalculated</li>
-          <li>Payable balance: {balance == null ? 'still shown in Earnings' : balance > 0 ? `${money.format(balance)} still owed and still shown` : balance < 0 ? `${money.format(-balance)} still to recover` : 'settled'}</li>
-          {member.salary && !member.salary.active_until && <li>Their salary record has no end month: review it in Earnings. Offboarding does not change it.</li>}
+        {fromMonth && <p className="attendance-team__explain">Leaves from <strong>{monthLabel(fromMonth)}</strong></p>}
+        <ul className="attendance-team__kept" aria-label="Offboarding summary">
+          <li>Balance: {balance == null ? 'in Earnings' : balance > 0 ? `${money.format(balance)} owed` : balance < 0 ? `${money.format(-balance)} to recover` : 'settled'}</li>
+          {member.salary && !member.salary.active_until && <li>Salary record has no end month</li>}
         </ul>
         {member.logins?.length > 0 && <label className="attendance-team__check">
           <input type="checkbox" checked={endSignIn} onChange={event => setEndSignIn(event.target.checked)} />
-          {' '}Switch off sign-in now ({member.logins.map(login => login.username).join(', ')}). The account is kept, not deleted.
+          {' '}Switch off sign-in ({member.logins.map(login => login.username).join(', ')})
         </label>}
         <Field label="Note (optional)"><Input value={note} onChange={event => setNote(event.target.value)} maxLength={500} /></Field>
         <Field label={`Type ${member.name} to confirm`}>
@@ -337,9 +322,7 @@ function ReactivateDialog({ member, onClose, onDone }) {
     )
   }
   return (
-    <Dialog open title={`Reactivate ${member.name}`} onClose={onClose} className="attendance-team__dialog"
-      note="Reactivating changes no earlier record. The previous leaving date stays in their history."
-    >
+    <Dialog open title={`Reactivate ${member.name}`} onClose={onClose} className="attendance-team__dialog">
       <form onSubmit={submit} className="attendance-team__form">
         {member.logins?.some(login => !login.sign_in_enabled) && <label className="attendance-team__check">
           <input type="checkbox" checked={restoreSignIn} onChange={event => setRestoreSignIn(event.target.checked)} />
@@ -380,7 +363,7 @@ function HistoryDialog({ member, onClose, onOpenAttendanceHistory }) {
         {member.salary && <ListRow title="Salary record"
           meta={`${money.format(member.salary.monthly_salary)} a month from ${monthLabel(member.salary.active_from)}${member.salary.active_until ? ` to ${monthLabel(member.salary.active_until)}` : ', no end month'}`} />}
         {after && <ListRow title="Salary counted after leaving"
-          meta={`${after.months} month(s), ${money.format(after.amount)} (${monthLabel(after.from_month)}–${monthLabel(after.through_month)}). Review in Earnings; nothing here changes it.`} />}
+          meta={`${after.months} month(s), ${money.format(after.amount)} (${monthLabel(after.from_month)}–${monthLabel(after.through_month)})`} />}
         {(member.logins || []).map(login => <ListRow key={login.account_id}
           title={`Sign-in ${login.username}`}
           meta={login.sign_in_enabled ? 'Enabled' : `Off since ${dayLabel(login.disabled_at)}`}

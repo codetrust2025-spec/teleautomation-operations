@@ -54,7 +54,7 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
   if (!canEdit) {
     return (
       <p className="desig-editor__hint">
-        Only an administrator can change or verify a classification.
+        Admin only
       </p>
     )
   }
@@ -185,22 +185,15 @@ export function ClassificationEditor({ item, taxonomy, canEdit, onSaved }) {
       {duplicates.length > 0 && (
         <label className="cand-filter-check">
           <input type="checkbox" checked={draft.apply_to_duplicates} onChange={set('apply_to_duplicates')} />
-          <span>Also record on this person&apos;s {duplicates.length} other record(s) (records stay separate)</span>
+          <span>Also record on this person&apos;s {duplicates.length} other record(s)</span>
         </label>
       )}
       {specific && draftPlaceholder && draft.basis !== 'target' && (
-        <p className="desig-editor__hint">
-          Choose the stack the resume shows to verify: a stack that is not recorded is never verified.
-        </p>
-      )}
-      {draft.basis === 'target' && (
-        <p className="desig-editor__hint">
-          A target role records what the candidate is aiming for. It is never verified and is shown as a target everywhere.
-        </p>
+        <p className="desig-editor__hint">Choose a recorded stack to verify</p>
       )}
       {!specific && (
         <p className="desig-editor__hint">
-          {chosen?.label || 'This designation'} is not specific enough to verify. Choose the exact designation the resume supports.
+          {chosen?.label || 'This designation'} is too general to verify
         </p>
       )}
       <div className="desig-editor__actions">

@@ -109,7 +109,7 @@ describe("PaymentProofsModal", () => {
       />,
     );
 
-    expect(screen.getAllByText("Loading payment proofsâ€¦")).toHaveLength(2);
+    expect(screen.getAllByText("Loading payment proofs…")).toHaveLength(2);
     await waitFor(() =>
       expect(container.querySelectorAll(".cand-proof-card")).toHaveLength(2),
     );
@@ -117,7 +117,7 @@ describe("PaymentProofsModal", () => {
       (element) => element.textContent.includes("screenshots on file"),
     );
     expect(countChunk?.textContent).toContain("2");
-    expect(screen.queryByText(/No payment screenshots attached/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^No payment screenshots$/)).not.toBeInTheDocument();
   });
 
   it("renders complete row proofs immediately while refreshing candidate detail", () => {
@@ -135,7 +135,7 @@ describe("PaymentProofsModal", () => {
     );
 
     expect(container.querySelectorAll(".cand-proof-card")).toHaveLength(1);
-    expect(screen.queryByText(/No payment screenshots attached/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^No payment screenshots$/)).not.toBeInTheDocument();
   });
 
   it("distinguishes an empty successful response from an API failure", async () => {
@@ -146,7 +146,7 @@ describe("PaymentProofsModal", () => {
         onClose={() => {}}
       />,
     );
-    await screen.findByText("No payment screenshots attached to this candidate yet.");
+    await screen.findByText("No payment screenshots");
 
     fetch.mockImplementationOnce(() => Promise.reject(new Error("offline")));
     rerender(

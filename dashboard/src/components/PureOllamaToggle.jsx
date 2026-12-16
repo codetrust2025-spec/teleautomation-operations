@@ -50,8 +50,8 @@ export function PureOllamaToggle() {
         ? 'Turn Pure Ollama AI Mail Detection off?'
         : 'Turn Pure Ollama AI Mail Detection on?',
       message: turningOff
-        ? 'The keyword and routing rules decide relevance again, before Ollama reads anything. Mail those rules do not recognise is dropped without reaching the model.'
-        : 'Every inbound mail goes to Ollama after the duplicate and direction checks. The model decides relevance instead of the keyword rules.',
+        ? 'Keyword and routing rules decide relevance again.'
+        : 'Ollama decides relevance for every inbound mail.',
       details: turningOff
         ? ['Prefilter and routing rules run first', 'Unrecognised mail is ignored silently']
         : ['Ollama classifies every inbound mail', 'Booking safety checks are unchanged'],

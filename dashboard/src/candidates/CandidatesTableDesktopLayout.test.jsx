@@ -180,7 +180,8 @@ describe("row marks and filters", () => {
     expect(rowById("r2").className).toContain("cand-row--due-partial");
     expect(rowById("r3").className).not.toMatch(/cand-row--due|cand-row--pending/);
     const legend = document.querySelector(".cand-page > .cand-table-legend");
-    expect(legend.textContent).toContain("Balance due (red: nothing paid, amber: part paid)");
+    expect(legend.textContent).toContain("Unpaid");
+    expect(legend.textContent).toContain("Part paid");
     expect(legend.textContent).toContain("All details entered");
     expect(legend.nextElementSibling.className).toBe("cand-table-wrap");
     const desktop = CSS.slice(CSS.indexOf("/* From 600px the balance-due bar"));

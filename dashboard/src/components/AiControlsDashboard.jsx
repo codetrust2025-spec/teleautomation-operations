@@ -156,7 +156,7 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
     setNotice(`${node.label} primary selection saved for one hour. Model preferences may still route elsewhere.`)
   })
   const unload = async node => {
-    if (!await confirm({ title: `Unload models on ${node.label}?`, message: 'This frees GPU/RAM but does not power off the laptop. Models reload automatically on the next request.', confirmLabel: 'Unload models', variant: 'warn' })) return
+    if (!await confirm({ title: `Unload models on ${node.label}?`, message: 'Frees GPU/RAM. Models reload on the next request.', confirmLabel: 'Unload models', variant: 'warn' })) return
     await action(async () => {
       const result = await request(`/api/ai-recruitment/ollama/nodes/${node.id}/unload`, { method: 'POST', body: '{}' })
       setNotice(`${node.label}: ${result.models_unloaded ?? 'reported'} configured model(s) unloaded.`)

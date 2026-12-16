@@ -37,17 +37,6 @@ function overrideLabel(row, { alreadyExpired = false } = {}) {
 }
 
 
-/** "2 days ago", "3 h ago": when the server first saw the account broken. */
-export function ago(iso, now = Date.now()) {
-  const then = Date.parse(iso || "");
-  if (!Number.isFinite(then)) return "";
-  const minutes = Math.max(0, Math.round((now - then) / 60000));
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 48) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} days ago`;
-}
-
 function when(iso) {
   const date = new Date(iso || "");
   if (Number.isNaN(date.getTime())) return "";
@@ -62,18 +51,17 @@ function when(iso) {
 }
 
 /**
- * The reminder history of one account, in words. All of it is the server's:
- * this never works out a schedule of its own, so the screen cannot promise a
- * reminder the server is not going to send.
+ * The reminder history of one account, as values: how many were sent and
+ * when the next is due. All of it is the server's: this never works out a
+ * schedule of its own, so the screen cannot promise a reminder the server
+ * is not going to send.
  */
-export function reminderSummary(notice, now = Date.now()) {
-  if (!notice) return "Waiting for the next check";
-  const detected = ago(notice.detected_at, now);
+export function reminderSummary(notice) {
+  if (!notice) return "—";
   const told = Number(notice.notice_count) || 0;
-  const parts = [detected ? `Detected ${detected}` : "Detected"];
-  parts.push(told ? `team told ${told}×` : "team not told yet");
+  const parts = [`${told} sent`];
   const next = when(notice.next_notice_at);
-  if (next) parts.push(`next reminder ${next} IST`);
+  if (next) parts.push(`next ${next}`);
   return parts.join(" · ");
 }
 
@@ -96,23 +84,12 @@ function CopyLink({ link }) {
   );
 }
 
+/** Only a change from normal is said: reminders switched off. */
 function AutomationBanner({ automation }) {
-  if (!automation) return null;
-  if (automation.enabled === false) {
-    return (
-      <p className="sot-reconnect-automation is-off" role="status">
-        Automatic reminders are switched off. Accounts below need a manual reconnect.
-      </p>
-    );
-  }
-  const last = when(automation.last_digest_at);
+  if (automation?.enabled !== false) return null;
   return (
-    <p className="sot-reconnect-automation" role="status">
-      Reminders are automatic: the team is told about each account that needs
-      reconnecting, then reminded at most twice a day until it is fixed.
-      {last ? ` Last reminder ${last} IST.` : " No reminder has been sent yet."}
-      {automation.resolved_7d ? ` ${automation.resolved_7d} reconnected in the last 7 days.` : ""}
-      {" "}Only the Gmail account holder can approve Google's consent screen.
+    <p className="sot-reconnect-automation is-off" role="status">
+      Automatic reminders off
     </p>
   );
 }

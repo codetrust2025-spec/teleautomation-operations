@@ -384,6 +384,5 @@ describe("a row whose payment is evidenced on a later booking", () => {
     );
     expect(note).toBeTruthy();
     expect(note.textContent).toContain("2026-09-03");
-    expect(note.textContent).toContain("Nothing here has been changed");
   });
 });

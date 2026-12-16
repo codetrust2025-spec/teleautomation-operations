@@ -1026,8 +1026,6 @@ export function InterviewRoster({
     ? [
         { key: 'ended', title: PENDING_SECTION_TITLE,
           empty: narrowedHint ? `${narrowedToNothing ? `${FILTERED_EMPTY_HEADLINE}. ` : ''}${narrowedHint}` : PENDING_SECTION_EMPTY,
-          // One line on a phone: the rows carry their own Attended / Not attended.
-          hint: 'Ended interviews waiting for an attendance status.',
           rows: endedRows },
         // Named once: when both are empty, the second does not repeat it.
         { key: 'upcoming', title: UPCOMING_SECTION_TITLE,
@@ -1035,9 +1033,7 @@ export function InterviewRoster({
           rows: statusRows.filter(row => !isEndedAwaitingStatus(row)) },
       ]
     : pendingStatusOnly && !unresolvedOnly
-      ? [{ key: 'ended', title: ENDED_SECTION_TITLE, empty: 'Every ended interview has its status recorded.',
-           hint: 'The interview time has passed and no attendance or outcome is recorded. Open a row to record it.',
-           rows: statusRows }]
+      ? [{ key: 'ended', title: ENDED_SECTION_TITLE, empty: 'All statuses recorded', rows: statusRows }]
       : upcomingOnly && !unresolvedOnly
         ? [{ key: 'upcoming', title: UPCOMING_SECTION_TITLE, empty: 'No upcoming interviews', rows: statusRows }]
         : [{ key: 'all', title: '', rows: statusRows }]
@@ -1168,7 +1164,6 @@ export function InterviewRoster({
                 <th colSpan={columnCount} scope="colgroup">
                   <span className="ops-roster-section-title">{section.title}</span>
                   <span className="ops-roster-section-count">{section.rows.length}</span>
-                  {section.hint && section.rows.length > 0 && <span className="ops-roster-section-hint">{section.hint}</span>}
                 </th>
               </tr>
             )}

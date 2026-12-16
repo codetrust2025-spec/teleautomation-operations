@@ -143,7 +143,7 @@ describe('the Account type filter', () => {
   it('explains an empty Gmail list: a Naukri login on a Gmail address is Naukri', () => {
     renderTab({ accounts: ACCOUNTS.filter(a => a.service !== 'Gmail') })
     choose('Gmail')
-    expect(screen.getByText('No Gmail accounts. Naukri logins that use a Gmail address are under Naukri.')).toBeInTheDocument()
+    expect(screen.getByText('No Gmail accounts')).toBeInTheDocument()
   })
 
   it('narrows the same list as the search', () => {
@@ -239,12 +239,10 @@ describe('adding and editing', () => {
     expect(writes()[0]).toMatchObject({ method: 'POST', body: { id: 'kiran_naukri', service: 'Naukri', password: 'kiran-pw' } })
   })
 
-  it('says under the Account type that a Naukri login on a Gmail address is Naukri', () => {
+  it('adds no explanation under the Account type of a service account', () => {
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: 'Add credential' }))
-    const select = field('Credential type')
-    expect(document.getElementById(select.getAttribute('aria-describedby')).textContent)
-      .toBe('A Naukri login is Naukri even when its username is a Gmail address.')
+    expect(field('Credential type').hasAttribute('aria-describedby')).toBe(false)
   })
 
   it('adds a Telegram account when Telegram is chosen', async () => {

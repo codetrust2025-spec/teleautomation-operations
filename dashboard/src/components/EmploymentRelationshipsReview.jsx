@@ -118,10 +118,6 @@ export function EmploymentRelationshipsReview() {
       <h2>Employment relationships to verify</h2>
       <span className="sot-relations-count">{pending.length ? `${plural(pending.length, "company", "companies")} waiting` : "None waiting"}</span>
     </header>
-    <p className="sot-relations-note">
-      These companies were not merged into a candidate's employment process because no email states how they are related.
-      Your answer regroups Mail Alerts, its counts and downloads; emails are not changed.
-    </p>
     {error && <p className="sot-relations-error" role="alert">{error}</p>}
     {pending.length > 0 && <ul className="sot-relations-list">
       {pending.map((item) => {

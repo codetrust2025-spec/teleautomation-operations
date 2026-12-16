@@ -442,11 +442,6 @@ export function OfferPreviewModal({ offer, previewUrl, downloadUrl, onClose }) {
   if (pdfReady && drawing.failed.length) {
     problems.push(`Page ${listText(drawing.failed)} of ${file.pages} could not be drawn here. Download the file to see ${drawing.failed.length === 1 ? 'it' : 'them'}.`)
   }
-  const imported = offer?.imported_at ? new Date(offer.imported_at) : null
-  const importedOn = imported && !Number.isNaN(imported.getTime())
-    ? imported.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-    : ''
-
   return createPortal(
     <div className="offer-preview-backdrop" role="presentation" onClick={onClose}>
       <div
@@ -481,10 +476,7 @@ export function OfferPreviewModal({ offer, previewUrl, downloadUrl, onClose }) {
         <div className="offer-preview__body" ref={bodyRef} tabIndex={-1} aria-busy={file.status === 'loading' || file.status === 'opening'}>
           {fromPhoto && (
             <p className="offer-preview__notice" role="note">
-              This letter is a photo of one page, stored by the WhatsApp import{importedOn ? ` of ${importedOn}` : ''}
-              {offer?.source_archive ? ` from the ${offer.source_archive}` : ''}. The original PDF
-              {offer?.file?.original_name ? `, ${offer.file.original_name},` : ''} was not stored, so any further pages or
-              annexures are not in this file. Upload the original PDF with ↑ on this offer to replace the photo.
+              Photo of one page · original PDF{offer?.file?.original_name ? ` ${offer.file.original_name}` : ''} not stored
             </p>
           )}
           {problems.map(text => <p key={text} className="offer-preview__notice offer-preview__notice--warn" role="alert">{text}</p>)}

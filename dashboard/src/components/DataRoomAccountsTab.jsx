@@ -158,9 +158,8 @@ async function copyFetched(getText) {
   return copyToClipboard(await getText())
 }
 
-const SERVICE_HINT = 'A Naukri login is Naukri even when its username is a Gmail address.'
-const LOGIN_HINT = 'Signs in to this dashboard as a handler. The password is stored hashed: it cannot be shown again.'
-const TOOL_HINT = 'A login to another tool or site, kept here with its password.'
+// The one thing the form cannot show later: a dashboard login's password.
+const LOGIN_HINT = 'Stored hashed: it cannot be shown again.'
 
 /**
  * The fields of the Add / Edit dialog. A service account: name, Account type,
@@ -185,7 +184,7 @@ function accountFields({ kind, mode, service }) {
   const typeField = {
     key: 'service', label: 'Credential type', type: 'select', placeholder: 'Choose a credential type',
     options: [...SEPARATE_SERVICES, loginGroup],
-    hint: kind === 'login' ? LOGIN_HINT : service === 'Tool' ? TOOL_HINT : SERVICE_HINT,
+    hint: kind === 'login' ? LOGIN_HINT : undefined,
   }
   if (kind === 'login') {
     return [
@@ -360,8 +359,8 @@ function AccountsExportModal({ items, typeFilter = 'all', query = '', onClose })
       ? `The ${count} credential${plural} shown for \u201c${query}\u201d${typeFilter === 'all' ? '' : ` under ${typeNoun(typeFilter)}`}`
       : `The ${count} ${typeNoun(typeFilter)} credential${plural}`
   const nothing = query
-    ? `Nothing shown matches \u201c${query}\u201d${typeFilter === 'all' ? '' : ` under ${typeNoun(typeFilter)}`}. Clear the search or choose another type.`
-    : `There are no ${typeNoun(typeFilter)} credentials. Choose another type.`
+    ? `No credentials match \u201c${query}\u201d${typeFilter === 'all' ? '' : ` under ${typeNoun(typeFilter)}`}`
+    : `No ${typeNoun(typeFilter)} credentials`
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -413,7 +412,7 @@ function AccountsExportModal({ items, typeFilter = 'all', query = '', onClose })
         <h2 id="dr-export-modal-title" className="cand-title">{title}</h2>
         {count === 0 ? (
           <>
-            <p className="dr-export-lead dr-export-empty" role="status">No credentials to download. {nothing}</p>
+            <p className="dr-export-lead dr-export-empty" role="status">{nothing}</p>
             <div className="dr-modal-actions">
               <button type="button" className="cand-btn" onClick={onClose}>Close</button>
             </div>
@@ -425,13 +424,12 @@ function AccountsExportModal({ items, typeFilter = 'all', query = '', onClose })
             </h3>
             {passwordCount ? (
               <p id="dr-export-confirm-text" className="dr-export-confirm__text">
-                This {formatLabel} file will contain {passwordCount} password{passwordCount === 1 ? '' : 's'} in plain text. Anyone who has the file can
-                sign in to these accounts. Save it only on a device you trust, never share it, and delete it when you are done.
+                This {formatLabel} file will contain {passwordCount} password{passwordCount === 1 ? '' : 's'} in plain text. Anyone with the file can
+                sign in to these accounts.
               </p>
             ) : (
               <p id="dr-export-confirm-text" className="dr-export-confirm__text">
-                This {formatLabel} file holds no passwords in plain text: a dashboard login&rsquo;s reads Not available (hashed),
-                and one with none stored reads Not stored. It still names every account and username, so keep it safe.
+                This {formatLabel} file holds no passwords in plain text, but it names every account and username.
               </p>
             )}
             <div className="dr-modal-actions">
@@ -445,11 +443,9 @@ function AccountsExportModal({ items, typeFilter = 'all', query = '', onClose })
           <>
             <p className="dr-export-lead">
               {which}: credential name, type, username and password.
-              A dashboard login&rsquo;s password is stored hashed, so it reads Not available (hashed).
-              One with no password stored reads Not stored.
             </p>
             <p className="dr-export-warning" role="note">
-              The file holds every password in plain text. It is made for you when you download it and is not kept on the server.
+              The file holds every password in plain text.
             </p>
             <fieldset className="dr-export-formats">
               <legend>Format</legend>
@@ -582,7 +578,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
   // management switches it back on.
   const deleteLogin = async (login) => {
     const name = login.reference || login.username
-    const ok = await confirm({ title: 'Switch off sign-in?', message: `${name} will no longer be able to sign in. The login and its history are kept; switch it back on in Attendance → Team management.`, confirmLabel: 'Switch off', variant: 'danger' })
+    const ok = await confirm({ title: 'Switch off sign-in?', message: `${name} can no longer sign in. The login and its history are kept.`, confirmLabel: 'Switch off', variant: 'danger' })
     if (!ok) return false
     const res = await fetch(`${API_BASE}/data-room/credentials/handlers/${encodeURIComponent(login.username)}`, { method: 'DELETE', credentials: 'include' })
     const data = await res.json().catch(() => ({}))
@@ -742,7 +738,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
     ? (query ? 'No dashboard or tool logins match your search.' : 'No dashboard or tool logins.')
     : activeFilter !== 'all'
       ? (query ? `No ${filterName} accounts match your search.`
-        : activeFilter === 'Gmail' ? 'No Gmail accounts. Naukri logins that use a Gmail address are under Naukri.'
+        : activeFilter === 'Gmail' ? 'No Gmail accounts'
           : `No ${filterName} accounts.`)
       : (query ? 'No accounts match your search.' : 'No accounts found.')
 

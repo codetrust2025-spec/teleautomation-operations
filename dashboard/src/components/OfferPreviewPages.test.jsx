@@ -202,10 +202,7 @@ describe('a photo of one page', () => {
     pdf = fakePdfjs({ numPages: 1 })
     const preview = await open(OFFERS.photo, 1)
     const note = within(preview).getByRole('note')
-    expect(note.textContent.replace(/\s+/g, ' ')).toBe(
-      'This letter is a photo of one page, stored by the WhatsApp import of 5 Oct 2026 from the Example WhatsApp archive. '
-      + 'The original PDF, 00000002-OfferLetter.pdf, was not stored, so any further pages or annexures are not in this file. '
-      + 'Upload the original PDF with ↑ on this offer to replace the photo.')
+    expect(note.textContent.replace(/\s+/g, ' ')).toBe('Photo of one page · original PDF 00000002-OfferLetter.pdf not stored')
     expect(pageOf()).toBe('Page 1 of 1')
   })
 })

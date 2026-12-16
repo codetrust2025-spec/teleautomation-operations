@@ -2571,9 +2571,10 @@
   }
   .sot-mailboxes-page .sot-pending-mailbox-table tbody tr:has(td[data-label]) { grid-template-areas: "candidate action" "phone tech" "email email"; }
   /* The name gets the full width: the grant pill ("authorisation revoked")
-     beside it squeezed long names onto three lines. The action -- possibly
-     Reconnect Gmail and Copy link -- shares the last row with the reminders. */
-  .sot-mailboxes-page .sot-reconnect-table tbody tr:has(td[data-label]) { grid-template-areas: "candidate candidate" "gmail gmail" "grant grant" "reminders action"; }
+     beside it squeezed long names onto three lines. The reminders take a
+     line of their own; the action -- Reconnect Gmail and Copy link -- shares
+     the last row with the grant pill. */
+  .sot-mailboxes-page .sot-reconnect-table tbody tr:has(td[data-label]) { grid-template-areas: "candidate candidate" "gmail gmail" "reminders reminders" "grant action"; }
   .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label],
   .sot-mailboxes-page .sot-reconnect-table tbody tr > td[data-label] { display: block; width: auto; min-width: 0; padding: 3px 12px; border-bottom: 0; font-size: 12px; }
   .sot-mailboxes-page .sot-pending-mailbox-table tbody tr > td[data-label]::before,
@@ -2685,11 +2686,6 @@
   color: var(--sot-amber);
   font-size: 13px;
   font-weight: 600;
-}
-.sot-relations-note {
-  margin: 0;
-  color: var(--sot-muted);
-  font-size: 13px;
 }
 .sot-relations-error {
   margin: 0;
