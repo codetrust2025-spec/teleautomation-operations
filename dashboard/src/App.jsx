@@ -344,16 +344,17 @@ function OperationsShell({ view, onNavigate }) {
           >
             ☰
           </button>
+          {/* The page's name, over its section's on a sub-page (Mail Alerts >
+              Selection Related). Top-level pages carry no eyebrow: the
+              sidebar already says Operations. */}
           <div className="business-header__title-wrap">
-            <p className="business-header__eyebrow">{parentOf(view)?.label || <>Operations<span className="business-header__eyebrow-more"> workspace</span></>}</p>
+            {parentOf(view) && <p className="business-header__eyebrow">{parentOf(view).label}</p>}
             <h1 className="business-header__title">{activeView.label}</h1>
           </div>
-          {/* The Selection / Interview pages carry their live state beside the title. */}
+          {/* Mail's live state is said once a screen: the sidebar's footer on a
+              desktop, this dot beside the title of a Selection / Interview page
+              where the sidebar is a drawer (tablet, phone). */}
           {parentOf(view)?.id === 'mail-notifications' && <span className={`mail-live business-header__live${mailStatus === 'Live' ? ' mail-live--live' : ''}`}>{mailStatus}</span>}
-          <div className="desktop-header__status-center business-header__status">
-            <span className="desktop-header__status-pulse" aria-hidden />
-            <span className="desktop-header__status-text">{mailStatus === 'Live' ? 'Mail updates live' : `Mail updates: ${mailStatus.toLowerCase()}`}</span>
-          </div>
           {/* A page's own header action (Candidates: + Add) is portalled in here. */}
           <div id="page-header-actions" className="business-header__page-actions" />
           {/* The common search and notification actions, each on its own:

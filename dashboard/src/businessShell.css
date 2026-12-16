@@ -282,20 +282,15 @@
   background: rgba(17, 21, 29, 0.96);
 }
 
-.business-header__title-wrap { min-width: 190px; }
+.business-header__title-wrap { min-width: 190px; flex: 1; }
 .business-header__eyebrow { margin: 0 0 2px; color: #808b9b; font-size: 9px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; }
 .business-header__title { margin: 0; color: #f4f7fb; font-size: 18px; font-weight: 760; letter-spacing: -0.02em; }
-.desktop-header__status-center { display: flex; flex: 1; align-items: center; justify-content: center; gap: 9px; }
-
-.desktop-header__status-pulse {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.1);
+/* Mail's live state once a screen: with the sidebar showing (901px and
+   wider) its footer says it, so the dot beside a mail page's title is for the
+   drawer widths only. */
+@media (min-width: 901px) {
+  .business-header .mail-live.business-header__live { display: none; }
 }
-
-.desktop-header__status-text { color: #8490a1; font-size: 11px; }
 .desktop-header__actions { display: flex; align-items: center; }
 .business-header__user-wrap { position: relative; }
 .business-header__user-menu { top: calc(100% + 10px); right: 0; bottom: auto; }
@@ -361,6 +356,5 @@
   .business-menu-button { display: grid; flex: 0 0 36px; place-items: center; }
   .business-header__title-wrap { min-width: 0; flex: 1; }
   .business-header__title { font-size: 16px; }
-  .business-header__status { display: none; }
   .desktop-body.business-body { min-height: calc(100dvh - 64px); padding: 14px 10px 24px; overflow: visible; }
 }

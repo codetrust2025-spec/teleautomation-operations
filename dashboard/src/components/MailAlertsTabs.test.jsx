@@ -339,7 +339,7 @@ describe("tab-aware empty state", () => {
 
   it("shows a friendly message when Unread Invitations is empty", async () => {
     renderScreen();
-    await screen.findByText("No unread invitations. All caught up!");
+    await screen.findByText("No unread invitations.");
   });
 
   it("shows an appropriate message when AI Retry Pending is empty", async () => {
@@ -435,10 +435,10 @@ describe("a list that fails to load", () => {
     }));
   });
 
-  it("says it failed instead of 'All caught up' under a badge of 7", async () => {
+  it("says it failed instead of 'No unread invitations.' under a badge of 7", async () => {
     renderScreen();
     await screen.findByText("Mail alerts could not be loaded.");
-    expect(screen.queryByText("No unread invitations. All caught up!")).toBeNull();
+    expect(screen.queryByText("No unread invitations.")).toBeNull();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 });

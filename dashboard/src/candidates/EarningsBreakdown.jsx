@@ -190,7 +190,7 @@ export default function EarningsBreakdown({
       <section className="earn-section">
         <header className="earn-header">
           <div className="earn-header-left">
-            <h3 className="earn-title">Earnings breakdown</h3>
+            <h3 className="earn-title sr-only">Earnings breakdown</h3>
             {scopeLabel && <span className="earn-scope">{scopeLabel}</span>}
           </div>
           {onAddExpense && (
@@ -209,12 +209,13 @@ export default function EarningsBreakdown({
     );
   }
 
+  // The Earnings tab names this section; its heading is for screen readers.
   return (
     <section className="earn-section">
       {/* Header */}
       <header className="earn-header">
         <div className="earn-header-left">
-          <h3 className="earn-title">Earnings breakdown</h3>
+          <h3 className="earn-title sr-only">Earnings breakdown</h3>
           {scopeLabel && <span className="earn-scope">{scopeLabel}</span>}
           <p className="earn-sub">
             {performers.length} handler{performers.length !== 1 ? "s" : ""} ·

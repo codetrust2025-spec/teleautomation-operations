@@ -260,7 +260,7 @@ export function AttendancePanel() {
 
         <Card headingLevel={2}
           title="All Users Attendance"
-          description={`${overviewPeriod ? `${formatDate(overviewPeriod.start)} – ${formatDate(overviewPeriod.end)}` : 'Current evaluation period'} · Handler accounts only`}
+          description={`${overviewPeriod ? `${formatDate(overviewPeriod.start)} – ${formatDate(overviewPeriod.end)}` : 'Current evaluation period'}`}
           actions={<Badge tone="info">{overview.length} handlers</Badge>}
         >
           {adminError && <Alert>{adminError}</Alert>}
@@ -307,7 +307,7 @@ export function AttendancePanel() {
 
         <Card headingLevel={2}
           title="Salary recommendations"
-          actions={<Badge tone={recommendations.length ? 'warning' : 'neutral'}>{recommendations.length} pending</Badge>}
+          actions={recommendations.length > 0 && <Badge tone="warning">{recommendations.length} pending</Badge>}
         >
           <List>
             {recommendations.map(row => <ListRow

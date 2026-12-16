@@ -170,7 +170,9 @@ describe("a Candidate + Company card", () => {
     // Opened is the count less unread: not shown again (24 Nov).
     expect(candidate.querySelector(".mcp-group__opened")).toBeNull();
     expect(within(candidate).getAllByTitle("Latest verified status").map((p) => p.textContent)).toEqual(["Joining Confirmed"]);
-    expect(screen.getByText("2 Candidates")).toBeInTheDocument();
+    // Two candidate cards, and no "2 Candidates" line above them.
+    expect(document.querySelectorAll(".mcp-list > .mcp-group--candidate")).toHaveLength(2);
+    expect(screen.queryByText(/^\d+ Candidates?$/)).toBeNull();
     // The server pages by candidate and returns all of their companies.
     expect(groupsRequests().at(-1).get("group_by")).toBe("candidate");
   });
@@ -413,7 +415,9 @@ describe("Interview Related: one card per email", () => {
     expect(cards[1].querySelector(".mcp-state").textContent).toBe("Opened");
     expect(document.querySelector(".mcp-group, .mcp-chevron, .mcp-pill--count")).toBeNull();
     expect(screen.queryByRole("button", { name: /Show emails/ })).toBeNull();
-    expect(screen.getByText("3 Emails")).toBeInTheDocument();
+    // The list is not titled or counted again above the cards: the tab counts it.
+    expect(screen.queryByText(/^\d+ Emails?$/)).toBeNull();
+    expect(screen.queryByRole("heading", { name: /Interview Alerts/ })).toBeNull();
     expect(emailRequests().at(-1).get("classification_group")).toBe("interview");
   });
 
@@ -549,7 +553,8 @@ describe("Selection Related: All Mails or By Candidate", () => {
     expect(within(views).getByRole("tab", { name: /All Mails/ })).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(emailRequests().at(-1)?.get("classification_group")).toBe("selection"));
     expect(await screen.findByText("Offer letter: Data Scientist")).toBeInTheDocument();
-    expect(screen.getByText("2 Emails")).toBeInTheDocument();
+    expect(await screen.findAllByRole("article")).toHaveLength(2);
+    expect(screen.queryByText(/^\d+ Emails?$/)).toBeNull();
     // Selection mail only: no interview is listed here (6 Dec 2026).
     expect(screen.queryByText("Interview confirmed for 14 Nov")).toBeNull();
 

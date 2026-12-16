@@ -6,7 +6,7 @@ import { formatIstDate, formatIstTime, istDayIso, parseInstant } from "../utils/
 import { useConfirm } from "../context/ConfirmContext.jsx";
 import { mailboxUiStatus, reconnectWorklist } from "../utils/mailboxStatus.js";
 import { publishGmailExpired } from "../notifications/gmailExpired.js";
-import { ButtonContent, InlineLoader, OverlayLoader } from "../Loader.jsx";
+import { ButtonContent, OverlayLoader } from "../Loader.jsx";
 import { ReconnectWorklist } from "./ReconnectWorklist.jsx";
 import { useReconnectStatus } from "../hooks/useReconnectStatus.js";
 import { readMailboxHealth } from "../notifications/mailboxHealth.js";
@@ -964,16 +964,13 @@ export default function RecruitmentMailPanelRedesign() {
           >
             Manage AI Controls
           </button>
-          <span>
-            Last updated: {updatedAt
-              ? formatTime(updatedAt)
-              : <InlineLoader label="Loading data…" />}
-          </span>
+          {/* When it last read is Refresh's tooltip, not a line of its own. */}
           <button
             onClick={() => {
               load({ showLoader: true });
             }}
             disabled={busy || loading}
+            title={updatedAt ? `Refresh. Updated ${formatTime(updatedAt)}` : "Refresh"}
           >
             <ButtonContent loading={loading} loadingLabel="Refreshing">
               ↻ Refresh

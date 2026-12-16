@@ -424,7 +424,6 @@ describe('the list title bar', () => {
       <MobileSectionBar
         title="Upcoming interviews"
         count={2}
-        updated="Updated 10:58 pm"
         onRefresh={() => picked.push('refresh')}
         onFilters={() => picked.push('filters')}
         filterCount={1}

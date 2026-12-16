@@ -302,8 +302,12 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
   // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh.
   useMobilePage({ onRefresh: refresh })
   return <div className="ai-controls ui-page">
-    <div className="ai-controls-toolbar"><p>Operations AI Control Center</p><div><span>Last refreshed: {updated ? formatIstTime(updated) : 'Not yet'}</span><Button disabled={loading} onClick={refresh}><Icon name="refresh" />{loading ? 'Refreshing…' : 'Refresh'}</Button></div></div>
-    <Tabs label="AI Controls sections" className="ai-controls-tabs" idPrefix="ai-controls" tabs={TABS.map(([name, icon]) => ({ id: name, label: name, icon }))} value={tab} onChange={setTab} />
+    {/* The two sections and Refresh share one row: the shell header names
+        the page, and Refresh's tooltip says when it last read. */}
+    <div className="ai-controls-toolbar">
+      <Tabs label="AI Controls sections" className="ai-controls-tabs" idPrefix="ai-controls" tabs={TABS.map(([name, icon]) => ({ id: name, label: name, icon }))} value={tab} onChange={setTab} />
+      <Button className="ai-controls-refresh" disabled={loading} onClick={refresh} title={updated ? `Refresh. Updated ${formatIstTime(updated)} IST` : 'Refresh'}><Icon name="refresh" /><span className="ai-controls-refresh__label">{loading ? 'Refreshing…' : 'Refresh'}</span></Button>
+    </div>
     {!!Object.keys(errors).length && <Alert className="ai-controls-errors">{Object.entries(errors).map(([key, message]) => <span key={key}>{key}: {message}</span>)}</Alert>}
     {notice && <Alert tone="info" className="ai-controls-notice">{notice}</Alert>}
     {/* Both panels stay mounted, so an unsaved model draft, a filter or an open

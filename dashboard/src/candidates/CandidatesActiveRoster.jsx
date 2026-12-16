@@ -136,7 +136,7 @@ export function CandidatesActiveRoster({
           <div>
             <h3 id="cand-roster-title" className="cand-roster-title">Active candidates</h3>
             <p className="cand-roster-sub">
-              All in-progress profiles ({allRows.length} total) — independent of the main page month filter
+              {allRows.length} total
               {scopeParts.length > 0 ? ` · ${scopeParts.join(' · ')}` : ''}
             </p>
           </div>

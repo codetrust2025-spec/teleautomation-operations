@@ -363,9 +363,10 @@ export function DataRoomPanel() {
 
       {activeTab === 'partners' && (
       <section className="dr-section dr-partners-section dr-section--active" aria-labelledby="dr-partners-title">
-        <div className="dr-tab-header">
+        {/* Named on screen by its tab; the heading stays for screen readers. */}
+        <div className="dr-tab-header dr-tab-header--tab-named">
           <div>
-            <h2 id="dr-partners-title" className="dr-section-title">Operations opportunities</h2>
+            <h2 id="dr-partners-title" className="dr-section-title sr-only">Operations opportunities</h2>
           </div>
           {/* In the page header, before Search and the bell. */}
           <AddAction placement="header" label="Add opportunity" onClick={openNew} />

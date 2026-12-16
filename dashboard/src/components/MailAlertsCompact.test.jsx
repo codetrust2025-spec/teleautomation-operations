@@ -205,7 +205,7 @@ describe("an empty result", () => {
   it("offers no reset in the empty state when the tab alone is empty, and the filter row's is off", async () => {
     install([], 0);
     renderScreen();
-    await screen.findByText("No unread invitations. All caught up!");
+    await screen.findByText("No unread invitations.");
     expect(screen.queryByText(/appear here/)).toBeNull();
     expect(document.querySelector(".mail-empty-state .ui-reset-filters")).toBeNull();
     expect(screen.getByRole("button", { name: "Reset Filters" })).toBeDisabled();
@@ -228,7 +228,7 @@ describe("the Selection Related and Interview Related pages", () => {
     renderCategory("selection");
     await screen.findByText("No selection alerts yet.");
     fireEvent.click(screen.getByRole("tab", { name: /^Unread/ }));
-    await screen.findByText("No unread selection alerts. All caught up!");
+    await screen.findByText("No unread selection alerts.");
     expect(screen.queryByText(/appear here/)).toBeNull();
     expect(screen.queryByText(/invitations/i)).toBeNull();
     captureLayout("mail-alerts-selection-empty", document.querySelector(".mail-alerts"));
@@ -239,7 +239,7 @@ describe("the Selection Related and Interview Related pages", () => {
     renderCategory("interview");
     await screen.findByText("No interview alerts yet.");
     fireEvent.click(screen.getByRole("tab", { name: /^Unread/ }));
-    await screen.findByText("No unread interview alerts. All caught up!");
+    await screen.findByText("No unread interview alerts.");
     expect(screen.queryByText(/appear here/)).toBeNull();
   });
 });

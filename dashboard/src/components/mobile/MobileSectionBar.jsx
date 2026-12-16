@@ -5,21 +5,23 @@ import { FilterButton } from '../ui/Filters.jsx'
 
 /**
  * The bar above a list on a phone (11 Dec 2026 mockup): what the list is and
- * how many it holds, when it was last read, then three icon buttons --
- * refresh, filters (with the number in use) and a ⋮ menu of quick views.
+ * how many it holds, then three icon buttons -- refresh, filters (with the
+ * number in use) and a ⋮ menu of quick views.
  *
- *   title, count       "Upcoming interviews" (2)
- *   updated            "Updated 10:58 pm", or nothing
+ *   title, count       "Upcoming interviews" (2); leave both out where the
+ *                      page title and its counters already say it
+ *   children           a control in the title's place, such as a view switch
  *   onRefresh, refreshing
  *   onFilters, filterCount, filtersOpen
  *   menu               [{ id, label, onSelect, checked?, disabled? }] (optional)
  *
+ * No "Updated hh:mm" line: Refresh and pull-to-refresh fetch the list again.
  * Every button is 44px square, the touch target iOS and Android ask for.
  */
 export function MobileSectionBar({
   title,
   count,
-  updated,
+  children,
   onRefresh,
   refreshing = false,
   onFilters,
@@ -33,11 +35,11 @@ export function MobileSectionBar({
       <div className="m-section-bar__text">
         {/* The title gives way before the count does: a long title ends in
             an ellipsis, the count is always whole. */}
-        <h2 className="m-section-bar__title">
+        {title && <h2 className="m-section-bar__title">
           <span className="m-section-bar__title-text">{title}</span>
           {count !== undefined && count !== null && <span className="m-section-bar__count">({count})</span>}
-        </h2>
-        {updated && <p className="m-section-bar__updated">{updated}</p>}
+        </h2>}
+        {children}
       </div>
       <div className="m-section-bar__actions">
         {onRefresh && (

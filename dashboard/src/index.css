@@ -15751,6 +15751,9 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
   margin-bottom: 16px;
   flex-wrap: wrap;
 }
+/* A tab page whose title is its tab: the heading is for screen readers and
+   + Add sits in the shell header, so the row takes no room. */
+.dr-tab-header--tab-named { display: contents; }
 .dr-tab-header-actions {
   display: flex;
   align-items: center;
@@ -18787,7 +18790,6 @@ html:has(.app-shell--view-candidates)::-webkit-scrollbar-thumb:active {
 @media (max-width: 599px) {
   /* Header: compact, + Add beside the account button. */
   .desktop-main:has(.cand-page--candidates) .business-header { min-height: 60px; height: auto; padding: 8px 16px; gap: 10px; }
-  .desktop-main:has(.cand-page--candidates) .business-header__eyebrow-more { display: none; }
   .desktop-main:has(.cand-page--candidates) .business-menu-button { width: 44px; height: 44px; min-width: 44px; }
   .desktop-main:has(.cand-page--candidates) .desktop-header__user { width: 44px; height: 44px; min-width: 44px; }
   .ui-add-action--header.cand-btn { min-height: 44px; padding: 0 16px; }

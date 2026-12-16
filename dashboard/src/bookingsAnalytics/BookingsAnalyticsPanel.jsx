@@ -261,7 +261,7 @@ function Donut({ segments, total, activeName, onPick }) {
       <div className="ba-donut__center" aria-live="polite">
         {focus
           ? <><strong>{focus.count}</strong><span title={focus.name}>{focus.name}</span><small>{formatPercent(focus.percent)}</small></>
-          : <><strong>{total}</strong><span>Bookings</span><small>Click a candidate</small></>}
+          : <><strong>{total}</strong><span>Bookings</span></>}
       </div>
     </div>
   )
@@ -701,7 +701,9 @@ export function BookingsAnalyticsPanel() {
         filters={filterReset}
         actions={(
           <div className="ba-toolbar__end">
-            <span className="ba-updated" aria-live="polite">{status.refreshing ? 'Updating…' : status.updatedAt ? `Updated ${status.updatedAt}` : ''}</span>
+            {/* No visible "Updated" time: Refresh's tooltip has it. Screen
+                readers still hear a refresh start. */}
+            <span className="sr-only" aria-live="polite">{status.refreshing ? 'Updating…' : ''}</span>
             <Button onClick={() => openInterviews()} disabled={!total}>
               <Icon name="list" size={15} />Interviews<Badge>{loading ? '…' : total}</Badge>
             </Button>
@@ -803,9 +805,11 @@ export function BookingsAnalyticsPanel() {
             label={`Top ${TOP_LIMIT} candidates by bookings`}
             emptyText={search ? 'No candidate matches that search.' : loading ? 'Loading…' : 'No bookings in this period.'}
           />
+          {/* The card's title and the chart's "n candidates" already count
+              them; only a search narrows the list enough to say so. */}
           <footer className="ba-card__foot">
             <span className="ba-muted">
-              {search ? `${Math.min(TOP_LIMIT, topRows.length)} of ${topRows.length} matching` : `Showing ${Math.min(TOP_LIMIT, candidates.length)} of ${candidates.length} candidates`}
+              {search ? `${Math.min(TOP_LIMIT, topRows.length)} of ${topRows.length} matching` : ''}
             </span>
             <Button variant="link" onClick={() => setView({ kind: 'candidates' })} disabled={!candidates.length}>View all candidates<Icon name="arrow-right" size={14} /></Button>
           </footer>

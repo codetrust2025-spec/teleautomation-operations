@@ -124,6 +124,15 @@ const renderPage = (category, view) => {
 };
 const tile = (name) => within(screen.getByRole("tablist", { name: /Related tabs$/ })).getByRole("tab", { name: new RegExp(name) });
 const tileCount = (name) => Number(tile(name).querySelector(".ui-tabs__count").textContent);
+// What the list itself holds: its pages' "of n" when it has more than one
+// page, else its cards. (No "n Emails" line repeats the tab's count.)
+const listTotal = () => {
+  const pages = document.querySelector(".mcp-pages span");
+  if (pages) return Number(pages.textContent.match(/ of (\d+)/)[1]);
+  return document.querySelectorAll(".mcp-list article.mcp-email").length;
+};
+// By Candidate: the candidate cards on screen (every test here fits one page).
+const candidateCards = () => document.querySelectorAll(".mcp-list > .mcp-group--candidate").length;
 async function pick(label, value) {
   const select = await screen.findByRole("combobox", { name: label });
   await waitFor(() => expect([...select.options].map((o) => o.value)).toContain(value));
@@ -153,7 +162,7 @@ describe("Hitachi on Selection Related: shown = filtered = downloaded", () => {
     renderPage("selection", "mails");
     await pick("Company filter", "hitachi");
     await waitFor(() => expect(tileCount("All Alerts")).toBe(15));
-    await screen.findByText("15 Emails");
+    await waitFor(() => expect(listTotal()).toBe(15));
     const { shown, files } = await downloads();
     expect(shown).toEqual([15, 15]);
     const hitachi = ALERTS.filter((row) => row.company_key === "hitachi" && kindOf(row) === "selection").map((row) => row.id).sort();
@@ -169,7 +178,7 @@ describe("Hitachi on Selection Related: shown = filtered = downloaded", () => {
     renderPage("selection", "candidates");
     await pick("Company filter", "hitachi");
     await waitFor(() => expect(tileCount("All Alerts")).toBe(15));
-    await screen.findByText("2 Candidates");
+    await waitFor(() => expect(candidateCards()).toBe(2));
     // Each candidate's count pill: Pooja's 12 and Arun's 3.
     const counted = screen.getAllByLabelText(/^\d+ Selection alerts?$/).map((pill) => Number(pill.getAttribute("aria-label").match(/^\d+/)[0]));
     expect(counted.sort((a, b) => b - a)).toEqual([12, 3]);
@@ -191,7 +200,7 @@ describe("every tile under search, status and company", () => {
       const truth = select(new URLSearchParams({ classification_group: category, company_key: "hitachi", classification: status,
         search: category === "selection" ? "offer" : "invite", ...TILES[{ Unread: "unread", Opened: "opened", "AI Retry": "retry", "All Alerts": "all" }[name]] })).length;
       await waitFor(() => expect(tileCount(name)).toBe(truth));
-      await waitFor(() => expect(screen.getByText(new RegExp(`^${truth} Emails?$`))).toBeInTheDocument());
+      await waitFor(() => expect(listTotal()).toBe(truth));
       if (!truth) continue;
       const { shown, files } = await downloads();
       expect(shown).toEqual([truth, truth]);
@@ -230,7 +239,7 @@ describe("Reset Filters", () => {
 
   it("All Mails: clears every filter, and the counters, list and both files hold all 71 again", async () => {
     renderPage("selection", "mails");
-    await screen.findByText("71 Emails");
+    await waitFor(() => expect(listTotal()).toBe(71));
     expect(resetButton()).toBeDisabled();
     // The reader's alarm settings, which a reset leaves alone.
     const sound = screen.getByRole("group", { name: "Selection alarm sound" });
@@ -244,7 +253,7 @@ describe("Reset Filters", () => {
     const narrowed = select(new URLSearchParams({ classification_group: "selection", company_key: "hitachi",
       classification: "offer_received", search: "offer", is_read: "false" })).length;
     await waitFor(() => expect(tileCount("Unread")).toBe(narrowed));
-    await screen.findByText(new RegExp(`^${narrowed} Emails?$`));
+    await waitFor(() => expect(listTotal()).toBe(narrowed));
     expect(resetButton()).toBeEnabled();
 
     fireEvent.click(resetButton());
@@ -255,7 +264,7 @@ describe("Reset Filters", () => {
     expect(resetButton()).toBeDisabled();
     await waitFor(() => expect(tileCount("All Alerts")).toBe(71));
     await waitFor(() => expect(tileCount("Unread")).toBe(selection.filter((row) => !row.is_read).length));
-    await screen.findByText("71 Emails");
+    await waitFor(() => expect(listTotal()).toBe(71));
     const { shown, files } = await downloads();
     expect(shown).toEqual([71, 71]);
     for (const file of files) {
@@ -272,10 +281,10 @@ describe("Reset Filters", () => {
   it("By Candidate: every candidate's card comes back, in the same view", async () => {
     renderPage("selection", "candidates");
     await pick("Company filter", "hitachi");
-    await screen.findByText("2 Candidates");
+    await waitFor(() => expect(candidateCards()).toBe(2));
     fireEvent.click(resetButton());
     const everyone = new Set(selection.map((row) => row.candidate_id)).size;
-    await screen.findByText(`${everyone} Candidates`);
+    await waitFor(() => expect(candidateCards()).toBe(everyone));
     await waitFor(() => expect(tileCount("All Alerts")).toBe(71));
     const counted = screen.getAllByLabelText(/^\d+ Selection alerts?$/).map((pill) => Number(pill.getAttribute("aria-label").match(/^\d+/)[0]));
     expect(counted.reduce((sum, n) => sum + n, 0)).toBe(71);
@@ -288,7 +297,7 @@ describe("Reset Filters", () => {
 
   it("is on while any filter is -- a tab alone counts, a blank search does not -- and goes back to page one", async () => {
     renderPage("interview");
-    await screen.findByText("20 Emails");
+    await waitFor(() => expect(listTotal()).toBe(20));
     expect(resetButton()).toBeDisabled();
     fireEvent.change(searchBox(), { target: { value: "   " } });
     expect(resetButton()).toBeDisabled();
@@ -369,7 +378,13 @@ describe("on a phone", () => {
   it("Selection: filters in the sheet reach the counters, the list and both files from the ⋮ menu", async () => {
     width(390);
     renderPhone("selection", "mails");
-    expect(screen.getByRole("heading", { name: /Selection Alerts/ })).toBeTruthy();
+    // The list's bar holds the All Mails / By Candidate switch and the actions;
+    // no "Selection Alerts (n)" title or "Updated" time (owner, 16 Dec 2026).
+    const bar = document.querySelector(".m-section-bar");
+    expect(within(bar).getByRole("tablist", { name: "Show alerts" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: /^(Refresh|Updating)$/ })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /Selection Alerts/ })).toBeNull();
+    expect(bar.textContent).not.toMatch(/Updated/);
     // No second search box on the page: the header's icon holds it.
     expect(screen.queryByRole("textbox", { name: "Search notifications" })).toBeNull();
     await waitFor(() => expect(shell.search).toMatchObject({ label: "Search notifications", placeholder: "Search mail alerts..." }));
@@ -383,7 +398,7 @@ describe("on a phone", () => {
     fireEvent.click(sheet.getByRole("button", { name: /^Apply/ }));
     expect(screen.queryByRole("dialog", { name: "Filters and sort" })).toBeNull();
     expect(screen.getByRole("button", { name: "Filters and sort, 1 in use" })).toBeTruthy();
-    await waitFor(() => expect(screen.getByRole("heading", { name: /Selection Alerts/ }).textContent).toContain("(15)"));
+    await waitFor(() => expect(listTotal()).toBe(15));
 
     let menu = await menuItems();
     const excel = menu.getByRole("menuitem", { name: "Download Excel (15)" });

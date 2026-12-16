@@ -157,7 +157,7 @@ export function TeamManagement({ onOpenAttendanceHistory, onChanged }) {
       {globalShutdown?.global_active && <Alert tone="warning">
         Attendance shut down for everyone{globalShutdown.event?.occurred_at ? ` since ${dayLabel(globalShutdown.event.occurred_at)}` : ''}
       </Alert>}
-      {payload && counts.with_sign_in === 0 && <Alert tone="info">No team member has a sign-in</Alert>}
+      {/* No "no one has a sign-in" banner: the Sign-in column says it per member. */}
       {payload?.balance_error && <Alert tone="warning">{payload.balance_error}</Alert>}
       <DataTable
         rows={members}

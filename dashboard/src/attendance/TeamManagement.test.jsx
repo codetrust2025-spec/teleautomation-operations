@@ -113,7 +113,8 @@ describe('team management', () => {
     render(<TeamManagement />)
     // Owner, 16 Dec 2026: the state alone, no explanation after it.
     expect(await screen.findByText(/^Attendance shut down for everyone/)).toBeInTheDocument()
-    expect(screen.getByText('No team member has a sign-in')).toBeInTheDocument()
+    // Each row's Sign-in column says it; no banner repeats it for everyone.
+    expect(screen.queryByText('No team member has a sign-in')).not.toBeInTheDocument()
     expect(screen.queryByText(/removes no one|administrator’s|Use Edit/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Reactivate global/ })).not.toBeInTheDocument()
   })

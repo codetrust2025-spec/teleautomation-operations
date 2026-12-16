@@ -200,14 +200,16 @@ describe('Bookings Analytics reads every figure from the API', () => {
 })
 
 describe('Top 10, search and View all', () => {
-  it('lists the ten with the most bookings, and says how many more there are', async () => {
+  it('lists the ten with the most bookings, counted once, by the chart', async () => {
     await openPage()
     const rows = bodyRows(topTable())
     expect(rows).toHaveLength(10)
     // Most bookings first; a tie reads alphabetically.
     const expected = [...PEOPLE].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([name]) => name)
     expect(rows.map(row => row.querySelector('.ba-table__name').textContent)).toEqual(expected)
-    expect(screen.getByText(`Showing 10 of ${PEOPLE.length} candidates`)).toBeTruthy()
+    // The chart's head counts the candidates; the Top 10 card does not say it again.
+    expect(screen.getByText(`${PEOPLE.length} candidates`)).toBeTruthy()
+    expect(screen.queryByText(/^Showing \d+ of/)).toBeNull()
     // The donut folds the rest into one slice that opens the full list.
     const others = within(screen.getByRole('list', { name: 'Candidates in the chart' })).getByRole('button', { name: /Others \(3\)/ })
     expect(others.querySelector('strong').textContent).toBe('5')

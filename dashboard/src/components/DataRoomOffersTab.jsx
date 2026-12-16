@@ -241,9 +241,10 @@ export function DataRoomOffersTab({ offers = [], onReload }) {
 
   return (
     <section className="dr-section dr-section--active dr-offers-tab">
-      <div className="dr-tab-header">
+      {/* Named on screen by its tab; the heading stays for screen readers. */}
+      <div className="dr-tab-header dr-tab-header--tab-named">
         <div>
-          <h2 className="dr-section-title">Offer Letters</h2>
+          <h2 className="dr-section-title sr-only">Offer Letters</h2>
         </div>
         {/* In the page header, before Search and the bell. */}
         <AddAction placement="header" label="Add offer" onClick={openAdd} />

@@ -96,9 +96,10 @@ export function DataRoomPromptsTab({ prompts = [], onReload }) {
 
   return (
     <section className="dr-section dr-section--active dr-prompts-tab">
-      <div className="dr-tab-header">
+      {/* Named on screen by its tab; the heading stays for screen readers. */}
+      <div className="dr-tab-header dr-tab-header--tab-named">
         <div>
-          <h2 className="dr-section-title">Prompts</h2>
+          <h2 className="dr-section-title sr-only">Prompts</h2>
         </div>
         {/* In the page header, before Search and the bell. */}
         <AddAction placement="header" label="Add prompt" onClick={openAdd} />

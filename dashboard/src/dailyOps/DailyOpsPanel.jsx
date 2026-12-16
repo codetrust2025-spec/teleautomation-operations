@@ -580,8 +580,6 @@ export function DailyOpsPanel({
     </>
   )
 
-  const updatedLabel = updatedAt ? `Updated ${formatIstTime(updatedAt, { second: undefined })}` : ''
-
   return (
     <div className="daily-ops-page daily-ops-page--dashboard">
 
@@ -640,7 +638,6 @@ export function DailyOpsPanel({
           <MobileSectionBar
             title={phoneListTitle({ pendingStatusView, todayActive, selectedDate, selectedPreset })}
             count={resultCount ?? undefined}
-            updated={updatedLabel}
             onRefresh={refreshAll}
             refreshing={loading}
             onFilters={() => setFilterSheetOpen(true)}
@@ -707,7 +704,6 @@ export function DailyOpsPanel({
               <span aria-hidden="true"><Icon name="refresh" size={14} strokeWidth={2.1} /></span>
               <span className="ops-roster-refresh__label" aria-hidden="true">{loading ? 'Updating' : 'Refresh'}</span>
             </button>
-            {updatedAt && <small className="ops-roster-updated" title="Last summary update in IST">Updated {formatIstTime(updatedAt, { second: undefined })}</small>}
           </div>
         </div>
       </div>}

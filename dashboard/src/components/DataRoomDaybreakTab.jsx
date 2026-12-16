@@ -240,11 +240,9 @@ export function DataRoomDaybreakTab({ canOpenDaybreak = false } = {}) {
       </div>
 
       <h3 className="dr-db-h">Daybreak workers</h3>
-      {view.remote_control && (
-        <p className="dr-muted">
-          {view.remote_control.enabled ? 'Daybreak runs on its dedicated workers.' : 'Dedicated workers ready, not in use yet'}
-          {' '}Read from Daybreak {when(view.fetched_at)}.
-        </p>
+      {/* Only the state worth knowing: workers enrolled but not yet in use. */}
+      {view.remote_control && !view.remote_control.enabled && (
+        <p className="dr-muted">Dedicated workers ready, not in use yet</p>
       )}
       {view.workers.length === 0
         ? <p className="dr-muted">Daybreak has no enrolled worker.</p>

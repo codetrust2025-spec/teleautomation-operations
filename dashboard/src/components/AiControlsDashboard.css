@@ -12,11 +12,10 @@
 .ai-controls { min-width: 0; }
 .ai-controls *, .ai-controls *::before, .ai-controls *::after { box-sizing: border-box; }
 
-/* Toolbar: what this is on the left, freshness and Refresh on the right. */
-.ai-controls-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.ai-controls-toolbar p { margin: 0; color: var(--ui-text-muted); font-size: var(--fs-sm); }
-.ai-controls-toolbar > div { display: flex; align-items: center; gap: var(--space-3); }
-.ai-controls-toolbar span { color: var(--ui-text-subtle); font-size: var(--fs-xs); }
+/* Toolbar: the section tabs, Refresh at the row's end. */
+.ai-controls-toolbar { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.ai-controls-toolbar > .ai-controls-tabs { flex: 0 1 auto; min-width: 0; }
+.ai-controls-toolbar > .ai-controls-refresh { flex: none; }
 
 /* Two independent columns, so a tall card on one side never leaves a gap on
    the other; the last card in each column takes up what is left. One column
@@ -142,7 +141,9 @@
 @media (max-width: 1200px) { .ai-controls-columns { grid-template-columns: minmax(0, 1fr); } }
 
 @media (max-width: 599px) {
-  .ai-controls-toolbar > div { justify-content: space-between; width: 100%; }
+  /* Refresh is its icon beside the two tabs; its word stays its name. */
+  .ai-controls-toolbar > .ai-controls-refresh { width: var(--control-h-lg, 44px); padding: 0; justify-content: center; }
+  .ai-controls-refresh__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ai-controls-tiles, .ai-controls-tiles.is-four, .ai-controls-tiles.is-three, .ai-controls-tiles.ai-controls-health, .ai-controls-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ai-controls-tiles.is-three > :last-child { grid-column: 1 / -1; }
   .ai-controls .sot-mail-model-row { grid-template-columns: minmax(0, 1fr) auto auto; }

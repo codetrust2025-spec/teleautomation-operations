@@ -2473,8 +2473,7 @@ tr.row-edit :is(button,a){cursor:pointer}
 }
 @media (min-width: 1101px) and (max-width: 1799px) {
   .ops-roster-controls .ops-roster-reset .ui-reset-filters__label,
-  .ops-roster-controls .ops-roster-refresh__label,
-  .ops-roster-controls .ops-roster-updated { display: none; }
+  .ops-roster-controls .ops-roster-refresh__label { display: none; }
   .ops-roster-controls .ops-roster-refresh { width: 30px; padding: 0; justify-content: center; }
   .ops-roster-controls .ops-roster-reset { min-width: 30px; padding: 0 7px; justify-content: center; }
 }
@@ -3050,9 +3049,8 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls__actions .ops-roster-refresh > span { font-size: 18px; }
   /* The icon is the button on a phone; its name stays in aria-label and title.
      The label is a span of its own since 11 Dec 2026 and took the icon's 18px
-     above, spilling "Refresh" out of the 44px button over "Updated". */
+     above, spilling "Refresh" out of the 44px button. */
   .ops-roster-controls__actions .ops-roster-refresh > .ops-roster-refresh__label { display: none; }
-  .ops-roster-controls__actions .ops-roster-updated { flex: 0 1 auto; min-width: 0; white-space: nowrap; }
   .ops-roster-controls__actions .ops-roster-clear { min-height: 40px; }
 
   /* 3. cards */

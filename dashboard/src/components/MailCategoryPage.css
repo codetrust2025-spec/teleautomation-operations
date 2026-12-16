@@ -33,10 +33,10 @@
 /* Search, company, status, sort and Reset: the shared filter row
    (components/ui/filters.css, 16 Dec 2026); this places it. */
 .mcp-search { flex: 1 1 300px; }
-}
 
-/* Download menu and the alert sound, one row. */
-.mcp-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+/* Refresh, Download, Selection's All Mails / By Candidate switch and the
+   alert sound, one row. */
+.mcp-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px 16px; }
 .mcp-download { position: relative; }
 .mcp-download__button {
   display: inline-flex;
@@ -89,7 +89,6 @@
 .mcp-sound { display: flex; flex: 1 1 320px; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; color: var(--mcp-text-2); }
 .mcp-sound input[type="range"] { flex: 0 1 220px; min-width: 70px; accent-color: var(--mcp-blue); }
 .mcp-sound output { flex: none; min-width: 3.4em; color: var(--mcp-text-2); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-.mcp-sound__label { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; white-space: nowrap; }
 .mcp-icon-btn {
   display: grid;
   flex: none;
@@ -105,11 +104,9 @@
 .mcp-icon-btn:hover { background: rgba(148, 163, 184, 0.08); }
 .mcp-icon-btn[aria-pressed="true"] { border-color: rgba(245, 158, 11, 0.8); color: #fbbf24; }
 .mcp-icon-btn:focus-visible { outline: 2px solid var(--mcp-blue); outline-offset: 2px; }
+/* Refresh is a word: the square icon box would cut it. */
+.mcp-icon-btn.mcp-refresh { width: auto; padding: 0 14px; font: inherit; font-size: 15px; font-weight: 600; }
 
-.mcp-results { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
-.mcp-results h2 { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--mcp-text); font-size: 21px; font-weight: 700; }
-.mcp-results h2 .mcp-glyph { color: #a5b4fc; }
-.mcp-results span { color: var(--mcp-text-2); font-size: 15px; white-space: nowrap; }
 
 /* One full-width card per row on every screen, Selection and Interview alike
    (owner, 12 Nov 2026: no two-column grid on desktop). */
@@ -415,10 +412,7 @@
   .mcp-sound > .mcp-glyph--speaker { display: none; }
   .mcp-sound input[type="range"] { flex: 1 1 auto; min-width: 40px; }
   .mcp-sound output { min-width: 3.2em; font-size: 12.5px; }
-  .mcp-sound__label { display: none; }
   .mcp-icon-btn { width: 40px; height: 40px; border-radius: 10px; }
-  .mcp-results h2 { gap: 8px; font-size: 18px; }
-  .mcp-results span { font-size: 13.5px; }
   .mcp-group { padding: 10px; border-radius: 12px; }
   .mcp-group__head { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "logo main chevron" "logo main opened"; gap: 2px 10px; }
   .mcp-logo { grid-area: logo; align-self: start; width: 58px; height: 54px; }
@@ -640,10 +634,6 @@
   .mcp--selection .mcp-icon-btn + .mcp-icon-btn { margin-left: -4px; }
   .mcp--selection .mcp-icon-btn .mcp-glyph { width: 22px; height: 22px; }
 
-  .mcp--selection .mcp-results { margin-top: 1px; }
-  .mcp--selection .mcp-results h2 { gap: 10px; font-size: 21px; }
-  .mcp--selection .mcp-results h2 .mcp-glyph { width: 26px; height: 26px; color: #a5b4fc; }
-  .mcp--selection .mcp-results span { color: #e8ecf2; font-size: 15px; }
   .mcp--selection .mcp-list { gap: 9px; margin-top: -4px; }
 
   .mcp--selection .mcp-group { padding: 8px 10px 10px 11px; border-radius: 11px; }
@@ -753,14 +743,5 @@
   .mcp--selection .mcp-mail__when { justify-self: end; }
 }
 
-/* By Candidate / All Mails (Selection Related): the common Tabs, size sm. */
-.mcp--selection .mcp-view { margin-top: 2px; }
-
-/* Selection Related on a phone, compact (owner, 29 Nov 2026): the All Mails /
-   By Candidate switch takes the title's line, so the mails start high. The
-   filters are in the shared sheet. */
-@media (max-width: 640px) {
-  .mcp--selection .mcp-results h2 { display: none; }
-  .mcp--selection .mcp-results .mcp-view { flex: 1 1 auto; }
-  .mcp--selection .mcp-results > span { font-size: 14px; }
-}
+/* By Candidate / All Mails (Selection Related): the common Tabs, size sm,
+   in the tools row; on a phone, in the list's bar beside its actions. */

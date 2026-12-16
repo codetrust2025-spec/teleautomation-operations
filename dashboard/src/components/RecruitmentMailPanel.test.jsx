@@ -243,7 +243,9 @@ describe("RecruitmentMailPanel", () => {
         ).length,
       ).toBeGreaterThanOrEqual(2),
     );
-    expect(screen.getByText(/Last updated:/)).not.toHaveTextContent("Loading");
+    // When it last read is Refresh's tooltip, not a line on the page.
+    await waitFor(() => expect(screen.getByRole("button", { name: "↻ Refresh" }).title).toMatch(/^Refresh\. Updated /));
+    expect(screen.queryByText(/Last updated/)).toBeNull();
   });
   it("offers an add candidate Gmail form for candidates without a mailbox", async () => {
     render(

@@ -326,7 +326,8 @@ describe('the controls row', () => {
     const bar = document.querySelector('.m-section-bar')
     await waitFor(() => expect(bar.querySelector('.m-section-bar__title')).toHaveTextContent('Pending & upcoming(6)'))
     expect(within(bar).getByRole('button', { name: 'Refresh' })).toBeTruthy()
-    expect(bar.querySelector('.m-section-bar__updated').textContent).toMatch(/^Updated /)
+    // No "Updated hh:mm" line under the title (16 Dec 2026): Refresh's tooltip has it.
+    expect(bar.textContent).not.toMatch(/Updated/)
     // Both sections are how the page opens, so no filter is counted yet.
     expect(within(bar).getByRole('button', { name: 'Filters and sort' })).toHaveAttribute('aria-expanded', 'false')
     // Pending Status and Today are in the sheet, the same buttons as on a desktop.

@@ -62,8 +62,8 @@ function storeInterviewPageSize(value) {
 // whatever candidate or company it belongs to (owner, 29 Nov 2026). The choice
 // is kept on this device; All Mails is the default (owner, same day).
 export const SELECTION_VIEWS = [
-  { id: "mails", label: "All Mails" },
-  { id: "candidates", label: "By Candidate" },
+  { id: "mails", label: "All Mails", short: "Mails" },
+  { id: "candidates", label: "By Candidate", short: "Candidates" },
 ];
 const SELECTION_VIEW_KEY = "mailAlerts.selection.view";
 function storedSelectionView() {
@@ -552,7 +552,6 @@ function SoundControls({ category, sound }) {
   const { alarm, bellMuted, testing } = sound;
   if (category === "interview") {
     return <div className="mcp-sound" role="group" aria-label="Interview alert sound">
-      <span className="mcp-sound__label"><Glyph name="speaker" size={22} />Interview bell</span>
       <button type="button" className="mcp-icon-btn" aria-pressed={bellMuted} aria-label={bellMuted ? "Unmute interview bell" : "Mute interview bell"}
         title={bellMuted ? "Unmute" : "Mute"} onClick={sound.toggleBell}>
         <Glyph name={bellMuted ? "bellOff" : "bell"} size={22} />
@@ -862,6 +861,18 @@ export function MailCategoryPage({ category }) {
       placeholder: category === "selection" ? "Search mail alerts..." : "Search", label: "Search notifications" },
     onRefresh: () => load(),
   });
+  // Selection only: All Mails / By Candidate. In the tools row on a desktop
+  // or tablet, in the list's bar on a phone.
+  const viewSwitch = category === "selection" && <Tabs
+    label="Show alerts"
+    size="sm"
+    className="mcp-view"
+    value={selectionView}
+    onChange={(id) => { if (id === selectionView) return; setData((value) => ({ ...value, groups: [], emails: [], total: 0 })); setOffset(0); setSelectionView(id); if (!preferenceAccount) storeSelectionView(id); }}
+    // A phone draws the short names, so the switch fits beside the bar's
+    // three buttons; each keeps its full name for screen readers.
+    tabs={SELECTION_VIEWS.map((view) => ({ id: view.id, label: view.label, short: view.short, ariaLabel: view.label, icon: <Glyph name={view.id === "mails" ? "mail" : "layers"} size={15} /> }))}
+  />;
   return <section className={`mcp mcp--${category}`}>
     <Tabs
       label={`${page.title} tabs`}
@@ -880,10 +891,10 @@ export function MailCategoryPage({ category }) {
       }))}
     />
 
+    {/* Phone: the list's bar is its actions -- refresh, Filters, the ⋮
+        menu -- with Selection's All Mails / By Candidate switch beside them.
+        The page title and the counters already name and count the list. */}
     {phoneLayout && <MobileSectionBar
-      title={`${CATEGORY_NAME[category]} Alerts`}
-      count={loading ? undefined : data.total}
-      updated={updatedAt ? `Updated ${formatIstTime(updatedAt, { second: undefined })}` : ""}
       onRefresh={() => load()}
       refreshing={loading}
       onFilters={() => setSheetOpen(true)}
@@ -891,7 +902,7 @@ export function MailCategoryPage({ category }) {
       filtersOpen={sheetOpen}
       menu={phoneMenu}
       menuLabel="Download and sound"
-    />}
+    >{viewSwitch}</MobileSectionBar>}
     {/* The shared filter row: search, company, status, sort and Reset; on a
         phone the title bar's Filters opens the same fields in the sheet. */}
     <FilterBar
@@ -912,25 +923,11 @@ export function MailCategoryPage({ category }) {
     </FilterBar>
 
     {!phoneLayout && <div className="mcp-tools">
-      <button type="button" className="mcp-icon-btn" onClick={() => load()} disabled={loading}>Refresh</button>
-      {updatedAt && <small title="Last updated in IST">Updated {formatIstTime(updatedAt, { second: undefined })}</small>}
+      <button type="button" className="mcp-icon-btn mcp-refresh" onClick={() => load()} disabled={loading}
+        title={updatedAt ? `Refresh. Updated ${formatIstTime(updatedAt, { second: undefined })} IST` : "Refresh"}>Refresh</button>
       <DownloadMenu count={emailCount} downloading={downloading} waiting={loading || searchPending} onDownload={download} />
+      {viewSwitch}
       <SoundControls category={category} sound={sound} />
-    </div>}
-
-    {/* On a phone the title bar names and counts the list, so this row keeps
-        only Selection's All Mails / By Candidate switch. */}
-    {(!phoneLayout || category === "selection") && <div className={`mcp-results${phoneLayout ? " mcp-results--phone" : ""}`}>
-      {!phoneLayout && <h2><Glyph name="mail" size={24} />{CATEGORY_NAME[category]} Alerts</h2>}
-      {category === "selection" && <Tabs
-        label="Show alerts"
-        size="sm"
-        className="mcp-view"
-        value={selectionView}
-        onChange={(id) => { if (id === selectionView) return; setData((value) => ({ ...value, groups: [], emails: [], total: 0 })); setOffset(0); setSelectionView(id); if (!preferenceAccount) storeSelectionView(id); }}
-        tabs={SELECTION_VIEWS.map((view) => ({ id: view.id, label: view.label, icon: <Glyph name={view.id === "mails" ? "mail" : "layers"} size={15} /> }))}
-      />}
-      {!phoneLayout && <span>{plural(data.total, perEmail ? "Email" : "Candidate")}</span>}
     </div>}
 
     <div className={`mcp-list${loading ? " is-loading" : ""}`}>

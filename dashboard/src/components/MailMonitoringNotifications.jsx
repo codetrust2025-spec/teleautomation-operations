@@ -303,13 +303,13 @@ export const MAIL_CATEGORY_PAGES = {
   selection: {
     title: "Selection Related",
     unreadLabel: "Unread",
-    emptyUnread: "No unread selection alerts. All caught up!",
+    emptyUnread: "No unread selection alerts.",
     emptyAll: "No selection alerts yet.",
   },
   interview: {
     title: "Interview Related",
     unreadLabel: "Unread",
-    emptyUnread: "No unread interview alerts. All caught up!",
+    emptyUnread: "No unread interview alerts.",
     emptyAll: "No interview alerts yet.",
   },
 };
@@ -491,7 +491,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
       publishMailUnread(counts.summary?.unread);
       publishMailCategoryUnread(counts.summary);
     } catch (error) {
-      // A failed read used to leave the table empty under "All caught up"
+      // A failed read used to leave the table empty under "No unread invitations."
       // while the badge still said 7. Say it failed instead; a silent
       // refresh keeps the rows already on screen.
       if (version === loadVersion.current && foreground.current) {
@@ -840,7 +840,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
                     ? (hiddenByFilters
                       ? `None of the ${hiddenByFilters} in ${activeLabel} match these filters.`
                       : "No notifications match these filters.")
-                    : activeTab === "unread" ? (categoryPage ? categoryPage.emptyUnread : "No unread invitations. All caught up!")
+                    : activeTab === "unread" ? (categoryPage ? categoryPage.emptyUnread : "No unread invitations.")
                     : activeTab === "retry"  ? "No alerts are waiting for AI retry."
                     : categoryPage ? categoryPage.emptyAll
                     : "No notifications match these filters."

@@ -73,7 +73,8 @@ describe("one card per candidate", () => {
     expect(badges.parentElement.className).toContain("mcp-group__head");
     expect([...badges.children].map((b) => b.className.match(/mcp-pill--(\w+)/)[1])).toEqual(["count", "companies", "new", "status"]);
     expect(screen.getByRole("article", { name: "Ravi Testcase" }).querySelector(".mcp-pill--companies").textContent).toBe("1 employment process");
-    expect(screen.getByText("2 Candidates")).toBeInTheDocument();
+    expect(document.querySelectorAll(".mcp-list > .mcp-group--candidate")).toHaveLength(2);
+    expect(screen.queryByText(/^\d+ Candidates?$/)).toBeNull();
     // Folded: no company card until it is opened.
     expect(screen.queryByRole("article", { name: "Asha Fakename, Infosys" })).toBeNull();
   });
