@@ -200,8 +200,8 @@ describe('every filter popup is anchored by the shared component', () => {
     {
       name: 'Daily Ops Filters',
       render: () => render(<DailyOpsFilterMenu />),
-      trigger: '.ops-filter-trigger',
-      panel: '.ops-filter-panel',
+      trigger: '.ui-filter-button',
+      panel: '.ui-filter-panel',
       gap: 8,
       align: 'end',
     },

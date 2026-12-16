@@ -121,7 +121,7 @@ describe("Candidates toolbar — surviving filters", () => {
     const toolbar = document.querySelector(".cand-bar");
     expect(toolbar).not.toBeNull();
     expect(
-      toolbar.querySelector(".cand-input--search"),
+      toolbar.querySelector(".cand-bar__search input"),
     ).not.toBeNull();
     // Four controls: search, Filters, Reset Filters and Sort.
     expect(toolbar.querySelectorAll(".cand-bar__controls > *")).toHaveLength(4);
@@ -141,7 +141,7 @@ describe("Candidates toolbar — surviving filters", () => {
     expect(screen.getByRole("button", { name: "Active list" })).toBeTruthy();
     // service + month + stage + reference and designation, and nothing extra:
     // verification status is the administrators' review, not a filter here.
-    expect(popup.querySelectorAll("select.cand-input")).toHaveLength(5);
+    expect(popup.querySelectorAll(".ui-filter-select select")).toHaveLength(5);
     expect(popup.querySelector('[aria-label="Filter by verification status"]')).toBeNull();
   });
 
@@ -192,7 +192,7 @@ describe("Candidates toolbar — surviving filters", () => {
   it("still searches", async () => {
     await renderPanel();
 
-    fireEvent.change(document.querySelector(".cand-input--search"), {
+    fireEvent.change(document.querySelector(".cand-bar__search input"), {
       target: { value: "Thomas" },
     });
 

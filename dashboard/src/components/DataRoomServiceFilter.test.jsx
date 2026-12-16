@@ -63,7 +63,8 @@ const passwordReads = () => calls.filter(c => c.url.endsWith('/password'))
 describe('the Account type filter', () => {
   it('sits beside the search with every service and its count', () => {
     renderTab()
-    expect(filter().previousElementSibling).toBe(screen.getByRole('searchbox').closest('.dr-search-wrap'))
+    // The shared dropdown (its label wraps the select) right after the shared search box.
+    expect(filter().closest('.ui-filter-select').previousElementSibling).toBe(screen.getByRole('searchbox').closest('.dr-search-wrap'))
     expect([...filter().options].map(o => [o.value, o.textContent])).toEqual([
       ['all', 'All Credentials (5)'], [LOGIN_TYPE, 'Dashboard / Tool Logins (0)'], ['Naukri', 'Naukri (2)'], ['Gmail', 'Gmail (1)'],
       ['Telegram', 'Telegram (1)'], [UNSET_SERVICE, 'Not set (1)'],

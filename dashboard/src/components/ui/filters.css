@@ -1,0 +1,378 @@
+/* Filters (owner, 16 Dec 2026): one look on every page, taken from Daily Ops.
+   Components: components/ui/Filters.jsx. A page's own stylesheet places these
+   controls (widths, order, wrapping); it does not restyle them. */
+
+/* ── Filters button: [icon] Filters [n] [chevron] ── */
+.ui-filter-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: rgba(30, 41, 59, 0.7);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  list-style: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+.ui-filter-button::-webkit-details-marker { display: none; }
+.ui-filter-button::marker { content: ''; }
+.ui-filter-button:hover,
+.ui-filter-button--open {
+  background: rgba(30, 58, 138, 0.4);
+  border-color: rgba(96, 165, 250, 0.6);
+  color: #ffffff;
+}
+.ui-filter-button--active {
+  background: rgba(37, 99, 235, 0.25);
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+.ui-filter-button:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.ui-filter-button__icon { display: inline-flex; align-items: center; color: #60a5fa; }
+.ui-filter-button__label { font-size: 12px; font-weight: 600; }
+.ui-filter-button__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ui-filter-button__summary {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #bfdbfe;
+  font-weight: 500;
+  font-size: 11.5px;
+}
+.ui-filter-button__chevron { display: inline-flex; align-items: center; margin-left: 2px; color: #94a3b8; transition: transform 0.15s ease; }
+.ui-filter-button--open .ui-filter-button__chevron { transform: rotate(180deg); }
+/* Icon only (a phone's title bar): 44px square, the count on its corner. */
+.ui-filter-button--icon {
+  position: relative;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border-color: rgba(148, 163, 184, 0.2);
+  background: #171c25;
+  box-shadow: none;
+}
+.ui-filter-button--icon .ui-filter-button__icon { color: inherit; }
+.ui-filter-button--icon.ui-filter-button--active { border-color: rgba(96, 165, 250, 0.7); color: #93c5fd; background: rgba(59, 130, 246, 0.12); }
+.ui-filter-button--icon .ui-filter-button__badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  box-shadow: 0 0 0 2px #0f1117;
+  background: #3b82f6;
+}
+
+/* ── Tablet: Filters, the fields wrapping below it ── */
+.ui-filter-disclosure { position: relative; max-width: 100%; }
+.ui-filter-disclosure__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.ui-filter-disclosure[open] { flex: 1 1 100%; grid-column: 1 / -1; }
+.ui-filter-disclosure__fields > label { min-width: 0; }
+
+/* ── Dropdown and sort: one 34px control, icon, value, chevron ── */
+.ui-filter-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  flex: 0 1 auto;
+}
+.ui-filter-select select {
+  width: 100%;
+  min-width: 132px;
+  max-width: 280px;
+  height: 100%;
+  min-height: 0; /* index.css floors every select at 44px below 900px; the box is 34px (44px in a phone sheet) */
+  padding: 0 30px 0 11px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.7);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.ui-filter-select select:hover { border-color: rgba(96, 165, 250, 0.6); background: rgba(30, 58, 138, 0.4); }
+.ui-filter-select select:focus-visible { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+.ui-filter-select select:disabled { opacity: 0.55; cursor: default; }
+.ui-filter-select select option { background: #0d131f; color: #e2e8f0; }
+.ui-filter-select--icon select { padding-left: 32px; }
+.ui-filter-select__icon { position: absolute; left: 11px; color: #60a5fa; pointer-events: none; }
+.ui-filter-select__chevron { position: absolute; right: 10px; color: #94a3b8; pointer-events: none; }
+.ui-filter-select--active select { border-color: #3b82f6; background: rgba(37, 99, 235, 0.25); color: #ffffff; }
+
+/* A text field with suggestions (a long candidate list): the dropdown's look. */
+.ui-filter-input {
+  height: 34px;
+  min-width: 160px;
+  max-width: 280px;
+  padding: 0 11px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.7);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+}
+/* The same floor, set at (0,3,1) for inputs. */
+.ui-filter-input:not([type='checkbox']):not([type='radio']):not([type='range']) { min-height: 0; padding: 0 11px; }
+.ui-filter-input::placeholder { color: #94a3b8; }
+.ui-filter-input:focus-visible { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+.ui-filter-input--active { border-color: #3b82f6; background: rgba(37, 99, 235, 0.25); color: #ffffff; }
+.ui-filter-sheet .ui-filter-input { width: 100%; max-width: none; height: 44px; font-size: 16px; }
+
+/* A button that opens a picker (a period, a date): the dropdown's look. */
+.ui-filter-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  max-width: 100%;
+  padding: 0 10px 0 11px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.7);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.ui-filter-control:hover,
+.ui-filter-control[aria-expanded="true"] { border-color: rgba(96, 165, 250, 0.6); background: rgba(30, 58, 138, 0.4); color: #ffffff; }
+.ui-filter-control:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.ui-filter-control--active { border-color: #3b82f6; background: rgba(37, 99, 235, 0.25); color: #ffffff; }
+.ui-filter-control__icon { flex: 0 0 auto; color: #60a5fa; }
+.ui-filter-control__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ui-filter-control__chevron { flex: 0 0 auto; margin-left: auto; color: #94a3b8; }
+.ui-filter-sheet .ui-filter-control { width: 100%; height: 44px; font-size: 15px; }
+
+/* ── Search ── */
+.ui-filter-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 240px;
+  min-width: 180px;
+  height: 34px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 7px;
+  background: #0c1119;
+}
+.ui-filter-search:focus-within { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12); }
+.ui-filter-search__icon { flex: 0 0 auto; margin-left: 11px; color: #64748b; }
+.ui-filter-search input {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0 10px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 12px;
+}
+.ui-filter-search input { text-overflow: ellipsis; }
+/* index.css gives every input 44px and padding below 900px at (0,3,1); the
+   box is the control here. Its font-size rule (16px on touch screens) stays. */
+.ui-filter-search input:not([type='checkbox']):not([type='radio']):not([type='range']) { min-height: 0; padding: 0 10px; border: 0; }
+.ui-filter-search input::placeholder { color: #526071; text-overflow: ellipsis; }
+
+/* ── The filter row ── */
+.ui-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.ui-filter-bar__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ui-filter-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+.ui-filter-bar__reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  min-height: 0; /* the kit's 36px floor; phones still get 44px (mobile.css) */
+  padding: 0 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  background: transparent;
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ui-filter-bar__reset:hover:not(:disabled) { color: #f8fafc; border-color: rgba(148, 163, 184, 0.45); background: rgba(255, 255, 255, 0.05); }
+.ui-filter-bar__reset:disabled { opacity: 0.55; cursor: default; }
+.ui-filter-bar__reset .ui-reset-filters__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.14);
+  font-size: 10px;
+}
+.ui-filter-bar--phone { flex-wrap: wrap; }
+.ui-filter-bar--phone > .ui-filter-bar__actions { flex: 1 1 auto; }
+.ui-filter-bar--phone > .ui-filter-button { flex: 1 1 auto; justify-content: flex-start; height: 44px; font-size: 14px; }
+.ui-filter-bar--phone > .ui-filter-button .ui-filter-button__label { font-size: 14px; }
+.ui-filter-bar--phone > .ui-filter-button .ui-filter-button__chevron { margin-left: auto; }
+
+/* ── The panel under Filters ── */
+.ui-filter-panel {
+  position: fixed;
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 440px;
+  max-width: min(94vw, 460px);
+  max-height: min(78vh, 680px);
+  padding: 18px 20px 20px;
+  border: 1px solid rgba(59, 130, 246, 0.32);
+  border-radius: 12px;
+  background: #0d131f;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04), 0 0 20px rgba(37, 99, 235, 0.12);
+  animation: uiFilterPanelIn 0.15s ease-out;
+}
+@keyframes uiFilterPanelIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ui-filter-panel__header { display: flex; align-items: center; gap: 10px; }
+.ui-filter-panel__title-icon { display: inline-flex; align-items: center; color: #3b82f6; }
+.ui-filter-panel__title { margin: 0; color: #ffffff; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.ui-filter-panel__body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 13px; min-height: 0; margin: 0; overflow: hidden; }
+.ui-filter-panel__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  margin: 0 -6px;
+  padding: 0 6px 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ui-filter-panel__footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 6px; padding-top: 4px; }
+.ui-filter-panel__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.ui-filter-panel__btn--reset { border: 1px solid rgba(148, 163, 184, 0.22); background: rgba(15, 23, 42, 0.6); color: #cbd5e1; }
+.ui-filter-panel__btn--reset:hover:not(:disabled) { border-color: rgba(148, 163, 184, 0.4); background: rgba(30, 41, 59, 0.8); color: #ffffff; }
+.ui-filter-panel__btn--reset:disabled { opacity: 0.5; cursor: default; }
+.ui-filter-panel__btn--apply { border: 1px solid #3b82f6; background: #2563eb; color: #ffffff; box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35); }
+.ui-filter-panel__btn--apply:hover { border-color: #2563eb; background: #1d4ed8; }
+/* Phones: the width of the screen less 8px a side, so nothing is cut off. */
+@media (max-width: 767px) {
+  .ui-filter-panel {
+    width: calc(100vw - 16px);
+    max-width: 460px;
+    padding: 16px;
+    max-height: 88vh;
+    max-height: 88dvh;
+  }
+  .ui-filter-button__summary { display: none; }
+  .ui-filter-panel__footer { margin-top: 2px; }
+  .ui-filter-panel__btn { flex: 1 1 0; height: 42px; }
+}
+
+/* A labelled field in a panel or a sheet: label above, control full width. */
+.ui-filter-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ui-filter-field__label { margin: 0; color: #ffffff; font-size: 12px; font-weight: 600; }
+.ui-filter-field > .ui-filter-select,
+.ui-filter-panel .ui-filter-select,
+.ui-filter-sheet .ui-filter-select { display: flex; width: 100%; height: 38px; }
+.ui-filter-field .ui-filter-select select,
+.ui-filter-panel .ui-filter-select select,
+.ui-filter-sheet .ui-filter-select select { max-width: none; }
+
+/* ── The phone sheet: fields stacked full width, 44px to touch ── */
+.ui-filter-sheet__fields { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.ui-filter-sheet__fields > * { width: 100%; max-width: none; }
+.ui-filter-sheet .ui-filter-select { height: 44px; }
+.ui-filter-sheet .ui-filter-select select,
+.ui-filter-sheet .ui-filter-search input { font-size: 16px; } /* 16px: iOS does not zoom in on focus */
+.ui-filter-sheet .ui-filter-search { height: 44px; flex: 0 0 auto; }
+
+/* ── On a phone every filter control is 44px to touch, with 16px text ── */
+@media (max-width: 767px) {
+  .ui-filter-select,
+  .ui-filter-search,
+  .ui-filter-control { height: 44px; }
+  .ui-filter-input:not([type='checkbox']):not([type='radio']):not([type='range']) { height: 44px; }
+  .ui-filter-select select,
+  .ui-filter-search input,
+  .ui-filter-input:not([type='checkbox']):not([type='radio']):not([type='range']) { font-size: 16px; }
+}

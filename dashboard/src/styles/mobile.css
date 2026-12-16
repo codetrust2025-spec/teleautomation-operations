@@ -337,13 +337,13 @@
   .m-sheet .ops-roster-controls--sheet .ops-roster-control--date .ops-datepicker__trigger,
   .m-sheet .ops-roster-controls--sheet .ops-roster-today,
   .m-sheet .ops-roster-controls--sheet .ops-levels-trigger,
-  .m-sheet .ops-roster-controls--sheet .ops-filter-trigger {
+  .m-sheet .ops-roster-controls--sheet .ui-filter-button {
     width: 100%; height: 48px; min-height: 48px; padding: 0 14px; gap: 8px;
     justify-content: flex-start; border-radius: 12px; font-size: 14.5px;
   }
   .m-sheet .ops-roster-controls--sheet .ops-roster-today { justify-content: center; }
-  .m-sheet .ops-roster-controls--sheet :is(.ops-levels-trigger__label, .ops-filter-trigger__label, .ops-datepicker__value, .ops-roster-today > span) { font-size: 14.5px; }
-  .m-sheet .ops-roster-controls--sheet :is(.ops-levels-trigger__chevron, .ops-filter-trigger__chevron, .ops-datepicker__caret) { margin-left: auto; }
+  .m-sheet .ops-roster-controls--sheet :is(.ops-levels-trigger__label, .ui-filter-button__label, .ops-datepicker__value, .ops-roster-today > span) { font-size: 14.5px; }
+  .m-sheet .ops-roster-controls--sheet :is(.ops-levels-trigger__chevron, .ui-filter-button__chevron, .ops-datepicker__caret) { margin-left: auto; }
   .m-sheet .ops-roster-controls--sheet .ops-roster-today > svg,
   .m-sheet .ops-roster-controls--sheet .ops-datepicker__icon { display: inline-block; }
 }
@@ -578,13 +578,7 @@
   }
   section.mcp .mcp-email__company .mcp-glyph { display: inline-block; margin-right: 6px; vertical-align: -2px; }
   section.mcp .mcp-pages__size select { min-height: 44px; }
-  /* The filters sheet: company, status, sort and (Selection) the alarm volume. */
-  .mcp-filter-sheet {
-    --mcp-border: rgba(100, 116, 145, 0.4); --mcp-bg-field: rgba(15, 23, 42, 0.55);
-    --mcp-text: #f1f5fb; --mcp-text-2: #c7d0de; --mcp-muted: #8f9bb0; --mcp-blue: #3b82f6;
-  }
-  .mcp-filter-sheet .mcp-sheet-fields { display: grid; gap: 10px; }
-  .mcp-filter-sheet .mcp-select { width: 100%; min-height: 48px; }
+  /* The filters sheet (shared): the alarm volume under company, status and sort. */
   .mcp-filter-sheet .mcp-sound--sheet { display: flex; align-items: center; gap: 12px; color: #c7d0de; }
   .mcp-filter-sheet .mcp-sound--sheet input[type="range"] { flex: 1 1 auto; min-width: 0; height: 44px; accent-color: #3b82f6; }
   .mcp-filter-sheet .mcp-sound--sheet output { min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
@@ -605,7 +599,6 @@
   .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-card::after { content: none; }
   .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-value { margin: 0; font-size: 15px; line-height: 1.2; }
   .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-label { margin: 0; font-size: 13px; line-height: 1.2; text-transform: none; letter-spacing: 0; white-space: nowrap; }
-  .dr-page .dr-partners-section .dr-filters > .cand-input[type="search"] { flex: 1 1 100%; width: 100%; min-height: 44px; }
   .dr-page .dr-summary { max-width: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
   /* Credentials, Prompts and Key Links: their counts read as one line. */
   .dr-page .dr-section .dr-tab-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; }

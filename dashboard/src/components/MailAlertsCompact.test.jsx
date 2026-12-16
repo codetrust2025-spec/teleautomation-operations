@@ -190,11 +190,12 @@ describe("an empty result", () => {
     // The filter hides the 6 unread alerts the badge counted before it was set.
     await screen.findByText("None of the 6 in Unread Invitations match these filters.");
     expect(lastList()).toContain("search=nobody");
-    expect(screen.getByText("Try another search, or reset the filters.")).toBeInTheDocument();
+    // A status and Reset only: no instructions under it (16 Dec 2026).
+    expect(screen.queryByText(/Try another search/)).toBeNull();
     captureLayout("mail-alerts-empty", document.querySelector(".mail-alerts"));
     listed = ROWS;
     // The empty state offers the same shared Reset Filters as the filter row.
-    expect(screen.getAllByRole("button", { name: "Reset Filters" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /^Reset Filters/ })).toHaveLength(2);
     fireEvent.click(document.querySelector(".mail-empty-state .ui-reset-filters"));
     await waitFor(() => expect(rows()).toHaveLength(20));
     expect(lastList()).not.toContain("search=");
@@ -205,7 +206,7 @@ describe("an empty result", () => {
     install([], 0);
     renderScreen();
     await screen.findByText("No unread invitations. All caught up!");
-    expect(screen.getByText("New invitations appear here as soon as they arrive.")).toBeInTheDocument();
+    expect(screen.queryByText(/appear here/)).toBeNull();
     expect(document.querySelector(".mail-empty-state .ui-reset-filters")).toBeNull();
     expect(screen.getByRole("button", { name: "Reset Filters" })).toBeDisabled();
     expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
@@ -228,7 +229,7 @@ describe("the Selection Related and Interview Related pages", () => {
     await screen.findByText("No selection alerts yet.");
     fireEvent.click(screen.getByRole("tab", { name: /^Unread/ }));
     await screen.findByText("No unread selection alerts. All caught up!");
-    expect(screen.getByText("New selections, offers, joining and final HR confirmations appear here as soon as they arrive.")).toBeInTheDocument();
+    expect(screen.queryByText(/appear here/)).toBeNull();
     expect(screen.queryByText(/invitations/i)).toBeNull();
     captureLayout("mail-alerts-selection-empty", document.querySelector(".mail-alerts"));
   });
@@ -239,7 +240,7 @@ describe("the Selection Related and Interview Related pages", () => {
     await screen.findByText("No interview alerts yet.");
     fireEvent.click(screen.getByRole("tab", { name: /^Unread/ }));
     await screen.findByText("No unread interview alerts. All caught up!");
-    expect(screen.getByText("New interview invitations, shortlists and schedule changes appear here as soon as they arrive.")).toBeInTheDocument();
+    expect(screen.queryByText(/appear here/)).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 /**
  * Mail Alerts as the approved mockup draws it (8 Dec 2026): four tabs in one
- * strip, search / Filter / Sort / Refresh on one row, a flat table of mails --
+ * strip, search / Filters / Sort / Refresh on one row, a flat table of mails --
  * Candidate, Company, Status, Email Subject, Received (IST), Confidence,
  * Action -- and a pager of rows per page, the range and numbered pages.
  *
@@ -71,7 +71,7 @@ describe("the mockup's screen", () => {
     ]);
     expect(screen.getByRole("tab", { name: /^All Alerts/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByLabelText("Search notifications")).toHaveAttribute("placeholder", "Search candidate, email, company or subject");
-    expect(document.querySelector(".ui-filter-disclosure__summary").textContent).toBe("Filter");
+    expect(document.querySelector(".ui-filter-disclosure__summary")).toHaveAccessibleName("Filters");
     expect(screen.getByLabelText("Sort")).toHaveValue("newest");
     expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
     expect([...document.querySelectorAll(".mail-alerts__table th")].map((th) => th.textContent)).toEqual([
@@ -146,7 +146,7 @@ describe("the mockup's screen", () => {
       expect(within(panel).getByLabelText(name)).toBeInTheDocument();
     }
     // None of it is on the page until Filter opens.
-    const details = document.querySelector(".mail-alerts__toolbar > .mail-alerts__filter details");
+    const details = document.querySelector(".mail-alerts__toolbar details.ui-filter-disclosure");
     expect(details).not.toHaveAttribute("open");
     details.open = true;
     captureLayout("mail-alerts-filter-open", document.querySelector(".mail-alerts"));
@@ -154,9 +154,10 @@ describe("the mockup's screen", () => {
 
   it("counts only the panel's own filters on the Filter button", async () => {
     await openAllAlerts();
-    expect(document.querySelector(".ui-filter-disclosure__summary").textContent).toBe("Filter");
+    expect(document.querySelector(".ui-filter-disclosure__summary")).toHaveAccessibleName("Filters");
     fireEvent.change(screen.getByLabelText("Booking result filter"), { target: { value: "blocked" } });
-    expect(document.querySelector(".ui-filter-disclosure__summary").textContent).toBe("Filter1 active");
+    expect(document.querySelector(".ui-filter-disclosure__summary")).toHaveAccessibleName("Filters, 1 in use");
+    expect(document.querySelector(".ui-filter-disclosure__summary .ui-filter-button__badge").textContent).toBe("(1)");
   });
 });
 

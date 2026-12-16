@@ -196,16 +196,16 @@ describe("row marks and filters", () => {
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     const service = screen.getByLabelText("Filter by service type");
     const stage = screen.getByLabelText("Filter by stage");
-    expect(service.className).not.toContain("cand-input--active");
-    expect(stage.className).not.toContain("cand-input--active");
+    expect(service.closest(".ui-filter-select").className).not.toContain("ui-filter-select--active");
+    expect(stage.closest(".ui-filter-select").className).not.toContain("ui-filter-select--active");
     fireEvent.change(service, { target: { value: "round_wise" } });
     fireEvent.change(stage, { target: { value: stage.options[1].value } });
-    expect(screen.getByLabelText("Filter by service type").className).toContain("cand-input--active");
-    expect(screen.getByLabelText("Filter by stage").className).toContain("cand-input--active");
+    expect(screen.getByLabelText("Filter by service type").closest(".ui-filter-select").className).toContain("ui-filter-select--active");
+    expect(screen.getByLabelText("Filter by stage").closest(".ui-filter-select").className).toContain("ui-filter-select--active");
     // Applied, the Filters button says how many filters are in use.
     fireEvent.click(screen.getByRole("button", { name: "Apply (2)" }));
     const button = screen.getByRole("button", { name: "Filters, 2 in use" });
-    expect(button.className).toContain("cand-bar__filters--active");
-    expect(button.querySelector(".cand-bar__count").textContent).toBe("2");
+    expect(button.className).toContain("ui-filter-button--active");
+    expect(button.querySelector(".ui-filter-button__badge").textContent).toBe("(2)");
   });
 });

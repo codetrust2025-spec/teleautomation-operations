@@ -37,6 +37,8 @@ const read = (rel) => readFileSync(join(SRC, rel), 'utf8')
 // Only rules in the stylesheets main.jsx imports actually ship.
 const STYLESHEETS = ['index.css', 'businessShell.css', 'dailyOps.css', 'recruitmentMail.css']
 const css = STYLESHEETS.map(read).join('\n')
+// The shared filter controls ship with their component (Filters.jsx imports it).
+const filtersCss = read('components/ui/filters.css')
 
 const hasRule = (cls) => new RegExp(`\\.${cls.replace(/[-]/g, '\\-')}\\b`).test(css)
 
@@ -105,11 +107,13 @@ describe('selects keep a dropdown indicator', () => {
     expect(/\.mail-detail\s+select[^{]*\{[^}]*background-image/.test(css)).toBe(true)
   })
 
-  it('leaves the base chevron on the Mail Alerts filter selects', () => {
-    // background-color, never the shorthand, so :where(select)'s arrow stays.
-    const block = css.split('.mail-alerts__filter .ui-filter-disclosure__fields > select {')[1].split('}')[0]
-    expect(block).toContain('background-color:')
-    expect(block).not.toMatch(/(^|[\s;])background:/)
+  it('gives the shared filter selects (Mail Alerts and every page) a chevron of their own', () => {
+    // The native arrow is hidden, so the component draws one; no page rule
+    // paints over the select's own background.
+    expect(filtersCss).toMatch(/\.ui-filter-select select \{[^}]*appearance: none;/)
+    expect(filtersCss).toMatch(/\.ui-filter-select__chevron \{[^}]*position: absolute;/)
+    expect(read('components/ui/Filters.jsx')).toContain('className="ui-filter-select__chevron"')
+    expect(css).not.toMatch(/\.ui-filter-disclosure__fields > select \{/)
   })
 })
 
@@ -117,14 +121,14 @@ describe('the Mail Alerts filters fit their controls', () => {
   it('stacks the filters one per row in the Filter panel, over the list', () => {
     // A row of four selects beside the search clipped "All booking results"
     // between 901px and 1130px; in the panel each has the panel's width.
-    const block = css.split('.mail-alerts__filter .ui-filter-disclosure__fields {')[1].split('}')[0]
+    const block = css.split('.mail-alerts__toolbar .ui-filter-disclosure__fields {')[1].split('}')[0]
     expect(block).toMatch(/position: absolute;/)
     expect(block).toMatch(/display: grid;/)
     expect(block).not.toMatch(/grid-template-columns/)
   })
 
   it('ends a search placeholder that does not fit with an ellipsis', () => {
-    expect(/\.mail-alerts__search > input::placeholder[^{]*\{[^}]*text-overflow: ellipsis/.test(css)).toBe(true)
+    expect(/\.ui-filter-search input::placeholder[^{]*\{[^}]*text-overflow: ellipsis/.test(filtersCss)).toBe(true)
   })
 })
 

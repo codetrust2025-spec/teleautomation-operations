@@ -1,6 +1,6 @@
 import { useRequestSearch } from "../hooks/useRequestSearch.js";
 import { useChoicePreference, useOperatorPreference } from "../hooks/useOperatorPreference.js";
-import { FilterDisclosure } from "./ui/FilterDisclosure.jsx";
+import { FilterBar, FilterSearch, FilterSelect, SortSelect } from "./ui/Filters.jsx";
 import { Tabs } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
@@ -302,19 +302,15 @@ const TAB_OWNED_KEYS = new Set(["read", "priority"]);
 export const MAIL_CATEGORY_PAGES = {
   selection: {
     title: "Selection Related",
-    description: "Selected, offers, joining, final HR confirmation, BGV and onboarding.",
     unreadLabel: "Unread",
     emptyUnread: "No unread selection alerts. All caught up!",
     emptyAll: "No selection alerts yet.",
-    arriving: "New selections, offers, joining and final HR confirmations appear here as soon as they arrive.",
   },
   interview: {
     title: "Interview Related",
-    description: "Invitations, shortlisting, assessments, interview rounds, scheduling and rescheduling.",
     unreadLabel: "Unread",
     emptyUnread: "No unread interview alerts. All caught up!",
     emptyAll: "No interview alerts yet.",
-    arriving: "New interview invitations, shortlists and schedule changes appear here as soon as they arrive.",
   },
 };
 // The person's filters with a tab's own key applied: exactly what that tab's
@@ -401,6 +397,11 @@ export function NotificationDetail({ item, onClose, actions = null }) {
     </section>
   </div>;
 }
+
+const MAIL_SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+];
 
 export function MailMonitoringNotifications({ category = "" } = {}) {
   const categoryPage = MAIL_CATEGORY_PAGES[category] || null;
@@ -724,7 +725,6 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   });
   const phone = useMediaQuery(PHONE_QUERY);
   return <section className={`mail-alerts${category ? ` mail-alerts--${category}` : ""}`}>
-    {categoryPage && <p className={`mail-category-intro mail-category-intro--${category}`}>{categoryPage.description}</p>}
     <div className="mail-alerts__tabbar">
       <Tabs
         label={categoryPage ? `${categoryPage.title} tabs` : "Mail alerts filter tabs"}
@@ -741,71 +741,30 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         })}
       />
     </div>
-    <div className="mail-alerts__toolbar">
-      {!phone && <label className="mail-alerts__search">
-        <Icon name="search" size={18} aria-hidden="true" />
-        <input aria-label="Search notifications" placeholder="Search candidate, email, company or subject" value={filters.search} onChange={set("search")} />
-      </label>}
-      <div className="mail-alerts__filter">
-        <FilterDisclosure count={panelFilterCount} label="Filter">
-          {/* Beyond this many options a native select is unusable, so switch to a
-              datalist, which gives substring type-ahead while staying a plain
-              input the existing control styling already covers. */}
-          {candidates.length > CANDIDATE_TYPEAHEAD_THRESHOLD ? (
-            <>
-              <input
-                aria-label="Candidate filter"
-                list="mail-candidate-options"
-                placeholder="All candidates"
-                value={candidateQuery}
-                onChange={(event) => {
-                  const text = event.target.value;
-                  setCandidateQuery(text);
-                  const match = candidates.find((row) => candidateLabel(row) === text);
-                  setPage(0);
-                  setFilters((value) => ({ ...value, candidateId: match ? match.candidate_id : "" }));
-                }}
-              />
-              <datalist id="mail-candidate-options">
-                {candidates.map((row) => <option value={candidateLabel(row)} key={row.candidate_id} />)}
-              </datalist>
-            </>
-          ) : (
-            <select aria-label="Candidate filter" value={filters.candidateId} onChange={set("candidateId")}>
-              <option value="">All candidates</option>
-              {candidates.map((row) => <option value={row.candidate_id} key={row.candidate_id}>{candidateLabel(row)}</option>)}
-            </select>
-          )}
-          {!category && <select aria-label="Alert type filter" value={filters.classificationGroup} onChange={set("classificationGroup")}>
-            <option value="">All alert types</option>
-            {CLASSIFICATION_GROUPS.map((group) => <option value={group.value} key={group.value}>{group.label}</option>)}
-          </select>}
-          <select aria-label="Booking result filter" value={filters.bookingResult} onChange={set("bookingResult")}>
-            <option value="">All booking results</option>
-            {BOOKING_RESULTS.map((result) => <option value={result.value} key={result.value}>{result.label}</option>)}
-          </select>
-          <ResetFilters filters={filterReset} className="mail-alerts__reset" />
-          {/* The page's other controls, kept out of the way of the list. */}
-          <div className="mail-alerts__more" role="group" aria-label="Download and alert sound">
-            <div className="mail-alerts__downloads">
-              <button type="button" className="mail-alerts__btn" disabled={downloadDisabled} onClick={() => downloadMails("xlsx")}><Icon name="download" size={15} aria-hidden="true" />{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button>
-              <button type="button" className="mail-alerts__btn" disabled={downloadDisabled} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button>
-            </div>
-            {/* Clear all empties every category, so it stays on the main page only. */}
-            {!category && <button type="button" className="mail-alerts__btn mail-alerts__btn--danger" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}
-            {category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}
+    {/* Search, Filters, Sort and Refresh on one row (mockup, 8 Dec 2026);
+        every field, the downloads and the alarm sound behind Filters, at
+        every width. The shared filter row (16 Dec 2026). */}
+    <FilterBar
+      className="mail-alerts__toolbar"
+      label="Mail alert filters"
+      inline="never"
+      filters={filterReset}
+      count={panelFilterCount}
+      search={!phone && <FilterSearch className="mail-alerts__search" type="text" label="Search notifications" placeholder="Search candidate, email, company or subject" value={filters.search} onChange={(value) => set("search")({ target: { value } })} />}
+      sort={<SortSelect label="Sort" value={sort} options={MAIL_SORT_OPTIONS} onChange={(value) => { setSort(value); setPage(0); }} />}
+      extra={(
+        // The page's other controls, kept out of the way of the list.
+        <div className="mail-alerts__more" role="group" aria-label="Download and alert sound">
+          <div className="mail-alerts__downloads">
+            <button type="button" className="mail-alerts__btn" disabled={downloadDisabled} onClick={() => downloadMails("xlsx")}><Icon name="download" size={15} aria-hidden="true" />{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button>
+            <button type="button" className="mail-alerts__btn" disabled={downloadDisabled} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button>
           </div>
-        </FilterDisclosure>
-      </div>
-      <div className="mail-alerts__toolbar-end">
-        <label className="mail-alerts__sort">
-          <span>Sort:</span>
-          <select aria-label="Sort" value={sort} onChange={event => { setSort(event.target.value); setPage(0); }}>
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-          </select>
-          <Icon name="chevron-down" size={16} aria-hidden="true" />
-        </label>
+          {/* Clear all empties every category, so it stays on the main page only. */}
+          {!category && <button type="button" className="mail-alerts__btn mail-alerts__btn--danger" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}
+          {category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}
+        </div>
+      )}
+      actions={(
         <button
           type="button"
           className="mail-alerts__refresh"
@@ -813,8 +772,40 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
           disabled={loading}
           title={updatedAt ? `Updated ${formatIstTime(updatedAt, { second: undefined })} IST · mail ${streamStatus.toLowerCase()}` : undefined}
         >Refresh<Icon name="refresh" size={17} aria-hidden="true" /></button>
-      </div>
-    </div>
+      )}
+    >
+      {/* Beyond this many options a native select is unusable, so switch to a
+          datalist, which gives substring type-ahead while staying a plain
+          input styled as the other filters. */}
+      {candidates.length > CANDIDATE_TYPEAHEAD_THRESHOLD ? (
+        <>
+          <input
+            className={`ui-filter-input${filters.candidateId ? " ui-filter-input--active" : ""}`}
+            aria-label="Candidate filter"
+            list="mail-candidate-options"
+            placeholder="All candidates"
+            value={candidateQuery}
+            onChange={(event) => {
+              const text = event.target.value;
+              setCandidateQuery(text);
+              const match = candidates.find((row) => candidateLabel(row) === text);
+              setPage(0);
+              setFilters((value) => ({ ...value, candidateId: match ? match.candidate_id : "" }));
+            }}
+          />
+          <datalist id="mail-candidate-options">
+            {candidates.map((row) => <option value={candidateLabel(row)} key={row.candidate_id} />)}
+          </datalist>
+        </>
+      ) : (
+        <FilterSelect icon="user" label="Candidate filter" value={filters.candidateId} onChange={(value) => set("candidateId")({ target: { value } })}
+          options={[{ value: "", label: "All candidates" }, ...candidates.map((row) => ({ value: row.candidate_id, label: candidateLabel(row) }))]} />
+      )}
+      {!category && <FilterSelect icon="bell" label="Alert type filter" value={filters.classificationGroup} onChange={(value) => set("classificationGroup")({ target: { value } })}
+        options={[{ value: "", label: "All alert types" }, ...CLASSIFICATION_GROUPS.map((group) => ({ value: group.value, label: group.label }))]} />}
+      <FilterSelect icon="calendar-plus" label="Booking result filter" value={filters.bookingResult} onChange={(value) => set("bookingResult")({ target: { value } })}
+        options={[{ value: "", label: "All booking results" }, ...BOOKING_RESULTS.map((result) => ({ value: result.value, label: result.label }))]} />
+    </FilterBar>
     {actionError && <p className="mail-alerts__error" role="alert">{actionError}</p>}
     <div className="mail-alerts__panel">
       <div ref={wrapRef} className={`mail-alerts__table-wrap${loading ? " is-loading" : ""}`}>{loading && <OverlayLoader label="Loading notifications…" />}
@@ -854,12 +845,6 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
                     : categoryPage ? categoryPage.emptyAll
                     : "No notifications match these filters."
                 }</strong>
-                <span>{filtersActive
-                  ? "Try another search, or reset the filters."
-                  : activeTab === "retry" ? "Mails the AI could not read yet appear here until a retry succeeds."
-                  : categoryPage ? categoryPage.arriving
-                  : activeTab === "unread" ? "New invitations appear here as soon as they arrive."
-                  : "Mail alerts appear here as they arrive."}</span>
                 {filtersActive && <ResetFilters filters={filterReset} className="mail-empty-state__clear" />}
               </div>
             </td></tr>}

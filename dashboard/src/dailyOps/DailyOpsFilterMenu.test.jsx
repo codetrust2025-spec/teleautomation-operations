@@ -38,7 +38,7 @@ describe('DailyOpsFilterMenu', () => {
       />
     )
 
-    expect(screen.getByRole('button', { name: 'Filters (2 active)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filters, 2 in use' })).toBeInTheDocument()
     expect(screen.getByText('(2)')).toBeInTheDocument()
   })
 
@@ -51,7 +51,7 @@ describe('DailyOpsFilterMenu', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Filters' })).toBeInTheDocument()
     expect(screen.queryByText(/Tick several values/)).toBeNull()
 
-    const labels = Array.from(dialog.querySelectorAll('.ops-filter-field__label')).map(el => el.textContent.trim())
+    const labels = Array.from(dialog.querySelectorAll('.ops-filter-field__label, .ui-filter-field__label')).map(el => el.textContent.trim())
     expect(labels).toEqual(['Candidate', 'Attendee', 'Sort by'])
     expect(filterGroup('Candidate filter')).toBeInTheDocument()
     expect(filterGroup('Attendee filter')).toBeInTheDocument()
@@ -109,16 +109,16 @@ describe('DailyOpsFilterMenu', () => {
 
   it('shows the applied choices on the button as a count and a summary', () => {
     render(<DailyOpsFilterMenu candidateFilter={['John Doe']} attendeeFilter={['Beluna', 'Tool']} />)
-    const trigger = screen.getByRole('button', { name: 'Filters (3 active)' })
+    const trigger = screen.getByRole('button', { name: 'Filters, 3 in use' })
     expect(trigger).toHaveTextContent('(3)')
-    expect(trigger.querySelector('.ops-filter-trigger__summary')).toHaveTextContent('John Doe · Beluna, Tool')
+    expect(trigger.querySelector('.ui-filter-button__summary')).toHaveTextContent('John Doe · Beluna, Tool')
     expect(trigger.getAttribute('title')).toBe('Candidate: John Doe\nAttendee: Beluna, Tool')
   })
 
   it('shortens a long summary but keeps the whole of it in the tooltip', () => {
     render(<DailyOpsFilterMenu candidateFilter={['John Doe', 'Jane Smith', 'Asha Rao']} />)
-    const trigger = screen.getByRole('button', { name: 'Filters (3 active)' })
-    expect(trigger.querySelector('.ops-filter-trigger__summary')).toHaveTextContent('John Doe +2')
+    const trigger = screen.getByRole('button', { name: 'Filters, 3 in use' })
+    expect(trigger.querySelector('.ui-filter-button__summary')).toHaveTextContent('John Doe +2')
     expect(trigger.getAttribute('title')).toBe('Candidate: John Doe, Jane Smith, Asha Rao')
   })
 
@@ -170,7 +170,7 @@ describe('DailyOpsFilterMenu', () => {
 
   it('still accepts a single string per field from older callers', () => {
     render(<DailyOpsFilterMenu candidateFilter="John Doe" attendeeFilter="Nimora" candidateOptions={candidateOptions} />)
-    expect(screen.getByRole('button', { name: 'Filters (2 active)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filters, 2 in use' })).toBeInTheDocument()
     openFilters()
     expect(checkedFilterValues('Candidate filter')).toEqual(['John Doe'])
     expect(checkedFilterValues('Attendee filter')).toEqual(['Nimora'])
@@ -188,7 +188,7 @@ describe('DailyOpsFilterMenu', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filters (2 active)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Filters, 2 in use' }))
     toggleFilterValue('Candidate filter', 'John Doe')
     toggleFilterValue('Attendee filter', 'Nimora')
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
@@ -203,8 +203,8 @@ describe('DailyOpsFilterMenu', () => {
     HTMLElement.prototype.getBoundingClientRect = function rect() {
       // Filters near the left edge (it starts its row below 1100px): right-
       // aligned, the 440px panel ran 29px off-screen at 900px.
-      if (this.classList?.contains('ops-filter-trigger')) return box(20, 200, 100, 34)
-      if (this.classList?.contains('ops-filter-panel')) return box(0, 0, 440, 680)
+      if (this.classList?.contains('ui-filter-button')) return box(20, 200, 100, 34)
+      if (this.classList?.contains('ui-filter-panel')) return box(0, 0, 440, 680)
       return original.call(this)
     }
     const { innerWidth: width, innerHeight: height } = window

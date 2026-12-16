@@ -223,7 +223,8 @@ describe("an open card's history follows the filters", () => {
 // follow at once. The reader's view, page and alert sound are settings, not
 // filters, and stay.
 describe("Reset Filters", () => {
-  const resetButton = () => screen.getByRole("button", { name: "Reset Filters" });
+  // The shared Reset (Daily Ops' look) carries its count: "Reset Filters (2 set)".
+  const resetButton = () => screen.getByRole("button", { name: /^Reset Filters/ });
   const searchBox = () => screen.getByRole("textbox", { name: "Search notifications" });
   const selection = ALERTS.filter((row) => kindOf(row) === "selection");
 
@@ -330,7 +331,7 @@ describe("the Download menu waits for the counts of the current filters", () => 
 
     let release;
     server.gate = new Promise((resolve) => { release = resolve; });
-    fireEvent.click(screen.getByRole("button", { name: "Reset Filters" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Reset Filters/ }));
     // The counts are still Hitachi's: nothing may be downloaded under them.
     await waitFor(() => expect(button).toBeDisabled());
     expect(tileCount("All Alerts")).toBe(15);
@@ -379,7 +380,7 @@ describe("on a phone", () => {
     expect(sheet.getByRole("slider", { name: "Selection alarm volume" })).toBeTruthy();
     await pick("Company filter", "hitachi");
     await waitFor(() => expect(tileCount("All Alerts")).toBe(15));
-    fireEvent.click(sheet.getByRole("button", { name: "Done" }));
+    fireEvent.click(sheet.getByRole("button", { name: /^Apply/ }));
     expect(screen.queryByRole("dialog", { name: "Filters and sort" })).toBeNull();
     expect(screen.getByRole("button", { name: "Filters and sort, 1 in use" })).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("heading", { name: /Selection Alerts/ }).textContent).toContain("(15)"));

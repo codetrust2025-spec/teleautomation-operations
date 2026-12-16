@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
+import { FilterSelect } from '../components/ui/Filters.jsx'
 import { ContactActions } from '../components/ui/ContactActions.jsx'
 import {
   fetchActiveRoster,
@@ -187,28 +188,18 @@ export function CandidatesActiveRoster({
         )}
 
         <div className="cand-roster-toolbar">
-          <select
-            className="cand-input cand-input--compact"
-            value={month}
-            onChange={e => setMonth(e.target.value)}
-            aria-label="Filter by deal month"
-          >
-            {monthOptions.map(opt => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-          <select
-            className="cand-input cand-input--compact"
+          <FilterSelect icon="calendar" label="Filter by deal month" value={month} onChange={setMonth} options={monthOptions} />
+          <FilterSelect
+            icon="layers"
+            label="Filter by Technical Designation"
             value={designation}
-            onChange={e => setDesignation(e.target.value)}
-            aria-label="Filter by Technical Designation"
-          >
-            <option value="all">{`All designations (${monthFiltered.length})`}</option>
-            {designationOptions.map(opt => (
-              <option key={opt.value} value={opt.value}>{`${opt.label} (${opt.count || 0})`}</option>
-            ))}
-          </select>
-          <ResetFilters filters={filterReset} className="cand-btn cand-btn--ghost cand-roster-reset" iconSize={14} />
+            onChange={setDesignation}
+            options={[
+              { value: 'all', label: `All designations (${monthFiltered.length})` },
+              ...designationOptions.map(opt => ({ value: opt.value, label: `${opt.label} (${opt.count || 0})` })),
+            ]}
+          />
+          <ResetFilters filters={filterReset} className="ui-filter-bar__reset cand-roster-reset" iconSize={14} />
           <span className="cand-roster-count">
             {visibleRows.length}
             {' '}

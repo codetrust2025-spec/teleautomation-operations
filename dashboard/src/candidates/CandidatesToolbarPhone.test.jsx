@@ -75,7 +75,7 @@ describe("what the toolbar holds", () => {
   it("gives an admin three controls, Active, More (CSV, Expenses) and Add; every filter is in the popup", async () => {
     const toolbar = await renderToolbar();
     const controls = [...toolbar.querySelectorAll(".cand-bar__controls > *")];
-    expect(controls.map((el) => el.className.split(" ")[0])).toEqual(["cand-bar__search", "cand-bar__filters", "ui-reset-filters", "cand-bar__sort"]);
+    expect(controls.map((el) => [...el.classList].find((c) => c.startsWith("cand-")))).toEqual(["cand-bar__search", "cand-bar__filters", "cand-reset", "cand-bar__sort"]);
     expect(within(toolbar).getByRole("button", { name: "Reset Filters" })).toBeDisabled();
     expect(toolbar.querySelectorAll("select")).toHaveLength(1);
     // Outside the app shell there is no header slot, so Add stays on the toolbar.
@@ -88,7 +88,7 @@ describe("what the toolbar holds", () => {
         "Filter by Technical Designation"],
     );
     expect(within(popup).getByText("Pending payments only").closest("label").querySelector(".cand-toggle-badge").textContent).toBe("3");
-    expect(within(popup).getByRole("button", { name: "Reset Filters" })).toBeDisabled();
+    expect(within(popup).getByRole("button", { name: "Reset" })).toBeDisabled();
     expect(within(popup).getByRole("button", { name: "Apply" })).toBeTruthy();
     captureLayout("candidates-toolbar-admin");
   });
@@ -138,7 +138,7 @@ describe("the Filters popup", () => {
     fireEvent.change(screen.getByLabelText("Sort candidates"), { target: { value: "name" } });
     fireEvent.change(screen.getByLabelText("Search candidates"), { target: { value: "zz" } });
     fireEvent.click(screen.getByRole("button", { name: "Filters, 1 in use" }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Filters" })).getByRole("button", { name: "Reset Filters" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Filters" })).getByRole("button", { name: /^Reset/ }));
     await waitFor(() => expect(lastList().has("stage")).toBe(false));
     expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
     expect(screen.getByLabelText("Search candidates")).toHaveValue("");
@@ -196,23 +196,12 @@ describe("CSS", () => {
     expect(block()).toMatch(/@media \(max-width: 599px\) \{[\s\S]*\.cand-bar__controls \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \}\n\s*\.cand-bar__search \{ grid-column: 1 \/ -1; \}/);
   });
 
-  it("leaves Sort room for its longest option on a 375px phone, with Filters, Active and More on its row", () => {
-    // Measured in the layout harness (Segoe UI, the widest of the system
-    // fonts): "Amount paid" needs 83px; these rules give Sort 86px at 375 and
-    // 101px at 390, where it had 60px and 75px.
-    const phone = block().slice(block().indexOf("/* Search full width, then Filters · Sort · Active · More in one row."));
-    expect(phone).toMatch(/grid-template-columns: auto minmax\(0, 1fr\) auto 44px; justify-content: stretch; gap: 8px 6px;/);
-    expect(phone).toMatch(/\.cand-bar__filters \{ padding: 0 10px; gap: 4px; \}/);
-    expect(phone).toMatch(/\.cand-bar__sort > select\.cand-input \{ padding: 0 24px 0 10px; \}/);
-    expect(phone).toMatch(/\.cand-bar__actions > \.cand-btn \{ padding: 0 8px; gap: 4px;/);
-  });
-
-  it("opens the popup under Filters on a phone too, over a backdrop, the screen's width less 8px a side", () => {
-    // It was a bottom sheet; it is anchored to the button at every width now
-    // (AnchoredPopover), so no rule pins it to the bottom of the screen.
-    expect(block()).not.toMatch(/\.cand-filter-pop \{[^}]*bottom: 0/);
-    expect(block()).toMatch(/@media \(max-width: 599px\) \{[\s\S]*\.cand-filter-pop \{ width: calc\(100vw - 16px\); max-height: 85vh; \}/);
-    expect(block()).toMatch(/\.cand-filter-backdrop \{ display: block; position: fixed; inset: 0;/);
+  it("on a phone gives Filters the row, Active and More after it: search, Reset and Sort are in the header and the sheet", () => {
+    expect(block()).toMatch(/@media \(max-width: 767px\) \{\n\s*\.cand-page\.cand-page--candidates > \.cand-bar\.cand-bar \{ grid-template-columns: minmax\(0, 1fr\) auto 44px;/);
+    expect(block()).toMatch(/\.cand-bar__filters \{ padding: 0 10px; gap: 4px; \}/);
+    expect(block()).toMatch(/\.cand-bar__actions > \.cand-btn \{ padding: 0 8px; gap: 4px;/);
+    // The popup is the shared panel above a phone; no rule pins it.
+    expect(block()).not.toMatch(/\.cand-filter-pop \{/);
   });
 
   it("lays a phone card out without labels: name and stage, technology and date, payment and resume", () => {

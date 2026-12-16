@@ -11,6 +11,7 @@ import { PureOllamaToggle } from './PureOllamaToggle.jsx'
 import { OcrToggle } from './OcrToggle.jsx'
 import { Icon } from './ui/Icon.jsx'
 import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
+import { FilterSelect } from './ui/Filters.jsx'
 import { Button } from './ui/Button.jsx'
 import { Card as KitCard, StatTile } from './ui/Card.jsx'
 import { Alert, Badge } from './ui/Feedback.jsx'
@@ -207,8 +208,8 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
           <div className="ai-controls-section-head">
             <h3>Installed models <Badge>{data.catalog ? rows.length : '—'}</Badge></h3>
             <div className="ai-controls-filters">
-              <label className="ai-controls-filter">Node <select className="ui-input" aria-label="Model inventory node" value={nodeFilter} onChange={e => setNodeFilter(e.target.value)}><option value="all">All nodes</option>{catalog.map(n => <option key={n.id} value={n.id}>{n.label}</option>)}</select></label>
-              <ResetFilters filters={filterReset} className="ai-controls-reset" />
+              <FilterSelect className="ai-controls-filter" icon="layers" label="Model inventory node" value={nodeFilter} onChange={setNodeFilter} options={[{ value: 'all', label: 'All nodes' }, ...catalog.map(n => ({ value: n.id, label: n.label }))]} />
+              <ResetFilters filters={filterReset} className="ui-filter-bar__reset ai-controls-reset" />
             </div>
           </div>
           <Rows key={nodeFilter} headings={['Model', 'Node', 'Disk size', 'Availability', 'Residency']} rows={rows} pageSize={6} label="Model inventory" highlight={row => sameModel(row[0], selection?.model)} className="ai-controls-inventory" />

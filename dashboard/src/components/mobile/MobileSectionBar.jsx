@@ -1,6 +1,7 @@
 import React from 'react'
 import { Icon } from '../ui/Icon.jsx'
 import { ActionMenu } from '../ui/ActionMenu.jsx'
+import { FilterButton } from '../ui/Filters.jsx'
 
 /**
  * The bar above a list on a phone (11 Dec 2026 mockup): what the list is and
@@ -51,17 +52,15 @@ export function MobileSectionBar({
           </button>
         )}
         {onFilters && (
-          <button
-            type="button"
-            className={`m-icon-button${filterCount > 0 ? ' m-icon-button--active' : ''}`}
+          <FilterButton
+            iconOnly
+            label="Filters and sort"
+            count={filterCount}
+            open={filtersOpen}
             onClick={onFilters}
             aria-haspopup="dialog"
             aria-expanded={filtersOpen}
-            aria-label={filterCount > 0 ? `Filters and sort, ${filterCount} in use` : 'Filters and sort'}
-          >
-            <Icon name="filter" size={19} strokeWidth={2.1} />
-            {filterCount > 0 && <span className="m-icon-button__badge" aria-hidden="true">{filterCount}</span>}
-          </button>
+          />
         )}
         {menu.length > 0 && (
           <ActionMenu

@@ -1,5 +1,5 @@
 import { useChoicePreference, useOperatorPreference } from '../hooks/useOperatorPreference.js'
-import { FilterDisclosure } from "../components/ui/FilterDisclosure.jsx";
+import { FilterBar, FilterSelect } from "../components/ui/Filters.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { API } from '../config.js'
@@ -8,7 +8,6 @@ import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx'
 import { Alert, Badge } from '../components/ui/Feedback.jsx'
-import { DarkSelect } from '../dailyOps/DarkSelect.jsx'
 import { INTERVIEW_STATUSES } from '../dailyOps/interviewStatuses.js'
 import { formatDayLabel } from '../dailyOps/InterviewRoster.jsx'
 import { companyName } from '../dailyOps/companyName.js'
@@ -150,10 +149,10 @@ export function DateRangeControl({ presetId, range, onPreset, onCustom }) {
   const customValid = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to
   return (
     <div className="ba-range" ref={wrapRef}>
-      <button ref={buttonRef} type="button" className="ba-control ba-control--range" aria-haspopup="dialog" aria-expanded={open} aria-label={`Period: ${formatRange(range)}`} onClick={() => setOpen(value => !value)}>
-        <Icon name="calendar" size={16} />
-        <span className="ba-control__text">{formatRange(range)}</span>
-        <Icon name="chevron-down" size={14} className="ba-control__caret" />
+      <button ref={buttonRef} type="button" className={`ui-filter-control ba-control--range${presetId !== DEFAULT_PRESET ? ' ui-filter-control--active' : ''}`} aria-haspopup="dialog" aria-expanded={open} aria-label={`Period: ${formatRange(range)}`} onClick={() => setOpen(value => !value)}>
+        <Icon name="calendar" size={15} className="ui-filter-control__icon" />
+        <span className="ui-filter-control__text">{formatRange(range)}</span>
+        <Icon name="chevron-down" size={13} strokeWidth={2.2} className="ui-filter-control__chevron" />
       </button>
       {open && (
         <AnchoredPopover anchorRef={buttonRef} className="ba-range__menu" role="dialog" aria-label="Choose a period">
@@ -168,15 +167,6 @@ export function DateRangeControl({ presetId, range, onPreset, onCustom }) {
           </form>
         </AnchoredPopover>
       )}
-    </div>
-  )
-}
-
-function FilterSelect({ icon, label, value, options, onChange }) {
-  return (
-    <div className={`ba-select${value ? ' is-set' : ''}`}>
-      <Icon name={icon} size={15} className="ba-select__icon" />
-      <DarkSelect ariaLabel={label} value={value} options={options} onChange={onChange} className="ba-control ba-control--select" />
     </div>
   )
 }
@@ -703,27 +693,32 @@ export function BookingsAnalyticsPanel() {
   })
   return (
     <div className="ba-page">
-      <div className="ba-toolbar" role="group" aria-label="Bookings filters">
-        <FilterDisclosure count={filterReset.count}>
+      {/* The shared filter row: inline on a desktop, behind Filters on a
+          tablet, in the Filters sheet on a phone. */}
+      <FilterBar
+        className="ba-toolbar"
+        label="Bookings filters"
+        filters={filterReset}
+        actions={(
+          <div className="ba-toolbar__end">
+            <span className="ba-updated" aria-live="polite">{status.refreshing ? 'Updating…' : status.updatedAt ? `Updated ${status.updatedAt}` : ''}</span>
+            <Button onClick={() => openInterviews()} disabled={!total}>
+              <Icon name="list" size={15} />Interviews<Badge>{loading ? '…' : total}</Badge>
+            </Button>
+            <Button className="ba-button--icon-text" onClick={() => load({ silent: Boolean(summary) })} disabled={status.loading || status.refreshing} aria-label="Refresh" title={status.updatedAt ? `Refresh (updated ${status.updatedAt})` : 'Refresh'}>
+              <Icon name="refresh" size={15} /><span>Refresh</span>
+            </Button>
+            <Button className="ba-button--icon-text" onClick={exportReport} disabled={!summary || status.loading} aria-label="Export report" title="Export the report (CSV)">
+              <Icon name="download" size={15} /><span>Export</span>
+            </Button>
+          </div>
+        )}
+      >
         <DateRangeControl presetId={presetId} range={range} onPreset={id => setPresetId(id)} onCustom={next => { setCustomRange(next); setPresetId('custom') }} />
         <FilterSelect icon="user" label="Candidate" value={filters.candidate} options={candidateOptions} onChange={value => setFilter('candidate', value)} />
         <FilterSelect icon="filter" label="Interview level" value={filters.round} options={levelOptions} onChange={value => setFilter('round', value)} />
         <FilterSelect icon="layers" label="Technical Designation" value={filters.designation} options={designationOptions} onChange={value => setFilter('designation', value)} />
-        <ResetFilters filters={filterReset} showCount className="ba-reset" />
-        </FilterDisclosure>
-        <div className="ba-toolbar__end">
-          <span className="ba-updated" aria-live="polite">{status.refreshing ? 'Updating…' : status.updatedAt ? `Updated ${status.updatedAt}` : ''}</span>
-          <Button onClick={() => openInterviews()} disabled={!total}>
-            <Icon name="list" size={15} />Interviews<Badge>{loading ? '…' : total}</Badge>
-          </Button>
-          <Button className="ba-button--icon-text" onClick={() => load({ silent: Boolean(summary) })} disabled={status.loading || status.refreshing} aria-label="Refresh" title={status.updatedAt ? `Refresh (updated ${status.updatedAt})` : 'Refresh'}>
-            <Icon name="refresh" size={15} /><span>Refresh</span>
-          </Button>
-          <Button className="ba-button--icon-text" onClick={exportReport} disabled={!summary || status.loading} aria-label="Export report" title="Export the report (CSV)">
-            <Icon name="download" size={15} /><span>Export</span>
-          </Button>
-        </div>
-      </div>
+      </FilterBar>
 
       {status.error && (
         <Alert className="ba-error">

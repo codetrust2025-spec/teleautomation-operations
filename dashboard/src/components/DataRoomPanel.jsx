@@ -1,5 +1,5 @@
 import { useChoicePreference } from '../hooks/useOperatorPreference.js'
-import { FilterDisclosure } from "./ui/FilterDisclosure.jsx";
+import { FilterBar, FilterSearch, FilterSelect } from "./ui/Filters.jsx";
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { useDialogA11y } from '../hooks/useDialogA11y.js'
@@ -12,10 +12,9 @@ import { DataRoomOffersTab } from './DataRoomOffersTab.jsx'
 import { DataRoomDaybreakTab } from './DataRoomDaybreakTab.jsx'
 import { OPERATIONS_PUBLIC_URL } from '../config.js'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
-import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
+import { useFilterReset } from './ui/ResetFilters.jsx'
 import { ContactActions } from './ui/ContactActions.jsx'
 import { useMobilePage } from './mobile/MobilePage.jsx'
-import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { AddAction } from './ui/AddAction.jsx'
 import { Tabs } from './ui/Tabs.jsx'
 
@@ -140,7 +139,6 @@ export function DataRoomPanel() {
       ? { value: search, onChange: setSearch, placeholder: 'Search opportunities', label: 'Search opportunities' }
       : null,
   })
-  const phone = useMediaQuery(PHONE_QUERY)
 
   const tabCounts = useMemo(() => {
     const accounts = credentials?.service_accounts || []
@@ -382,40 +380,27 @@ export function DataRoomPanel() {
         ))}
       </div>
 
-      <div className="dr-filters cand-toolbar">
-        {!phone && <input
-          type="search"
-          className="cand-input"
-          placeholder="Search name, tech, notes…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />}
-        <FilterDisclosure count={partnerReset.count}>
-        <select
-          className="cand-select"
+      <FilterBar
+        className="dr-filters"
+        label="Opportunity filters"
+        filters={partnerReset}
+        search={<FilterSearch label="Search opportunities" placeholder="Search name, tech, notes…" value={search} onChange={setSearch} />}
+      >
+        <FilterSelect
+          icon="list"
+          label="Filter by status"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Filter by status"
-        >
-          <option value="">All statuses</option>
-          {Object.entries(STATUS_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>{v}</option>
-          ))}
-        </select>
-        <select
-          className="cand-select"
+          onChange={setStatusFilter}
+          options={[{ value: '', label: 'All statuses' }, ...Object.entries(STATUS_LABELS).map(([k, v]) => ({ value: k, label: v }))]}
+        />
+        <FilterSelect
+          icon="layers"
+          label="Filter by type"
           value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          aria-label="Filter by type"
-        >
-          <option value="">All types</option>
-          {Object.entries(TYPE_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>{v}</option>
-          ))}
-        </select>
-        <ResetFilters filters={partnerReset} className="cand-btn dr-reset" iconSize={14} />
-        </FilterDisclosure>
-      </div>
+          onChange={setTypeFilter}
+          options={[{ value: '', label: 'All types' }, ...Object.entries(TYPE_LABELS).map(([k, v]) => ({ value: k, label: v }))]}
+        />
+      </FilterBar>
 
       {loading && activeTab === 'partners' && <p className="dr-muted">Loading…</p>}
 

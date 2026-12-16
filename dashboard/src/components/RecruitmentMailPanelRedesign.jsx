@@ -14,6 +14,8 @@ import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
 import { EmploymentRelationshipsReview } from "./EmploymentRelationshipsReview.jsx";
 import { designationName } from "../designations/designationsApi.js";
 import { ContactActions } from "./ui/ContactActions.jsx";
+import { FilterSearch, FilterSelect } from "./ui/Filters.jsx";
+import { DateRangePicker } from "./ui/DateRangePicker.jsx";
 import { useMobilePage } from "./mobile/MobilePage.jsx";
 import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery.js";
 import { AddAction } from "./ui/AddAction.jsx";
@@ -146,17 +148,17 @@ export function FilterButton({ active, children, onClick }) {
   );
 }
 
+// The shared filter search box (components/ui/Filters.jsx).
 export function SearchInput({ value, onChange }) {
   return (
-    <label className="sot-search">
-      <span aria-hidden="true">⌕</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label="Search candidate or Gmail account"
-        placeholder="Search…"
-      />
-    </label>
+    <FilterSearch
+      className="sot-search"
+      type="text"
+      value={value}
+      onChange={onChange}
+      label="Search candidate or Gmail account"
+      placeholder="Search…"
+    />
   );
 }
 
@@ -413,24 +415,14 @@ export function AdvancedToolsAccordion({
             ))}
           </select>
         </label>
-        <label>
-          From date
-          <input
-            type="date"
-            value={range.range_start}
-            max={range.range_end}
-            onChange={(e) => onRange({ ...range, range_start: e.target.value })}
-          />
-        </label>
-        <label>
-          To date
-          <input
-            type="date"
-            value={range.range_end}
-            min={range.range_start}
-            onChange={(e) => onRange({ ...range, range_end: e.target.value })}
-          />
-        </label>
+        {/* The shared date range (the Daily Ops calendar). */}
+        <DateRangePicker
+          from={range.range_start}
+          to={range.range_end}
+          presets={[]}
+          label="Reprocess dates"
+          onChange={(next) => onRange({ ...range, range_start: next.from, range_end: next.to })}
+        />
         <button
           className="sot-primary-button"
           disabled={!selected || busy}
@@ -956,21 +948,15 @@ export default function RecruitmentMailPanelRedesign() {
           row holds only the page's controls. */}
       <header className="sot-header">
         <div className="sot-header-actions">
-          <label className="sot-global-candidate-filter">
-            <select
-              aria-label="Global candidate filter"
-              value={candidateId}
-              onChange={(event) => setCandidateId(event.target.value)}
-            >
-              <option value="">All candidates</option>
-              {candidates.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>
-                  {candidate.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <ResetFilters filters={filterReset} className="sot-reset" />
+          <FilterSelect
+            className="sot-global-candidate-filter"
+            icon="user"
+            label="Global candidate filter"
+            value={candidateId}
+            onChange={setCandidateId}
+            options={[{ value: "", label: "All candidates" }, ...candidates.map((candidate) => ({ value: candidate.id, label: candidate.name }))]}
+          />
+          <ResetFilters filters={filterReset} className="ui-filter-bar__reset sot-reset" />
           <button
             type="button"
             className="sot-manage-ai-controls"

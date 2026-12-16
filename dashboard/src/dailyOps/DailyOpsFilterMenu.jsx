@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../components/ui/Icon.jsx'
-import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx'
+import { FilterButton, FilterField, FilterPanel, SortSelect } from '../components/ui/Filters.jsx'
 import { DEFAULT_ROSTER_SORT, ROSTER_SORT_OPTIONS, rosterSortLabel } from './rosterSort.js'
 
 /**
@@ -253,131 +253,77 @@ export function DailyOpsFilterMenu({
 
   return (
     <div className="ops-filter-dropdown-wrap">
-      <button
+      <FilterButton
         ref={triggerRef}
-        type="button"
-        className={`ops-filter-trigger${open ? ' ops-filter-trigger--open' : ''}${appliedCount > 0 ? ' ops-filter-trigger--active' : ''}`}
+        count={appliedCount}
+        open={open}
+        summary={summary}
         onClick={() => setOpen(prev => !prev)}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={appliedCount > 0 ? `Filters (${appliedCount} active)` : 'Filters'}
         title={fullSummary || 'Filter interviews'}
-      >
-        <span className="ops-filter-trigger__icon" aria-hidden="true">
-          <Icon name="filter" size={14} strokeWidth={2.2} />
-        </span>
-        <span className="ops-filter-trigger__label">Filters</span>
-        {appliedCount > 0 && (
-          <span className="ops-filter-trigger__badge">({appliedCount})</span>
-        )}
-        {summary && (
-          <span className="ops-filter-trigger__summary" aria-hidden="true">{summary}</span>
-        )}
-        <span className="ops-filter-trigger__chevron" aria-hidden="true">
-          <Icon name="chevron-down" size={13} strokeWidth={2.2} />
-        </span>
-      </button>
+      />
 
       {open && (
         <>
           <div className="ops-filter-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />
           {/* Under the button, right edges together, kept inside the
-              viewport and above the fold by the shared AnchoredPopover:
-              Filters moves with the width (it wraps under the search
-              between 768 and 1100px), so no one alignment fits. */}
-          <AnchoredPopover
+              viewport and above the fold by the shared panel: Filters moves
+              with the width (it wraps under the search between 768 and
+              1100px), so no one alignment fits. No Reset in here: the one
+              Reset sits beside Refresh (owner, 25 Nov). */}
+          <FilterPanel
             ref={panelRef}
             anchorRef={triggerRef}
-            align="end"
-            gap={8}
             id={panelId}
-            className="ops-filter-panel"
-            role="dialog"
-            aria-modal="false"
-            aria-label="Filter interviews"
+            label="Filter interviews"
+            onApply={handleApply}
+            applyCount={draftCount}
           >
-            <div className="ops-filter-panel__header">
-              <div className="ops-filter-panel__title-wrap">
-                <span className="ops-filter-panel__title-icon" aria-hidden="true">
-                  <Icon name="filter" size={16} strokeWidth={2.2} />
-                </span>
-                <div>
-                  <h3 className="ops-filter-panel__title">Filters</h3>
-                </div>
-              </div>
-            </div>
-
-            <form className="ops-filter-panel__body" onSubmit={handleApply}>
-              <div className="ops-filter-panel__fields">
-                <MultiSelectField
-                  id={`${panelId}-candidate`}
-                  label="Candidate"
-                  groupLabel="Candidate filter"
-                  anyLabel="All candidates"
-                  options={candidateList}
-                  selected={draft.candidate}
-                  onChange={setDraftField('candidate')}
-                  searchable
-                  searchPlaceholder="Search candidates..."
-                  layout="list"
-                />
-                <MultiSelectField
-                  id={`${panelId}-attendee`}
-                  label="Attendee"
-                  groupLabel="Attendee filter"
-                  anyLabel="Everyone"
-                  options={simple(attendeeOptions)}
-                  selected={draft.attendee}
-                  onChange={setDraftField('attendee')}
-                />
-                {designationOptions && (
-                  <MultiSelectField
-                    id={`${panelId}-designation`}
-                    label="Designation"
-                    groupLabel="Designation filter"
-                    anyLabel="All designations"
-                    options={designationList}
-                    selected={draft.designation}
-                    onChange={setDraftField('designation')}
-                    layout="list"
-                  />
-                )}
-                <div className="ops-filter-field">
-                  <label htmlFor={`${panelId}-sort`} className="ops-filter-field__label">
-                    Sort by
-                  </label>
-                  <div className="ops-filter-field__select-wrap">
-                    <select
-                      id={`${panelId}-sort`}
-                      className="ops-filter-field__select"
-                      value={draft.sort}
-                      onChange={e => setDraftField('sort')(e.target.value)}
-                      aria-label="Sort by"
-                    >
-                      {ROSTER_SORT_OPTIONS.map(option => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="ops-filter-field__arrow" aria-hidden="true">
-                      <Icon name="chevron-down" size={12} strokeWidth={2.2} />
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="ops-filter-panel__footer">
-                <button
-                  type="submit"
-                  className="ops-filter-panel__btn ops-filter-panel__btn--apply"
-                >
-                  Apply{draftCount > 0 ? ` (${draftCount})` : ''}
-                </button>
-              </div>
-            </form>
-          </AnchoredPopover>
+            <MultiSelectField
+              id={`${panelId}-candidate`}
+              label="Candidate"
+              groupLabel="Candidate filter"
+              anyLabel="All candidates"
+              options={candidateList}
+              selected={draft.candidate}
+              onChange={setDraftField('candidate')}
+              searchable
+              searchPlaceholder="Search candidates..."
+              layout="list"
+            />
+            <MultiSelectField
+              id={`${panelId}-attendee`}
+              label="Attendee"
+              groupLabel="Attendee filter"
+              anyLabel="Everyone"
+              options={simple(attendeeOptions)}
+              selected={draft.attendee}
+              onChange={setDraftField('attendee')}
+            />
+            {designationOptions && (
+              <MultiSelectField
+                id={`${panelId}-designation`}
+                label="Designation"
+                groupLabel="Designation filter"
+                anyLabel="All designations"
+                options={designationList}
+                selected={draft.designation}
+                onChange={setDraftField('designation')}
+                layout="list"
+              />
+            )}
+            <FilterField label="Sort by">
+              <SortSelect
+                label="Sort by"
+                id={`${panelId}-sort`}
+                value={draft.sort}
+                options={ROSTER_SORT_OPTIONS}
+                onChange={setDraftField('sort')}
+              />
+            </FilterField>
+          </FilterPanel>
         </>
       )}
     </div>

@@ -1,9 +1,18 @@
 import { useState, useMemo, useCallback, useEffect, Fragment } from "react";
+import { SortSelect } from "../components/ui/Filters.jsx";
 import "./EarningsBreakdown.css";
 import { normalizePaymentProofs } from "./paymentProofs.js";
 import { Icon } from "../components/ui/Icon.jsx";
 import { CandidateSelectedBadge } from "./SelectedBadge.jsx";
 import { formatINR } from "../utils/formatINR.js";
+
+const EARNINGS_SORT_OPTIONS = [
+  { value: "net_payable", label: "Balance owed" },
+  { value: "auto_earnings_total", label: "Total owed" },
+  { value: "revenue_completed", label: "Revenue" },
+  { value: "commission_total", label: "Commission" },
+  { value: "count", label: "Lead count" },
+];
 
 /** "2026-07" → "Jul 2026". Returns "" for anything that is not a real month. */
 function monthLabel(value) {
@@ -219,16 +228,7 @@ export default function EarningsBreakdown({
               selector here drove the same state from the same options, so two
               controls appeared to filter independently when they never did.
               `scopeLabel` above still names the month this table is showing. */}
-          <label className="earn-filter">
-            <span className="earn-filter-label">Sort by</span>
-            <select className="cand-input cand-input--compact" value={sortBy} onChange={ev => setSortBy(ev.target.value)}>
-              <option value="net_payable">Balance owed</option>
-              <option value="auto_earnings_total">Total owed</option>
-              <option value="revenue_completed">Revenue</option>
-              <option value="commission_total">Commission</option>
-              <option value="count">Lead count</option>
-            </select>
-          </label>
+          <SortSelect className="earn-filter" label="Sort by" value={sortBy} onChange={setSortBy} options={EARNINGS_SORT_OPTIONS} />
           {onAddExpense && (
             <button
               type="button"

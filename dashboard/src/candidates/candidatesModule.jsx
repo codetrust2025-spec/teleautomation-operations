@@ -23,6 +23,7 @@ import { Icon } from "../components/ui/Icon.jsx";
 import { ContactActions } from "../components/ui/ContactActions.jsx";
 import { CandidatesFilterBar, countActiveFilters, sortCandidates } from "./CandidatesFilterBar.jsx";
 import { useFilterReset } from "../components/ui/ResetFilters.jsx";
+import { FilterSelect, SortSelect } from "../components/ui/Filters.jsx";
 import { CandidatesMoreMenu } from "./CandidatesMoreMenu.jsx";
 import { CandidateDesignationField, classificationDraft } from "../designations/CandidateDesignationField.jsx";
 import { DesignationOverviewCard } from "../designations/DesignationOverviewCard.jsx";
@@ -4033,36 +4034,9 @@ function _Component26({
               </button>
             )}
             {r && (n == null ? undefined : n.length) > 0 && (
-              <div className="cand-top-perf-control">
-                <label className="cand-top-perf-sort-label">Month</label>
-                <select
-                  className="cand-input cand-input--compact"
-                  value={t || "all"}
-                  onChange={(m) => r(m.target.value)}
-                  aria-label="Filter by month"
-                >
-                  {n.map((m) => (
-                    <option value={m.value} key={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <FilterSelect className="cand-top-perf-control" icon="calendar" label="Filter by month" value={t || "all"} onChange={r} options={n} />
             )}
-            <div className="cand-top-perf-control">
-              <label className="cand-top-perf-sort-label">Sort by</label>
-              <select
-                className="cand-input cand-input--compact"
-                value={u}
-                onChange={(m) => d(m.target.value)}
-              >
-                {Q8.map((m) => (
-                  <option value={m.value} key={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SortSelect className="cand-top-perf-control" label="Sort by" value={u} onChange={d} options={Q8} />
           </div>
         </header>
         {h.length === 0 ? (
@@ -5686,18 +5660,7 @@ function _Component30({ handler: e, onClose: t, onChanged: r }) {
             <span className="cand-field-label">
               Ledger<span className="cand-exp-count">{n.length}</span>
             </span>
-            <select
-              className="cand-input cand-input--compact"
-              value={f}
-              onChange={(G) => h(G.target.value)}
-              aria-label="Filter by month"
-            >
-              {O.map((G) => (
-                <option value={G.value} key={G.value}>
-                  {G.label}
-                </option>
-              ))}
-            </select>
+            <FilterSelect icon="calendar" label="Filter by month" value={f} onChange={h} options={O} />
           </div>
           {c ? (
             <div className="cand-exp-empty">Loading…</div>

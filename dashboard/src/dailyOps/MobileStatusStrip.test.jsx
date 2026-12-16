@@ -217,7 +217,7 @@ describe('on a phone, every status is a card in the strip', () => {
     expect(inSheet.getByRole('button', { name: /^Today$/ })).toBeTruthy()
     expect(inSheet.getByRole('button', { name: /^Pending Status/ })).toBeTruthy()
     expect(sheet().querySelector('.ops-roster-control--date')).toBeTruthy()
-    expect(sheet().querySelector('.ops-filter-trigger')).toBeTruthy()
+    expect(sheet().querySelector('.ui-filter-button')).toBeTruthy()
     expect(inSheet.getByRole('button', { name: 'Reset' })).toBeTruthy()
     expect(inSheet.getByRole('button', { name: /^Apply/ })).toBeTruthy()
   })

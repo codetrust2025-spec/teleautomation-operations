@@ -390,7 +390,7 @@ describe("booking result filter", () => {
     renderNotifications();
     await screen.findByText("Rahul Kumar");
     const row = bookingFilter().closest(".mail-alerts__toolbar");
-    const controls = [...row.querySelectorAll(".ui-filter-disclosure__fields > input, .ui-filter-disclosure__fields > select")].map((control) => control.getAttribute("aria-label"));
+    const controls = [...row.querySelectorAll(".ui-filter-disclosure__fields > input, .ui-filter-disclosure__fields > .ui-filter-select > select")].map((control) => control.getAttribute("aria-label"));
     expect(controls).toEqual(["Candidate filter", "Alert type filter", "Booking result filter"]);
     expect(within(row).getByRole("combobox", { name: "Sort" })).toHaveValue("newest");
     expect([...bookingFilter().options].map((option) => option.textContent))

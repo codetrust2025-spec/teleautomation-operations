@@ -5,8 +5,8 @@ import { useDialogA11y } from '../hooks/useDialogA11y.js'
 import { copyToClipboard } from '../utils/copyToClipboard.js'
 import { formatCredentialBlock } from './dataRoomCredentialBlock.js'
 import { LOGINS_TYPE, credentialType, standardCredentialName } from '../utils/credentialNames.js'
-import { Icon } from './ui/Icon.jsx'
 import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
+import { FilterSearch, FilterSelect } from './ui/Filters.jsx'
 import { useMobilePage } from './mobile/MobilePage.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
@@ -769,30 +769,22 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
         </div>
         <div className="dr-tab-header-actions">
           {!phone && (
-            <div className="dr-search-wrap">
-              <span className="dr-search-icon"><Icon name="search" size={14} /></span>
-              <input
-                type="search"
-                className="cand-input dr-search-input"
-                placeholder="Search credentials..."
-                aria-label="Search credentials"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
+            <FilterSearch className="dr-search-wrap" label="Search credentials" placeholder="Search credentials..." value={search} onChange={setSearch} />
           )}
-          <select
-            className="cand-input dr-service-select"
-            aria-label="Credential type"
+          <FilterSelect
+            className="dr-service-select"
+            icon="layers"
+            label="Credential type"
             value={activeFilter}
-            onChange={(e) => chooseServiceFilter(e.target.value)}
-          >
-            <option value="all">All Credentials ({items.length})</option>
-            <option value={LOGIN_TYPE}>{LOGINS_LABEL} ({serviceCounts[LOGIN_TYPE]})</option>
-            {SEPARATE_SERVICES.map(name => <option key={name} value={name}>{name} ({serviceCounts[name]})</option>)}
-            {unsetCount > 0 && <option value={UNSET_SERVICE}>Not set ({unsetCount})</option>}
-          </select>
-          <ResetFilters filters={filterReset} className="cand-btn dr-reset" iconSize={14} />
+            onChange={chooseServiceFilter}
+            options={[
+              { value: 'all', label: `All Credentials (${items.length})` },
+              { value: LOGIN_TYPE, label: `${LOGINS_LABEL} (${serviceCounts[LOGIN_TYPE]})` },
+              ...SEPARATE_SERVICES.map(name => ({ value: name, label: `${name} (${serviceCounts[name]})` })),
+              ...(unsetCount > 0 ? [{ value: UNSET_SERVICE, label: `Not set (${unsetCount})` }] : []),
+            ]}
+          />
+          <ResetFilters filters={filterReset} className="ui-filter-bar__reset dr-reset" iconSize={14} />
           {/* The admin's, by role: the server refuses everyone else too. */}
           {canExport && (
             // What is shown is what is downloaded: the count follows the type filter and the search.

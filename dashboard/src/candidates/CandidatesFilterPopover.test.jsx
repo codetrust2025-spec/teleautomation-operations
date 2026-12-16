@@ -100,8 +100,8 @@ describe("Candidates Filters popup: anchored", () => {
     await renderPanel();
     const pop = openFilters();
     expect(pop.style.position).toBe("fixed");
-    // 6px under the button, left edges together.
-    expect(pop.style.top).toBe("170px");
+    // 8px under the button (the shared panel), left edges together.
+    expect(pop.style.top).toBe("172px");
     expect(pop.style.left).toBe("700px");
     expect(pop.dataset.placement).toBe("bottom");
     captureLayout("candidates-filters-popover");
@@ -112,7 +112,7 @@ describe("Candidates Filters popup: anchored", () => {
     button = { left: 24, top: 236, width: 104, height: 44 };
     await renderPanel();
     const pop = openFilters();
-    expect(pop.style.top).toBe("286px");
+    expect(pop.style.top).toBe("288px");
     expect(pop.style.left).toBe("24px");
   });
 
@@ -122,7 +122,7 @@ describe("Candidates Filters popup: anchored", () => {
     popup = { width: 359, height: 360 };
     await renderPanel();
     const pop = openFilters();
-    expect(pop.style.top).toBe("226px");
+    expect(pop.style.top).toBe("228px");
     expect(pop.style.left).toBe("8px");
     expect(8 + popup.width).toBeLessThanOrEqual(375 - 8);
   });
@@ -140,7 +140,7 @@ describe("Candidates Filters popup: anchored", () => {
     await renderPanel();
     const pop = openFilters();
     expect(pop.dataset.placement).toBe("top");
-    expect(pop.style.top).toBe(`${780 - 6 - 330}px`);
+    expect(pop.style.top).toBe(`${780 - 8 - 330}px`);
   });
 
   it("caps its height to the room it has, so Apply is never under the fold", async () => {
@@ -149,9 +149,9 @@ describe("Candidates Filters popup: anchored", () => {
     popup = { width: 360, height: 420 };
     await renderPanel();
     const pop = openFilters();
-    // Below: 500 - 8 - 170 = 322, more than the 106 above.
-    expect(pop.style.top).toBe("170px");
-    expect(pop.style.maxHeight).toBe("322px");
+    // Below: 500 - 8 - 172 = 320, more than the 106 above.
+    expect(pop.style.top).toBe("172px");
+    expect(pop.style.maxHeight).toBe("320px");
   });
 
   it("follows the button when the page scrolls", async () => {
@@ -160,7 +160,7 @@ describe("Candidates Filters popup: anchored", () => {
     const pop = openFilters();
     button = { ...button, top: 40 };
     act(() => { fireEvent.scroll(window); });
-    expect(pop.style.top).toBe("90px");
+    expect(pop.style.top).toBe("92px");
   });
 });
 
@@ -194,13 +194,14 @@ describe("Candidates Filters popup: no page shift", () => {
   it("is placed by no stylesheet rule of its own: no absolute, no bottom sheet", () => {
     const at = CSS.indexOf("/* ── Candidates page: Search · Filters · Sort, compact cards (owner, 24 Nov)");
     const block = CSS.slice(at, CSS.indexOf("/* ── Edit Candidate modal: proof cards, footer and scroll", at));
-    const rules = [...block.matchAll(/\.cand-filter-pop \{([^}]*)\}/g)].map((m) => m[1]);
-    expect(rules.length).toBeGreaterThan(0);
-    for (const body of rules) {
-      expect(body).not.toMatch(/position:\s*absolute/);
-      expect(body).not.toMatch(/\b(top|bottom|right|left):/);
-    }
-    expect(rules[0]).toMatch(/position: fixed;/);
+    // The panel is the shared one (components/ui/filters.css): fixed, and
+    // placed by AnchoredPopover alone. The page adds no placement of its own.
+    expect(block).not.toMatch(/\.cand-filter-pop \{/);
+    const shared = readFileSync(join(HERE, "..", "components", "ui", "filters.css"), "utf8").replace(/\r\n/g, "\n");
+    const panel = shared.match(/\n\.ui-filter-panel \{([^}]*)\}/)[1];
+    expect(panel).toMatch(/position: fixed;/);
+    expect(panel).not.toMatch(/position:\s*absolute/);
+    expect(panel).not.toMatch(/\b(top|bottom|right|left):/);
   });
 });
 
@@ -223,7 +224,7 @@ describe("Candidates Filters popup: Apply and Reset Filters unchanged", () => {
     const pop = openFilters();
     expect(within(pop).getByLabelText("Filter by service type")).toHaveValue("round_wise");
     const before = calls.length;
-    fireEvent.click(within(pop).getByRole("button", { name: /^Reset Filters/ }));
+    fireEvent.click(within(pop).getByRole("button", { name: /^Reset/ }));
     expect(within(pop).getByLabelText("Filter by service type")).toHaveValue("all");
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
     expect(listQueries().at(-1).has("service_type")).toBe(false);

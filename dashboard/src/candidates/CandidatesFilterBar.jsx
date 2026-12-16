@@ -2,10 +2,11 @@
 // Search, one Filters button that opens a popup holding every filter (type,
 // referrer, month, stage, pending only) with Apply and Reset and a count of
 // the filters in use, and Sort. The page's actions sit on their own line.
+// Every control is the shared one (components/ui/Filters.jsx, 16 Dec 2026);
+// on a phone Filters opens the shared sheet, which holds Sort too.
 import React, { useEffect, useRef, useState } from "react";
-import { Icon } from "../components/ui/Icon.jsx";
 import { ResetFilters } from "../components/ui/ResetFilters.jsx";
-import { AnchoredPopover } from "../components/ui/AnchoredPopover.jsx";
+import { FilterButton, FilterField, FilterPanel, FilterSearch, FilterSelect, FilterSheet, FilterSheetSection, SortSelect } from "../components/ui/Filters.jsx";
 import { useMobilePage } from "../components/mobile/MobilePage.jsx";
 import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery.js";
 
@@ -102,8 +103,10 @@ export function CandidatesFilterBar({
     },
   };
 
+  const phone = useMediaQuery(PHONE_QUERY);
   useEffect(() => {
-    if (!open) return undefined;
+    // The phone's sheet handles its own focus, Escape and backdrop.
+    if (!open || phone) return undefined;
     // The panel is already under the button (placed before paint); focusing
     // its first field must not scroll the page.
     firstRef.current?.focus({ preventScroll: true });
@@ -121,110 +124,85 @@ export function CandidatesFilterBar({
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("touchstart", onDown);
     };
-  }, [open]);
+  }, [open, phone]);
 
   const set = (key) => (event) => {
     const value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
     setDraft((current) => ({ ...current, [key]: value }));
   };
   const field = (key, label, aria, options, ref) => (
-    <label className="cand-filter-field">
-      <span className="cand-filter-field__label">{label}</span>
-      <select
-        ref={ref}
-        className={`cand-input${draft[key] !== defaults[key] ? " cand-input--active" : ""}`}
+    <FilterField label={label} className="cand-filter-field">
+      <FilterSelect
+        selectRef={ref}
+        label={aria}
         value={draft[key]}
-        onChange={set(key)}
-        aria-label={aria}
-      >
-        {options.map((option) => (
-          <option value={option.value} key={option.value}>{option.label}</option>
-        ))}
-      </select>
-    </label>
+        options={options}
+        active={draft[key] !== defaults[key]}
+        onChange={(value) => setDraft((current) => ({ ...current, [key]: value }))}
+      />
+    </FilterField>
+  );
+  const fields = (
+    <>
+      {field("service", "Type", "Filter by service type", SERVICE_OPTIONS, firstRef)}
+      {showReference && field("reference", "Referrer", "Filter by handler / reference", referenceOptions)}
+      {field("month", "Month", "Filter by month", monthOptions)}
+      {field("stage", "Stage", "Filter by stage", stageOptions)}
+      {renderExtraFields && renderExtraFields({ field })}
+      <label className={`cand-filter-check${draft.pending ? " cand-filter-check--on" : ""}`}>
+        <input type="checkbox" checked={Boolean(draft.pending)} onChange={set("pending")} />
+        <span>Pending payments only</span>
+        {pendingCount > 0 && <span className="cand-toggle-badge">{pendingCount}</span>}
+      </label>
+    </>
+  );
+  const sortSelect = (
+    <SortSelect className="cand-bar__sort" label="Sort candidates" value={sort} options={SORT_OPTIONS} onChange={onSort} />
   );
 
   // Phones (11 Dec 2026): the header's search action (SearchAction) is this
   // same search, so the page draws no box of its own there.
   useMobilePage({ search: { value: search, onChange: onSearch, placeholder: "Search name, tech, reference, phone…", label: "Search candidates" } });
-  const phone = useMediaQuery(PHONE_QUERY);
   return (
     <div className="cand-bar" role="region" aria-label="Candidate filters">
       <div className="cand-bar__controls" ref={wrapRef}>
         {!phone && (
-          <label className="cand-bar__search">
-            <Icon name="search" size={16} />
-            <input
-              className="cand-input cand-input--search"
-              type="search"
-              placeholder="Search name, tech, reference, phone…"
-              aria-label="Search candidates"
-              value={search}
-              onChange={(event) => onSearch(event.target.value)}
-            />
-          </label>
+          <FilterSearch
+            className="cand-bar__search"
+            placeholder="Search name, tech, reference, phone…"
+            label="Search candidates"
+            value={search}
+            onChange={onSearch}
+          />
         )}
-        <button
+        <FilterButton
           ref={buttonRef}
-          type="button"
-          className={`cand-bar__filters${active ? " cand-bar__filters--active" : ""}`}
+          className="cand-bar__filters"
+          label={phone ? "Filters and sort" : "Filters"}
+          count={active}
+          open={open}
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-label={active ? `Filters, ${active} in use` : "Filters"}
           onClick={() => (open ? close() : openPopup())}
-        >
-          <Icon name="filter" size={16} />
-          <span>Filters</span>
-          {active > 0 && <span className="cand-bar__count" aria-hidden="true">{active}</span>}
-        </button>
-        {filterReset && <ResetFilters filters={filterReset} className="cand-reset" iconSize={16} />}
-        <label className="cand-bar__sort">
-          <Icon name="sort" size={16} />
-          <select
-            className="cand-input"
-            value={sort}
-            onChange={(event) => onSort(event.target.value)}
-            aria-label="Sort candidates"
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option value={option.value} key={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </label>
-        {open && (
+        />
+        {filterReset && !phone && <ResetFilters filters={filterReset} className="ui-filter-bar__reset cand-reset" iconSize={14} />}
+        {!phone && sortSelect}
+        {open && !phone && (
           <>
             <div className="cand-filter-backdrop" aria-hidden="true" onClick={() => close(false)} />
             {/* Under the Filters button, inside the viewport (shared). */}
-            <AnchoredPopover anchorRef={buttonRef} className="cand-filter-pop" role="dialog" aria-label="Filters">
-              <div className="cand-filter-pop__head">
-                <strong>Filters</strong>
-                {draftActive > 0 && <span className="cand-bar__count">{draftActive}</span>}
-                <button type="button" className="cand-filter-pop__close" aria-label="Close filters" onClick={() => close()}>
-                  <Icon name="x" size={18} />
-                </button>
-              </div>
-              <div className="cand-filter-pop__body">
-                {field("service", "Type", "Filter by service type", SERVICE_OPTIONS, firstRef)}
-                {showReference && field("reference", "Referrer", "Filter by handler / reference", referenceOptions)}
-                {field("month", "Month", "Filter by month", monthOptions)}
-                {field("stage", "Stage", "Filter by stage", stageOptions)}
-                {renderExtraFields && renderExtraFields({ field })}
-                <label className={`cand-filter-check${draft.pending ? " cand-filter-check--on" : ""}`}>
-                  <input type="checkbox" checked={Boolean(draft.pending)} onChange={set("pending")} />
-                  <span>Pending payments only</span>
-                  {pendingCount > 0 && <span className="cand-toggle-badge">{pendingCount}</span>}
-                </label>
-              </div>
-              <div className="cand-filter-pop__foot">
-                {popupReset && <ResetFilters filters={popupReset} className="cand-btn cand-btn--ghost cand-filter-pop__reset" iconSize={14} />}
-                <button type="button" className="cand-btn cand-btn--primary" onClick={apply}>
-                  {draftActive ? `Apply (${draftActive})` : "Apply"}
-                </button>
-              </div>
-            </AnchoredPopover>
+            <FilterPanel anchorRef={buttonRef} align="start" className="cand-filter-pop" label="Filters" onApply={apply} applyCount={draftActive} reset={popupReset}>
+              {fields}
+            </FilterPanel>
           </>
         )}
       </div>
+      {phone && (
+        <FilterSheet open={open} onClose={() => close()} filters={popupReset} applyCount={draftActive} onApply={apply}>
+          <FilterSheetSection title="Filters"><div className="ui-filter-sheet__fields">{fields}</div></FilterSheetSection>
+          <FilterSheetSection title="Sort"><div className="ui-filter-sheet__fields">{sortSelect}</div></FilterSheetSection>
+        </FilterSheet>
+      )}
       {children && <div className="cand-bar__actions">{children}</div>}
       {summary && <p className="cand-bar__summary" aria-live="polite">{summary}</p>}
     </div>

@@ -392,10 +392,6 @@
   color: var(--sot-muted);
   font-size: 13px;
 }
-.sot-global-candidate-filter {
-  display: inline-flex;
-  align-items: center;
-}
 
 .sot-ai-status,
 .sot-fallback-confidence {
@@ -471,7 +467,7 @@
   color: #f87171;
   font-size: 12px;
 }
-.sot-header-actions button,
+.sot-header-actions button:not(.ui-reset-filters),
 .sot-primary-button {
   border: 1px solid #36557c;
   border-radius: 9px;
@@ -480,7 +476,7 @@
   padding: 10px 16px;
   font-weight: 700;
 }
-.sot-header-actions button:hover,
+.sot-header-actions button:not(.ui-reset-filters):hover,
 .sot-primary-button:hover {
   border-color: var(--sot-blue);
   background: #172b48;
@@ -943,28 +939,8 @@
   color: var(--sot-amber);
   font-size: 13px;
 }
-.sot-search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(100%, 540px);
-  border: 1px solid var(--sot-border);
-  border-radius: 9px;
-  padding: 0 13px;
-  color: #7185a3;
-  background: #091422;
-}
-.sot-search input {
-  width: 100%;
-  height: 42px;
-  border: 0;
-  outline: 0;
-  color: #eaf2ff;
-  background: transparent;
-}
-.sot-search input::placeholder {
-  color: #70829d;
-}
+/* The shared filter search box; this places it. */
+.sot-search { width: min(100%, 540px); }
 .sot-mailbox-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1301,7 +1277,7 @@
 }
 .sot-advanced-content {
   display: grid;
-  grid-template-columns: 1.5fr repeat(2, 0.7fr) auto;
+  grid-template-columns: 1.5fr auto auto;
   gap: 12px;
   padding: 0 20px 20px;
   border-top: 1px solid #1c3048;
@@ -1327,6 +1303,8 @@
 .sot-advanced-content .sot-primary-button {
   align-self: end;
 }
+/* The reprocess dates: the shared range (two Daily Ops calendars). */
+.sot-advanced-content .ui-date-range { align-self: end; }
 .sot-advanced-content dl {
   grid-column: 1 / -1;
   display: grid;
@@ -2864,28 +2842,7 @@
   .selection-alarm { animation: none; }
 }
 
-/* Selection Related and Interview Related pages: one line naming what the
-   page holds, marked in the category's colour (the same as its rows). */
-.mail-category-intro {
-  margin: 0 0 10px;
-  padding: 8px 12px;
-  border-left: 3px solid rgba(167, 139, 250, 0.7);
-  border-radius: 0 8px 8px 0;
-  background: rgba(167, 139, 250, 0.08);
-  color: var(--muted, #94a3b8);
-  font-size: 13px;
-  line-height: 1.4;
-}
-.mail-category-intro--interview { border-left-color: rgba(56, 189, 248, 0.7); background: rgba(56, 189, 248, 0.08); }
 .interview-bell__label { color: var(--muted, #94a3b8); font-size: 12px; white-space: nowrap; }
-@media (max-width: 640px) {
-  .mail-category-intro { margin-bottom: 8px; padding: 7px 10px; font-size: 12.5px; }
-}
-
-@media (max-width: 640px) {
-  .mail-category-intro { margin: 0; }
-}
-
 /* ── Mail Alerts (8 Dec 2026, the approved mockup) ───────────────────────────
    Tabs in one bordered strip; search, Filter, Sort and Refresh on one row;
    one table of mails -- Candidate, Company, Status, Email Subject, Received
@@ -2913,49 +2870,11 @@
 /* Tabs: the common Tabs (components/ui/Tabs.jsx), above the toolbar. */
 .mail-alerts__tabbar { min-width: 0; }
 
-/* Search, Filter | Sort, Refresh. */
-.mail-alerts__toolbar { display: flex; align-items: center; gap: 18px; min-width: 0; }
-.mail-alerts__search { position: relative; display: flex; flex: 0 1 646px; min-width: 0; }
-.mail-alerts__search > svg { position: absolute; top: 50%; left: 14px; color: var(--ma-muted); transform: translateY(-50%); pointer-events: none; }
-.mail-alerts .mail-alerts__search > input:not([type='checkbox']):not([type='radio']):not([type='range']) {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 46px;
-  padding: 0 14px 0 42px;
-  border: 1px solid var(--ma-border);
-  border-radius: 8px;
-  background: var(--ma-control);
-  color: var(--ma-strong);
-  font-size: 16px;
-  text-overflow: ellipsis;
-}
-.mail-alerts__search > input::placeholder { color: var(--ma-muted); text-overflow: ellipsis; }
-.mail-alerts__search > input:focus-visible { outline: none; border-color: rgba(96, 165, 250, 0.7); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2); }
-.mail-alerts__filter { flex: none; }
-.mail-alerts__filter .ui-filter-disclosure[open] { flex: none; }
-.mail-alerts__filter .ui-filter-disclosure__summary {
-  min-height: 46px;
-  gap: 8px;
-  padding: 0 16px;
-  border-color: var(--ma-border);
-  border-radius: 8px;
-  background: var(--ma-control);
-  color: var(--ma-strong);
-  font-size: 16px;
-}
-.mail-alerts__filter .ui-filter-disclosure__summary > span { color: var(--accent-text); font-size: 12.5px; }
-.mail-alerts__filter .ui-filter-disclosure__summary::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  margin: -4px 0 0 2px;
-  border-right: 1.75px solid currentColor;
-  border-bottom: 1.75px solid currentColor;
-  transform: rotate(45deg);
-}
-.mail-alerts__filter .ui-filter-disclosure[open] .ui-filter-disclosure__summary::after { margin-top: 3px; transform: rotate(225deg); }
-/* The panel opens over the list rather than pushing it down. */
-.mail-alerts__filter .ui-filter-disclosure__fields {
+/* Search, Filters, Sort, Reset | Refresh: the shared filter row
+   (components/ui/filters.css, 16 Dec 2026); this places it. */
+.mail-alerts__search { flex: 0 1 646px; }
+/* The Filters panel opens over the list rather than pushing it down. */
+.mail-alerts__toolbar .ui-filter-disclosure__fields {
   position: absolute;
   z-index: 30;
   top: calc(100% + 6px);
@@ -2965,24 +2884,13 @@
   width: 300px;
   margin: 0;
   padding: 12px;
-  border: 1px solid var(--ma-border);
-  border-radius: 10px;
-  background: #111827;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(59, 130, 246, 0.32);
+  border-radius: 12px;
+  background: #0d131f;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
 }
-.mail-alerts__filter .ui-filter-disclosure__fields > input,
-.mail-alerts__filter .ui-filter-disclosure__fields > select {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 38px;
-  padding: 0 10px;
-  border: 1px solid var(--ma-border);
-  border-radius: 8px;
-  background-color: var(--ma-control);
-  color: var(--ma-strong);
-  font-size: 14px;
-}
-.mail-alerts__reset { min-height: 38px; border-radius: 8px; }
+.mail-alerts__toolbar .ui-filter-disclosure__fields > :is(.ui-filter-select, .ui-filter-input) { width: 100%; max-width: none; }
+.mail-alerts__toolbar .ui-filter-disclosure__fields .ui-filter-select select { max-width: none; }
 .mail-alerts__more { display: grid; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--ma-line); }
 .mail-alerts__downloads { display: flex; gap: 8px; }
 .mail-alerts__downloads .mail-alerts__btn:first-child { flex: 1 1 auto; }
@@ -3007,53 +2915,22 @@
 .mail-alerts__more .selection-alarm__volume { flex: 1 1 100%; }
 .mail-alerts__more .selection-alarm__volume input { flex: 1 1 auto; width: auto; min-width: 0; }
 .mail-alerts__more .selection-alarm__btn { flex: 1 1 0; min-height: 36px; font-size: 13px; }
-.mail-alerts__toolbar-end { display: flex; flex: none; align-items: center; gap: 18px; margin-left: auto; }
-.mail-alerts__sort {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 46px;
-  padding: 0 0 0 14px;
-  border: 1px solid var(--ma-border);
-  border-radius: 8px;
-  background: var(--ma-control);
-  color: var(--ma-text);
-  font-size: 16px;
-  white-space: nowrap;
-}
-.mail-alerts__sort > svg { position: absolute; right: 12px; color: var(--ma-strong); pointer-events: none; }
-.mail-alerts .mail-alerts__sort > select:not([type='checkbox']) {
-  min-height: 44px;
-  padding: 0 40px 0 0;
-  border: 0;
-  background: transparent;
-  color: var(--ma-strong);
-  font: 600 16px var(--font-ui);
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-}
-.mail-alerts__sort > select:focus-visible { outline: none; }
-.mail-alerts__sort:focus-within { border-color: rgba(96, 165, 250, 0.7); }
-.mail-alerts__sort option { background: #111827; }
 .mail-alerts__refresh {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 46px;
-  padding: 0 18px;
-  border: 1px solid var(--ma-border);
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(59, 130, 246, 0.45);
   border-radius: 8px;
-  background: var(--ma-control);
-  color: var(--ma-strong);
-  font: 600 16px/1 var(--font-ui);
+  background: rgba(37, 99, 235, 0.14);
+  color: #bfdbfe;
+  font: 650 12px/1 var(--font-ui);
   cursor: pointer;
 }
-.mail-alerts__refresh:hover:not(:disabled) { background: rgba(148, 163, 184, 0.1); }
+.mail-alerts__refresh:hover:not(:disabled) { background: rgba(37, 99, 235, 0.25); border-color: #3b82f6; }
 .mail-alerts__refresh:disabled { opacity: 0.6; cursor: progress; }
-.mail-alerts__refresh:focus-visible,
-.mail-alerts__filter .ui-filter-disclosure__summary:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.mail-alerts__refresh:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .mail-alerts__error { margin: 0; padding: 10px 14px; border: 1px solid rgba(248, 113, 113, 0.38); border-radius: 8px; background: rgba(248, 113, 113, 0.1); color: #fca5a5; font-size: 14px; }
 
 /* The panel: the table, then its pager. A short list still opens a full
@@ -3223,8 +3100,6 @@
   .mail-alerts__table .mail-alerts__cell--confidence { display: none; }
   .mail-alerts__col--received { width: 17.5%; }
   .mail-alerts__table .mail-alerts__col--action { width: 64px; }
-  .mail-alerts__toolbar,
-  .mail-alerts__toolbar-end { gap: 10px; }
   /* A long status wraps onto a second line here rather than being cut. */
   .mail-alerts .mail-status { white-space: normal; }
 }
@@ -3234,10 +3109,8 @@
    status, subject, and Open -- as the page was before under 1500px. */
 @media (max-width: 1180px) {
   .mail-alerts { gap: 12px; }
-  .mail-alerts__toolbar { flex-wrap: wrap; gap: 10px; }
   .mail-alerts__search { flex: 1 1 100%; }
-  .mail-alerts__toolbar-end { gap: 10px; margin-left: auto; }
-  .mail-alerts__filter .ui-filter-disclosure__fields { width: min(300px, calc(100vw - 40px)); }
+  .mail-alerts__toolbar .ui-filter-disclosure__fields { width: min(300px, calc(100vw - 40px)); }
   .mail-alerts__panel { margin-top: 4px; overflow: visible; border: 0; background: transparent; }
   .mail-alerts__table-wrap { min-height: 0; max-height: none; overflow: visible; }
   .mail-alerts__table,
@@ -3268,14 +3141,7 @@
   .mail-alerts__pager { justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 0; font-size: 14px; }
 }
 @media (max-width: 480px) {
-  .mail-alerts__toolbar,
-  .mail-alerts__toolbar-end { gap: 8px; }
-  .mail-alerts__filter .ui-filter-disclosure__summary { padding: 0 12px; font-size: 14px; }
-  .mail-alerts__sort { padding-left: 12px; font-size: 14px; }
-  .mail-alerts .mail-alerts__sort > select:not([type='checkbox']) { padding-right: 34px; font-size: 14px; }
-  .mail-alerts__refresh { gap: 8px; padding: 0 12px; font-size: 14px; }
-  .mail-alerts__toolbar-end { flex: 1 1 auto; justify-content: flex-end; }
-  .mail-alerts__sort > span { display: none; }
+  .mail-alerts__refresh { height: 44px; gap: 8px; padding: 0 12px; font-size: 14px; }
   .mail-alerts__rows { font-size: 0; }
   .mail-alerts .mail-alerts__rows > select:not([type='checkbox']) { font-size: 14px; }
 }

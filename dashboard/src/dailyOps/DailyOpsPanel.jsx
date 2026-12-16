@@ -1,5 +1,5 @@
 import { OperatorPreferenceScope, useChoicePreference } from '../hooks/useOperatorPreference.js'
-import { FilterDisclosure } from '../components/ui/FilterDisclosure.jsx'
+import { FilterDisclosure, FilterSearch, FilterSheet } from '../components/ui/Filters.jsx'
 import { formatIstTime } from '../utils/istTime.js'
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { API } from '../config.js'
@@ -18,8 +18,8 @@ import { CALENDAR_PRESETS, addDaysIso, isValidIsoDay, resolveCalendarPreset, tod
 const DATE_PICKER_PRESETS = CALENDAR_PRESETS.filter(preset => preset.id !== 'today')
 import { Icon } from '../components/ui/Icon.jsx'
 import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
-import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
-import { MobileSheet, MobileSheetSection } from '../components/mobile/MobileSheet.jsx'
+import { DESKTOP_QUERY, PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
+import { MobileSheetSection } from '../components/mobile/MobileSheet.jsx'
 import { MobileSectionBar } from '../components/mobile/MobileSectionBar.jsx'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
 import { designationFilterOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
@@ -70,7 +70,7 @@ function phoneListTitle({ pendingStatusView, todayActive, selectedDate, selected
 // Desktop (11 Dec 2026): search, every filter and the actions on one row, as
 // the stylesheet's own >1100px rules lay them out. Narrower screens keep them
 // behind Filters and sort.
-export const DESKTOP_QUERY = '(min-width: 1101px)'
+export { DESKTOP_QUERY }
 // 1101-1399px the one row leaves the search box too narrow for the long
 // placeholder, so it takes the phone's shorter one.
 export const NARROW_DESKTOP_QUERY = '(min-width: 1101px) and (max-width: 1399px)'
@@ -654,20 +654,12 @@ export function DailyOpsPanel({
             ]}
             menuLabel="Views"
           />
-          <MobileSheet
+          <FilterSheet
             open={filterSheetOpen}
-            title="Filters and sort"
             onClose={closeFilterSheet}
+            filters={filterReset}
             className="ops-filter-sheet"
             labelledBy="ops-filter-sheet-title"
-            footer={(
-              <>
-                <button type="button" className="m-sheet__secondary" onClick={filterReset.reset} disabled={!filterReset.active}>Reset</button>
-                <button type="button" className="m-sheet__primary" onClick={closeFilterSheet}>
-                  {filterReset.count > 0 ? `Apply (${filterReset.count})` : 'Apply'}
-                </button>
-              </>
-            )}
           >
             {/* No Status section: the nine statuses are the strip above the
                 list (14 Dec 2026). Reset here still clears a chosen status. */}
@@ -676,24 +668,21 @@ export function DailyOpsPanel({
                 <div className="ops-roster-controls__filters">{filterControls}</div>
               </div>
             </MobileSheetSection>
-          </MobileSheet>
+          </FilterSheet>
         </>
       )}
 
       {/* ── Controls row: Search → Date → Profile + Round → Filters → Today · Pending Status → Reset → Refresh ── */}
       {!phone && <div className="ops-roster-controls" aria-label="Roster controls">
         <div className="ops-roster-controls__filters">
-          <label className="ops-roster-search">
-            <span className="ops-roster-search__icon" aria-hidden="true">
-              <Icon name="search" size={15} />
-            </span>
-            <input
-              placeholder={phone || narrowDesktop ? 'Search name or phone' : 'Search candidate or phone...'}
-              value={candidateSearch}
-              onChange={e => setCandidateSearch(e.target.value)}
-              aria-label="Candidate search"
-            />
-          </label>
+          <FilterSearch
+            className="ops-roster-search"
+            type="text"
+            placeholder={phone || narrowDesktop ? 'Search name or phone' : 'Search candidate or phone...'}
+            value={candidateSearch}
+            onChange={setCandidateSearch}
+            label="Candidate search"
+          />
 
           <FilterFields count={filterReset.count} label="Filters and sort">
             {filterControls}

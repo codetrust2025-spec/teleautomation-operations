@@ -1,5 +1,5 @@
 import { useRequestSearch } from "../hooks/useRequestSearch.js";
-import { FilterDisclosure } from "./ui/FilterDisclosure.jsx";
+import { FilterBar, FilterSearch, FilterSelect, SortSelect } from "./ui/Filters.jsx";
 import { OperatorPreferenceScope, useChoicePreference } from "../hooks/useOperatorPreference.js";
 import { useContext } from "react";
 import { Tabs } from "./ui/Tabs.jsx";
@@ -25,7 +25,6 @@ import {
 } from "./MailMonitoringNotifications.jsx";
 import { useMobilePage } from './mobile/MobilePage.jsx'
 import { MobileSectionBar } from './mobile/MobileSectionBar.jsx'
-import { MobileSheet, MobileSheetSection } from './mobile/MobileSheet.jsx'
 import { ExportActions } from "./ui/ExportActions.jsx";
 
 /**
@@ -128,6 +127,10 @@ export function mailWhen(value, now = new Date()) {
   return `${day}${year === thisYear ? "" : ` ${year}`}, ${time}`;
 }
 
+const MAIL_SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+];
 const CATEGORY_NAME = { selection: "Selection", interview: "Interview" };
 // The status the alert's own mail states (server: verified_status and its
 // evidence). Shown as stated; a step other than the label, a rejection or
@@ -718,7 +721,6 @@ export function MailCategoryPage({ category }) {
     for (const group of data.groups) if (expanded.has(groupKey(group))) loadHistory(group);
   });
 
-  const reset = (apply) => (event) => { setOffset(0); apply(event.target.value); };
   const toggle = (group, force) => {
     const key = groupKey(group);
     const open = typeof force === "boolean" ? force : !expanded.has(key);
@@ -818,11 +820,6 @@ export function MailCategoryPage({ category }) {
   // 2026): the five counters fit one row with short labels. Selection's search
   // also says what it searches. Wider screens keep the full wording.
   const phoneWidth = useMediaQuery("(max-width: 640px)");
-  const phone = phoneWidth && category === "selection";
-  // On a phone the company and status filters, Download and the sound
-  // controls fold behind one Filters button beside the search, so the mails
-  // start in the first half of the screen (owner, 29 Nov 2026).
-  const [toolsOpen, setToolsOpen] = useState(false);
   const activeFilters = (companyKey ? 1 : 0) + (status ? 1 : 0);
   // Reset Filters (owner, 6 Dec 2026; the shared button since): search,
   // company, status and the alert tab back to their defaults in one click, and
@@ -837,21 +834,12 @@ export function MailCategoryPage({ category }) {
     { value: tile, initial: "all", set: setTile },
     { value: offset, initial: 0, set: setOffset, pagination: true },
   ]);
+  const pick = (apply) => (value) => { setOffset(0); apply(value); };
   const filterFields = <>
-      <label className="mcp-select"><Glyph name="building" size={20} />
-        <select aria-label="Company filter" value={companyKey} onChange={reset(setCompanyKey)}>
-          <option value="">All Companies</option>
-          {data.companies.map((row) => <option key={row.key} value={row.key}>{row.name}</option>)}
-        </select>
-        <Glyph name="chevron" size={18} />
-      </label>
-      <label className="mcp-select"><Glyph name="tag" size={20} />
-        <select aria-label="Status filter" value={status} onChange={reset(setStatus)}>
-          <option value="">All Status</option>
-          {statuses.map((value) => <option key={value} value={value}>{displayLabel(value)}</option>)}
-        </select>
-        <Glyph name="chevron" size={18} />
-      </label>
+    <FilterSelect icon="building" label="Company filter" value={companyKey} onChange={pick(setCompanyKey)}
+      options={[{ value: "", label: "All Companies" }, ...data.companies.map((row) => ({ value: row.key, label: row.name }))]} />
+    <FilterSelect icon="list" label="Status filter" value={status} onChange={pick(setStatus)}
+      options={[{ value: "", label: "All Status" }, ...statuses.map((value) => ({ value, label: displayLabel(value) }))]} />
   </>;
   const sound = useAlertSound();
   // Phones (13 Dec 2026 mockup, under 768px): the search is the header's
@@ -860,14 +848,7 @@ export function MailCategoryPage({ category }) {
   // sound in its ⋮ menu. The same state drives both layouts.
   const phoneLayout = useMediaQuery(PHONE_QUERY);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const closeSheet = useCallback(() => setSheetOpen(false), []);
-  const sortField = <label className="mcp-select mcp-select--sort">
-    <select aria-label="Sort" value={sort} onChange={reset(setSort)}>
-      <option value="newest">Newest first</option>
-      <option value="oldest">Oldest first</option>
-    </select>
-    <Glyph name="chevron" size={18} />
-  </label>;
+  const sortField = <SortSelect label="Sort" value={sort} options={MAIL_SORT_OPTIONS} onChange={pick(setSort)} />;
   const downloadOff = !emailCount || loading || searchPending || downloading !== null;
   const phoneMenu = [
     { id: "xlsx", label: downloading === "xlsx" ? "Downloading…" : `Download Excel (${emailCount || 0})`, onSelect: () => download("xlsx"), disabled: downloadOff },
@@ -881,7 +862,7 @@ export function MailCategoryPage({ category }) {
       placeholder: category === "selection" ? "Search mail alerts..." : "Search", label: "Search notifications" },
     onRefresh: () => load(),
   });
-  return <section className={`mcp mcp--${category}${phone && !toolsOpen ? " mcp--tools-closed" : ""}`}>
+  return <section className={`mcp mcp--${category}`}>
     <Tabs
       label={`${page.title} tabs`}
       className="mcp-tiles"
@@ -911,38 +892,24 @@ export function MailCategoryPage({ category }) {
       menu={phoneMenu}
       menuLabel="Download and sound"
     />}
-    {phoneLayout && <MobileSheet open={sheetOpen} title="Filters and sort" onClose={closeSheet}
-      className="mcp-filter-sheet" labelledBy={`mcp-${category}-sheet-title`}
-      footer={<>
-        <button type="button" className="m-sheet__secondary" onClick={filterReset.reset} disabled={!filterReset.active}>Reset</button>
-        <button type="button" className="m-sheet__primary" onClick={closeSheet}>Done</button>
-      </>}>
-      <MobileSheetSection title="Filters">
-        <div className="mcp-sheet-fields">{filterFields}</div>
-      </MobileSheetSection>
-      <MobileSheetSection title="Sort">
-        <div className="mcp-sheet-fields">{sortField}</div>
-      </MobileSheetSection>
-      {category === "selection" && <MobileSheetSection title="Alarm volume">
-        <div className="mcp-sound mcp-sound--sheet"><Glyph name="speaker" size={22} /><VolumeSlider sound={sound} /></div>
-      </MobileSheetSection>}
-    </MobileSheet>}
-
-    {!phoneLayout && <div className="mcp-filters">
-      <label className="mcp-search">
-        <Glyph name="search" size={20} />
-        <input aria-label="Search notifications" placeholder={phone ? "Search mail alerts..." : "Search"} value={search} onChange={reset(setSearch)} />
-      </label>
-      {phone && <button type="button" className={`mcp-more${toolsOpen ? " mcp-more--open" : ""}${activeFilters ? " mcp-more--active" : ""}`}
-        aria-expanded={toolsOpen} aria-label={`Filters, download and sound${activeFilters ? `, ${activeFilters} filter${activeFilters === 1 ? "" : "s"} on` : ""}`}
-        onClick={() => setToolsOpen((value) => !value)}>
-        <Glyph name="tag" size={18} />Filters{activeFilters ? <b className="mcp-more__count">{activeFilters}</b> : null}<Glyph name="chevron" size={16} />
-      </button>}
-      {phone ? filterFields : <FilterDisclosure count={activeFilters}>{filterFields}</FilterDisclosure>}
-      {sortField}
-      <ResetFilters filters={filterReset} className="mcp-reset" iconSize={18}
-        title="Clear the search, company, status and alert category" />
-    </div>}
+    {/* The shared filter row: search, company, status, sort and Reset; on a
+        phone the title bar's Filters opens the same fields in the sheet. */}
+    <FilterBar
+      className="mcp-filters"
+      label={`${CATEGORY_NAME[category]} filters`}
+      filters={filterReset}
+      count={activeFilters}
+      resetTitle="Clear the search, company, status and alert category"
+      search={<FilterSearch className="mcp-search" type="text" label="Search notifications" placeholder={phoneWidth && category === "selection" ? "Search mail alerts..." : "Search"} value={search} onChange={pick(setSearch)} />}
+      sort={sortField}
+      sheetOpen={sheetOpen}
+      onSheetOpenChange={setSheetOpen}
+      phoneTrigger={false}
+      sheetClassName="mcp-filter-sheet"
+      sheetExtra={category === "selection" && { title: "Alarm volume", content: <div className="mcp-sound mcp-sound--sheet"><Glyph name="speaker" size={22} /><VolumeSlider sound={sound} /></div> }}
+    >
+      {filterFields}
+    </FilterBar>
 
     {!phoneLayout && <div className="mcp-tools">
       <button type="button" className="mcp-icon-btn" onClick={() => load()} disabled={loading}>Refresh</button>
@@ -972,7 +939,6 @@ export function MailCategoryPage({ category }) {
       {!loading && loadError && <div className="mcp-empty" role="alert"><strong>Mail alerts could not be loaded.</strong><span>{loadError}</span><button type="button" onClick={() => load()}>Retry</button></div>}
       {!loading && !loadError && !(perEmail ? emails : data.groups).length && <div className="mcp-empty">
         <strong>{filtered ? "No alerts match these filters." : tile === "unread" ? page.emptyUnread : tile === "retry" ? "No alerts are waiting for AI retry." : tile === "booking" ? "No automatic booking has failed." : page.emptyAll}</strong>
-        <span>{filtered ? "Try another search, or reset the filters." : tile === "retry" ? "Mails the AI could not read yet appear here until a retry succeeds." : tile === "booking" ? "Mails read correctly whose interview could not be booked, cancelled or moved appear here, with the reason." : page.arriving}</span>
         {filtered && <ResetFilters filters={filterReset} />}
       </div>}
       {perEmail && emails.map((item) => <EmailCard key={item.id} item={item} open={openMails.has(item.id)}

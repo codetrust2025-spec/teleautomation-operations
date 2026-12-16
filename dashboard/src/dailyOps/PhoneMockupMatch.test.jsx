@@ -56,7 +56,7 @@ describe('Daily Ops phone layout, second 24 Nov mockup', () => {
     expect(BLOCK).toContain('.ops-roster-today { flex: 1 1 20%; }')
     expect(BLOCK).toContain('.ops-profile-round-filter { flex: 1.7 1 36%; }')
     expect(BLOCK).toContain('.ops-filter-dropdown-wrap { order: 4; flex: 1 1 100%; }')
-    expect(BLOCK).toMatch(/\.ops-filter-trigger:not\(\.ops-filter-trigger--active\):not\(\.ops-filter-trigger--open\) \{\s*border: 1px solid #3b82f6;/)
+    expect(BLOCK).toMatch(/\.ui-filter-button:not\(\.ui-filter-button--active\):not\(\.ui-filter-button--open\) \{\s*border: 1px solid #3b82f6;/)
   })
 
   it('centres Call / WhatsApp on the name line', () => {

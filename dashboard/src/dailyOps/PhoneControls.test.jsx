@@ -147,7 +147,7 @@ describe('the phone layout rules', () => {
   it('give every control the same 40px height and 8px gaps, in three rows', () => {
     expect(block).toMatch(/\.ops-roster-search \{[^}]*height: 40px/)
     expect(block).toMatch(/gap: 8px; padding: 10px/)
-    expect(block).toMatch(/\.ops-filter-trigger \{[^}]*height: 40px/)
+    expect(block).toMatch(/\.ui-filter-button \{[^}]*height: 40px/)
     expect(block).toMatch(/order: 2; flex: 1 1 calc\(50% - 4px\)/)
     expect(block).toMatch(/order: 3; flex: 1 1 calc\(50% - 4px\)/)
     expect(block).toMatch(/font-size: 16px/)

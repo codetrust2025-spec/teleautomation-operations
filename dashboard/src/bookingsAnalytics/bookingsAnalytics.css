@@ -45,37 +45,12 @@
 .ba-tone--yellow, .ba-kpi--yellow { --ba-tone: var(--hue-yellow); }
 
 /* ── Toolbar ── */
-.ba-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ba-toolbar__end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-left: auto; }
 .ba-updated { color: var(--ui-text-subtle); font-size: var(--fs-xs); white-space: nowrap; }
 
-/* The period button and the three filter dropdowns: kit control surfaces. */
-.ba-control,
-.ba-toolbar .dark-select__trigger.ba-control {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--control-h-md);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--ui-control-border);
-  border-radius: var(--radius-md);
-  background: var(--ui-control-bg);
-  color: var(--ui-text);
-  font: var(--fw-medium) var(--fs-sm)/1 var(--font-ui);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.ba-control:hover { border-color: var(--ui-control-border-hover); }
-.ba-control:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.ba-control__caret { color: var(--ui-text-subtle); }
+/* The period button and the three dropdowns are the shared filter controls
+   (components/ui/filters.css, 16 Dec 2026). */
 .ba-control--range { min-width: 132px; }
-
-.ba-select { position: relative; display: inline-flex; min-width: 0; }
-.ba-select__icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ui-text-subtle); pointer-events: none; z-index: 1; }
-.ba-toolbar .ba-select .dark-select__trigger.ba-control { width: auto; min-width: 168px; max-width: 300px; padding-left: 33px; }
-/* A filter in use is the current choice: an accent edge, no fill. */
-.ba-select.is-set .dark-select__trigger.ba-control { border-color: var(--accent-border); }
-.ba-select.is-set .ba-select__icon { color: var(--accent-text); }
 
 .ba-range { position: relative; }
 /* Fixed, under the period button and inside the viewport: AnchoredPopover. */
@@ -471,14 +446,6 @@ button.ba-kpi:disabled { cursor: default; }
 }
 
 @media (max-width: 599px) {
-  .ba-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .ba-toolbar > .ba-reset,
-  .ba-toolbar__end { grid-column: 1 / -1; }
-  .ba-control--range { width: 100%; min-width: 0; }
-  .ba-toolbar .ba-select { width: 100%; }
-  .ba-toolbar .ba-select .dark-select__trigger.ba-control { width: 100%; min-width: 0; max-width: none; height: var(--control-h-lg); }
-  .ba-control { height: var(--control-h-lg); }
-  .ba-page .ba-reset { min-height: var(--control-h-lg); }
   .ba-range__menu { width: min(320px, calc(100vw - 20px)); }
   .ba-toolbar__end { display: grid; grid-template-columns: minmax(0, 1fr) var(--control-h-lg) var(--control-h-lg); margin-left: 0; }
   .ba-toolbar__end .ba-updated { grid-column: 1 / -1; order: 2; text-align: right; }

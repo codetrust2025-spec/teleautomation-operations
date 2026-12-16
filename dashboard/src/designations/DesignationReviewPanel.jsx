@@ -14,6 +14,7 @@ import {
 } from './designationsApi.js'
 import './designations.css'
 import { Tabs } from '../components/ui/Tabs.jsx'
+import { FilterSearch, FilterSelect } from '../components/ui/Filters.jsx'
 
 function History({ candidateId }) {
   const [items, setItems] = useState(null)
@@ -101,18 +102,9 @@ export function DesignationReviewPanel({ open, onClose }) {
           : { id: s, label: statusLabel(s), count: counts[s] ?? 0 }))}
       />
       <div className="desig-review__toolbar">
-        <input
-          className="cand-input"
-          type="search"
-          placeholder="Search name, technology, designation…"
-          aria-label="Search classifications"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <select className="cand-input" value={designation} onChange={(e) => setDesignation(e.target.value)} aria-label="Filter by designation">
-          <option value="all">All designations</option>
-          {designationChoices.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-        </select>
+        <FilterSearch placeholder="Search name, technology, designation…" label="Search classifications" value={search} onChange={setSearch} />
+        <FilterSelect icon="layers" label="Filter by designation" value={designation} onChange={setDesignation}
+          options={[{ value: 'all', label: 'All designations' }, ...designationChoices.map((d) => ({ value: d.value, label: d.label }))]} />
       </div>
       {canEdit && (
         <div className="desig-review__toolbar">

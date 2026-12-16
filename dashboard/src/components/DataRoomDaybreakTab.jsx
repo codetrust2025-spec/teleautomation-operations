@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { formatIstDateTime } from '../utils/istTime.js'
 import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
+import { FilterSearch } from './ui/Filters.jsx'
 import { useMobilePage } from './mobile/MobilePage.jsx'
 import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { OpenDaybreakAction } from './OpenDaybreakAction.jsx'
@@ -269,8 +270,8 @@ export function DataRoomDaybreakTab({ canOpenDaybreak = false } = {}) {
 
       <div className="dr-tab-header">
         <div className="dr-db-filters">
-          {!phone && <input className="dr-db-search" type="search" placeholder="Search name or address" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search accounts" />}
-          <ResetFilters filters={filterReset} className="dr-reset" iconSize={14} />
+          {!phone && <FilterSearch className="dr-db-search" placeholder="Search name or address" value={search} onChange={setSearch} label="Search accounts" />}
+          <ResetFilters filters={filterReset} className="ui-filter-bar__reset dr-reset" iconSize={14} />
         </div>
         <div className="dr-tab-header-actions">
           {!allApproved && <span className="dr-muted">Approve every worker&apos;s key before delivering.</span>}

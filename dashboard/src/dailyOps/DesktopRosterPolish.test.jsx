@@ -218,7 +218,7 @@ describe('icons', () => {
     await renderPanel()
     expect(screen.queryByRole('button', { name: 'Actions for Asha Rao' })).toBeNull()
     expect(document.querySelector('svg.ta-icon--more-vertical')).toBeNull()
-    expect(document.querySelector('.ops-roster-search__icon svg.ta-icon--search')).not.toBeNull()
+    expect(document.querySelector('.ops-roster-search .ui-filter-search__icon.ta-icon--search')).not.toBeNull()
     expect(screen.getByRole('button', { name: /Refresh/ }).querySelector('svg.ta-icon--refresh')).not.toBeNull()
     expect(ROSTER).not.toContain('>⋮<')
   })

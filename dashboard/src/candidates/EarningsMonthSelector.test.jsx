@@ -54,7 +54,8 @@ describe("Earnings breakdown month control", () => {
     const { container } = renderBreakdown();
 
     const selects = [...container.querySelectorAll("select")];
-    const labels = selects.map((s) => s.closest("label")?.textContent || "");
+    // The shared dropdowns carry their name as aria-label.
+    const labels = selects.map((s) => s.getAttribute("aria-label") || s.closest("label")?.textContent || "");
     expect(labels.some((t) => /month/i.test(t))).toBe(false);
     // Sorting is genuinely local to this table and stays.
     expect(labels.some((t) => /sort by/i.test(t))).toBe(true);
