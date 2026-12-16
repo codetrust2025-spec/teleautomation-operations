@@ -602,7 +602,12 @@
   .earn-filter { flex-direction: row; align-items: center; gap: 6px; }
   .earn-filter .cand-input { height: 32px; min-height: 32px; }
   .earn-add-expense { min-height: 32px; height: 32px; }
+}
 
+/* The table from 768px. Phones get one card per handler up to 767px
+   (styles/mobile.css), so 768 is already a table. When this started at 769,
+   768 fell between the two and its headings were cut with an ellipsis. */
+@media (min-width: 768px) {
   /* Columns: 16 + 6 + 6 + 6 x 10.5 + 9 = 100. Counts and money right-aligned,
      heading over figure. */
   .earn-th--name   { width: 16%; }

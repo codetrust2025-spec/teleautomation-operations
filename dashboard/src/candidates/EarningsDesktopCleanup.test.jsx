@@ -16,6 +16,25 @@ import EarningsBreakdown from "./EarningsBreakdown.jsx";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CSS = readFileSync(join(HERE, "EarningsBreakdown.css"), "utf8").replace(/\r\n/g, "\n");
+const MOBILE = readFileSync(join(HERE, "..", "styles", "mobile.css"), "utf8").replace(/\r\n/g, "\n");
+
+/** The `@media` query whose block holds `css[index]`, or null. */
+function mediaAround(css, index) {
+  let at = css.lastIndexOf("@media", index);
+  while (at > -1) {
+    const open = css.indexOf("{", at);
+    let depth = 0;
+    let end = open;
+    for (; end < css.length; end += 1) {
+      if (css[end] === "{") depth += 1;
+      else if (css[end] === "}" && --depth === 0) break;
+    }
+    if (open < index && index < end) return css.slice(at, open).trim();
+    at = css.lastIndexOf("@media", at - 1);
+  }
+  return null;
+}
+
 const desktop = () => {
   const at = CSS.indexOf("/* ── Earnings, desktop cleanup");
   expect(at).toBeGreaterThan(-1);
@@ -97,5 +116,18 @@ describe("desktop CSS", () => {
     const rules = desktop();
     expect(rules).toMatch(/\.earn-foot td \{[^}]*border-top: 2px solid/);
     expect(rules).toMatch(/\.earn-status \{\s*min-width: 76px;/);
+  });
+
+  it("leaves no width between the phone cards and the table's two-line headings", () => {
+    // At 768 the page used to get neither: no cards (those stop at 767) and
+    // no two-line headings (those started at 769), so "Current payable" and
+    // "Closing balance" were cut with an ellipsis.
+    const cards = mediaAround(MOBILE, MOBILE.indexOf(".earn-section .earn-table thead { display: none; }"));
+    const headings = mediaAround(CSS, CSS.search(/\.earn-table thead th \{[^}]*white-space: normal;/));
+    const cardsUpTo = Number(cards.match(/max-width: (\d+)px/)[1]);
+    const tableFrom = Number(headings.match(/min-width: (\d+)px/)[1]);
+    expect(tableFrom).toBe(cardsUpTo + 1);
+    // The table's column widths change at the same width as its headings.
+    expect(mediaAround(CSS, CSS.search(/\.earn-th--num\s*\{ width: 6%/))).toBe(headings);
   });
 });
