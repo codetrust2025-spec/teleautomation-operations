@@ -338,6 +338,15 @@ def _render_rewrite_plan(request: DaybreakHeadlineRequest, content: str) -> str:
     # Rotating the tail keeps every phrase verbatim, so nothing can be dropped or invented, and only
     # an arrangement that is genuinely new is offered.
     if _same_wording(draft, request.previous_headline.strip()) or _already_used(request, draft):
+        # With only a degree and a role with experience, both fragments are
+        # pinned above. Promote the approved role without rewriting either.
+        if len(fragments) == 2 and re.match(r"(?i)^[bm]\.?\s*tech\b", fragments[0]):
+            title = _candidate_title(request.facts)
+            if (title and fragments[1].casefold().startswith(title.casefold() + " ")
+                    and _EXPERIENCE_STATED.search(fragments[1])):
+                role_first = render([1, 0])
+                if not _already_used(request, role_first):
+                    return role_first
         for shift in range(1, len(tail)):
             rotated = render(anchors + tail[shift:] + tail[:shift])
             if not _same_wording(rotated, request.previous_headline.strip()) and not _already_used(request, rotated):

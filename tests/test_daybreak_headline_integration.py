@@ -473,3 +473,19 @@ def test_the_reordering_attempt_never_hands_back_the_headline_it_was_asked_to_ch
     assert integration._invented_terms(request, draft) == []
     # And it does not land on a wording the caller has already had refused.
     assert integration._render_rewrite_plan(flat_request(avoid=[draft]), flat) not in (draft, FLAT_HEADLINE)
+
+
+def test_degree_first_pair_can_lead_with_approved_role_and_keep_experience():
+    original = "B.Tech in Computer Science, Software Developer for 4 Years"
+    expected = "Software Developer for 4 Years, B.Tech in Computer Science"
+    facts = {"target_role": "", "experience": "4 Years", "skills": ["Python"],
+             "profile_facts": "Software Developer with B.Tech in Computer Science"}
+    plan = json.dumps({"groups": {"0": 0, "1": 0}})
+    request = flat_request(previous_headline=original, facts=facts)
+    draft = integration._render_rewrite_plan(request, plan)
+    assert draft == expected
+    assert integration._rewrite_candidate(request, draft)[0] == expected
+    for text, avoid in [(expected, []), (original, [expected]),
+                        ("B.Tech in Computer Science, Other Developer for 4 Years", [])]:
+        req = flat_request(previous_headline=text, facts=facts, avoid=avoid)
+        assert integration._render_rewrite_plan(req, plan) == text
