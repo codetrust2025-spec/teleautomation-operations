@@ -424,13 +424,25 @@ jobs:
           set -uo pipefail
           [ -n "$PUBLIC_URL" ] || { echo "::error::OPERATIONS_PUBLIC_URL is not set"; exit 1; }
           base="${PUBLIC_URL%/}"; live=""
-          for _ in $(seq 1 24); do
-            live=$(curl -fsS -m 15 "$base/version" 2>/dev/null \
-              | python3 -c 'import json, sys; print(json.load(sys.stdin).get("sha", ""))' 2>/dev/null || true)
-            [ "$live" = "$SHA" ] && break
-            sleep 5
+          last_check="not attempted"
+          for attempt in $(seq 1 24); do
+            live=""
+            if response=$(curl -fsS -m 15 "$base/version"); then
+              if live=$(printf '%s' "$response" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("sha", ""))' 2>/dev/null) &&
+                 [[ "$live" =~ ^[0-9a-f]{40}$ ]]; then
+                [ "$live" = "$SHA" ] && break
+                last_check="served SHA $live"
+              else
+                live=""
+                last_check="response did not contain a valid commit SHA"
+              fi
+            else
+              last_check="curl exit $?"
+            fi
+            echo "public /version attempt $attempt/24: $last_check"
+            [ "$attempt" -eq 24 ] || sleep 5
           done
-          [ "$live" = "$SHA" ] || { echo "::error::the public /version is ${live:-unreachable}, expected $SHA"; exit 1; }
+          [ "$live" = "$SHA" ] || { echo "::error::the public /version did not confirm $SHA ($last_check)"; exit 1; }
           health=$(curl -fsS -m 15 "$base/health" 2>/dev/null || true)
           grep -q '"status":"ok"' <<<"$health" || { echo "::error::the public /health is not ok"; exit 1; }
           code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "$base/" || true)
