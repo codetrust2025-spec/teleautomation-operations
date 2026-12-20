@@ -2055,11 +2055,8 @@ tr.row-edit :is(button,a){cursor:pointer}
    slot") and spilled out of its column on a 1280px laptop; it fits the
    column now and the chosen value still reads in full at every status. */
 .ops-dash-table--v3 .ops-attendance-select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
-/* The filter bar is one row on a wide screen; below about 1450px its
-   controls ran out of the bar instead of onto a second line. */
-@media (min-width: 1101px) {
-  .ops-roster-controls { flex-wrap: wrap; row-gap: 8px; }
-}
+/* The filter bar is one row at every desktop width (20 Dec 2026): see
+   "Desktop, one row" below for how it fits without running out of the bar. */
 
 /* Company: the name, and the role under it when one was recorded. */
 .ops-interview-company{overflow:hidden}
@@ -2174,6 +2171,27 @@ tr.row-edit :is(button,a){cursor:pointer}
 }
 @media (min-width: 1181px) {
   .ops-dash-table--v3 tbody td { font-size: 13px; }
+}
+/* Desktop (owner, 20 Dec 2026): the table is exactly as wide as its frame and
+   each column as wide as what it holds. The fixed layout's widths added up to
+   84% plus the 88px thumbnail, and Chrome left the rest empty at the right
+   (171px of 1601px at 1920) whenever no section title row was on screen.
+   Date and time stay on one line -- below 1280px the time breaks after its
+   dash, as the rows are two lines tall there anyway -- Screenshot keeps its
+   88px, and the other columns share the rest by their content. Names and
+   companies wrap instead of being cut at two lines, so the table fits its
+   frame at every desktop width and needs no floor or sideways scroll. */
+@media (min-width: 1101px) {
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-table.ops-dash-table--v3 { table-layout: auto; width: 100%; min-width: 0 !important; }
+  .ops-dash-table--v3 col.ops-col:not(.ops-col--screenshot) { width: auto; }
+  .ops-dash-table--v3 tbody td.ops-interview-date,
+  .ops-dash-table--v3 tbody td.ops-interview-time { white-space: nowrap; }
+  .ops-dash-table--v3 tbody td[data-label="Candidate"] strong,
+  .ops-dash-table--v3 tbody td .ops-interview-company__name { display: block; -webkit-line-clamp: none; overflow: visible; }
+}
+@media (min-width: 1101px) and (max-width: 1279px) {
+  .ops-dash-table--v3 tbody td.ops-interview-time { white-space: normal; }
+  .ops-dash-table--v3 .ops-interview-time__part { white-space: nowrap; }
 }
 /* A row that opens Edit answers the pointer: its cells brighten while the
    status stripe and tone stay. The tint is an inset shadow, laid over each
@@ -2448,35 +2466,22 @@ tr.row-edit :is(button,a){cursor:pointer}
 @media (max-width: 1499px) {
   .ui-filter-button__summary { display: none; }
 }
-/* One row above 1100px: the search box keeps a readable width, and when the
-   row is full Reset and Refresh wrap under it instead (they come last, so the
-   Filters + Today pair stays together). It went down to 40px at 1280. */
-@media (min-width: 1101px) {
-  .ops-roster-controls .ops-roster-search { min-width: 210px; }
-}
-@media (min-width: 1101px) and (max-width: 1240px) {
-  .ui-filter-button__chevron,
-  .ops-levels-trigger__chevron { display: none; }
-}
 
 /* Desktop, one row (11 Dec 2026): search, Date, Profile + Round, Status,
-   Filters, Today, Pending Status, Sort, Reset and Refresh. The search
-   box takes what is left; Reset and Refresh keep their icons (and Reset its
-   count) with their names in aria-label and title, and the last-update time
-   moves into Refresh's tooltip until the screen has room for it.
-   Sort (20 Dec 2026) keeps its whole width: squeezed into the row it read
-   "Latest to old…" at 1440px and ran over Reset at 1101px. The search box
-   keeps room for its placeholder too (200px, 165px with the shorter one
-   below 1400px). Where the row cannot hold all of that, what comes last
-   wraps to the right of a second line instead of being cut: Reset and
-   Refresh (and Sort, below about 1180px) under 1245px and from 1400 to
-   1520px. */
+   Filters, Today, Pending Status, Sort, Reset and Refresh never wrap; the
+   owner asked for that again once Sort had joined the row (20 Dec 2026). The
+   search box takes what is left, down to its icon when every filter shows a
+   count on a narrow screen, and shows as much of its placeholder as fits
+   (useFittingPlaceholder) rather than cutting it. Sort keeps its whole width
+   (squeezed it read "Latest to old…"); Reset and Refresh keep their icons
+   (and Reset its count) with their names in aria-label and title, and the
+   last-update time moves into Refresh's tooltip until the screen has room. */
 .ops-roster-refresh .ops-roster-refresh__label { font-size: inherit; }
 .ops-roster-today__count { font-weight: 800; }
 .ops-roster-today--waiting:not(.ops-roster-today--active) .ops-roster-today__count { color: #fbbf24; }
 @media (min-width: 1101px) {
-  .ops-roster-controls { flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; }
-  .ops-roster-controls .ops-roster-search { flex: 1 1 200px; min-width: 200px; }
+  .ops-roster-controls { flex-wrap: nowrap; }
+  .ops-roster-controls .ops-roster-search { flex: 1 1 0; min-width: 36px; }
   .ops-roster-controls .ops-roster-sort { flex: none; }
   .ops-roster-controls .ops-roster-controls__actions { gap: 6px; margin-left: 0; }
   .ops-roster-controls .ops-roster-today { height: 30px; padding: 0 10px; }
@@ -2486,10 +2491,14 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls .ops-roster-refresh__label { display: none; }
   .ops-roster-controls .ops-roster-refresh { width: 30px; padding: 0; justify-content: center; }
   .ops-roster-controls .ops-roster-reset { min-width: 30px; padding: 0 7px; justify-content: center; }
+  /* The summary is up to 220px: on this row it would take the search box.
+     The count and the tooltip still name the choices. */
+  .ops-roster-controls .ui-filter-button__summary { display: none; }
 }
-/* Below 1400px the icons that only decorate a named control go, so the search
-   box keeps room for its placeholder down to 1101px. */
-@media (min-width: 1101px) and (max-width: 1399px) {
+/* Below 1600px the icons that only decorate a named control go, so the search
+   box keeps room for its placeholder down to 1101px. With Sort in the row,
+   1400-1599px needed it too: the search box was down to 88px at 1440. */
+@media (min-width: 1101px) and (max-width: 1599px) {
   .ops-roster-controls { gap: 6px; }
   .ops-roster-controls .ops-datepicker__icon,
   .ops-roster-controls .ops-datepicker__caret,
@@ -2501,9 +2510,21 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls .ops-roster-sort .ui-filter-select__icon { display: none; }
   .ops-roster-controls .ops-roster-sort select { padding-left: 11px; }
   .ops-roster-controls .ops-roster-today { padding: 0 9px; }
-  .ops-roster-controls .ops-roster-search { flex-basis: 165px; min-width: 165px; }
   .ops-roster-controls .ops-roster-search .ui-filter-search__icon { margin-left: 9px; }
   .ops-roster-controls .ops-roster-search input { padding: 0 6px; }
+}
+/* 1101-1279px: the same row, tighter. The date control drops its "Date" label
+   (its value and its screen-reader name stay), and the buttons and the sort
+   box lose a little padding and keep their counts closer. */
+@media (min-width: 1101px) and (max-width: 1279px) {
+  .ops-roster-controls { gap: 4px; }
+  .ops-roster-controls .ops-datepicker__label { display: none; }
+  .ops-roster-controls .ops-datepicker__trigger,
+  .ops-roster-controls .ops-levels-trigger,
+  .ops-roster-controls .ui-filter-button { padding-left: 7px; padding-right: 7px; gap: 4px; }
+  .ops-roster-controls .ops-roster-today { padding: 0 6px; }
+  .ops-roster-controls .ops-roster-sort select { min-width: 0; padding-right: 24px; }
+  .ops-roster-controls .ops-roster-sort .ui-filter-select__chevron { right: 7px; }
 }
 
 /* Phones and small tablets: the panel opens under Filters over a dimmed

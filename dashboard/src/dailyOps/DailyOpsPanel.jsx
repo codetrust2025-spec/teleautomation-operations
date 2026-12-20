@@ -23,6 +23,7 @@ import { MobileSheetSection } from '../components/mobile/MobileSheet.jsx'
 import { MobileSectionBar } from '../components/mobile/MobileSectionBar.jsx'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
 import { primeInterviewAttendees, useInterviewAttendees } from './interviewAttendees.js'
+import { useFittingPlaceholder } from './fittingPlaceholder.js'
 
 // Phones (14 Dec 2026, owner): every status is a card in one strip that
 // scrolls sideways, in the desktop order, so none of the nine is reachable only
@@ -73,6 +74,13 @@ export { DESKTOP_QUERY }
 // 1101-1399px the one row leaves the search box too narrow for the long
 // placeholder, so it takes the phone's shorter one.
 export const NARROW_DESKTOP_QUERY = '(min-width: 1101px) and (max-width: 1399px)'
+// 1101-1279px every control still shares the one row (owner, 20 Dec 2026),
+// and the search box has room for one word.
+export const COMPACT_DESKTOP_QUERY = '(min-width: 1101px) and (max-width: 1279px)'
+// Longest first. On the page the search box shows the longest that fits the
+// room the row leaves it (useFittingPlaceholder); the screen-width choice
+// above is where it starts, and what a page that cannot measure keeps.
+const SEARCH_PLACEHOLDERS = ['Search candidate or phone...', 'Search name or phone', 'Search']
 /** The fields themselves, straight into the controls row. */
 function InlineFilterFields({ children }) {
   return <>{children}</>
@@ -214,6 +222,13 @@ export function DailyOpsPanel({
   const phone = useMediaQuery(PHONE_QUERY)
   const desktop = useMediaQuery(DESKTOP_QUERY)
   const narrowDesktop = useMediaQuery(NARROW_DESKTOP_QUERY)
+  const compactDesktop = useMediaQuery(COMPACT_DESKTOP_QUERY)
+  const searchInput = useRef(null)
+  const searchPlaceholder = useFittingPlaceholder(
+    searchInput,
+    SEARCH_PLACEHOLDERS,
+    compactDesktop ? 'Search' : phone || narrowDesktop ? 'Search name or phone' : 'Search candidate or phone...',
+  )
   const FilterFields = desktop ? InlineFilterFields : FilterDisclosure
   const [statusFilter, setStatusFilter] = useChoicePreference('daily-ops.status', '', STATUS_TABS.map(tab => tab.filterValue))
   // Sort is a view preference, kept across reloads in this browser. Reset
@@ -675,7 +690,8 @@ export function DailyOpsPanel({
           <FilterSearch
             className="ops-roster-search"
             type="text"
-            placeholder={phone || narrowDesktop ? 'Search name or phone' : 'Search candidate or phone...'}
+            placeholder={searchPlaceholder}
+            inputRef={searchInput}
             value={candidateSearch}
             onChange={setCandidateSearch}
             label="Candidate search"

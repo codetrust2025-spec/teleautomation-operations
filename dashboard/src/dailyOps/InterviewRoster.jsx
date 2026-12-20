@@ -84,6 +84,24 @@ function CardIcon({ name }) {
   return <span className="ops-card-icon" aria-hidden="true"><Icon name={name} size={15} strokeWidth={1.9} /></span>
 }
 
+/** "10:00 AM – 10:30 AM", in two pieces that never split inside themselves,
+    so where a narrow desktop stacks the range it breaks after the dash. The
+    text reads exactly as the joined string did, and the cell still holds one
+    box: the phone and tablet cards lay their cells out as flex rows. */
+function TimeRange({ times }) {
+  if (!times.join(' – ')) return '—'
+  return (
+    <span className="ops-interview-time__range">
+      {times.map((time, index) => (
+        <React.Fragment key={index}>
+          {index > 0 && ' '}
+          <span className="ops-interview-time__part">{time}{index < times.length - 1 ? ' –' : ''}</span>
+        </React.Fragment>
+      ))}
+    </span>
+  )
+}
+
 export const UPCOMING_SECTION_TITLE = 'Upcoming interviews'
 export const ENDED_SECTION_TITLE = 'Ended — awaiting status update'
 // The page's opening view (11 Dec 2026, owner): Pending Status on top, then
@@ -1184,7 +1202,7 @@ export function InterviewRoster({
                     {formatDayLabel(row.date)}
                   </td>
                   <td data-label="Time" className="ops-interview-time">
-                    {[row.time, row.time_end].filter(Boolean).map(formatClockTime).join(' – ') || '—'}
+                    <TimeRange times={[row.time, row.time_end].filter(Boolean).map(formatClockTime)} />
                     <InviteTimeMark row={row} />
                   </td>
                   <td data-label="Candidate">

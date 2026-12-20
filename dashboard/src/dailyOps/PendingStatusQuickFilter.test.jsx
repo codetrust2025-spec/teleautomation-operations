@@ -299,6 +299,12 @@ describe('the controls row', () => {
   })
 
   it('gives the search box the short placeholder where the desktop row is tight', async () => {
+    // The screen-width starting point; on the page the box then shows the
+    // longest that fits the room it has (DailyOpsFullWidth.test.jsx).
+    screenWidth(1180)
+    await renderPanel()
+    expect(screen.getByLabelText('Candidate search').getAttribute('placeholder')).toBe('Search')
+    cleanup()
     screenWidth(1280)
     await renderPanel()
     expect(screen.getByLabelText('Candidate search').getAttribute('placeholder')).toBe('Search name or phone')

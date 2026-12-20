@@ -349,20 +349,33 @@ describe('Sort on the desktop controls row', () => {
     return found.join('\n')
   }
 
-  it('keeps its whole width, and the row wraps rather than cut it or the search box', () => {
+  it('keeps its whole width on one row that never wraps; the search box takes what is left', () => {
     const desktop = media('(min-width: 1101px)')
     // Squeezed, it read "Latest to old…" at 1440px and ran over Reset at 1101px.
     expect(desktop).toMatch(/\.ops-roster-controls \.ops-roster-sort \{ flex: none; \}/)
-    expect(desktop).toMatch(/\.ops-roster-controls \{ flex-wrap: wrap;[^}]*justify-content: flex-end;/)
-    expect(desktop).not.toMatch(/\.ops-roster-controls \{ flex-wrap: nowrap/)
-    // Room for "Search candidate or phone..." before anything wraps.
-    expect(desktop).toMatch(/\.ops-roster-controls \.ops-roster-search \{ flex: 1 1 200px; min-width: 200px; \}/)
+    // One row at every desktop width (owner, 20 Dec 2026): no second line.
+    expect(desktop).toMatch(/\.ops-roster-controls \{ flex-wrap: nowrap; \}/)
+    expect(desktop).not.toMatch(/flex-wrap: wrap/)
+    // The search box gives way, down to its icon, so the row never runs out of its frame.
+    expect(desktop).toMatch(/\.ops-roster-controls \.ops-roster-search \{ flex: 1 1 0; min-width: 36px; \}/)
   })
 
-  it('drops its icon below 1400px with the other decorative ones, and the search box keeps the shorter placeholder', () => {
-    const narrow = media('(min-width: 1101px) and (max-width: 1399px)')
+  it('drops its icon below 1600px with the other decorative ones', () => {
+    const narrow = media('(min-width: 1101px) and (max-width: 1599px)')
     expect(narrow).toMatch(/\.ops-roster-controls \.ops-roster-sort \.ui-filter-select__icon \{ display: none; \}/)
     expect(narrow).toMatch(/\.ops-roster-controls \.ops-roster-sort select \{ padding-left: 11px; \}/)
-    expect(narrow).toMatch(/\.ops-roster-controls \.ops-roster-search \{ flex-basis: 165px; min-width: 165px; \}/)
+    for (const icon of ['ops-datepicker__icon', 'ops-datepicker__caret', 'ops-levels-trigger__chevron', 'ui-filter-button__icon', 'ui-filter-button__chevron']) {
+      expect(narrow, icon).toContain(`.ops-roster-controls .${icon}`)
+    }
+    // The old 1400px tier is gone: one tier for the icons.
+    expect(CSS).not.toContain('@media (min-width: 1101px) and (max-width: 1399px)')
+  })
+
+  it('tightens the row below 1280px instead of wrapping it', () => {
+    const compact = media('(min-width: 1101px) and (max-width: 1279px)')
+    // The date control keeps its value and its screen-reader name, not the "Date" label.
+    expect(compact).toMatch(/\.ops-roster-controls \.ops-datepicker__label \{ display: none; \}/)
+    expect(compact).toMatch(/\.ops-roster-controls \.ui-filter-button \{ padding-left: 7px; padding-right: 7px; gap: 4px; \}/)
+    expect(compact).toMatch(/\.ops-roster-controls \.ops-roster-sort select \{ min-width: 0; padding-right: 24px; \}/)
   })
 })
