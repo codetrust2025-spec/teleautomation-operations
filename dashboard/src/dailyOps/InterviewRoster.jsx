@@ -517,8 +517,10 @@ export function InterviewRoster({
   dashboardCandidate = '',
   dashboardCandidateTypeFilter = '',
   dashboardStatusFilter = '',
-  // The Status filter (interview feedback: Good, Excellent, ...): any of them.
+  // Attended's feedback in the Status menu (Good, Excellent, ...): any of them.
   dashboardFeedbackFilter = '',
+  // The Status menu's counts: each status, and the attended rows' feedback.
+  onStatusCountsChange,
   onFeedbackCountsChange,
   dashboardSortOrder = DEFAULT_ROSTER_SORT,
   upcomingOnly = false,
@@ -597,6 +599,8 @@ export function InterviewRoster({
   resultCountRef.current = onResultCountChange
   const feedbackCountsRef = useRef(onFeedbackCountsChange)
   feedbackCountsRef.current = onFeedbackCountsChange
+  const statusCountsRef = useRef(onStatusCountsChange)
+  statusCountsRef.current = onStatusCountsChange
   const awaitingCountRef = useRef(onAwaitingCountChange)
   awaitingCountRef.current = onAwaitingCountChange
   // The last Pending Status count read, so a save in Upcoming can still hand
@@ -722,8 +726,11 @@ export function InterviewRoster({
 
   useEffect(() => {
     // The Status menu's counts: every loaded row, before the Status filter,
-    // so a value's count does not drop to 0 the moment another is ticked.
-    feedbackCountsRef.current?.(countFeedback(rows))
+    // so a value's count does not drop to 0 the moment another is chosen.
+    // Each status as the Status column reads it, and the feedback of the
+    // attended rows, the only ones the menu offers it for (20 Dec 2026).
+    statusCountsRef.current?.(countStatusRows(rows, resolvedStatus))
+    feedbackCountsRef.current?.(countFeedback(rows.filter(row => matchesStatusFilter(resolvedStatus(row), 'attended'))))
   }, [rows])
 
   const load = useCallback(async ({ silent = false } = {}) => {

@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnchoredPopover, fixedContainingBlockOffset, placePopover } from './AnchoredPopover.jsx'
 import { DailyOpsFilterMenu } from '../../dailyOps/DailyOpsFilterMenu.jsx'
 import { ProfileRoundFilter } from '../../dailyOps/ProfileRoundFilter.jsx'
-import { FeedbackStatusFilter } from '../../dailyOps/FeedbackStatusFilter.jsx'
+import { StatusFilter } from '../../dailyOps/FeedbackStatusFilter.jsx'
 import { DateRangeControl } from '../../bookingsAnalytics/BookingsAnalyticsPanel.jsx'
 import { captureLayout } from '../../test/captureLayout.js'
 
@@ -214,7 +214,7 @@ describe('every filter popup is anchored by the shared component', () => {
     },
     {
       name: 'Daily Ops Status',
-      render: () => render(<FeedbackStatusFilter onChange={vi.fn()} />),
+      render: () => render(<StatusFilter onStatusChange={vi.fn()} />),
       trigger: '.ops-levels-trigger',
       panel: '.ops-feedback-filter-menu',
       gap: 8,

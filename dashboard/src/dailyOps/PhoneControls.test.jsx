@@ -89,8 +89,13 @@ describe('on a phone', () => {
     openSheet()
     expect(screen.queryByRole('button', { name: /^Status filter/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round and status/ }))
-    const status = screen.getByRole('group', { name: 'Interview status' })
-    expect(within(status).getAllByRole('checkbox').map(b => b.getAttribute('aria-label')).slice(0, 5))
+    // The Status column's values (20 Dec 2026), and Attended's feedback under it.
+    const status = screen.getByRole('radiogroup', { name: 'Interview status' })
+    expect(within(status).getAllByRole('radio').map(b => b.getAttribute('aria-label')).slice(0, 3))
+      .toEqual(['Pending (1)', 'Attended (4)', 'Not attended (0)'])
+    expect(screen.queryByRole('group', { name: 'Attended feedback' })).toBeNull()
+    fireEvent.click(within(status).getByRole('radio', { name: /^Attended/ }))
+    expect(within(screen.getByRole('group', { name: 'Attended feedback' })).getAllByRole('checkbox').map(b => b.getAttribute('aria-label')))
       .toEqual(['Good (2)', 'Excellent (1)', 'Average (1)', 'Needs Improvement (0)', 'Negative (0)'])
     // Rounds are still there, in the same menu.
     expect(screen.getByRole('group', { name: 'Interview rounds' })).toBeTruthy()
@@ -100,15 +105,17 @@ describe('on a phone', () => {
     await renderPanel()
     openSheet()
     fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round and status/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: 'Interview status' })).getByRole('checkbox', { name: /^Good/ }))
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Interview status' })).getByRole('radio', { name: /^Attended/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Attended feedback' })).getByRole('checkbox', { name: /^Good/ }))
     // Latest to oldest, the Sort default (20 Dec 2026): 10:00, then 09:00.
     expect(shown()).toEqual(['Bala Kumar', 'Asha Varma'])
-    expect(screen.getByRole('button', { name: 'Profile + Round and status (1 selected)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Profile + Round and status (2 selected)' })).toBeTruthy()
 
     expect(screen.queryByRole('button', { name: /clear|all statuses|all rounds/i })).toBeNull()
     fireEvent.keyDown(document, { key: 'Escape' })
-    // The sheet's own Reset: the filter count on its trigger says 1 until then.
-    expect(screen.getByRole('button', { name: 'Filters and sort, 1 in use' })).toBeTruthy()
+    // The sheet's own Reset: the filter count on its trigger says 2 (the
+    // status and its feedback) until then.
+    expect(screen.getByRole('button', { name: 'Filters and sort, 2 in use' })).toBeTruthy()
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Filters and sort' })).getByRole('button', { name: 'Reset' }))
     await waitFor(() => expect(shown()).toHaveLength(ROWS.length))
     expect(screen.getByRole('button', { name: 'Profile + Round and status' })).toBeTruthy()
@@ -128,7 +135,7 @@ describe('on wider screens', () => {
     await renderPanel()
     expect(screen.getByRole('button', { name: /^Status filter/ })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round/ }))
-    expect(screen.queryByRole('group', { name: 'Interview status' })).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Interview status' })).toBeNull()
     expect(screen.getByLabelText('Candidate search').getAttribute('placeholder')).toBe('Search candidate or phone...')
   })
 })

@@ -3,25 +3,43 @@ import { Icon } from '../components/ui/Icon.jsx'
 import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx'
 import { toFilterList } from './DailyOpsFilterMenu.jsx'
 import { FEEDBACK_FILTER_VALUES, feedbackMeta } from './feedbackScale.js'
+import { INTERVIEW_STATUSES } from './interviewStatuses.js'
+
+/** The one status whose rows carry feedback, and so the one that offers it. */
+export const FEEDBACK_STATUS = 'attended'
 
 /**
- * Status filter (owner's mockup, 15 Nov): the interview feedback the Status
- * column shows -- Good, Excellent, Average, Needs Improvement, Negative --
- * several at once (any of them), each with how many interviews in the current
- * view carry it. Every click applies at once; there is no Apply button.
+ * Status filter (owner, 20 Dec 2026): the values the Status column shows --
+ * Pending, Attended, Not attended, Technical issue, Cancelled, Rescheduled,
+ * Awaiting new slot, Re-Service -- in the column's own pills, each with how
+ * many interviews in the current view have it. One at a time: it is the same
+ * choice as the counters above the table, so the two never disagree, and a
+ * second click on the chosen one lets it go.
  *
- * The counts are over the rows loaded for the period and the other filters,
- * before this one, so ticking Good does not turn Excellent's count to 0.
- * A stored value off the scale (the legacy "positive") is listed after the
- * five while any row in view carries it, so no row is unreachable.
+ * Attended opens its feedback beneath it -- Good, Excellent, Average, Needs
+ * Improvement, Negative, several at once (owner's mockup, 15 Nov) -- and only
+ * Attended: no other status records feedback. Choosing anything else, here,
+ * on a counter or with Reset, clears the feedback (DailyOpsPanel).
+ *
+ * Every click applies at once; there is no Apply button. The counts are over
+ * the rows loaded for the period and the other filters, before this one, so
+ * a choice does not turn the others' counts to 0.
  */
-export function FeedbackStatusFilter({ selected = [], counts = {}, onChange }) {
+export function StatusFilter({
+  status = '',
+  statusCounts = {},
+  onStatusChange,
+  feedback = [],
+  feedbackCounts = {},
+  onFeedbackChange,
+}) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
   const triggerRef = useRef(null)
   const menuId = useId()
 
-  const chosen = toFilterList(selected)
+  const chosenFeedback = status === FEEDBACK_STATUS ? toFilterList(feedback) : []
+  const count = (status ? 1 : 0) + chosenFeedback.length
 
   useEffect(() => {
     if (!open) return undefined
@@ -45,29 +63,28 @@ export function FeedbackStatusFilter({ selected = [], counts = {}, onChange }) {
   }, [open])
 
   useEffect(() => {
-    if (open) wrapRef.current?.querySelector('.ops-feedback-filter-menu input')?.focus({ preventScroll: true })
+    if (!open) return
+    const menu = wrapRef.current?.querySelector('.ops-feedback-filter-menu')
+    const first = menu?.querySelector('input:checked') || menu?.querySelector('input')
+    first?.focus({ preventScroll: true })
   }, [open])
-
-  const describe = chosen.length
-    ? `Status: ${chosen.map(v => feedbackMeta(v).label).join(', ')}`
-    : 'Filter by interview status (feedback)'
 
   return (
     <div className="ops-levels-filter ops-feedback-filter" ref={wrapRef}>
       <button
         ref={triggerRef}
         type="button"
-        className={`ops-levels-trigger${open ? ' ops-levels-trigger--open' : ''}${chosen.length ? ' ops-levels-trigger--active' : ''}`}
+        className={`ops-levels-trigger${open ? ' ops-levels-trigger--open' : ''}${count ? ' ops-levels-trigger--active' : ''}`}
         onClick={() => setOpen(prev => !prev)}
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={chosen.length ? `Status filter (${chosen.length} selected)` : 'Status filter'}
-        title={describe}
+        aria-label={count ? `Status filter (${count} selected)` : 'Status filter'}
+        title={describeStatusChoice(status, chosenFeedback) || 'Filter by interview status'}
       >
         <Icon name="bar-chart" size={14} strokeWidth={2.1} />
         <span className="ops-levels-trigger__label">Status</span>
-        {chosen.length > 0 && <span className="ops-levels-trigger__badge" aria-hidden="true">({chosen.length})</span>}
+        {count > 0 && <span className="ops-levels-trigger__badge" aria-hidden="true">({count})</span>}
         <span className="ops-levels-trigger__chevron" aria-hidden="true">
           <Icon name="chevron-down" size={13} strokeWidth={2.2} />
         </span>
@@ -81,7 +98,14 @@ export function FeedbackStatusFilter({ selected = [], counts = {}, onChange }) {
             <div className="ops-levels-menu__head">
               <span className="ops-levels-menu__title">Status</span>
             </div>
-            <FeedbackStatusOptions selected={chosen} counts={counts} onChange={onChange} />
+            <StatusFilterOptions
+              status={status}
+              statusCounts={statusCounts}
+              onStatusChange={onStatusChange}
+              feedback={chosenFeedback}
+              feedbackCounts={feedbackCounts}
+              onFeedbackChange={onFeedbackChange}
+            />
           </AnchoredPopover>
         </>
       )}
@@ -89,7 +113,66 @@ export function FeedbackStatusFilter({ selected = [], counts = {}, onChange }) {
   )
 }
 
-/** The options a Status list offers: the five, then any off-scale value rows carry or that is ticked. */
+/** "Status: Attended · Good, Excellent", or '' with nothing chosen. */
+export function describeStatusChoice(status, feedback = []) {
+  const entry = INTERVIEW_STATUSES.find(s => s.filterValue === status)
+  if (!entry) return ''
+  const chosen = status === FEEDBACK_STATUS ? toFilterList(feedback) : []
+  const tail = chosen.length ? ` · ${chosen.map(v => feedbackMeta(v)?.label || v).join(', ')}` : ''
+  return `Status: ${entry.label}${tail}`
+}
+
+/**
+ * The Status list: one row per status, with Attended's feedback nested under
+ * it while Attended is chosen. The Status button shows it on wider screens;
+ * on a phone it is a section of Profile + Round.
+ */
+export function StatusFilterOptions({
+  status = '',
+  statusCounts = {},
+  onStatusChange,
+  feedback = [],
+  feedbackCounts = {},
+  onFeedbackChange,
+}) {
+  const name = useId()
+  return (
+    <div className="ops-feedback-filter-list ops-status-filter-list" role="radiogroup" aria-label="Interview status">
+      {INTERVIEW_STATUSES.map(entry => {
+        const checked = status === entry.filterValue
+        const count = statusCounts[entry.countKey] || 0
+        return (
+          <React.Fragment key={entry.filterValue}>
+            <label className={`ops-feedback-filter-option ops-status-filter-option${checked ? ' ops-feedback-filter-option--checked' : ''}`}>
+              <input
+                type="radio"
+                name={name}
+                value={entry.filterValue}
+                checked={checked}
+                // A newly chosen status arrives here (click or arrow key); a
+                // click on the one already chosen lets it go (onClick).
+                onChange={() => onStatusChange?.(entry.filterValue)}
+                onClick={() => { if (checked) onStatusChange?.('') }}
+                aria-label={`${entry.label} (${count})`}
+              />
+              <span className="ops-levels-option__box ops-levels-option__box--radio" aria-hidden="true" />
+              <span className={`ops-attendance-status ops-attendance-status--${entry.tone} ops-status-filter-pill`}>{entry.label}</span>
+              <span className="ops-feedback-filter-count" aria-hidden="true">({count})</span>
+            </label>
+            {checked && entry.filterValue === FEEDBACK_STATUS && (
+              <div className="ops-status-filter-feedback">
+                <span className="ops-status-filter-feedback__label" aria-hidden="true">Feedback</span>
+                <FeedbackStatusOptions selected={feedback} counts={feedbackCounts} onChange={onFeedbackChange} />
+              </div>
+            )}
+          </React.Fragment>
+        )
+      })}
+    </div>
+  )
+}
+
+/** The feedback options: the five, then any off-scale value rows carry or that is ticked. */
 export function feedbackFilterOptions(selected, counts) {
   const chosen = toFilterList(selected)
   const extras = Object.keys(counts || {})
@@ -101,8 +184,10 @@ export function feedbackFilterOptions(selected, counts) {
 }
 
 /**
- * The Status checkboxes with their badges and counts. The Status menu shows
- * them on wider screens; on a phone they are a section of Profile + Round.
+ * Attended's feedback checkboxes with their badges and counts, several at
+ * once (any of them). A stored value off the scale (the legacy "positive") is
+ * listed after the five while any attended row in view carries it, so no row
+ * is unreachable.
  */
 export function FeedbackStatusOptions({ selected = [], counts = {}, onChange }) {
   const chosen = toFilterList(selected)
@@ -118,7 +203,7 @@ export function FeedbackStatusOptions({ selected = [], counts = {}, onChange }) 
   }
 
   return (
-    <div className="ops-feedback-filter-list" role="group" aria-label="Interview status">
+    <div className="ops-feedback-filter-list" role="group" aria-label="Attended feedback">
       {options.map(option => {
         const checked = chosenSet.has(option.value)
         const count = counts[option.value] || 0

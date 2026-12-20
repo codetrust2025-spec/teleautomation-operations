@@ -277,9 +277,10 @@ describe('Sort on the Daily Ops page', () => {
     await waitFor(() => expect(names('upcoming')).toEqual(OLDEST_FIRST))
     expect(sortBox().value).toBe('date_asc')
 
-    // Status (the feedback filter, on the rows already loaded).
+    // Status: Attended, then its Good feedback (on the rows already loaded).
     fireEvent.click(screen.getByRole('button', { name: /^Status filter/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: 'Interview status' })).getByRole('checkbox', { name: /^Good \(/ }))
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Interview status' })).getByRole('radio', { name: /^Attended \(/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Attended feedback' })).getByRole('checkbox', { name: /^Good \(/ }))
     expect(names('upcoming')).toEqual(['Gita', 'Esha'])
     sortBy('date_desc')
     expect(names('upcoming')).toEqual(['Esha', 'Gita'])

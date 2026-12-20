@@ -2723,6 +2723,33 @@ tr.row-edit :is(button,a){cursor:pointer}
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+/* The Status column's values (owner, 20 Dec 2026): one at a time, so a round
+   box, and each in the pill the column draws it in. Attended's feedback opens
+   beneath it, indented under a small heading. */
+.ops-levels-option__box--radio { border-radius: 50%; }
+.ops-feedback-filter-option--checked .ops-levels-option__box--radio::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.ops-status-filter-list .ops-status-filter-pill { align-self: center; min-height: 22px; padding: 0 10px; }
+.ops-status-filter-feedback {
+  margin: 2px 0 6px 14px;
+  padding-left: 10px;
+  border-left: 2px solid rgba(74, 222, 128, 0.35);
+}
+.ops-status-filter-feedback__label {
+  display: block;
+  padding: 4px 6px 2px;
+  color: #94a3b8;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.ops-status-filter-feedback + .ops-feedback-filter-option { border-top: 1px solid rgba(148, 163, 184, 0.08); }
 
 
 /* ── Profile + Round (Nov 2026) ───────────────────────────────────────────

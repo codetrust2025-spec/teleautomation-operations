@@ -11,7 +11,7 @@ import { DateCalendarPicker } from './DateCalendarPicker.jsx'
 import { DailyOpsFilterMenu, toFilterList } from './DailyOpsFilterMenu.jsx'
 import { appendFilterValues, sameValues } from './filterParams.js'
 import { ALL_BOOKING_TYPES, ROUND_FILTER_OPTIONS, ProfileRoundFilter, channelFor } from './ProfileRoundFilter.jsx'
-import { FeedbackStatusFilter } from './FeedbackStatusFilter.jsx'
+import { FEEDBACK_STATUS, StatusFilter } from './FeedbackStatusFilter.jsx'
 import { CALENDAR_PRESETS, addDaysIso, isValidIsoDay, resolveCalendarPreset, todayIso } from './calendarDates.js'
 
 // The calendar's quick picks, less Today: that is the button beside Filters.
@@ -81,6 +81,8 @@ export const COMPACT_DESKTOP_QUERY = '(min-width: 1101px) and (max-width: 1279px
 // room the row leaves it (useFittingPlaceholder); the screen-width choice
 // above is where it starts, and what a page that cannot measure keeps.
 const SEARCH_PLACEHOLDERS = ['Search candidate or phone...', 'Search name or phone', 'Search']
+// Feedback with no Attended chosen: none, one list for every render.
+const NO_FEEDBACK = []
 /** The fields themselves, straight into the controls row. */
 function InlineFilterFields({ children }) {
   return <>{children}</>
@@ -213,9 +215,11 @@ export function DailyOpsPanel({
   const bookingChannel = channelFor(bookingTypeFilter)
   const [candidateSearch, setCandidateSearch] = useState('')
   const [candidateFilter, setCandidateFilter] = useState([])
-  // The Status filter: interview feedback values (good, excellent, ...), any of them.
+  // Attended's feedback in the Status menu: good, excellent, ..., any of them.
   const [feedbackFilter, setFeedbackFilter] = useState([])
-  // What the loaded rows carry, for the Status menu's counts.
+  // What the loaded rows carry, for the Status menu's counts: each status,
+  // and the feedback of the attended rows.
+  const [statusCounts, setStatusCounts] = useState({})
   const [feedbackCounts, setFeedbackCounts] = useState({})
   const changeFeedbackFilter = next => setFeedbackFilter(prev => (sameValues(prev, next) ? prev : next))
   // Phones (iPhone request, 16 Nov): Status is a section of Profile + Round, not a button of its own.
@@ -231,6 +235,13 @@ export function DailyOpsPanel({
   )
   const FilterFields = desktop ? InlineFilterFields : FilterDisclosure
   const [statusFilter, setStatusFilter] = useChoicePreference('daily-ops.status', '', STATUS_TABS.map(tab => tab.filterValue))
+  // Feedback belongs to Attended alone (owner, 20 Dec 2026): the Status menu
+  // offers it under Attended, and any other status -- chosen in the menu, on a
+  // counter or by Reset -- clears it. Until the clear lands, none applies.
+  const feedbackInUse = statusFilter === FEEDBACK_STATUS ? feedbackFilter : NO_FEEDBACK
+  useEffect(() => {
+    if (statusFilter !== FEEDBACK_STATUS) setFeedbackFilter(prev => (prev.length ? [] : prev))
+  }, [statusFilter])
   // Sort is a view preference, kept across reloads in this browser. Reset
   // Filters leaves it alone (6 Dec: one shared reset on every page, which keeps
   // view preferences; until then Reset also put the sort back, owner 25 Nov).
@@ -426,7 +437,7 @@ export function DailyOpsPanel({
   // A change between two finished reads is news; the first finished read
   // after a load or a view change is only the new baseline (it is the rows the
   // summary just read), and the Status and Feedback filters only narrow rows.
-  const summaryView = JSON.stringify([selectedPreset, selectedDate, upcomingOnly, pendingStatusView, attendeeFilter, roundFilter, bookingChannel, candidateFilter, candidateSearch.trim(), statusFilter, feedbackFilter])
+  const summaryView = JSON.stringify([selectedPreset, selectedDate, upcomingOnly, pendingStatusView, attendeeFilter, roundFilter, bookingChannel, candidateFilter, candidateSearch.trim(), statusFilter, feedbackInUse])
   const rosterTally = settledTally
   useEffect(() => {
     const last = rosterChange.current
@@ -461,7 +472,7 @@ export function DailyOpsPanel({
   // list in a way the summary cannot, and a status counter already chosen is
   // a filter on the list, so with either the counters stay on the list.
   // With no summary to read (the server refused it), they fall back to the list.
-  const todayScope = upcomingOnly && !statusFilter && feedbackFilter.length === 0 && (Boolean(todayStats) || loading)
+  const todayScope = upcomingOnly && !statusFilter && feedbackInUse.length === 0 && (Boolean(todayStats) || loading)
   const kpiCounts = todayScope ? (todayStats?.interviews || {}) : interviews
   const kpiLoading = todayScope ? loading && !todayStats : loading
   const scopeCaption = kpiScopeCaption({ todayScope, pendingStatusView, todayActive, selectedDate, selectedPreset })
@@ -488,13 +499,23 @@ export function DailyOpsPanel({
     { value: roundFilter, initial: [], set: setRoundFilter },
     { value: bookingTypeFilter, initial: ALL_BOOKING_TYPES, set: setBookingTypeFilter, isActive: () => Boolean(bookingChannel) },
     { value: candidateFilter, initial: [], set: setCandidateFilter },
-    { value: feedbackFilter, initial: [], set: setFeedbackFilter },
+    { value: feedbackInUse, initial: [], set: setFeedbackFilter },
   ], {
     onReset: () => {
       setSummaryReload(value => value + 1)
       setRefreshNonce(value => value + 1)
     },
   })
+
+  // The Status menu's choice: the counters' status, and Attended's feedback.
+  const statusChoice = {
+    status: statusFilter,
+    statusCounts,
+    onStatusChange: setStatusFilter,
+    feedback: feedbackInUse,
+    feedbackCounts,
+    onFeedbackChange: changeFeedbackFilter,
+  }
 
   // Date, Profile + Round, Filters, Today and Pending Status: the desktop row,
   // the tablet's Filters and sort, and the phone's bottom sheet all hold these.
@@ -524,19 +545,13 @@ export function DailyOpsPanel({
           setBookingTypeFilter(prev => (sameValues(prev, bookingTypes) ? prev : bookingTypes))
           setRoundFilter(prev => (sameValues(prev, round) ? prev : round))
         }}
-        status={phone ? { selected: feedbackFilter, counts: feedbackCounts, onChange: changeFeedbackFilter } : null}
+        status={phone ? statusChoice : null}
       />
 
-      {/* Status (owner's mockup, 15 Nov): the feedback the Status column
-          shows, several at once, with counts; applied on every click.
-          On a phone it is a section of Profile + Round instead (16 Nov). */}
-      {!phone && (
-        <FeedbackStatusFilter
-          selected={feedbackFilter}
-          counts={feedbackCounts}
-          onChange={changeFeedbackFilter}
-        />
-      )}
+      {/* Status (owner, 20 Dec 2026): the values the Status column shows,
+          with counts, and under Attended its feedback; applied on every
+          click. On a phone it is a section of Profile + Round instead (16 Nov). */}
+      {!phone && <StatusFilter {...statusChoice} />}
 
       <DailyOpsFilterMenu
         candidateFilter={candidateFilter}
@@ -748,7 +763,8 @@ export function DailyOpsPanel({
           dashboardCandidate={candidateFilter}
           dashboardCandidateSearch={candidateSearch}
           dashboardStatusFilter={statusFilter}
-          dashboardFeedbackFilter={feedbackFilter}
+          dashboardFeedbackFilter={feedbackInUse}
+          onStatusCountsChange={setStatusCounts}
           onFeedbackCountsChange={setFeedbackCounts}
           dashboardSortOrder={sortOrder}
           upcomingOnly={upcomingOnly}
