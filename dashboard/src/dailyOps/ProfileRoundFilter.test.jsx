@@ -224,14 +224,15 @@ describe('on Daily Ops', () => {
     tick('Booking type', 'Round-wise')
     await waitFor(() => expect(lastRoster().get('channel')).toBe('profile'))
     await waitFor(() => expect(lastGlobal().get('channel')).toBe('profile'))
-    await waitFor(() => expect(shown()).toEqual(['Asha Varma', 'Chitra Rao', 'Esha Pillai']))
+    // Latest to oldest, the Sort default (20 Dec 2026): 14:00, 12:00, 10:00.
+    await waitFor(() => expect(shown()).toEqual(['Esha Pillai', 'Chitra Rao', 'Asha Varma']))
     await waitFor(() => expect(scheduled()).toBe('3'))
 
     // + rounds L1 or L2: profile bookings in L1/L2.
     tick('Interview rounds', 'L1')
     tick('Interview rounds', 'L2')
     await waitFor(() => expect(lastRoster().getAll('round')).toEqual(['L1', 'L2']))
-    await waitFor(() => expect(shown()).toEqual(['Chitra Rao', 'Esha Pillai']))
+    await waitFor(() => expect(shown()).toEqual(['Esha Pillai', 'Chitra Rao']))
     await waitFor(() => expect(scheduled()).toBe('2'))
 
     // Round-wise only (tick it, then untick Profile-wise).
@@ -240,7 +241,7 @@ describe('on Daily Ops', () => {
     await waitFor(() => expect(scheduled()).toBe('4'))
     tick('Booking type', 'Profile-wise')
     await waitFor(() => expect(lastRoster().get('channel')).toBe('round_wise'))
-    await waitFor(() => expect(shown()).toEqual(['Bala Kumar', 'Dev Prasad']))
+    await waitFor(() => expect(shown()).toEqual(['Dev Prasad', 'Bala Kumar']))
     await waitFor(() => expect(scheduled()).toBe('2'))
 
     // The page Reset: everything again.

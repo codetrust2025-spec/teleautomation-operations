@@ -159,7 +159,7 @@ describe('exports and filters carry the designation', () => {
     expect(csv).not.toMatch(/\r\nTechnology,/)
   })
 
-  it('Daily Ops Filters offers designations and applies them with the rest', () => {
+  it('Daily Ops Filters offers no Designation filter, even when given designations (20 Dec 2026)', () => {
     const onApply = vi.fn()
     render(
       <DailyOpsFilterMenu
@@ -168,10 +168,10 @@ describe('exports and filters carry the designation', () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
-    const group = screen.getByRole('group', { name: 'Designation filter' })
-    fireEvent.click(within(group).getByLabelText('React.js Developer'))
+    expect(screen.queryByRole('group', { name: 'Designation filter' })).toBeNull()
+    expect(screen.queryByText('React.js Developer')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Apply/ }))
-    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ designation: ['react_js_developer'] }))
+    expect(onApply.mock.calls[0][0]).not.toHaveProperty('designation')
   })
 
   it('Daily Ops Filters without designation options is unchanged', () => {

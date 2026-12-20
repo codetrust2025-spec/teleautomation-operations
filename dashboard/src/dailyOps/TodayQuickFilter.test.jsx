@@ -2,7 +2,7 @@
  * Daily Ops: the Today button beside Filters (29 Oct).
  *
  * One click shows only the interviews scheduled on the current IST date,
- * earliest first; the button stays lit while that is the view, and Reset, a
+ * latest first by default (Sort, 20 Dec 2026); the button stays lit while that is the view, and Reset, a
  * second click, the calendar's Upcoming or any other period turns it off.
  * Search and the status tabs keep narrowing within it. Only reads are made:
  * the day roster and the day summary the calendar's Today preset already uses.
@@ -98,14 +98,14 @@ describe('the Today button', () => {
     await expectUpcoming()
   })
 
-  it('shows only the current IST date, earliest first, and stays highlighted', async () => {
+  it('shows only the current IST date, latest first by default, and stays highlighted', async () => {
     await renderPanel()
     await turnTodayOn()
     expect(lastRosterCall().searchParams.get('date')).toBe(TODAY_IST)
     expect(lastRosterCall().searchParams.has('upcoming_only')).toBe(false)
     await waitFor(() => expect(lastGlobalCall().searchParams.get('from')).toBe(TODAY_IST))
     expect(lastGlobalCall().searchParams.get('to')).toBe(TODAY_IST)
-    expect(shown()).toEqual(['Asha', 'Bala', 'Chitra'])
+    expect(shown()).toEqual(['Chitra', 'Bala', 'Asha'])
     expect(todayButton()).toHaveAttribute('aria-pressed', 'true')
     expect(todayButton().className).toContain('ops-roster-today--active')
     // Under Date the calendar names the day; Today is this button alone.
@@ -151,7 +151,7 @@ describe('the Today button', () => {
     await turnTodayOn()
 
     fireEvent.click(screen.getByRole('button', { name: /^Attended/ }))
-    await waitFor(() => expect(shown()).toEqual(['Bala', 'Chitra']))
+    await waitFor(() => expect(shown()).toEqual(['Chitra', 'Bala']))
     expect(todayButton()).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Candidate search' }), { target: { value: 'chitra' } })
@@ -169,6 +169,6 @@ describe('the Today button', () => {
     await waitFor(() => expect(rosterCalls().length).toBeGreaterThan(before))
     expect(lastRosterCall().searchParams.get('date')).toBe(TODAY_IST)
     expect(todayButton()).toHaveAttribute('aria-pressed', 'true')
-    expect(shown()).toEqual(['Asha', 'Bala', 'Chitra'])
+    expect(shown()).toEqual(['Chitra', 'Bala', 'Asha'])
   })
 })

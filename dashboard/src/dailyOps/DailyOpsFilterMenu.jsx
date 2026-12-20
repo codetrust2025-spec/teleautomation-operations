@@ -1,15 +1,15 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../components/ui/Icon.jsx'
-import { FilterButton, FilterField, FilterPanel, SortSelect } from '../components/ui/Filters.jsx'
-import { DEFAULT_ROSTER_SORT, ROSTER_SORT_OPTIONS, rosterSortLabel } from './rosterSort.js'
+import { FilterButton, FilterPanel } from '../components/ui/Filters.jsx'
 
 /**
  * Filters for Daily Ops / Interview roster (multi-select since Nov 2026).
  *
  * - Trigger: [icon] Filters (n) [summary] [chevron]; n counts every chosen value.
  * - Panel: a floating panel under the button (AnchoredPopover) with one checkbox list
- *   per field (Candidate, searchable, and Attendee) and Sort by. Profiles and
- *   rounds are filtered by the Profile + Round control beside it (15 Nov).
+ *   per field (Candidate, searchable, and Attendee). Profiles and rounds are
+ *   filtered by the Profile + Round control beside it (15 Nov); the sort is its
+ *   own dropdown in the controls row (20 Dec 2026).
  * - Matching: values inside one field are alternatives (one attendee OR another);
  *   different fields must all match (that level AND that attendee).
  * - Nothing changes until Apply. There is no clear or reset in here: the one
@@ -31,11 +31,10 @@ export function summariseValues(values, max = 2) {
 }
 
 // Profile and round are filtered by the Profile + Round control, not here.
-const FIELD_KEYS = ['candidate', 'attendee', 'designation']
+const FIELD_KEYS = ['candidate', 'attendee']
 
 function countValues(state) {
   return FIELD_KEYS.reduce((sum, key) => sum + state[key].length, 0)
-    + (state.sort !== DEFAULT_ROSTER_SORT ? 1 : 0)
 }
 
 function MultiSelectField({
@@ -139,15 +138,10 @@ export function DailyOpsFilterMenu({
   // Applied values: a list per field (a single string is still accepted)
   candidateFilter = [],
   attendeeFilter = [],
-  sortOrder = DEFAULT_ROSTER_SORT,
   // Options
   candidateOptions = [],
   attendeeOptions = ['Tool'],
-  // Designation (taxonomy ids), offered only where options are passed:
-  // [{ id, label, count }] from the range summary's designation_options.
-  designationFilter = [],
-  designationOptions = null,
-  // Called with { candidate, attendee, designation } as lists, and sort
+  // Called with { candidate, attendee } as lists
   onApply,
 }) {
   const [open, setOpen] = useState(false)
@@ -160,19 +154,11 @@ export function DailyOpsFilterMenu({
   const appliedKey = JSON.stringify([
     toFilterList(candidateFilter),
     toFilterList(attendeeFilter),
-    sortOrder || DEFAULT_ROSTER_SORT,
-    toFilterList(designationFilter),
   ])
   const applied = useMemo(() => {
-    const [candidate, attendee, sort, designation] = JSON.parse(appliedKey)
-    return { candidate, attendee, sort, designation }
+    const [candidate, attendee] = JSON.parse(appliedKey)
+    return { candidate, attendee }
   }, [appliedKey])
-  const designationList = (designationOptions || []).map(item => ({
-    value: item.id,
-    label: item.label,
-    hint: item.count ? String(item.count) : '',
-  }))
-  const designationLabel = id => designationList.find(item => item.value === id)?.label || id
 
   const [draft, setDraft] = useState(applied)
   const setDraftField = key => value => setDraft(prev => ({ ...prev, [key]: value }))
@@ -188,14 +174,11 @@ export function DailyOpsFilterMenu({
   const summaryParts = [
     applied.candidate.length && summariseValues(applied.candidate, 1),
     applied.attendee.length && summariseValues(applied.attendee),
-    applied.designation.length && summariseValues(applied.designation.map(designationLabel), 1),
   ].filter(Boolean)
   const summary = summaryParts.join(' · ')
   const fullSummary = [
     applied.candidate.length && `Candidate: ${applied.candidate.join(', ')}`,
     applied.attendee.length && `Attendee: ${applied.attendee.join(', ')}`,
-    applied.designation.length && `Designation: ${applied.designation.map(designationLabel).join(', ')}`,
-    applied.sort !== DEFAULT_ROSTER_SORT && `Sort: ${rosterSortLabel(applied.sort)}`,
   ].filter(Boolean).join('\n')
 
   // Close on outside click or Escape
@@ -232,8 +215,6 @@ export function DailyOpsFilterMenu({
     onApply?.({
       candidate: state.candidate,
       attendee: state.attendee,
-      sort: state.sort,
-      ...(designationOptions ? { designation: state.designation } : {}),
     })
     setOpen(false)
     triggerRef.current?.focus()
@@ -302,27 +283,6 @@ export function DailyOpsFilterMenu({
               selected={draft.attendee}
               onChange={setDraftField('attendee')}
             />
-            {designationOptions && (
-              <MultiSelectField
-                id={`${panelId}-designation`}
-                label="Designation"
-                groupLabel="Designation filter"
-                anyLabel="All designations"
-                options={designationList}
-                selected={draft.designation}
-                onChange={setDraftField('designation')}
-                layout="list"
-              />
-            )}
-            <FilterField label="Sort by">
-              <SortSelect
-                label="Sort by"
-                id={`${panelId}-sort`}
-                value={draft.sort}
-                options={ROSTER_SORT_OPTIONS}
-                onChange={setDraftField('sort')}
-              />
-            </FilterField>
           </FilterPanel>
         </>
       )}

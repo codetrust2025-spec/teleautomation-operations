@@ -52,7 +52,6 @@
 .ops-interview-table th,.ops-interview-table td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:middle}
 .ops-interview-table th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#94a3b8;font-weight:600}
 .ops-interview-row--done{position:relative;border-left:5px solid rgba(34,197,94,.75);background:linear-gradient(90deg,rgba(34,197,94,.14) 0%,rgba(34,197,94,.05) 52%,transparent 100%)}
-.ops-interview-row--done:after{content:"ATTENDED";position:absolute;right:10%;top:50%;transform:translateY(-50%) rotate(-10deg);font-size:clamp(16px,2vw,26px);font-weight:800;letter-spacing:.14em;color:#22c55e29;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:0}
 .ops-interview-row--done td{position:relative;z-index:1}
 .ops-interview-row--missed{position:relative;border-left:5px solid rgba(239,68,68,.75);background:linear-gradient(90deg,rgba(239,68,68,.14) 0%,rgba(239,68,68,.04) 52%,transparent 100%)}
 .ops-interview-row--missed:after{content:"MISSED";position:absolute;right:10%;top:50%;transform:translateY(-50%) rotate(-10deg);font-size:clamp(14px,1.8vw,22px);font-weight:800;letter-spacing:.12em;color:#ef444424;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:0}
@@ -516,7 +515,6 @@ button.ops-status-badge:focus-visible{outline:2px solid rgba(96,165,250,.7);outl
 .ops-dash-attend-icon--rescheduled{color:#60a5fa;background:#3b82f629;border-color:#3b82f673}
 .ops-dash-table--v3 tbody tr{position:relative;border-left-width:5px;border-left-style:solid;border-left-color:transparent;background:transparent}
 .ops-dash-table--v3 tbody tr.ops-interview-row--done{border-left-color:#22c55ecc;background:linear-gradient(90deg,#22c55e2e,#22c55e12 48%,#0f172a59)}
-.ops-dash-table--v3 tbody tr.ops-interview-row--done:after{content:"ATTENDED";position:absolute;right:8%;top:50%;transform:translateY(-50%) rotate(-10deg);font-size:clamp(14px,1.6vw,22px);font-weight:800;letter-spacing:.12em;color:#22c55e24;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:0}
 .ops-dash-table--v3 tbody tr.ops-interview-row--done td{position:relative;z-index:1}
 .ops-dash-table--v3 tbody tr.ops-interview-row--missed{border-left-color:#ef4444cc;background:linear-gradient(90deg,#ef444429,#ef44440d 48%,#0f172a59)}
 .ops-dash-table--v3 tbody tr.ops-interview-row--missed:after{content:"MISSED";position:absolute;right:8%;top:50%;transform:translateY(-50%) rotate(-10deg);font-size:clamp(13px,1.5vw,20px);font-weight:800;letter-spacing:.1em;color:#ef444424;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:0}
@@ -1431,7 +1429,7 @@ tr.row-edit :is(button,a){cursor:pointer}
 }
 /* Phase 2 (F5): Attended / Not attended on an interview waiting for its
    status. In the table, two icon buttons take the Pending pill's place in the
-   Attendance cell, so no column moves; the phone card names them in full. */
+   Status cell, so no column moves; the phone card names them in full. */
 .ops-quick-status { display: inline-flex; gap: 6px; align-items: center; }
 .ops-quick-status__btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -1444,7 +1442,7 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-quick-status__btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 .ops-quick-status__text { display: none; }
 @media (min-width: 768px) {
-  .ops-interview-attendance-cell:has(.ops-quick-status) .ops-attendance-status { display: none; }
+  .ops-interview-status-cell:has(.ops-quick-status) .ops-attendance-status { display: none; }
 }
 /* Record status: a dialog on a laptop, a sheet from the bottom on a phone. */
 .ops-record-sheet { max-width: 520px; }
@@ -1997,9 +1995,10 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-dash-table--v3 col.ops-col--tech{width:10%}
 .ops-dash-table--v3 col.ops-col--round{width:7%}
 .ops-dash-table--v3 col.ops-col--attendee{width:7%}
-.ops-dash-table--v3 col.ops-col--attendance{width:9%}
 .ops-dash-table--v3 col.ops-col--screenshot{width:88px}
-.ops-dash-table--v3 col.ops-col--status{width:11%}
+/* Status holds the attendance status and the feedback since the Attendance
+   column went (owner, 20 Dec 2026), so it takes that column's 9% too. */
+.ops-dash-table--v3 col.ops-col--status{width:20%}
 /* Attendance on the row is read-only (12 Oct): it is changed in the row's Edit
    dialog, alongside the note it needs. One tone per status, as the row colour. */
 .ops-attendance-status{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:999px;border:1px solid rgba(148,163,184,.25);background:rgba(15,23,42,.55);color:#e2e8f0;font-size:11.5px;font-weight:600;line-height:1.2;white-space:nowrap}
@@ -2021,7 +2020,10 @@ tr.row-edit :is(button,a){cursor:pointer}
     display: table-cell; width: auto; text-align: left; vertical-align: middle;
     padding-left: 2px; padding-right: 4px;
   }
-  .ops-dash-table--v3 td.ops-interview-status-cell { padding-right: 4px; }
+  .ops-dash-table--v3 td.ops-interview-status-cell { padding-right: 4px; white-space: normal; }
+  /* The attendance status, then the feedback: side by side, the feedback
+     on a line of its own only when the column is too narrow for both. */
+  .ops-dash-table--v3 td.ops-interview-status-cell > :is(.ops-attendance-status, .ops-quick-status, .ops-feedback-pill) { margin: 2px 6px 2px 0; vertical-align: middle; }
   /* A heading is one line: "ROUND" broke into "ROUN / D" at 1440px. */
   .ops-dash-table--v3 thead th { white-space: nowrap; }
   /* One screenshot box for every row: a thumbnail, a file that will not
@@ -2458,16 +2460,24 @@ tr.row-edit :is(button,a){cursor:pointer}
 }
 
 /* Desktop, one row (11 Dec 2026): search, Date, Profile + Round, Status,
-   Filters, Today, Pending Status, Reset and Refresh never wrap. The search
+   Filters, Today, Pending Status, Sort, Reset and Refresh. The search
    box takes what is left; Reset and Refresh keep their icons (and Reset its
    count) with their names in aria-label and title, and the last-update time
-   moves into Refresh's tooltip until the screen has room for it. */
+   moves into Refresh's tooltip until the screen has room for it.
+   Sort (20 Dec 2026) keeps its whole width: squeezed into the row it read
+   "Latest to old…" at 1440px and ran over Reset at 1101px. The search box
+   keeps room for its placeholder too (200px, 165px with the shorter one
+   below 1400px). Where the row cannot hold all of that, what comes last
+   wraps to the right of a second line instead of being cut: Reset and
+   Refresh (and Sort, below about 1180px) under 1245px and from 1400 to
+   1520px. */
 .ops-roster-refresh .ops-roster-refresh__label { font-size: inherit; }
 .ops-roster-today__count { font-weight: 800; }
 .ops-roster-today--waiting:not(.ops-roster-today--active) .ops-roster-today__count { color: #fbbf24; }
 @media (min-width: 1101px) {
-  .ops-roster-controls { flex-wrap: nowrap; }
-  .ops-roster-controls .ops-roster-search { flex: 1 1 140px; min-width: 120px; }
+  .ops-roster-controls { flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; }
+  .ops-roster-controls .ops-roster-search { flex: 1 1 200px; min-width: 200px; }
+  .ops-roster-controls .ops-roster-sort { flex: none; }
   .ops-roster-controls .ops-roster-controls__actions { gap: 6px; margin-left: 0; }
   .ops-roster-controls .ops-roster-today { height: 30px; padding: 0 10px; }
 }
@@ -2487,8 +2497,11 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls .ops-levels-trigger__chevron,
   .ops-roster-controls .ui-filter-button__icon,
   .ops-roster-controls .ui-filter-button__chevron,
-  .ops-roster-controls .ops-roster-today > svg { display: none; }
+  .ops-roster-controls .ops-roster-today > svg,
+  .ops-roster-controls .ops-roster-sort .ui-filter-select__icon { display: none; }
+  .ops-roster-controls .ops-roster-sort select { padding-left: 11px; }
   .ops-roster-controls .ops-roster-today { padding: 0 9px; }
+  .ops-roster-controls .ops-roster-search { flex-basis: 165px; min-width: 165px; }
   .ops-roster-controls .ops-roster-search .ui-filter-search__icon { margin-left: 9px; }
   .ops-roster-controls .ops-roster-search input { padding: 0 6px; }
 }
@@ -3086,8 +3099,6 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"]::before,
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Actions"]::before { display: none; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Status"] { order: 1; flex-direction: row; align-items: center; max-width: none; width: auto; }
-  /* Nothing recorded yet takes no space: the cell holds only a dash then. */
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Status"]:not(:has(.ops-status-badge)) { display: none; }
   /* The last row: status on the shared columns, screenshot and menu fixed. */
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendance"] { order: 2; grid-column: span 4; justify-content: center; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"] {

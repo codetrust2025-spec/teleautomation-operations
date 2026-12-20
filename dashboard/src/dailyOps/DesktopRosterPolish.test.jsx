@@ -157,8 +157,8 @@ describe('columns', () => {
     await renderPanel()
     const cols = [...document.querySelectorAll('.ops-interview-table colgroup col')].map(c => c.className.replace('ops-col ops-col--', ''))
     const heads = [...document.querySelectorAll('.ops-interview-table thead th')].map(th => th.textContent)
-    // No Attendee column (owner, 29 Nov 2026).
-    expect(cols).toEqual(['date', 'time', 'candidate', 'company', 'tech', 'round', 'attendance', 'screenshot', 'status'])
+    // No Attendee column (owner, 29 Nov 2026), no Attendance column (owner, 20 Dec 2026).
+    expect(cols).toEqual(['date', 'time', 'candidate', 'company', 'tech', 'round', 'screenshot', 'status'])
     expect(cols).toHaveLength(heads.length)
   })
 
@@ -168,20 +168,23 @@ describe('columns', () => {
     toggleFilterValue('Attendee filter', 'Staff Two')
     fireEvent.click(screen.getByRole('button', { name: /^Apply/ }))
     await waitFor(() => expect(rosterCalls().at(-1).searchParams.get('attendee')).toBe('Staff Two'))
-    await waitFor(() => expect(document.querySelectorAll('.ops-interview-table thead th')).toHaveLength(9))
-    expect(document.querySelectorAll('.ops-interview-table colgroup col')).toHaveLength(9)
+    await waitFor(() => expect(document.querySelectorAll('.ops-interview-table thead th')).toHaveLength(8))
+    expect(document.querySelectorAll('.ops-interview-table colgroup col')).toHaveLength(8)
     expect(document.querySelector('col.ops-col--attendee')).toBeNull()
   })
 
-  it('sizes them so Status no longer matches Candidate and the fixed-size cells fit', () => {
+  it('sizes them so the fixed-size cells fit, and Status has the Attendance column\'s share', () => {
     const width = col => new RegExp(`col\\.ops-col--${col}\\{width:([^}]+)\\}`).exec(CSS)?.[1]
     const pct = col => Number.parseFloat(width(col))
-    expect(pct('status')).toBeLessThan(pct('candidate'))
+    // Status holds the attendance status and the feedback since 20 Dec 2026:
+    // its 11% plus the 9% the Attendance column had, every other column as it was.
+    expect(width('status')).toBe('20%')
+    expect(width('attendance')).toBeUndefined()
     expect(pct('round')).toBeLessThan(pct('time'))
     // The thumbnail is 72px plus padding: a fixed size. There is no Actions column.
     expect(width('screenshot')).toBe('88px')
     expect(width('actions')).toBeUndefined()
-    for (const col of ['date', 'time', 'candidate', 'company', 'tech', 'round', 'attendee', 'attendance', 'status']) {
+    for (const col of ['date', 'time', 'candidate', 'company', 'tech', 'round', 'attendee', 'status']) {
       expect(width(col), `${col} has no width`).toMatch(/%$/)
     }
   })

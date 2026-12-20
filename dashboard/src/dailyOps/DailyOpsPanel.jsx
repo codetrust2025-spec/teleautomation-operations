@@ -1,12 +1,12 @@
 import { OperatorPreferenceScope, useChoicePreference } from '../hooks/useOperatorPreference.js'
-import { FilterDisclosure, FilterSearch, FilterSheet } from '../components/ui/Filters.jsx'
+import { FilterDisclosure, FilterSearch, FilterSheet, SortSelect } from '../components/ui/Filters.jsx'
 import { formatIstTime } from '../utils/istTime.js'
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { API } from '../config.js'
 import { STATUS_TABS } from './interviewStatuses.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { InterviewRoster } from './InterviewRoster.jsx'
-import { DEFAULT_ROSTER_SORT, ROSTER_SORT_OPTIONS, readRosterSort, rosterSortLabel, saveRosterSort } from './rosterSort.js'
+import { DEFAULT_ROSTER_SORT, ROSTER_SORT_OPTIONS, readRosterSort, saveRosterSort } from './rosterSort.js'
 import { DateCalendarPicker } from './DateCalendarPicker.jsx'
 import { DailyOpsFilterMenu, toFilterList } from './DailyOpsFilterMenu.jsx'
 import { appendFilterValues, sameValues } from './filterParams.js'
@@ -22,7 +22,6 @@ import { DESKTOP_QUERY, PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuer
 import { MobileSheetSection } from '../components/mobile/MobileSheet.jsx'
 import { MobileSectionBar } from '../components/mobile/MobileSectionBar.jsx'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
-import { designationFilterOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
 import { primeInterviewAttendees, useInterviewAttendees } from './interviewAttendees.js'
 
 // Phones (14 Dec 2026, owner): every status is a card in one strip that
@@ -200,11 +199,6 @@ export function DailyOpsPanel({
   // alternatives (Level HR or L2), different fields must all match.
   const [attendeeFilter, setAttendeeFilter] = useState([])
   const [roundFilter, setRoundFilter] = useState([])
-  // Designation (taxonomy ids from features/designation_taxonomy.json), any of them.
-  const [designationFilter, setDesignationFilter] = useState([])
-  // The designation filter lists the master's designations, the same names
-  // every page's filter offers, each with its bookings in the range.
-  const { taxonomy: designationTaxonomy } = useDesignationTaxonomy()
   // Booking type (Profile + Round's Profile-wise / Round-wise): both ticked
   // means the whole roster, one ticked sends it as `channel`.
   const [bookingTypeFilter, setBookingTypeFilter] = useState(ALL_BOOKING_TYPES)
@@ -222,11 +216,13 @@ export function DailyOpsPanel({
   const narrowDesktop = useMediaQuery(NARROW_DESKTOP_QUERY)
   const FilterFields = desktop ? InlineFilterFields : FilterDisclosure
   const [statusFilter, setStatusFilter] = useChoicePreference('daily-ops.status', '', STATUS_TABS.map(tab => tab.filterValue))
-  // Sort By is a view preference, kept across reloads in this browser. Reset
+  // Sort is a view preference, kept across reloads in this browser. Reset
   // Filters leaves it alone (6 Dec: one shared reset on every page, which keeps
   // view preferences; until then Reset also put the sort back, owner 25 Nov).
+  // Its own dropdown with two orders, Latest to oldest by default (owner, 20 Dec
+  // 2026); the key is new so a choice saved under the old default does not hold.
   const preferenceAccount = useContext(OperatorPreferenceScope)
-  const [sortOrder, setSortOrder] = useChoicePreference('daily-ops.sort', preferenceAccount ? DEFAULT_ROSTER_SORT : readRosterSort(), ROSTER_SORT_OPTIONS.map(option => option.value))
+  const [sortOrder, setSortOrder] = useChoicePreference('daily-ops.sort.v2', preferenceAccount ? DEFAULT_ROSTER_SORT : readRosterSort(), ROSTER_SORT_OPTIONS.map(option => option.value))
   const changeSortOrder = value => {
     setSortOrder(value)
     if (!preferenceAccount) saveRosterSort(value)
@@ -331,7 +327,6 @@ export function DailyOpsPanel({
       const params = new URLSearchParams({ from: range.from, to: range.to })
       appendFilterValues(params, 'attendee', attendeeFilter)
       appendFilterValues(params, 'round', roundFilter)
-      appendFilterValues(params, 'designation', designationFilter)
       if (bookingChannel) params.set('channel', bookingChannel)
       // The dropdown is a selection and the search box is a search: sent as
       // one `search`, "Asha M S" also matched "Ashok Kumar" on "ash".
@@ -374,7 +369,7 @@ export function DailyOpsPanel({
     } finally {
       if (revision === globalRequest.current) setLoading(false)
     }
-  }, [selectedDate, selectedPreset, attendeeFilter, roundFilter, designationFilter, bookingChannel, candidateSearch, candidateFilter, upcomingOnly, pendingStatusView, summaryReload])
+  }, [selectedDate, selectedPreset, attendeeFilter, roundFilter, bookingChannel, candidateSearch, candidateFilter, upcomingOnly, pendingStatusView, summaryReload])
 
   // Refresh has to move the counters, and they come from the roster's rows,
   // so it reloads the roster as well as the range summary. Declared after
@@ -416,7 +411,7 @@ export function DailyOpsPanel({
   // A change between two finished reads is news; the first finished read
   // after a load or a view change is only the new baseline (it is the rows the
   // summary just read), and the Status and Feedback filters only narrow rows.
-  const summaryView = JSON.stringify([selectedPreset, selectedDate, upcomingOnly, pendingStatusView, attendeeFilter, roundFilter, designationFilter, bookingChannel, candidateFilter, candidateSearch.trim(), statusFilter, feedbackFilter])
+  const summaryView = JSON.stringify([selectedPreset, selectedDate, upcomingOnly, pendingStatusView, attendeeFilter, roundFilter, bookingChannel, candidateFilter, candidateSearch.trim(), statusFilter, feedbackFilter])
   const rosterTally = settledTally
   useEffect(() => {
     const last = rosterChange.current
@@ -428,7 +423,6 @@ export function DailyOpsPanel({
     const params = new URLSearchParams({ from: today, to: today })
     appendFilterValues(params, 'attendee', attendeeFilter)
     appendFilterValues(params, 'round', roundFilter)
-    appendFilterValues(params, 'designation', designationFilter)
     if (bookingChannel) params.set('channel', bookingChannel)
     appendFilterValues(params, 'candidate', candidateFilter)
     if (candidateSearch.trim()) params.set('search', candidateSearch.trim())
@@ -439,7 +433,7 @@ export function DailyOpsPanel({
         if (data && revision === todayRequest.current && global === globalRequest.current) setTodayStats(data)
       })
       .catch(() => { /* the last counts stay until the next read */ })
-  }, [rosterTally, summaryView, upcomingOnly, attendeeFilter, roundFilter, designationFilter, bookingChannel, candidateFilter, candidateSearch])
+  }, [rosterTally, summaryView, upcomingOnly, attendeeFilter, roundFilter, bookingChannel, candidateFilter, candidateSearch])
 
   // The status tabs describe the rows on screen, so they read the roster's own
   // tally. globalStats is a summary over a whole date range and ignores the
@@ -477,7 +471,6 @@ export function DailyOpsPanel({
     { value: statusFilter, initial: '', set: setStatusFilter },
     { value: attendeeFilter, initial: [], set: setAttendeeFilter },
     { value: roundFilter, initial: [], set: setRoundFilter },
-    { value: designationFilter, initial: [], set: setDesignationFilter },
     { value: bookingTypeFilter, initial: ALL_BOOKING_TYPES, set: setBookingTypeFilter, isActive: () => Boolean(bookingChannel) },
     { value: candidateFilter, initial: [], set: setCandidateFilter },
     { value: feedbackFilter, initial: [], set: setFeedbackFilter },
@@ -533,21 +526,16 @@ export function DailyOpsPanel({
       <DailyOpsFilterMenu
         candidateFilter={candidateFilter}
         attendeeFilter={attendeeFilter}
-        sortOrder={sortOrder}
         candidateOptions={candidateOptions}
         attendeeOptions={attendeeOptions}
-        designationFilter={designationFilter}
-        designationOptions={dailyOpsDesignations(designationTaxonomy, rangeInterviews.designation_options)}
-        onApply={({ candidate, attendee, sort, designation }) => {
+        onApply={({ candidate, attendee }) => {
           // A field whose values did not change keeps its list, so Apply
-          // with only a new sort order does not reload from the server.
+          // without a change does not reload from the server.
           const keep = next => prev => (sameValues(prev, next) ? prev : next)
           const candidates = toFilterList(candidate)
           setCandidateFilter(keep(candidates))
           if (candidates.length) setCandidateSearch('')
           setAttendeeFilter(keep(toFilterList(attendee)))
-          setDesignationFilter(keep(toFilterList(designation)))
-          if (sort) changeSortOrder(sort)
         }}
       />
 
@@ -577,6 +565,18 @@ export function DailyOpsPanel({
           {awaitingCount !== null && <>{' '}<b className="ops-roster-today__count">({awaitingCount})</b></>}
         </span>
       </button>
+
+      {/* Sort (owner, 20 Dec 2026): Latest to oldest or Oldest to latest, by
+          each interview's date and time. After Pending Status, so Today stays
+          beside Filters. Only reorders what the filters put on screen:
+          nothing is requested, and Reset leaves it. */}
+      <SortSelect
+        label="Sort by"
+        className="ops-roster-sort"
+        value={sortOrder}
+        options={ROSTER_SORT_OPTIONS}
+        onChange={changeSortOrder}
+      />
     </>
   )
 
@@ -728,7 +728,6 @@ export function DailyOpsPanel({
           }
           dashboardAttendeeFilter={attendeeFilter}
           dashboardRoundFilter={roundFilter}
-          dashboardDesignationFilter={designationFilter}
           dashboardCandidateTypeFilter={bookingChannel}
           dashboardCandidate={candidateFilter}
           dashboardCandidateSearch={candidateSearch}
@@ -749,14 +748,3 @@ export function DailyOpsPanel({
   )
 }
 
-
-/** The Daily Ops designation filter's options: the master's, with each one's bookings in the range. */
-export function dailyOpsDesignations(taxonomy, present) {
-  const counts = Object.fromEntries((present || []).map(item => [item.id, item.count || 0]))
-  if (!taxonomy) return present || []
-  return designationFilterOptions(taxonomy, counts).map(item => ({
-    id: item.value,
-    label: (present || []).find(p => p.id === item.value)?.label || item.label,
-    count: item.count,
-  }))
-}

@@ -101,7 +101,8 @@ describe('on a phone', () => {
     openSheet()
     fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round and status/ }))
     fireEvent.click(within(screen.getByRole('group', { name: 'Interview status' })).getByRole('checkbox', { name: /^Good/ }))
-    expect(shown()).toEqual(['Asha Varma', 'Bala Kumar'])
+    // Latest to oldest, the Sort default (20 Dec 2026): 10:00, then 09:00.
+    expect(shown()).toEqual(['Bala Kumar', 'Asha Varma'])
     expect(screen.getByRole('button', { name: 'Profile + Round and status (1 selected)' })).toBeTruthy()
 
     expect(screen.queryByRole('button', { name: /clear|all statuses|all rounds/i })).toBeNull()

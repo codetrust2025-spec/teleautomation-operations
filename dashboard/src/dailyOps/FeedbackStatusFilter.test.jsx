@@ -185,14 +185,15 @@ describe('on the Daily Ops page', () => {
     const before = rosterCalls().length
     openMenu()
 
+    // Latest to oldest, the Sort default (20 Dec 2026): 11:00, 10:00, 09:00.
     tick('Good')
-    expect(shown()).toEqual(['Asha Varma', 'Bala Kumar', 'Chitra Rao'])
+    expect(shown()).toEqual(['Chitra Rao', 'Bala Kumar', 'Asha Varma'])
     await waitFor(() => expect(scheduled()).toBe('3'))
     expect(attended()).toBe('3')
     expect(pending()).toBe('0')
 
     tick('Excellent')
-    expect(shown()).toEqual(['Asha Varma', 'Bala Kumar', 'Chitra Rao', 'Dev Prasad'])
+    expect(shown()).toEqual(['Dev Prasad', 'Chitra Rao', 'Bala Kumar', 'Asha Varma'])
     await waitFor(() => expect(scheduled()).toBe('4'))
     // The menu's counts are the period's, not the selection's.
     expect(options().slice(0, 2)).toEqual(['Good (3)', 'Excellent (1)'])
@@ -223,7 +224,7 @@ describe('on the Daily Ops page', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round/ }))
     fireEvent.click(within(screen.getByRole('group', { name: 'Interview rounds' })).getByRole('checkbox', { name: 'L1' }))
     await waitFor(() => expect(rosterCalls().at(-1).searchParams.getAll('round')).toEqual(['L1']))
-    await waitFor(() => expect(shown()).toEqual(['Asha Varma', 'Chitra Rao']))
+    await waitFor(() => expect(shown()).toEqual(['Chitra Rao', 'Asha Varma']))
     await waitFor(() => expect(scheduled()).toBe('2'))
     // The Status menu now counts the L1 rows.
     fireEvent.keyDown(document, { key: 'Escape' })

@@ -151,12 +151,12 @@ describe('Status and Actions', () => {
     expect(cell).toMatch(/text-align:\s*left/)
   })
 
-  it('keeps Status (was Notes) narrower than Candidate', () => {
-    // No row menu to sit beside since 12 Oct; Notes took some of the width
-    // Attendance gave up when its dropdown became a pill.
+  it('gives Status (was Notes) the Attendance column\'s width as well as its own', () => {
+    // No row menu to sit beside since 12 Oct. Since 20 Dec 2026 Status holds
+    // the attendance status too, so it has the 9% the Attendance column had.
     const width = col => new RegExp(`col\\.ops-col--${col}\\{width:([^}]+)\\}`).exec(CSS)?.[1]
-    expect(width('status')).toBe('11%')
-    expect(Number.parseFloat(width('status'))).toBeLessThan(Number.parseFloat(width('candidate')))
+    expect(width('status')).toBe('20%')
+    expect(width('candidate')).toBe('16%')
   })
 
   it('applies none of this to phones, which lay rows out as cards', () => {

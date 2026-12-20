@@ -434,9 +434,12 @@
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"] { order: 7; padding-right: 8px; border-right: 1px solid rgba(255, 255, 255, .14); font-size: 13px; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] { order: 8; padding: 0 0 0 8px; font-size: 13px; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-booking-source__text) > td[data-label="Time"] { padding-right: 0; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendance"] { display: contents; }
+  /* The Status cell holds the attendance status, the feedback and, while a
+     status is awaited, Attended / Not attended (20 Dec 2026: no Attendance
+     column); each keeps its place on the card. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Status"] { display: contents; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-attendance-status { order: 9; margin-left: auto; height: 20px; padding: 0 9px; font-size: 12px; line-height: 1; box-sizing: border-box; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Status"] { order: 10; margin-left: 6px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell > .ops-status-badge { order: 10; align-self: center; margin: 0 0 0 6px; }
 
   /* Line 4, waiting for a status only: record it here. */
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status { order: 11; flex: 1 1 100%; display: flex; gap: 8px; margin-top: 2px; }

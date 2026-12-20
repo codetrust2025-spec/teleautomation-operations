@@ -5,9 +5,11 @@ import { DailyOpsFilterMenu } from './DailyOpsFilterMenu.jsx'
 import { applyFilters, checkedFilterValues, filterGroup, openFilters, toggleFilterValue } from './filterMenuTestHelpers.js'
 
 /**
- * The Filters panel: Candidate and Attendee (multi-select, Apply to use) and
- * Sort by. Profiles and rounds are not here any more -- the Profile + Round
- * control beside it is the one place for them (15 Nov).
+ * The Filters panel: Candidate and Attendee (multi-select, Apply to use).
+ * Profiles and rounds are not here any more -- the Profile + Round control
+ * beside it is the one place for them (15 Nov) -- and neither are Designation
+ * nor Sort by (20 Dec 2026: no Designation filter; the sort is its own
+ * dropdown in the controls row).
  */
 describe('DailyOpsFilterMenu', () => {
   afterEach(() => {
@@ -42,7 +44,7 @@ describe('DailyOpsFilterMenu', () => {
     expect(screen.getByText('(2)')).toBeInTheDocument()
   })
 
-  it('opens a panel with Candidate, Attendee and Sort by only -- no Level or Profile', () => {
+  it('opens a panel with Candidate and Attendee only -- no Level, Profile, Designation or Sort by', () => {
     render(<DailyOpsFilterMenu candidateOptions={candidateOptions} attendeeOptions={attendeeOptions} />)
 
     openFilters()
@@ -52,12 +54,13 @@ describe('DailyOpsFilterMenu', () => {
     expect(screen.queryByText(/Tick several values/)).toBeNull()
 
     const labels = Array.from(dialog.querySelectorAll('.ops-filter-field__label, .ui-filter-field__label')).map(el => el.textContent.trim())
-    expect(labels).toEqual(['Candidate', 'Attendee', 'Sort by'])
+    expect(labels).toEqual(['Candidate', 'Attendee'])
     expect(filterGroup('Candidate filter')).toBeInTheDocument()
     expect(filterGroup('Attendee filter')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Candidate interview level filter' })).toBeNull()
     expect(screen.queryByRole('group', { name: 'Technology filter' })).toBeNull()
-    expect(screen.getByRole('combobox', { name: 'Sort by' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Designation filter' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Sort by' })).toBeNull()
   })
 
   it('lets several values be ticked in one field and applies them as lists', () => {
@@ -71,15 +74,13 @@ describe('DailyOpsFilterMenu', () => {
     toggleFilterValue('Candidate filter', 'Jane Smith')
     toggleFilterValue('Attendee filter', 'Beluna')
     toggleFilterValue('Attendee filter', 'Tool')
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value: 'date_desc' } })
 
-    // Four values plus a non-default sort.
-    fireEvent.click(screen.getByRole('button', { name: 'Apply (5)' }))
+    // Four values.
+    fireEvent.click(screen.getByRole('button', { name: 'Apply (4)' }))
 
     expect(onApply).toHaveBeenCalledWith({
       candidate: ['John Doe', 'Jane Smith'],
       attendee: ['Beluna', 'Tool'],
-      sort: 'date_desc',
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -156,7 +157,6 @@ describe('DailyOpsFilterMenu', () => {
       <DailyOpsFilterMenu
         candidateFilter={['John Doe']}
         attendeeFilter={['Tool']}
-        sortOrder="date_desc"
         candidateOptions={candidateOptions}
         attendeeOptions={attendeeOptions}
       />
@@ -165,7 +165,7 @@ describe('DailyOpsFilterMenu', () => {
     const dialog = screen.getByRole('dialog', { name: 'Filter interviews' })
     const buttons = [...dialog.querySelectorAll('button')].map(b => b.textContent.trim())
     expect(buttons.filter(t => /clear|reset/i.test(t))).toEqual([])
-    expect(buttons).toContain('Apply (3)')
+    expect(buttons).toContain('Apply (2)')
   })
 
   it('still accepts a single string per field from older callers', () => {
@@ -193,7 +193,7 @@ describe('DailyOpsFilterMenu', () => {
     toggleFilterValue('Attendee filter', 'Nimora')
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
 
-    expect(onApply).toHaveBeenCalledWith({ candidate: [], attendee: [], sort: 'date_asc' })
+    expect(onApply).toHaveBeenCalledWith({ candidate: [], attendee: [] })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 

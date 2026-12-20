@@ -494,7 +494,6 @@ export function InterviewRoster({
   dashboardAttendeeFilter = '',
   dashboardRoundFilter = '',
   dashboardTechnologyFilter = '',
-  dashboardDesignationFilter = '',
   dashboardCandidateSearch = '',
   // The Candidate dropdown's choice. Exact, unlike the search text above.
   dashboardCandidate = '',
@@ -681,11 +680,10 @@ export function InterviewRoster({
   const effectiveChannel = isDashboard ? dashboardCandidateTypeFilter : channelFilter
   const effectiveRound = useFilterList(isDashboard ? dashboardRoundFilter : '')
   const effectiveTechnology = useFilterList(isDashboard ? dashboardTechnologyFilter : '')
-  const effectiveDesignation = useFilterList(isDashboard ? dashboardDesignationFilter : '')
   const effectiveFeedback = useFilterList(isDashboard ? dashboardFeedbackFilter : '')
   serverFiltered.current = Boolean(
     effectiveAttendee.length || effectiveCandidate.length || effectiveSearch.trim()
-    || effectiveChannel || effectiveRound.length || effectiveTechnology.length || effectiveDesignation.length,
+    || effectiveChannel || effectiveRound.length || effectiveTechnology.length,
   )
 
   // The Status filter works on the rows already loaded, so a tick applies at
@@ -735,7 +733,6 @@ export function InterviewRoster({
       if (effectiveChannel) params.set('channel', effectiveChannel)
       appendFilterValues(params, 'round', effectiveRound)
       appendFilterValues(params, 'technology', effectiveTechnology)
-      appendFilterValues(params, 'designation', effectiveDesignation)
       const read = async query => {
         const res = await fetch(`${url}?${query}`, { credentials: 'include', cache: 'no-store' })
         if (!(res.headers.get('content-type') || '').includes('application/json')) {
@@ -789,7 +786,6 @@ export function InterviewRoster({
     effectiveChannel,
     effectiveRound,
     effectiveTechnology,
-    effectiveDesignation,
     hasRange,
     isSingleDayRange,
     upcomingOnly,
@@ -966,7 +962,6 @@ export function InterviewRoster({
     (effectiveChannel === 'profile' || effectiveChannel === 'profile_service') && 'profile-wise bookings',
     effectiveRound.length > 0 && `round ${describeFilterValues(effectiveRound.map(roundFilterLabel))}`,
     effectiveTechnology.length > 0 && `profile ${describeFilterValues(effectiveTechnology)}`,
-    effectiveDesignation.length > 0 && `designation ${describeFilterValues(effectiveDesignation.map(v => v.replace(/_/g, ' ')))}`,
     effectiveCandidate.length > 0 && `candidate ${describeFilterValues(effectiveCandidate)}`,
     effectiveFeedback.length > 0 && `status ${describeFilterValues(effectiveFeedback.map(v => feedbackMeta(v)?.label || v))}`,
     effectiveSearch.trim() && `search "${effectiveSearch.trim()}"`,
@@ -1008,7 +1003,8 @@ export function InterviewRoster({
   // Upcoming and Pending Status are titled sections (8 Dec 2026): what is
   // still to come, and what has ended with no attendance or outcome recorded.
   const statusRows = shownRows.filter(row => matchesStatusFilter(resolvedStatus(row), dashboardStatusFilter))
-  const columnCount = 9 + (showAttendeeColumn ? 1 : 0)
+  // No Attendance column (owner, 20 Dec 2026): the status reads in Status.
+  const columnCount = 8 + (showAttendeeColumn ? 1 : 0)
   // 11 Dec 2026 (owner): the page opens on both sections at once, Pending
   // Status first and Upcoming straight under it, each with its own count and
   // a one-line message when it is empty. The Pending Status button beside
@@ -1139,7 +1135,6 @@ export function InterviewRoster({
             <col className="ops-col ops-col--tech" />
             <col className="ops-col ops-col--round" />
             {showAttendeeColumn && <col className="ops-col ops-col--attendee" />}
-            <col className="ops-col ops-col--attendance" />
             <col className="ops-col ops-col--screenshot" />
             <col className="ops-col ops-col--status" />
           </colgroup>
@@ -1152,7 +1147,6 @@ export function InterviewRoster({
               <th>Designation</th>
               <th>Round</th>
               {showAttendeeColumn && <th>Attendee</th>}
-              <th>Attendance</th>
               <th>Screenshot</th>
               <th>Status</th>
             </tr>
@@ -1267,7 +1261,16 @@ export function InterviewRoster({
                       {showAttendeeColumn && (
                         <td data-label="Attendee"><CardIcon name="user" />{row.interview_attendee_resolved || row.interview_attendee || defaultAttendee}</td>
                       )}
-                      <td data-label="Attendance" className="ops-interview-attendance-cell">
+                      <td data-label="Screenshot" className="ops-slot-shot-cell">
+                        {row.slot_screenshot_proof
+                          ? <SlotShotThumb row={row} onOpen={() => setScreenshotRow(row)} />
+                          : <span className="ops-slot-shot-empty" title="No booking screenshot" aria-label="No booking screenshot">—</span>}
+                      </td>
+                      {/* Status (was Notes, 15 Nov mockup): the attendance
+                          status, which had a column of its own until 20 Dec
+                          2026 (owner), then the feedback badge; the full note
+                          opens on hover, focus or tap. */}
+                      <td data-label="Status" className="ops-interview-status-cell">
                         {/* Read-only here (12 Oct): the outcome is changed in the
                             row's Edit dialog, with the note it needs. */}
                         <span className={`ops-attendance-status ops-attendance-status--${statusTone(status)}`} aria-label={`Attendance: ${statusLabel(status)}`}>{statusLabel(status)}</span>
@@ -1283,19 +1286,12 @@ export function InterviewRoster({
                             </button>
                           </span>
                         )}
-                      </td>
-                      <td data-label="Screenshot" className="ops-slot-shot-cell">
-                        {row.slot_screenshot_proof
-                          ? <SlotShotThumb row={row} onOpen={() => setScreenshotRow(row)} />
-                          : <span className="ops-slot-shot-empty" title="No booking screenshot" aria-label="No booking screenshot">—</span>}
-                      </td>
-                      {/* Status (was Notes, 15 Nov mockup): the feedback badge
-                          alone; the full note opens on hover, focus or tap. */}
-                      <td data-label="Status" className="ops-interview-status-cell">
-                        <FeedbackStatusBadge
-                          feedback={feedbackMeta(row.interview_feedback)}
-                          note={row.interview_attendance_remark}
-                        />
+                        {(feedbackMeta(row.interview_feedback) || String(row.interview_attendance_remark || '').trim()) && (
+                          <FeedbackStatusBadge
+                            feedback={feedbackMeta(row.interview_feedback)}
+                            note={row.interview_attendance_remark}
+                          />
+                        )}
                       </td>
                     </tr>
                   )
