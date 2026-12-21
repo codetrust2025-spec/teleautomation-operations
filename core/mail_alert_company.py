@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import html
 import re
 from collections import Counter, defaultdict
 from typing import Any, Iterable
@@ -255,7 +256,11 @@ def stated_companies(text: str, patterns: Iterable[re.Pattern], people: tuple[st
 class Evidence:
     """What the data already knows: employers by key, and each sender domain's named companies."""
 
-    def __init__(self, named_rows: Iterable[tuple[str | None, str | None]], booking_companies: Iterable[str] = ()):
+    def __init__(self, named_rows: Iterable[tuple[str | None, str | None]], booking_companies: Iterable[str] = (),
+                 agencies: Iterable[str] = ()):
+        # Domains whose own mail places people with clients: such a domain never
+        # stands for an employer, nor is its own name one here.
+        self.agencies = frozenset(agencies)
         self.known: dict[str, str] = {}
         counts: dict[str, Counter] = defaultdict(Counter)
         names: Counter = Counter()
@@ -267,6 +272,10 @@ class Evidence:
                 continue
             names[(key, company)] += 1
             domain = sender_domain(sender)
+            if domain in self.agencies:
+                if name_matches_domain(company, domain):
+                    names.pop((key, company))
+                continue
             if domain:
                 counts[domain][key] += 1
                 self.by_domain[domain].setdefault(key, company)
@@ -379,45 +388,320 @@ def _resolve(row: dict[str, Any], evidence: Evidence, *, booking_company: str = 
     return "", ""
 
 
-# -- the employer a booking records (8 Dec 2026) -----------------------------
+# -- the employer a booking records (8 and 21 Dec 2026) ----------------------
 #
 # A booking used to store whatever company the model read, and nothing when it
 # read none, so Daily Ops showed a blank for interviews whose mail plainly
-# named the employer. A booking now records, in this order:
+# named the employer. Since 8 Dec it also asked the mail -- but with nothing to
+# compare a stated name to, and without the two best witnesses: the calendar
+# event's own title and the sender's verified domain. A trusted calendar
+# invitation never reaches the model at all (`calendar_invite_parser` books it
+# directly and names no company), so nearly every one of them was booked blank.
+#
+# `company_finding` is the one rule for every booking path. In order:
 #
 # 1. the client an agency states it writes for ("on behalf of Infosys", "our
-#    client: Infosys") -- the employer, not the agency writing;
-# 2. the model's reading, when it can be a company and is not a background-
-#    check vendor (an interview platform, placeholder or the candidate's own
-#    name never passes `clean_company_name`);
-# 3. what `resolve` proves from the mail itself: a forwarded employer sender,
-#    or a name the subject or body states that a domain the mail carries
-#    corroborates ("Interview with Brillio" from @brillio.com).
+#    client: Infosys", "your interview with “Infosys” is scheduled");
+# 2. the model's reading, when it can be a company and is neither a recruiting
+#    agency nor a background-check vendor; when it is only the sender's own
+#    name, a known employer named in the title comes first;
+# 3. the employer the directory says the sender's verified domain belongs to;
+# 4. the company the subject or the calendar title names ("iOPEX Technologies |
+#    L1 Round", "Kforce Discussion - Java Developer - Capgemini"), then one the
+#    body states, when something confirms it: the directory of employers, a
+#    company the alerts already know, or the sender's own verified domain;
+# 5. the sender's verified domain, unless this sender places people with clients
+#    (its mail says so, or another company's people are invited): the employer
+#    this team's earlier answers say, or the name the mail itself writes for it
+#    ("this message from Fabrikam is confidential", from @fabrikam.com);
+# 6. what `resolve` proves from a mail with no verified sender.
 #
-# Otherwise nothing: Daily Ops shows "Company not specified". Never a guess.
+# A recruiting agency is never the answer: with no client named, the finding is
+# empty and says who wrote. So does a verified domain nobody here can name.
+# Nothing is spelled out of a domain. An empty finding is not the end: the
+# booking waits in AI Mail Review (`core.interview_company_review`) for a person.
 
 _CLIENT_PATTERNS = (
     re.compile(r"\bon behalf of\s+(?:our\s+(?:client|customer)\s*,?\s*)?(?P<c>[A-Z][\w&.,'’ ]{1,60}?)(?=[,.;\n]|\s+(?:for|we|is|to|and)\b)"),
     re.compile(r"\b(?i:our)\s+(?i:client|customer)\s*(?:,|:|-)?\s*(?P<c>[A-Z][\w&.'’ ]{1,60}?)(?=[,.;\n(]|\s+(?:for|is|has|who|and|to|in)\b)"),
     re.compile(r"\b(?i:client(?:\s+name)?)\s*:\s*(?P<c>[A-Z][\w&.'’ ]{1,60}?)\s*(?=$|[\n,;|(])", re.M),
+    # An agency's invitation: "your interview with “Fabrikam” is scheduled". The
+    # quotes are what tell a company from an interviewer's name.
+    re.compile(r"\b(?i:interview\s+with)\s+[“\"](?P<c>[\w][\w&.'’ ]{1,60}?)[”\"]\s+(?:is|has\s+been)\s+(?i:scheduled|confirmed)\b"),
 )
+# "Client: Contoso Java Developer ...", run on into the next line: only a name the
+# directory knows tells where the company ends.
+_CLIENT_LABEL = re.compile(r"\bclient(?:\s+name)?\s*:\s*(?P<rest>[^\n]{2,80})", re.I)
+# Who else a Google invitation lists, for mail read before the calendar reader kept it.
+_LISTED_GUESTS = re.compile(r"\bGuests\b(.{0,1500}?)\bView all guest info\b", re.S)
+# "Screening call for infy": counts only when the directory knows the name.
+_SUBJECT_FOR = re.compile(r"\b(?:call|interview|discussion|screening|round)\s+for\s+(?P<c>[\w&.'’ ]{2,40}?)\s*$", re.I)
+# What Gmail and Google Calendar put around an event's own title.
+_CALENDAR_WRAPPER = re.compile(r"^(?:(?:updated\s+)?invitation(?:\s+from\s+an\s+unknown\s+sender)?|cancell?ed\s+event|accepted|updated)\s*:\s*", re.I)
+_CALENDAR_WHEN = re.compile(r"\s+@\s+(?:mon|tue|wed|thu|fri|sat|sun)\b.*$", re.I)
+_BOOKING_SEGMENTS = re.compile(r"\|\||\||//|\s[-–—]\s|\s_|_\s?|:")
+# Words a mail uses only when the writer is placing someone elsewhere. The
+# sender's own name is then an agency's, whatever its domain.
+_WRITES_AS_AGENCY = re.compile(
+    r"\b(?:our|the|my)\s+(?:end\s+)?client\b|\bclient(?:'s)?\s+(?:round|interview|location|name)\b|\b(?:client|payroll)\s*:|\bon\s+behalf\s+of\s+our\b"
+    r"|\b(?:pitch|submit|propose|share)\s+(?:you|your\s+(?:profile|resume|cv))\s+(?:to|for|with)\b"
+    r"|\b(?:staffing|recruitment|placement|manpower)\s+(?:agency|firm|company|partner|services|solutions|consultan\w+)\b", re.I)
+_AGENCY_NAME = re.compile(r"\b(?:staffing|recruit(?:ment|ers?|ing)|manpower|placements?|talent\s+solutions|job\s+consultan\w+)\b", re.I)
+# What may follow a company's name and still be the name ("iOPEX Technologies").
+_NAME_CONTINUES = frozenset({
+    "technologies", "technology", "solutions", "services", "systems", "infotech", "softech", "software", "labs", "digital",
+    "consulting", "consultancy", "analytics", "global", "group", "private", "pvt", "limited", "ltd", "llp", "inc", "corporation",
+})
+# What a domain adds to the name and the mail leaves out ("Fabrikam", fabrikamservices.com).
+_DOMAIN_TAIL = re.compile(r"(?:services?|tech(?:nologies|nology)?|solutions?|systems?|global|india|group|inc|software|analytics|digital|consulting|infotech|labs|corp)$")
+# A part of a title that is a round, a subject or a time, so not even a hint.
+_NOT_A_HINT = re.compile(r"\d|\b(?:technical|managerial|modell?ing|analytics|data|disc|final|hr|virtual|online)\b", re.I)
+_WEB_ADDRESS = re.compile(r"\S+@\S+|(?:https?://|www\.)\S+", re.I)
 
 
-def booking_company(result: dict[str, Any], message: dict[str, Any]) -> tuple[str, str]:
-    """(company, source) a new booking records, from its own mail, or ("", "")."""
+def calendar_title(result: dict[str, Any]) -> str:
+    calendar = result.get("calendar") if isinstance(result.get("calendar"), dict) else {}
+    return str(calendar.get("summary") or calendar.get("title") or "").strip()
+
+
+def verified_sender_domain(result: dict[str, Any], message: dict[str, Any]) -> str:
+    """The domain that provably sent this mail, or "".
+
+    Provable: Gmail's own checks passed for the sender's domain (DMARC, DKIM or
+    SPF), which is also the condition for the calendar and structured readers
+    to accept a mail at all. When a scheduling platform carried the invitation,
+    the organiser named in that authenticated invitation is who sent it.
+    """
+    sender = str(message.get("sender_email") or "").strip().lower()
+    domain = sender_domain(sender)
+    if not domain:
+        return ""
+    trusted = str(result.get("classification_source") or "").upper() in {"ICALENDAR_VERIFIED", "STRUCTURED_EMAIL_VERIFIED"}
+    if not trusted:
+        from services.calendar_invite_parser import _sender_authenticated
+
+        if not _sender_authenticated(message, sender):
+            return ""
+    if is_platform_domain(domain):
+        calendar = result.get("calendar") if isinstance(result.get("calendar"), dict) else {}
+        domain = sender_domain(calendar.get("organizer"))
+        return "" if is_platform_domain(domain) or not trusted else domain
+    return domain
+
+
+def _is_domains_own_name(name: str, domain: str) -> bool:
+    """The name is this domain's, whole: "iOPEX Technologies"/iopex.com, "Fabrikam"/fabrikamservices.com.
+
+    Stricter than `name_matches_domain`, which asks whether one word of a name
+    the data already trusts is in the domain: "Data Engineer" is not
+    datafabrikam.com's name.
+    """
+    compact = re.sub(r"[^a-z0-9]", "", company_key(name))
+    if len(compact) < 2 or _JOB_TITLE_WORD.search(name) or is_platform_domain(domain):
+        return False
+    for label in (re.sub(r"[^a-z0-9]", "", label) for label in _domain_labels(domain)):
+        if len(label) < 3:
+            continue
+        stem = _DOMAIN_TAIL.sub("", label)
+        if compact in (label, stem) and len(compact) >= 3:
+            return True
+        tail = re.sub(r"[^a-z0-9 ]", "", company_key(name)).split()
+        while len(tail) > 1 and tail[-1] in _NAME_CONTINUES:
+            tail.pop()
+            if "".join(tail) in (label, stem):
+                return True
+    return False
+
+
+def own_name_in_text(domain: str, text: str, people: tuple[str, ...] = ()) -> str:
+    """The name the mail itself writes for its sender's domain, or "".
+
+    A run of words whose letters are the domain's ("Tailspin Toys"/tailspin-toys.com),
+    with the corporate words that follow it, the longest form the mail uses.
+    Addresses and links are left out: a name read off an address is only the
+    domain again.
+    """
+    words = [w.strip("“”\"'‘’()[]<>*,;:!?®™") for w in re.sub(r"[_|/]", " ", _WEB_ADDRESS.sub(" ", str(text or ""))).split()]
+    best = ""
+    for start, first in enumerate(words):
+        if not re.search(r"[A-Z]", first):
+            continue
+        for size in range(1, 5):
+            name = " ".join(words[start:start + size])
+            if len(words[start:start + size]) < size or not _is_domains_own_name(name, domain):
+                continue
+            end = start + size
+            while end < len(words) and not words[end - 1].endswith(".") and words[end][:1].isupper() \
+                    and words[end].lower().strip(".") in _NAME_CONTINUES:
+                end += 1
+            whole = _clean(" ".join(words[start:end]), people)
+            if len(whole) > len(best):
+                best = whole
+            break
+    return best
+
+
+def _title_names(titles: Iterable[str], people: tuple[str, ...]) -> list[str]:
+    """Every name a subject or calendar title may be giving, best phrasing first."""
+    names: list[str] = []
+    for title in titles:
+        title = _CALENDAR_WHEN.sub("", _CALENDAR_WRAPPER.sub("", " ".join(str(title or "").split())))
+        stated = stated_companies(title, (*_SUBJECT_PATTERNS, _SUBJECT_FOR), people)
+        parts = [_clean(part, people) for part in _BOOKING_SEGMENTS.split(re.sub(r"^" + _PREFIX, "", title, flags=re.I))]
+        names.extend(n for n in (*stated, *parts) if n and n not in names)
+    return names
+
+
+def _written_body(message: dict[str, Any]) -> str:
+    """The mail's words: its text copy, else its HTML one without the markup."""
+    text = str(message.get("body_text") or message.get("body") or "")
+    if text.strip():
+        return text
+    markup = str(message.get("html_body_text") or message.get("html_body") or "")
+    return html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(style|script)\b.*?</\1>", " ", markup)))
+
+
+def _labelled_client(text: str) -> str:
+    """The known employer right after "Client:", however the line runs on, or ""."""
+    from core import company_directory as directory
+
+    for label in _CLIENT_LABEL.finditer(text):
+        words = label.group("rest").split()
+        for size in range(min(5, len(words)), 0, -1):
+            name = directory.employer_named(" ".join(words[:size]))
+            if name:
+                return name
+    return ""
+
+
+def _outside_guests(result: dict[str, Any], body: str, domain: str) -> list[str]:
+    """Domains of other companies whose people the invitation also invites."""
+    calendar = result.get("calendar") if isinstance(result.get("calendar"), dict) else {}
+    listed = _LISTED_GUESTS.search(body)
+    invited = {*(calendar.get("guest_domains") or ()), *(sender_domain(a) for a in re.findall(r"\S+@[\w.-]+", listed.group(1) if listed else ""))}
+    own = set(_domain_labels(domain))
+    return sorted(d for d in invited if d and not is_platform_domain(d) and not own & set(_domain_labels(d)))
+
+
+class Finding(dict):
+    """`company` and `source`, or an empty company with `reason`, `recruiter` and `suggestions`."""
+
+
+def company_finding(result: dict[str, Any], message: dict[str, Any], evidence: Evidence | None = None) -> Finding:
+    """The hiring company one booking's own mail proves, or why it proves none."""
+    from core import company_directory as directory
+
+    evidence = evidence or Evidence([])
     people = tuple(p for p in (str((result.get("candidate") or {}).get("name") or "").strip(),) if p)
-    subject = str(message.get("subject") or "")
-    body = str(message.get("body_text") or message.get("body") or message.get("html_body_text") or "")
-    clients = {company_key(n): n for n in stated_companies(f"{subject}\n{body}", _CLIENT_PATTERNS, people)
-               if not is_bgv_vendor_name(n)}
+    subject, title = str(message.get("subject") or ""), calendar_title(result)
+    body = _written_body(message)
+    sent_from = sender_domain(message.get("sender_email"))
+    domain = verified_sender_domain(result, message)
+    recruiter = directory.recruiter_of_domain(domain or sent_from)
+
+    def found(company: str, source: str) -> Finding:
+        return Finding(company=company, source=source, recruiter=recruiter, sender_domain=domain, reason="", suggestions=[])
+
+    clients = {company_key(n): n for n in stated_companies(f"{subject}\n{title}\n{body}", _CLIENT_PATTERNS, people)
+               if not is_bgv_vendor_name(n) and not directory.recruiter_named(n)}
+    if not clients and _labelled_client(body):
+        clients = {"": _labelled_client(body)}
     if len(clients) == 1:
-        return next(iter(clients.values())), "stated client"
+        return found(next(iter(clients.values())), "stated client")
+
     read = clean_company_name(result.get("company"), people=people)
-    if read and not is_bgv_vendor_name(read):
-        return read, "invite"
-    company, source = resolve(
-        {"candidate_name": people[0] if people else "", "sender_email": message.get("sender_email"),
-         "sender_name": message.get("sender_name"), "email_subject": subject},
-        Evidence([]), body=body,
-    )
-    return (company, source) if company else ("", "")
+    if read and directory.recruiter_named(read):
+        recruiter, read = recruiter or directory.recruiter_named(read), ""
+    if is_bgv_vendor_name(read):
+        read = ""
+
+    employer = directory.employer_of_domain(domain)
+    # Whoever writes for a client is not the employer, whatever its mail calls itself.
+    outside = _outside_guests(result, body, domain)
+    places = recruiter or domain in evidence.agencies or _WRITES_AS_AGENCY.search(f"{subject}\n{title}\n{body}")
+
+    # The model often reads a small agency's signature as the company. When the
+    # reading is only the sender's own name, a known employer in the title
+    # comes first, and a mail written for a client does not count it at all.
+    senders_name = bool(read) and not directory.employer_named(read) and name_matches_domain(read, domain or sent_from)
+    # "Microsoft" is read off a Teams link and "ServiceNow" off the role: such a
+    # reading needs the company's own domain behind it.
+    skill = company_key(read) in directory.SKILL_NAMES and read != employer
+    if read and not senders_name and not skill:
+        return found(read, "invite")
+    # Before the title: an employer's own may name the customer the work is for.
+    if employer:
+        return found(employer, "verified sender domain")
+
+    def confirmed(names: Iterable[str]) -> dict[str, str]:
+        kept: dict[str, str] = {}
+        for name in names:
+            if is_bgv_vendor_name(name) or directory.recruiter_named(name) or _AGENCY_NAME.search(name):
+                continue
+            own = bool(domain) and not places and not outside and _is_domains_own_name(name, domain)
+            known = directory.employer_named(name)
+            if not known and company_key(name) not in directory.SKILL_NAMES:
+                known = evidence.spelled(name)
+            if own or known:
+                spelled = known or name
+                kept.setdefault(company_key(spelled), spelled)
+        return kept
+
+    named = _title_names((title, subject), people)
+    for source, names in (("subject", named),
+                          ("email body", stated_companies(body, _BODY_PATTERNS, people))):
+        if source == "email body" and senders_name and not places and not outside and not skill:
+            return found(read, "invite")
+        kept = confirmed(names)
+        if len(kept) > 1:
+            # A title that also names a customer or a product's maker: the sender's own name is the employer.
+            own = {k: n for k, n in kept.items() if _is_domains_own_name(n, domain)}
+            kept = own if domain and not places and own else kept
+        if len(kept) == 1:
+            return found(next(iter(kept.values())), source)
+        if kept:
+            return Finding(company="", source="", recruiter=recruiter, sender_domain=domain,
+                           reason="names more than one company", suggestions=list(kept.values()))
+
+    if domain and not places and not outside:
+        name = evidence.domain_company(domain)
+        if name:
+            return found(name, "verified sender domain")
+        name = own_name_in_text(domain, f"{title}\n{subject}\n{message.get('sender_name') or ''}\n{body}", people)
+        if name and not _AGENCY_NAME.search(name) and not is_bgv_vendor_name(name):
+            return found(name, "verified sender, named in the email")
+
+    if not places and not outside:
+        company, source = resolve(
+            {"candidate_name": people[0] if people else "", "sender_email": message.get("sender_email"),
+             "sender_name": message.get("sender_name"), "email_subject": subject},
+            Evidence([]), body=body,
+        )
+        if company and not directory.recruiter_named(company):
+            return found(company, source)
+
+    if recruiter:
+        reason = f"sent by {recruiter}, a recruiting agency, which does not name its client"
+    elif places:
+        reason = "sent by a company that places people with its clients, and names none"
+    elif outside:
+        reason = f"people from another company are invited too ({', '.join(outside)})"
+    elif not sent_from:
+        reason = "no email is linked to this booking"
+    elif is_platform_domain(sent_from) and not domain:
+        reason = "sent by an interview platform that does not name the employer"
+    elif not domain:
+        reason = "the sender could not be verified and the email names no company"
+    else:
+        reason = "the email does not say whether its sender is the hiring company"
+    # What a person may want to look at first: the last part of the title, where
+    # an agency puts its client ("L1 _ Full Stack Developer _ Fabrikam").
+    hints = [n for n in named if not directory.recruiter_named(n) and not _JOB_TITLE_WORD.search(n) and not _NOT_A_HINT.search(n)
+             and not {company_key(n), company_key(n).split(" ")[0]} & directory.SKILL_NAMES and re.search(r"[A-Z]", n)]
+    return Finding(company="", source="", recruiter=recruiter, sender_domain=domain or "", reason=reason, suggestions=hints[-2:])
+
+
+def booking_company(result: dict[str, Any], message: dict[str, Any], evidence: Evidence | None = None) -> tuple[str, str]:
+    """(company, source) a new booking records, from its own mail, or ("", "")."""
+    finding = company_finding(result, message, evidence)
+    return finding["company"], finding["source"]

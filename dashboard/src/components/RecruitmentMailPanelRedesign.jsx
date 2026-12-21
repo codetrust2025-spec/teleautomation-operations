@@ -12,6 +12,7 @@ import { useReconnectStatus } from "../hooks/useReconnectStatus.js";
 import { readMailboxHealth } from "../notifications/mailboxHealth.js";
 import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
 import { EmploymentRelationshipsReview } from "./EmploymentRelationshipsReview.jsx";
+import { InterviewCompanyReview } from "./InterviewCompanyReview.jsx";
 import { designationName } from "../designations/designationsApi.js";
 import { ContactActions } from "./ui/ContactActions.jsx";
 import { FilterSearch, FilterSelect } from "./ui/Filters.jsx";
@@ -994,6 +995,8 @@ export default function RecruitmentMailPanelRedesign() {
           because no mail states the tie: a person decides here. Renders
           nothing while none are waiting and none were answered. */}
       <EmploymentRelationshipsReview />
+      {/* Interviews booked without a company, because no mail proves one. */}
+      <InterviewCompanyReview />
           <section className="sot-content-card sot-mailbox-overview">
             {/* Search and Add Gmail used to sit here, a full row above the
                 four metric cards, which pushed the list they act on further

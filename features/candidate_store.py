@@ -7551,6 +7551,25 @@ def normalise_interview_company(value: str | None) -> str:
     return " ".join(str(value or "").split())[:120]
 
 
+def set_interview_company(candidate_id: str, company: str, *, expected: str) -> dict:
+    """Write one booking's company and nothing else, if it still holds `expected`.
+
+    AI Mail Review's write (`core.interview_company_review`). The check runs on
+    the row as freshly read, inside the write, so an answer never lands on a
+    company someone recorded in the meantime.
+    """
+    def change(row: dict) -> dict:
+        held = _clean_str(row.get("interview_company"))
+        if held != _clean_str(expected):
+            raise ValueError(f"This booking now records {held or 'no company'}. Nothing was changed.")
+        return {"interview_company": normalise_interview_company(company)}
+
+    row = _patch_row_fields(_clean_str(candidate_id), change)
+    if row is None:
+        raise LookupError("This interview booking was not found.")
+    return row
+
+
 def normalise_interview_detail(value: str | None, limit: int = 60) -> str:
     """A short booking detail (platform, time zone) as typed: one line, spaces collapsed."""
     return " ".join(str(value or "").split())[:limit]

@@ -49,11 +49,24 @@ def _existing_booking(candidate: dict[str, Any], key: str) -> dict[str, Any] | N
 
 
 def _company(result: dict[str, Any], message: dict[str, Any]) -> str:
+    """The name that identifies this assessment among the candidate's others.
+
+    Part of the assessment's key, so it always answers something, even the
+    sender's domain. It is not what the booking records: `_hiring_company` is.
+    """
     company = str(((result.get("company") or {}) if isinstance(result.get("company"), dict) else {}).get("name") or "")
     if company.strip():
         return company.strip()
     sender = str(message.get("sender_email") or "")
     return sender.split("@")[-1].split(".")[0].title() if "@" in sender else ""
+
+
+def _hiring_company(result: dict[str, Any], message: dict[str, Any]) -> str:
+    """The company the booking records: the same rule as every interview booking,
+    never a name spelled out of a domain. "" goes to AI Mail Review."""
+    from services.interview_auto_booking import _company_from_evidence
+
+    return _company_from_evidence(result, message)
 
 
 def execute_assessment_booking(
@@ -140,7 +153,7 @@ def execute_assessment_booking(
     try:
         booking = candidate_store.assign_interview_slot(
             candidate_id=candidate_id, date=decision.date, time=decision.time, time_end=decision.time_end,
-            interview_company=company, interview_role=window.name or str(message.get("subject") or "")[:120],
+            interview_company=_hiring_company(result, message), interview_role=window.name or str(message.get("subject") or "")[:120],
             interview_source_thread_id=str(message.get("provider_thread_id") or ""),
             interview_source_message_id=str(message.get("provider_message_id") or ""),
             interview_source_timezone="Asia/Kolkata",

@@ -886,13 +886,20 @@ def _record_time_evidence(booking: dict[str, Any], evidence: dict[str, Any] | No
 
 
 def _company_from_evidence(result: dict[str, Any], message: dict[str, Any]) -> str:
-    from core.mail_alert_company import booking_company
+    """The hiring company the invitation's own words, calendar event and verified
+    sender prove. "" is not silent: a booking without a company waits in AI Mail
+    Review until a person names it (`core.interview_company_review`)."""
+    from core.interview_company_review import known_companies
+    from core.mail_alert_company import company_finding
 
     try:
-        return booking_company(result, message)[0]
+        finding = company_finding(result, message, known_companies())
     except Exception:  # a resolver fault must not cost the booking: record no company
         logger.warning("booking company could not be resolved", exc_info=True)
         return ""
+    if not finding["company"]:
+        logger.info("booking company left for AI Mail Review: %s", finding["reason"])
+    return finding["company"]
 
 
 def _booking_metadata(result: dict[str, Any], message: dict[str, Any], schedule: dict[str, str] | None) -> dict[str, str]:
@@ -910,6 +917,20 @@ def _booking_metadata(result: dict[str, Any], message: dict[str, Any], schedule:
         "interview_calendar_uid": _calendar_uid(result),
         "interview_calendar_sequence": str(_calendar_sequence(result)),
     }
+
+
+def _revision_metadata(result: dict[str, Any], message: dict[str, Any], schedule: dict[str, str] | None) -> dict[str, str]:
+    """What a moved interview's mail records on the booking it moves.
+
+    A revised invitation often says less than the first one did, and an empty
+    company used to be written over the one already recorded (21 Dec 2026).
+    Moving an interview does not change who it is with: only a company the new
+    mail proves is written.
+    """
+    metadata = _booking_metadata(result, message, schedule)
+    if not metadata["interview_company"]:
+        del metadata["interview_company"]
+    return metadata
 
 
 def _calendar_uid(result: dict[str, Any]) -> str:
@@ -1829,7 +1850,7 @@ def _execute_auto_booking(
                         "Rescheduled from validated interview email (AI Mail Monitoring)."
                     ),
                     interview_booking_source="candidate_booked" if manual_reviewer else "ai_auto_booked",
-                    **_booking_metadata(result, message, schedule),
+                    **_revision_metadata(result, message, schedule),
                 ))
             except candidate_store.DuplicateBookingError as exc:
                 # The new time is an interview this person already holds: moving

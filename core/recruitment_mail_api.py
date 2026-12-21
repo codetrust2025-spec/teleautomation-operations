@@ -652,6 +652,41 @@ def install_recruitment_mail_routes(app):
             raise HTTPException(503,str(exc))
         return {'status':'ok','decision':result}
 
+    @app.get('/api/mail-monitoring/company-review')
+    async def interview_company_review(request:Request, response:Response):
+        """AI Mail Review: interview bookings whose mail does not prove a company,
+        with the email behind each and why it settles nothing. Read-only."""
+        _guard();require_fleet_admin(request)
+        from core import interview_company_review as companies
+        result=await asyncio.to_thread(companies.review)
+        response.headers['Cache-Control']='no-store, max-age=0'
+        return {'status':'ok',**result}
+
+    async def _company_answer(request:Request, answer):
+        """Record or undo one booking's company, for a signed-in operator."""
+        _guard();profile=require_fleet_admin(request)
+        try:
+            result=await asyncio.to_thread(answer,profile.get('username') or 'operator')
+        except LookupError as exc:
+            raise HTTPException(404,str(exc))
+        except ValueError as exc:
+            raise HTTPException(409,str(exc))
+        return {'status':'ok','booking':result}
+
+    @app.post('/api/mail-monitoring/company-review/{booking_id}')
+    async def interview_company_record(booking_id:str, request:Request, body:dict|None=None):
+        """A person names the hiring company. One field of one booking, never over a company; audited."""
+        from core import interview_company_review as companies
+        body=body or {}
+        return await _company_answer(request,lambda actor:companies.record_company(
+            booking_id,str(body.get('company') or ''),actor=actor,evidence=str(body.get('evidence') or '')))
+
+    @app.post('/api/mail-monitoring/company-review/{booking_id}/undo')
+    async def interview_company_undo(booking_id:str, request:Request):
+        """Take back the latest answer, when the booking still holds it; audited."""
+        from core import interview_company_review as companies
+        return await _company_answer(request,lambda actor:companies.undo_company(booking_id,actor=actor))
+
     @app.get('/api/mail-monitoring/notifications/{notification_id}/email')
     async def mail_notification_email(notification_id:str, request:Request, response:Response):
         """The mail behind one alert, to read inside Mail Alerts. Read-only: reading is not marking read."""

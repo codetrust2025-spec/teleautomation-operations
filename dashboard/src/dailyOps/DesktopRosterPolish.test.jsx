@@ -127,7 +127,7 @@ describe('company', () => {
     expect(cellOf('Vikram Devi', 'Company').textContent).toBe('Company not specified')
     expect(none.getAttribute('aria-label')).toBe('Company not specified')
     expect(none.textContent).toBe('Company not specified')
-    expect(none.getAttribute('title')).toMatch(/do not name the employer/)
+    expect(none.getAttribute('title')).toMatch(/can be recorded in AI Mail Review/)
   })
 
   it('says "Company not specified" when just the role was recorded: a role is not a company', async () => {
