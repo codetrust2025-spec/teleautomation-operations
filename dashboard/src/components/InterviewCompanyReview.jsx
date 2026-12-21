@@ -63,12 +63,10 @@ export function InterviewCompanyReview() {
 
   useEffect(() => { load(); }, [load]);
 
-  const send = async (bookingId, path, body) => {
+  const send = async (bookingId, url, body = {}) => {
     setBusy(bookingId);
     try {
-      await call(`/api/mail-monitoring/company-review/${encodeURIComponent(bookingId)}${path}`, {
-        method: "POST", body: JSON.stringify(body),
-      });
+      await call(url, { method: "POST", body: JSON.stringify(body) });
       await load();
     } catch (exc) {
       setError(exc.message || "The company was not recorded.");
@@ -84,7 +82,8 @@ export function InterviewCompanyReview() {
   const answerable = pending.filter((item) => item.email || item.screenshot || item.proposed);
   const unsupported = pending.filter((item) => !answerable.includes(item));
   const row = (item) => <WaitingInterview key={item.booking_id} item={item} busy={busy === item.booking_id}
-    onRecord={(company, source) => send(item.booking_id, "", { company, evidence: source || "" })} />;
+    onRecord={(company, source) => send(item.booking_id,
+      `/api/mail-monitoring/company-review/${item.booking_id}`, { company, evidence: source || "" })} />;
   return <section className="sot-content-card sot-relations" aria-label="Interviews without a company">
     <header className="sot-relations-head">
       <h2>Interviews without a company</h2>
@@ -111,7 +110,7 @@ export function InterviewCompanyReview() {
           </span>
           {item.can_undo && <button type="button" className="sot-relations-change" disabled={busy === item.booking_id}
             aria-label={`Undo ${item.company} for ${item.candidate_name}`}
-            onClick={() => send(item.booking_id, "/undo", {})}>Undo</button>}
+            onClick={() => send(item.booking_id, `/api/mail-monitoring/company-review/${item.booking_id}/undo`)}>Undo</button>}
         </li>)}
       </ul>
     </details>}
