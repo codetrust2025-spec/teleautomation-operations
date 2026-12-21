@@ -1,4 +1,4 @@
-"""AI Mail Review's queue of interview bookings that name no company.
+"""AI Mail Review's queue of interview bookings that name no hiring company.
 
 Daily Ops shows "Company not specified" when a booking's mail does not prove
 who the interview is with. Until 21 Dec 2026 that was the end of it: the blank
@@ -6,12 +6,12 @@ was stored and nobody was asked. Now every such booking is listed here with the
 email behind it, what that email proves or why it proves nothing, and who wrote
 it when that was a recruiting agency. A person names the company.
 
-The queue is read live from the bookings themselves, by the rule Daily Ops
-shows a company by, so a booking can neither be missed nor linger: it is listed
-exactly while its company is unknown.
+The queue is read live from the bookings themselves, so a booking -- made by the
+mail pipeline or by hand on the Slot Booking form -- can neither be missed nor
+linger: it is listed exactly while its company is unknown (`missing_company`).
 
 Recording an answer writes one field of one booking (`interview_company`), only
-while that field still names no company, and is audited with what was there
+while that field still names no hiring company, and is audited with what was there
 before; the latest answer for a booking can be undone. An answer that is the
 verified sender's own name teaches the resolver: the next invitation from that
 domain is named without asking (`known_companies`).
@@ -38,10 +38,19 @@ class ReviewError(ValueError):
     """Why an answer cannot be recorded, in words for the person giving it."""
 
 
-def names_no_company(row: dict[str, Any]) -> bool:
-    """The rule Daily Ops shows "Company not specified" by (`dailyOps/companyName.js`)."""
+def missing_company(row: dict[str, Any]) -> str:
+    """Why this booking's company is still to be found, or "" when it records one.
+
+    "no company" is the rule Daily Ops shows "Company not specified" by
+    (`dailyOps/companyName.js`). A recruiting agency is a name, and Daily Ops
+    shows it, but it is not whom the interview is with: a candidate who booked
+    by hand may know only the agency.
+    """
+    from core.company_directory import recruiter_named
+
     people = tuple(p for p in (str(row.get("name") or ""), str(row.get("interview_attendee") or "")) if p)
-    return not clean_company_name(row.get("interview_company"), people=people)
+    name = clean_company_name(row.get("interview_company"), people=people)
+    return "no company" if not name else "a recruiting agency" if recruiter_named(name) else ""
 
 
 def known_companies() -> Evidence:
@@ -204,7 +213,7 @@ def review() -> dict[str, Any]:
     from core.db.connection import get_connection
 
     every = _bookings()
-    rows = [row for row in every if names_no_company(row)]
+    rows = [row for row in every if missing_company(row)]
     evidence = known_companies()
     with get_connection() as conn, conn.cursor() as cur:
         mails = _source_mails(cur, rows)
@@ -217,6 +226,7 @@ def review() -> dict[str, Any]:
             "booking_id": str(row["id"]), "candidate_name": row.get("name") or "",
             "date": str(row.get("date") or "")[:10], "time": row.get("time") or "",
             "round": row.get("interview_round") or "", "stored": str(row.get("interview_company") or "").strip(),
+            "stored_is": missing_company(row),
             "booked_from": "email" if row.get("interview_source_message_id") else "form",
             "screenshot": screenshot,
             "email": {"subject": mail.get("subject") or "", "sender_name": mail.get("sender_name") or "",
@@ -252,7 +262,7 @@ def record_company(booking_id: str, company: str, *, actor: str, evidence: str =
     row = next((r for r in _bookings() if str(r.get("id")) == str(booking_id)), None)
     if not row:
         raise LookupError("This interview booking was not found.")
-    if not names_no_company(row):
+    if not missing_company(row):
         raise ReviewError(f"This booking already records {row['interview_company']}. Nothing was changed.")
     typed = candidate_store.normalise_interview_company(company)
     people = tuple(p for p in (str(row.get("name") or ""), str(row.get("interview_attendee") or "")) if p)

@@ -29,7 +29,7 @@ function WaitingInterview({ item, busy, onRecord }) {
       </p>}
     </div>
     <ul className="sot-relations-evidence" aria-label="What is known">
-      {item.stored && <li>Booked with “{item.stored}”, which is not a company</li>}
+      {item.stored && <li>Booked with “{item.stored}”, {item.stored_is === "a recruiting agency" ? "a recruiting agency" : "which is not a company"}</li>}
       <li>{item.proposed ? `The evidence names ${item.proposed} (${item.source})` : item.reason}</li>
     </ul>
     {item.screenshot && <a className="sot-company-link" href={`${API}${item.screenshot}`} target="_blank" rel="noreferrer">Booking screenshot</a>}
@@ -84,9 +84,9 @@ export function InterviewCompanyReview() {
   const row = (item) => <WaitingInterview key={item.booking_id} item={item} busy={busy === item.booking_id}
     onRecord={(company, source) => send(item.booking_id,
       `/api/mail-monitoring/company-review/${item.booking_id}`, { company, evidence: source || "" })} />;
-  return <section className="sot-content-card sot-relations" aria-label="Interviews without a company">
+  return <section className="sot-content-card sot-relations" aria-label="Interviews without a hiring company">
     <header className="sot-relations-head">
-      <h2>Interviews without a company</h2>
+      <h2>Interviews without a hiring company</h2>
       <span className="sot-relations-count">{pending.length ? `${plural(pending.length, "interview")} waiting` : "None waiting"}</span>
     </header>
     {error && <p className="sot-relations-error" role="alert">{error}</p>}

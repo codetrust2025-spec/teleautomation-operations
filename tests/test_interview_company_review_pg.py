@@ -122,10 +122,13 @@ def test_every_booking_without_a_company_is_listed_with_the_mail_behind_it(db):
     db.mail("gm-proven", sender="hr@capgemini.com")
     db.booking("placeholder", company="Contract")
     db.booking("the-candidate", company="Asha Rao")
+    db.booking("typed-agency", company="Kforce India", interview_booking_source="candidate_booked")
     db.booking("named", company="Contoso Bank")
     db.booking("unconfirmed", slot_confirmed=False)
     pending = _pending()
-    assert set(pending) == {"agency", "proven", "placeholder", "the-candidate"}, "exactly what Daily Ops shows as not specified"
+    assert set(pending) == {"agency", "proven", "placeholder", "the-candidate", "typed-agency"}, \
+        "what Daily Ops shows as not specified, and an agency where the hiring company belongs"
+    assert pending["typed-agency"]["stored_is"] == "a recruiting agency"
     agency = pending["agency"]
     assert (agency["recruiter"], agency["proposed"]) == ("Kforce", "")
     assert agency["reason"] == "sent by Kforce, a recruiting agency, which does not name its client"
@@ -190,6 +193,14 @@ def test_a_recorded_company_is_never_overwritten(db):
     with pytest.raises(ValueError, match="now records Contoso Bank"):
         candidate_store.set_interview_company("b1", "Fabrikam Realty", expected="")
     assert db.stored("b1")["interview_company"] == "Contoso Bank" and db.audits() == []
+
+
+def test_an_agency_typed_on_the_form_gives_way_to_the_hiring_company_and_comes_back_on_undo(db):
+    db.booking("b1", company="Kforce")
+    review.record_company("b1", "Fabrikam Realty", actor="admin")
+    assert db.stored("b1")["interview_company"] == "Fabrikam Realty" and _pending() == {}
+    review.undo_company("b1", actor="admin")
+    assert db.stored("b1")["interview_company"] == "Kforce" and set(_pending()) == {"b1"}
 
 
 def test_an_answer_changed_since_is_not_undone_over(db):

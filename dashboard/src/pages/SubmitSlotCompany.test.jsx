@@ -130,6 +130,17 @@ describe('the booking form', () => {
     expect(calls.confirms).toHaveLength(0)
   })
 
+  it.each(['Contract', 'Microsoft Teams', 'Not specified', 'L1 Interview'])('"%s" is not a company: it says so and books nothing', async typed => {
+    const { confirm, calls } = await completedForm({ company: typed })
+    fireEvent.click(confirm)
+    const warning = await screen.findByText(`“${typed}” is not a company name.`)
+    expect(warning.closest('label')).toBe(companyBox().closest('label'))
+    expect(calls.confirms).toHaveLength(0)
+    fireEvent.change(companyBox(), { target: { value: 'Capgemini' } })
+    fireEvent.click(confirm)
+    await waitFor(() => expect(calls.confirms).toHaveLength(1))
+  })
+
   it('stops asking the moment the company is entered, and then books', async () => {
     const { confirm, calls } = await completedForm()
     fireEvent.click(confirm)

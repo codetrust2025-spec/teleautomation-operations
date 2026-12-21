@@ -42,7 +42,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const card = () => screen.findByRole("region", { name: "Interviews without a company" });
+const card = () => screen.findByRole("region", { name: "Interviews without a hiring company" });
 
 describe("Interviews without a company", () => {
   it("shows each interview with its mail, the agency that wrote it and why it settles nothing", async () => {
@@ -53,9 +53,17 @@ describe("Interviews without a company", () => {
     expect(item).toContain("Ravi Kumar · 15 December 2026 · 3:00 PM · L1");
     expect(item).toContain("Screening call - Java Developer from Meera Shah <meera@kforce.example>");
     expect(item).toContain("sent by Kforce, a recruiting agency, which does not name its client");
+    expect(item).not.toContain("Booked with");
     // Nothing is offered as the answer when nothing was found.
     expect(within(region).getByRole("button", { name: "Record" }).disabled).toBe(true);
   });
+
+  it.each([["Contract", "no company", "which is not a company"], ["Kforce", "a recruiting agency", "a recruiting agency"]])(
+    "says what is wrong with a booking that holds %s", async (stored, storedIs, says) => {
+      state.pending = [waiting("b1", { stored, stored_is: storedIs })];
+      render(<InterviewCompanyReview />);
+      expect((await card()).textContent).toContain(`Booked with “${stored}”, ${says}`);
+    });
 
   it("records the company a person types, and undoes it", async () => {
     render(<InterviewCompanyReview />);

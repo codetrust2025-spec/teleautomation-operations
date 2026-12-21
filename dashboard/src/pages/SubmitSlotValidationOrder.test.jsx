@@ -184,7 +184,7 @@ describe('the rules themselves are unchanged', () => {
   })
 
   it('the company is required, whatever the service type, and a blank one does not count', () => {
-    expect(page).toContain('ok: !!company.trim()')
+    expect(page).toContain('ok: companyOk')
   })
 
   it('payment still gates on the same needsPaymentProof flag', () => {

@@ -858,6 +858,8 @@ export function SubmitSlotPage() {
   const selected = profileKey
     ? candidates.find(candidate => candidateOptionKey(candidate) === profileKey)
     : null
+  // A name Daily Ops can show: never a job type, a platform or the candidate's own.
+  const companyOk = !!companyName(company, [name, selected?.name])
   const inviteMismatch = (selected && inviteMatch?.candidate
     && candidateOptionKey(inviteMatch.candidate) !== profileKey)
     || inviteNamesAnotherClient(inviteReadName, name)
@@ -1401,14 +1403,14 @@ export function SubmitSlotPage() {
       name: serviceType === 'round_wise' ? !!effectiveName : !!selected,
       phone: serviceType !== 'round_wise' || !!roundWisePhone.trim(),
       technology: serviceType !== 'round_wise' || !!effectiveTechnology,
-      company: !!company.trim(),
+      company: companyOk,
       round: !!interviewRound,
       payment: !needsPaymentProof,
       invite: !!slotFile,
     }[missingField]
     if (satisfied) setMissingField('')
   }, [missingField, effectiveName, selected, serviceType, roundWisePhone, effectiveTechnology,
-      company, interviewRound, needsPaymentProof, slotFile])
+      companyOk, interviewRound, needsPaymentProof, slotFile])
 
   async function submitBook(ev) {
     ev.preventDefault()
@@ -1440,7 +1442,7 @@ export function SubmitSlotPage() {
         ok: serviceType !== 'round_wise' || !!roundWisePhone.trim() },
       { key: 'technology', ref: technologyRef,
         ok: serviceType !== 'round_wise' || !!effectiveTechnology },
-      { key: 'company', ref: companyRef, ok: !!company.trim() },
+      { key: 'company', ref: companyRef, ok: companyOk },
       { key: 'round', ref: roundRef, ok: !!interviewRound },
       // Confirm is always enabled (owner, 24 Nov), so what used to keep it
       // disabled is checked here instead: a date and time to book, and a
@@ -1833,7 +1835,8 @@ export function SubmitSlotPage() {
                 </span>
                 {/* Short, because this column is half a row: where the name came
                     from, or that the candidate has to supply it. */}
-                {missingField === 'company' && <span className="sbs-hint sbs-hint--warn" role="alert">Enter the company name.</span>}
+                {missingField === 'company' && <span className="sbs-hint sbs-hint--warn" role="alert">
+                  {company.trim() ? `“${company.trim()}” is not a company name.` : 'Enter the company name.'}</span>}
               </label>
               <label className="sbs-field">
                 <span className="sbs-label">Interview round <span className="sbs-required" aria-hidden="true">*</span></span>

@@ -24,6 +24,7 @@ from typing import Any
 
 from core.ai_gateway import AIGatewayError, chat, health
 from core.ai_model_routing import model_for
+from core.company_directory import recruiter_named
 from core.ocr_policy import ocr_enabled, processing_mode
 
 logger = logging.getLogger(__name__)
@@ -790,6 +791,10 @@ def validate_invite_extraction(extracted: dict[str, Any]) -> dict[str, Any]:
             for field in ("candidate_name", "client_name", "attendee_name")
         ),
     )
+    # A recruiting agency writes the invite but is not whom the interview is
+    # with. Left empty, so the candidate is asked for the hiring company.
+    if recruiter_named(extracted["company"]):
+        extracted["company"] = ""
 
     # What the booking form may fill without asking: only values that pass the checks above.
     extracted["confirmed_platform"] = clean_meeting_platform(extracted.get("meeting_platform"))

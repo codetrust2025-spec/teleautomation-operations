@@ -1319,6 +1319,17 @@ def install_public_slot_routes(app) -> None:
             return _json_error(
                 "Company is required. Enter the company this interview is with."
             )
+        # The rule Daily Ops shows a company by. A job type ("Contract"), a
+        # platform or the candidate's own name used to be stored and then shown
+        # as "Company not specified", with nobody asked again.
+        from features.ollama_invite_extract import clean_company_name
+
+        company_name = clean_company_name(normalized_company, people=(name.strip(),))
+        if not company_name:
+            return _json_error(
+                f"\u201c{normalized_company}\u201d is not a company name. Enter the company this interview is with."
+            )
+        normalized_company = company_name
         normalized_link, link_ok = cs.normalise_meeting_link(meeting_link if isinstance(meeting_link, str) else "")
         if not link_ok:
             return _json_error(
