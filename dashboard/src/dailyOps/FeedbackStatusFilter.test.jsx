@@ -7,8 +7,9 @@
  *   Re-Service -- in the column's pills, each with its count. One at a time:
  *   it is the counters' choice, and a second click lets it go.
  * - Feedback (Good, Excellent, Average, Needs Improvement, Negative, several
- *   at once) is offered under Attended and only there, counted over the
- *   attended rows; choosing anything else -- in the menu, on a counter, with
+ *   at once) is offered for Attended and only for it, counted over the
+ *   attended rows, in a panel beside the statuses (21 Dec 2026), not below
+ *   Attended; choosing anything else -- in the menu, on a counter, with
  *   Reset -- clears it.
  * - Every click applies at once to the table and the counters, without a new
  *   request; no Apply and no Clear All (the page Reset clears it).
@@ -147,7 +148,7 @@ describe('the Status control', () => {
     expect(screen.queryByRole('button', { name: /^Apply/ })).toBeNull()
   })
 
-  it('offers feedback under Attended, and under no other status', () => {
+  it('offers feedback for Attended in a panel beside the statuses, and for no other status', () => {
     const feedbackCounts = { good: 3, excellent: 1 }
     for (const entry of INTERVIEW_STATUSES.filter(s => s.filterValue !== 'attended')) {
       render(<StatusFilter status={entry.filterValue} feedback={['good']} feedbackCounts={feedbackCounts} />)
@@ -158,10 +159,16 @@ describe('the Status control', () => {
     render(<StatusFilter status="attended" feedbackCounts={feedbackCounts} />)
     openMenu()
     expect(feedbackOptions()).toEqual(['Good (3)', 'Excellent (1)', 'Average (0)', 'Needs Improvement (0)', 'Negative (0)'])
-    // Nested straight under Attended, before Not attended.
+    // Beside the list, not inside it: every status stays in one unbroken
+    // column (owner, 21 Dec: not expanding below Attended), and the menu
+    // widens to hold the panel.
     const block = feedbackGroup().closest('.ops-status-filter-feedback')
-    expect(block.previousElementSibling.textContent).toContain('Attended')
-    expect(block.nextElementSibling.textContent).toContain('Not attended')
+    expect(statuses().contains(block)).toBe(false)
+    expect(block.previousElementSibling).toBe(statuses())
+    expect(block.parentElement.className).toContain('ops-status-filter--with-feedback')
+    expect([...statuses().children].map(row => row.textContent.replace(/\s*\(\d+\)$/, '')))
+      .toEqual(INTERVIEW_STATUSES.map(entry => entry.label))
+    expect(document.querySelector('.ops-feedback-filter-menu').className).toContain('ops-feedback-filter-menu--with-feedback')
     const pills = [...block.querySelectorAll('.ops-feedback-filter-pill')]
     expect(pills.map(p => p.className.match(/ops-feedback-pill--(\w+)/)[1]))
       .toEqual(['positive', 'excellent', 'caution', 'warning', 'negative'])
@@ -211,6 +218,26 @@ describe('the Status control', () => {
     render(<StatusFilter status="attended" feedbackCounts={{ good: 1, positive: 2 }} />)
     openMenu()
     expect(feedbackOptions().at(-1)).toBe('Positive (2)')
+  })
+
+  it('lays the feedback panel beside the statuses in a wider menu, and after them on a narrow phone', () => {
+    render(<StatusFilter status="cancelled" />)
+    openMenu()
+    expect(document.querySelector('.ops-feedback-filter-menu').className).not.toContain('--with-feedback')
+    expect(document.querySelector('.ops-status-filter').className).not.toContain('--with-feedback')
+
+    const rule = selector => new RegExp(`(^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(CSS)?.[2] || ''
+    expect(rule('.ops-feedback-filter-menu')).toMatch(/width: 260px/)
+    expect(rule('.ops-feedback-filter-menu.ops-feedback-filter-menu--with-feedback')).toMatch(/width: 520px/)
+    expect(rule('.ops-status-filter--with-feedback')).toMatch(/display: grid;[\s\S]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\)/)
+    expect(rule('.ops-status-filter-feedback')).toMatch(/border-left: 1px solid/)
+    // Under 600px (only a phone's Profile + Round sheet): one column, the panel after the list.
+    const narrow = /@media \(max-width: 599px\) \{\n {2}\.ops-status-filter--with-feedback \{ ([^}]*)\}/.exec(CSS)?.[1]
+    expect(narrow).toMatch(/grid-template-columns: minmax\(0, 1fr\);/)
+    // Short windows: tighter rows, so the eight statuses fit without scrolling.
+    expect(CSS).toMatch(/@media \(min-width: 768px\) and \(max-height: 700px\) \{\n {2}\.ops-feedback-filter-menu \.ops-feedback-filter-option \{ min-height: 32px; \}/)
+    // The old nested block's indent is gone.
+    expect(CSS).not.toMatch(/margin: 2px 0 6px 14px/)
   })
 
   it('draws the status choice round, and centres every badge in its row', () => {

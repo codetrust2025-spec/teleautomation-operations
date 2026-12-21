@@ -16,10 +16,13 @@ export const FEEDBACK_STATUS = 'attended'
  * choice as the counters above the table, so the two never disagree, and a
  * second click on the chosen one lets it go.
  *
- * Attended opens its feedback beneath it -- Good, Excellent, Average, Needs
- * Improvement, Negative, several at once (owner's mockup, 15 Nov) -- and only
- * Attended: no other status records feedback. Choosing anything else, here,
- * on a counter or with Reset, clears the feedback (DailyOpsPanel).
+ * Attended opens its feedback in a panel beside the statuses (owner, 21 Dec
+ * 2026: not below Attended, which pushed the other statuses down and made
+ * the menu scroll) -- Good, Excellent, Average, Needs Improvement, Negative,
+ * several at once (owner's mockup, 15 Nov) -- and only Attended: no other
+ * status records feedback. The menu widens to hold the panel and every status
+ * stays where it was. Choosing anything else, here, on a counter or with
+ * Reset, clears the feedback (DailyOpsPanel).
  *
  * Every click applies at once; there is no Apply button. The counts are over
  * the rows loaded for the period and the other filters, before this one, so
@@ -38,7 +41,8 @@ export function StatusFilter({
   const triggerRef = useRef(null)
   const menuId = useId()
 
-  const chosenFeedback = status === FEEDBACK_STATUS ? toFilterList(feedback) : []
+  const feedbackOpen = status === FEEDBACK_STATUS
+  const chosenFeedback = feedbackOpen ? toFilterList(feedback) : []
   const count = (status ? 1 : 0) + chosenFeedback.length
 
   useEffect(() => {
@@ -94,7 +98,12 @@ export function StatusFilter({
         <>
           {/* Phones only (CSS): the page is dimmed behind the menu. */}
           <div className="ops-levels-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />
-          <AnchoredPopover anchorRef={triggerRef} gap={8} className="ops-levels-menu ops-feedback-filter-menu" id={menuId}>
+          <AnchoredPopover
+            anchorRef={triggerRef}
+            gap={8}
+            className={`ops-levels-menu ops-feedback-filter-menu${feedbackOpen ? ' ops-feedback-filter-menu--with-feedback' : ''}`}
+            id={menuId}
+          >
             <div className="ops-levels-menu__head">
               <span className="ops-levels-menu__title">Status</span>
             </div>
@@ -123,9 +132,10 @@ export function describeStatusChoice(status, feedback = []) {
 }
 
 /**
- * The Status list: one row per status, with Attended's feedback nested under
- * it while Attended is chosen. The Status button shows it on wider screens;
- * on a phone it is a section of Profile + Round.
+ * The Status list: one row per status, and while Attended is chosen its
+ * feedback in a panel of its own beside the list (after it on a narrow
+ * phone, where two columns do not fit). The Status button shows it on wider
+ * screens; on a phone it is a section of Profile + Round.
  */
 export function StatusFilterOptions({
   status = '',
@@ -136,14 +146,18 @@ export function StatusFilterOptions({
   onFeedbackChange,
 }) {
   const name = useId()
+  const feedbackOpen = status === FEEDBACK_STATUS
   return (
-    <div className="ops-feedback-filter-list ops-status-filter-list" role="radiogroup" aria-label="Interview status">
-      {INTERVIEW_STATUSES.map(entry => {
-        const checked = status === entry.filterValue
-        const count = statusCounts[entry.countKey] || 0
-        return (
-          <React.Fragment key={entry.filterValue}>
-            <label className={`ops-feedback-filter-option ops-status-filter-option${checked ? ' ops-feedback-filter-option--checked' : ''}`}>
+    <div className={`ops-status-filter${feedbackOpen ? ' ops-status-filter--with-feedback' : ''}`}>
+      <div className="ops-feedback-filter-list ops-status-filter-list" role="radiogroup" aria-label="Interview status">
+        {INTERVIEW_STATUSES.map(entry => {
+          const checked = status === entry.filterValue
+          const count = statusCounts[entry.countKey] || 0
+          return (
+            <label
+              key={entry.filterValue}
+              className={`ops-feedback-filter-option ops-status-filter-option${checked ? ' ops-feedback-filter-option--checked' : ''}`}
+            >
               <input
                 type="radio"
                 name={name}
@@ -159,15 +173,15 @@ export function StatusFilterOptions({
               <span className={`ops-attendance-status ops-attendance-status--${entry.tone} ops-status-filter-pill`}>{entry.label}</span>
               <span className="ops-feedback-filter-count" aria-hidden="true">({count})</span>
             </label>
-            {checked && entry.filterValue === FEEDBACK_STATUS && (
-              <div className="ops-status-filter-feedback">
-                <span className="ops-status-filter-feedback__label" aria-hidden="true">Feedback</span>
-                <FeedbackStatusOptions selected={feedback} counts={feedbackCounts} onChange={onFeedbackChange} />
-              </div>
-            )}
-          </React.Fragment>
-        )
-      })}
+          )
+        })}
+      </div>
+      {feedbackOpen && (
+        <div className="ops-status-filter-feedback">
+          <span className="ops-status-filter-feedback__label" aria-hidden="true">Feedback</span>
+          <FeedbackStatusOptions selected={feedback} counts={feedbackCounts} onChange={onFeedbackChange} />
+        </div>
+      )}
     </div>
   )
 }
