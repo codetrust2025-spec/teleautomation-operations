@@ -695,8 +695,10 @@ def company_finding(result: dict[str, Any], message: dict[str, Any], evidence: E
     else:
         reason = "the email does not say whether its sender is the hiring company"
     # What a person may want to look at first: the last part of the title, where
-    # an agency puts its client ("L1 _ Full Stack Developer _ Fabrikam").
-    hints = [n for n in named if not directory.recruiter_named(n) and not _JOB_TITLE_WORD.search(n) and not _NOT_A_HINT.search(n)
+    # an agency puts its client ("L1 _ Full Stack Developer _ Fabrikam"), never
+    # one that names the candidate ("Priya/Asha").
+    own_words = {w for p in people for w in company_key(p).split() if len(w) > 2}
+    hints = [n for n in named if not own_words & set(company_key(n).split()) and not directory.recruiter_named(n) and not _JOB_TITLE_WORD.search(n) and not _NOT_A_HINT.search(n)
              and not {company_key(n), company_key(n).split(" ")[0]} & directory.SKILL_NAMES and re.search(r"[A-Z]", n)]
     return Finding(company="", source="", recruiter=recruiter, sender_domain=domain or "", reason=reason, suggestions=hints[-2:])
 

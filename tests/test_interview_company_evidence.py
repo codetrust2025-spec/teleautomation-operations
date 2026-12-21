@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from core.company_directory import recruiter_named
 from core.mail_alert_company import Evidence, company_finding, verified_sender_domain
 from services import assessment_auto_booking, interview_auto_booking as booking
 from services.calendar_invite_parser import FREE_MAIL_DOMAINS, trusted_interview_result
@@ -152,6 +153,23 @@ def test_an_unresolved_finding_says_who_wrote_and_where_to_look():
     assert (finding["company"], finding["recruiter"]) == ("", "Kforce")
     assert finding["reason"] == "sent by Kforce, a recruiting agency, which does not name its client"
     assert finding["suggestions"] == ["Fabrikam Realty"], "a hint for the person, never stored on its own"
+
+
+def test_a_hint_never_names_the_candidate():
+    """"Priya/Asha" beside an agency's name is two people, not its client."""
+    reading = {**result(), "company": {}, "candidate": {"name": "Asha Sample"}}
+    message = {"subject": "Screening - Priya/Asha - Data Science - Kforce", "sender_email": "meera@kforce.com", "body": "See you."}
+    assert company_finding(reading, message)["suggestions"] == []
+    message["subject"] = "Screening - Priya/Asha - Data Engineer - Fabrikam Realty"
+    assert company_finding(reading, message)["suggestions"] == ["Fabrikam Realty"]
+
+
+@pytest.mark.parametrize(("written", "agency"), [
+    ("InsightGlobalStaffing Solutions (IG)", "Insight Global"), ("Insight  Global India Pvt Ltd", "Insight Global"),
+    ("Hays", "Hays"), ("Haystack Labs", ""), ("Mastechno Systems", ""), ("Insight Partners", ""),
+])
+def test_an_agency_is_known_however_its_name_is_run_together(written, agency):
+    assert recruiter_named(written) == agency
 
 
 def test_two_companies_in_one_title_are_left_to_a_person():

@@ -140,4 +140,9 @@ def recruiter_named(name: str) -> str:
     for agency, spelled in _RECRUITER_KEYS.items():
         if found == agency or found.startswith(agency + " "):
             return spelled
+        # Run together as people type it ("InsightGlobalStaffing"). Long names
+        # only: a short one also begins other companies' names.
+        joined = agency.replace(" ", "")
+        if len(joined) >= 10 and found.replace(" ", "").startswith(joined):
+            return spelled
     return ""
