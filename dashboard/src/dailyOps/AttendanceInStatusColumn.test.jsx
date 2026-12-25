@@ -149,12 +149,13 @@ describe('the stylesheets', () => {
     const mobile = readFileSync(join(here, '../styles/mobile.css'), 'utf-8').replace(/\r\n/g, '\n')
     const card = '.daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards'
     const rule = selector => new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(mobile)?.[1] || ''
-    // The cell steps aside so the status ends line 3, the feedback follows it,
-    // and Attended / Not attended take line 4, as when they had their own cell.
+    // The cell steps aside so each piece is a column of the card's fourth row
+    // (24 Dec 2026): attendance, then feedback, whose column holds Attended /
+    // Not attended while a status is awaited.
     expect(rule(`${card} .ops-interview-row > td[data-label="Status"]`)).toMatch(/display: contents/)
-    expect(rule(`${card} .ops-attendance-status`)).toMatch(/order: 9; margin-left: auto/)
-    expect(rule(`${card} .ops-interview-status-cell > .ops-status-badge`)).toMatch(/order: 10/)
-    expect(rule(`${card} .ops-quick-status`)).toMatch(/order: 11; flex: 1 1 100%/)
+    expect(mobile).toContain(`${card} .ops-attendance-status { grid-area: attn; }`)
+    expect(mobile).toContain(`${card} .ops-interview-status-cell > .ops-status-badge { grid-area: feed;`)
+    expect(rule(`${card} .ops-quick-status`)).toMatch(/grid-area: feed/)
     expect(mobile).not.toContain('td[data-label="Attendance"]')
   })
 

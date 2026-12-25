@@ -356,21 +356,8 @@
    (components/ui/SearchAction.jsx, registered with useMobilePage) and leaves
    its own box out on a phone, so no rule here hides one. */
 
-/* Interview cards up to 440px: the date line (date | time ... source chip)
-   is the card's tightest line. At 375px the end time ran under the AI chip
-   (already so before 11 Dec 2026); a point smaller and a chip-sized gap fit it. */
 @media (max-width: 440px) {
   .m-section-bar__title { font-size: 16px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Date"], [data-label="Time"]) { font-size: 13px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-booking-source__text) > td[data-label="Time"] { padding-right: 56px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"] { padding-right: 9px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] { padding-left: 9px; }
-}
-/* Below 340px the AI chip is its sparkle alone; it is still named "AI
-   auto-booked" (aria-label) and coloured as the AI chip. */
-@media (max-width: 340px) {
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-booking-source__text { display: none; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-booking-source__text) > td[data-label="Time"] { padding-right: 36px; }
 }
 
 /* The smallest phones (320-360px): tighter header and tabs. */
@@ -388,65 +375,159 @@
   .m-section-bar__title { font-size: 15.5px; }
   .m-section-bar__text > .ui-tabs { gap: 3px; }
   .m-section-bar__text > .ui-tabs .ui-tabs__tab { padding: 0 7px; }
-  /* Interview cards: the date line is the tightest line on the card; at
-     320px the end time ran under the booking-source chip. */
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Date"], [data-label="Time"]) { font-size: 12px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"] { padding-right: 6px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"] .ops-card-icon { margin-right: 4px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] { padding-left: 6px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row { grid-template-columns: minmax(0, 100px) minmax(0, 1fr) 60px; }
   .business-header .business-header__title { font-size: 16px; }
 }
 
-/* ── Daily Ops compact interview cards (Phase 2, 12 Dec 2026, F17) ─────────
-   A card was 176px, so one ended interview filled the first screen and
-   Upcoming started under the fold. Now each card reads in three lines, as in
-   the Phase 2 mockup: the candidate; company, technology and round (and the
-   screenshot); date, time and status. An interview waiting for its status
-   adds a fourth: Attended and Not attended. Phone only, after the earlier
-   card rules (dailyOps.css and the narrow-phone tweaks above), which it
-   replaces; nothing at 768px and wider is touched. */
+/* ── Daily Ops interview cards: four rows on one grid (24 Dec 2026) ────────
+   Every card, whatever it holds, is the same four columns:
+
+     name ............ | AI / Manual | Call  WhatsApp
+     company ......... | round       | image icon + View
+     briefcase + job profile .......................
+     date   | time     | attendance  | feedback
+
+   so badges, rounds and statuses line up down the list. The two right-hand
+   columns are fixed; the left ones share the rest. Long text wraps inside its
+   own column: nothing is cut short, and nothing runs under its neighbour.
+   While a status is awaited there is no feedback yet, so its column holds
+   Attended / Not attended. Phone only, after the earlier card rules in
+   dailyOps.css, which it replaces; 768px and wider is not touched. */
 @media (max-width: 767px) {
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row {
-    display: flex; flex-wrap: wrap; align-items: center; column-gap: 0; row-gap: 4px;
-    padding: 8px 12px 8px 14px; border-radius: 12px;
+    --ops-card-date: 90px;
+    --ops-card-badge: 130px;
+    --ops-card-action: 130px;
+    --ops-card-gap: 10px;
+    display: grid; align-items: center;
+    grid-template-columns: var(--ops-card-date) minmax(0, 1fr) var(--ops-card-badge) var(--ops-card-action);
+    grid-template-areas:
+      "cand cand cand cand"
+      "comp comp round shot"
+      "job  job  job  job"
+      "date time attn feed";
+    gap: 2px var(--ops-card-gap); margin-bottom: 5px; padding: 4px 8px; border-radius: 12px;
   }
-  /* The break before the date line. */
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row::before { content: ''; order: 6; flex: 0 0 100%; height: 0; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td { padding: 0; min-height: 0; border: 0; font-size: 13px; line-height: 1.35; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row .ops-card-icon { margin-right: 5px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td { padding: 0; min-width: 0; min-height: 0; border: 0; font-size: 12.5px; line-height: 1.3; overflow-wrap: anywhere; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row .ops-card-icon { margin: 1px 5px 0 0; }
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row .ops-card-icon svg { width: 13px; height: 13px; }
 
-  /* Line 1: the candidate. */
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Candidate"] { order: 1; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity { column-gap: 8px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity strong { font-size: 15px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-source { position: static; height: 20px; padding: 0 7px; }
+  /* Row 1: name, source, Call, WhatsApp. The name's width is what the two
+     fixed columns leave, so the badge starts where the round and the status
+     below it do. Selected, Duplicate and the booking type wrap to a line
+     under the name, on the few cards that have one. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Candidate"] { grid-area: cand; display: flex; flex-flow: row wrap; align-items: center; gap: 3px var(--ops-card-gap); }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity { display: contents; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity strong {
+    order: 1; flex: 0 0 calc(100% - var(--ops-card-badge) - var(--ops-card-action) - 2 * var(--ops-card-gap));
+    min-width: 0; font-size: 14.5px; line-height: 1.2; white-space: normal; overflow: visible; overflow-wrap: anywhere;
+  }
+  /* No recorded source: the name takes that column too. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"]:not(:has(.ops-booking-source)) .ops-interview-identity strong { flex-basis: calc(100% - var(--ops-card-action) - var(--ops-card-gap)); }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-source {
+    position: static; order: 2; flex: 0 0 auto; box-sizing: border-box; height: 20px; margin: 0; padding: 0 7px; gap: 4px;
+  }
+  /* 44px targets on a 28px line. They reach 8px past the discs on every side,
+     so the Call disc itself starts where View and the feedback do. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .contact-actions { order: 3; flex: 0 0 var(--ops-card-action); margin: -8px 0 -8px auto; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .contact-actions .contact-actions__btn:first-child { margin-left: -8px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .contact-actions .contact-actions__disc { width: 28px; height: 28px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .contact-actions .contact-actions__disc svg { width: 15px; height: 15px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] :is(.ta-selected-badge, .ops-duplicate-booking, .ops-booking-type) { order: 4; margin: 0; }
+  /* The round column already reads "Assessment". */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-type--named-by-round { display: none; }
 
-  /* Line 2: company, technology, round; the screenshot at its end. */
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Company"] { order: 2; flex: 0 1 auto; max-width: 100%; align-items: center; color: #cbd5e1; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"] { order: 3; flex: 0 1 auto; align-items: center; padding-left: 12px; color: #cbd5e1; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] { order: 4; flex: 0 0 auto; align-items: center; padding-left: 12px; color: #cbd5e1; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"] { order: 5; margin-left: auto; padding-left: 8px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb { width: 36px; height: 28px; border-radius: 6px; }
+  /* Row 2: company, round, View. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Company"] { grid-area: comp; align-items: flex-start; color: #cbd5e1; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] {
+    grid-area: round; justify-self: start; box-sizing: border-box; max-width: 100%; min-height: 20px; padding: 2px 6px 1px; align-items: center;
+    border: 1px solid rgba(96, 165, 250, 0.4); border-radius: 10px; background: rgba(59, 130, 246, 0.12); color: #93c5fd;
+    font-size: 10.5px; font-weight: 600; line-height: 1.2; overflow-wrap: normal;
+  }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"]:has(.ops-round-missing) { border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.1); }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] .ops-round-missing { color: #fbbf24; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"]:has(.ops-round-not-interview) { border-color: rgba(148, 163, 184, 0.35); background: rgba(148, 163, 184, 0.1); }
+  /* The outlined badge names itself. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] .ops-card-icon { display: none; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"] { grid-area: shot; width: auto; justify-content: flex-start; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb {
+    position: relative; display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px;
+    width: 100%; height: 20px; padding: 0; overflow: visible; border: 0; border-radius: 6px; background: none; color: #60a5fa;
+  }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb svg { flex: 0 0 auto; width: 15px; height: 15px; margin: 0; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb span { position: static; padding: 0; background: none; color: inherit; font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb img { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb--missing { color: #94a3b8; }
+  /* Its target grows down over the job profile, which holds no control. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb::after { content: ''; position: absolute; inset: -2px 0 -18px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
 
-  /* Line 3: date and time, then the status at the end. */
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"] { order: 7; padding-right: 8px; border-right: 1px solid rgba(255, 255, 255, .14); font-size: 13px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] { order: 8; padding: 0 0 0 8px; font-size: 13px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-booking-source__text) > td[data-label="Time"] { padding-right: 0; }
-  /* The Status cell holds the attendance status, the feedback and, while a
-     status is awaited, Attended / Not attended (20 Dec 2026: no Attendance
-     column); each keeps its place on the card. */
+  /* Row 3: job profile. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"] { grid-area: job; align-items: flex-start; color: #cbd5e1; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"] > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Row 4: date, time, attendance, feedback. A time range too wide for its
+     column breaks after the dash, never inside a time. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Date"], [data-label="Time"]) { padding: 0; border: 0; font-size: 11.5px; line-height: 1.25; letter-spacing: -0.02em; white-space: normal; overflow-wrap: normal; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"] { grid-area: date; justify-self: stretch; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"] .ops-card-icon { display: none; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] { grid-area: time; flex-wrap: wrap; justify-content: flex-start; gap: 0 4px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row .ops-interview-time__part { white-space: nowrap; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row .ops-invite-zone { margin-left: 0; }
+  /* The Status cell steps aside: its status, its feedback and, while a status
+     is awaited, Attended / Not attended each take their own column. */
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Status"] { display: contents; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-attendance-status { order: 9; margin-left: auto; height: 20px; padding: 0 9px; font-size: 12px; line-height: 1; box-sizing: border-box; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell > .ops-status-badge { order: 10; align-self: center; margin: 0 0 0 6px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-attendance-status,
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell > .ops-status-badge {
+    display: inline-flex; align-items: center; justify-self: start; align-self: center; box-sizing: border-box;
+    max-width: 100%; height: auto; min-height: 20px; margin: 0; padding: 2px 6px 1px; border-radius: 10px;
+    font-size: 10.5px; font-weight: 600; line-height: 1.2; text-align: left; white-space: normal; overflow: visible;
+  }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-attendance-status { grid-area: attn; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell > .ops-status-badge { grid-area: feed; position: relative; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell > button.ops-status-badge::after { content: ''; position: absolute; inset: -12px -6px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status { grid-area: feed; display: flex; gap: 6px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status__btn { position: relative; flex: 1 1 0; width: auto; min-width: 0; height: 26px; padding: 0; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status__btn::after { content: ''; position: absolute; inset: -9px -3px; }
+  /* A note left while the status is still awaited sits at the end of row 3. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-quick-status):has(.ops-status-badge) { grid-template-areas: "cand cand cand cand" "comp comp round shot" "job job job note" "date time attn feed"; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell:has(.ops-quick-status) > .ops-status-badge { grid-area: note; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell:has(.ops-quick-status) > button.ops-status-badge::after { inset: 0 -6px; }
 
-  /* Line 4, waiting for a status only: record it here. */
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status { order: 11; flex: 1 1 100%; display: flex; gap: 8px; margin-top: 2px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status__btn { flex: 1 1 0; width: auto; height: 34px; font-size: 13.5px; }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status__text { display: inline; }
+  /* The list starts sooner, so more cards are on the first screen. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-topbar { margin-bottom: 8px; }
+  .daily-ops-page.daily-ops-page--dashboard .m-section-bar { margin-bottom: 8px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-roster { padding-top: 0; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-roster .ops-dash-table-wrap { margin-top: 0; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap .ops-roster-section-head { margin-bottom: 5px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap .ops-roster-section-head th { padding: 5px 10px; }
+
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap .ops-roster-section-empty td::before { display: none; }
+
+  /* View: the invitation fills the screen, and a long one scrolls. */
+  .ops-slot-shot-modal.ui-proof-viewer--phone-full { display: block; padding: 0; background: #05080d; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel {
+    box-sizing: border-box; width: 100%; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel header { align-items: center; gap: 12px; padding: 8px 8px 8px 14px; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel header > div { min-width: 0; overflow-wrap: anywhere; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel header p { font-size: 12px; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel header button { flex: 0 0 44px; width: 44px; height: 44px; font-size: 16px; color: #e2e8f0; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__image { flex: 1 1 auto; min-height: 0; padding: 0; place-items: safe center; -webkit-overflow-scrolling: touch; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__image img { width: 100%; max-height: none; border-radius: 0; box-shadow: none; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel footer { padding: 6px 14px; font-size: 11.5px; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel footer > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel footer a { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; font-size: 12.5px; }
 }
-
+/* Phones held upright; wider than this (on their side) has room to spare. */
+@media (max-width: 539px) {
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row { --ops-card-date: 70px; --ops-card-badge: 76px; --ops-card-action: 80px; --ops-card-gap: 4px; }
+}
+/* The smallest phones: the date takes two lines, to leave the time room. */
+@media (max-width: 349px) {
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row { --ops-card-date: 40px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Date"], [data-label="Time"]) { font-size: 10.5px; }
+}
 @keyframes m-spin { to { transform: rotate(360deg); } }
 @keyframes m-sheet-in { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
 
@@ -675,7 +756,6 @@
   .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] {
     overflow: clip; overflow-clip-margin: 12px;
   }
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb { width: 44px; height: 44px; }
 
   /* ── Slot Booking: a phone chooses a file, it cannot drop one ──────── */
   .submit-slot-drop-copy__desk { display: none; }

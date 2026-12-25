@@ -277,12 +277,13 @@ function bookingSourceMeta(row) {
  * broken-image glyph for them. A file that fails to load shows a plain icon
  * instead, and still opens the viewer, which says what is missing.
  */
-function SlotShotThumb({ row, onOpen }) {
+function SlotShotThumb({ row, onOpen, compact }) {
   return (
     <ProofThumb
       src={`${API}${row.slot_screenshot_proof.url}`}
       subject={`booking screenshot for ${row.name}`}
       onOpen={onOpen}
+      compact={compact}
     />
   )
 }
@@ -299,6 +300,7 @@ function SlotScreenshotModal({ row, onClose }) {
       detail={`${formatDayLabel(row.date)} · ${[row.time, row.time_end].filter(Boolean).map(formatClockTime).join(' – ')}${row.interview_round ? ` · ${row.interview_round}` : ''}`}
       fileName={proof.original_name || 'Interview invite screenshot'}
       closeLabel="Close screenshot"
+      phoneFullScreen
       onClose={onClose}
     />
   )
@@ -551,6 +553,8 @@ export function InterviewRoster({
   const canEditAttendee = !enabled || role === 'admin'
   const handlerView = role === 'handler' && !!reference?.trim()
   const isDashboard = variant === 'dashboard'
+  // The phone card draws the invitation as an icon and View, not a thumbnail.
+  const phone = useMediaQuery(PHONE_QUERY)
   const hasRange = isDashboard && dashboardFromDate && dashboardToDate
   const isSingleDayRange = hasRange && dashboardFromDate === dashboardToDate
 
@@ -1238,6 +1242,9 @@ export function InterviewRoster({
                       >
                         <Icon name={bookingSource.tone === 'auto' ? 'sparkles' : 'user-check'} size={11} strokeWidth={2.2} />
                         {bookingSource.tone === 'auto' && <span className="ops-booking-source__text" aria-hidden="true">AI</span>}
+                        {/* The phone card has a column for this badge, so both
+                            sources are named there. */}
+                        {phone && isDashboard && bookingSource.tone === 'candidate' && <span className="ops-booking-source__manual" aria-hidden="true">Manual</span>}
                       </span>
                     )}
                     {/* One interview held twice, as the server's one booking
@@ -1257,7 +1264,7 @@ export function InterviewRoster({
                         window. The row has to say which it is. */}
                     {row.booking_type === 'Assessment' && (
                       <span
-                        className="ops-booking-type ops-booking-type--assessment"
+                        className={`ops-booking-type ops-booking-type--assessment${knownRound(row) && knownRound(row) !== 'Assessment' ? '' : ' ops-booking-type--named-by-round'}`}
                         title="Online assessment, booked inside the window the invitation allowed"
                       >
                         Assessment
@@ -1281,14 +1288,14 @@ export function InterviewRoster({
                           ? <span className="ops-interview-company__name" title={companyOf(row)}>{companyOf(row)}</span>
                           : <span className="ops-interview-company__none" title="Not identified from the email. A company can be recorded in AI Mail Review." aria-label={COMPANY_NOT_SPECIFIED}>{COMPANY_NOT_SPECIFIED}</span>}
                       </td>
-                      <td data-label="Designation"><CardIcon name="layers" /><span>{rowDesignation(row).main}</span></td>
+                      <td data-label="Designation"><CardIcon name="briefcase" /><span>{rowDesignation(row).main}</span></td>
                       <td data-label="Round"><CardIcon name="list" />{knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : isNonInterviewBooking(row) ? <NotAnInterview row={row} /> : <RoundNeedsReview row={row} />)}</td>
                       {showAttendeeColumn && (
                         <td data-label="Attendee"><CardIcon name="user" />{row.interview_attendee_resolved || row.interview_attendee || defaultAttendee}</td>
                       )}
                       <td data-label="Screenshot" className="ops-slot-shot-cell">
                         {row.slot_screenshot_proof
-                          ? <SlotShotThumb row={row} onOpen={() => setScreenshotRow(row)} />
+                          ? <SlotShotThumb row={row} onOpen={() => setScreenshotRow(row)} compact={phone && isDashboard} />
                           : <span className="ops-slot-shot-empty" title="No booking screenshot" aria-label="No booking screenshot">—</span>}
                       </td>
                       {/* Status (was Notes, 15 Nov mockup): the attendance
