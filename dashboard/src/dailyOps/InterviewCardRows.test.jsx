@@ -134,4 +134,18 @@ describe('the grid', () => {
     expect(MOBILE_CSS.replace(/\s+/g, ' ')).toContain(
       'grid-template-areas: "cand cand cand cand" "comp comp round shot" "job job job job" "date time attn feed";')
   })
+
+  it('gives the date one line where the phone is wide enough to keep the time on one too', () => {
+    const dateColumn = width => {
+      let value = null
+      for (const [, max, body] of MOBILE_CSS.matchAll(/@media \(max-width: (\d+)px\) \{\n([\s\S]*?)\n\}/g)) {
+        const date = /--ops-card-date: (\d+)px/.exec(body)
+        if (date && width <= Number(max)) value = Number(date[1])
+      }
+      return value
+    }
+    expect([440, 430, 425].map(dateColumn)).toEqual([84, 84, 84])
+    expect([424, 390, 360].map(dateColumn)).toEqual([70, 70, 70])
+    expect(dateColumn(320)).toBe(40)
+  })
 })

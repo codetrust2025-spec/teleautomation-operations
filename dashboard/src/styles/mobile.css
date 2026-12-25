@@ -521,7 +521,12 @@
 }
 /* Phones held upright; wider than this (on their side) has room to spare. */
 @media (max-width: 539px) {
-  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row { --ops-card-date: 70px; --ops-card-badge: 76px; --ops-card-action: 80px; --ops-card-gap: 4px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row { --ops-card-date: 84px; --ops-card-badge: 76px; --ops-card-action: 80px; --ops-card-gap: 4px; }
+}
+/* Below this a date column wide enough for "Wed, 20 May" would push the time
+   onto a second line, so the longest dates wrap instead. */
+@media (max-width: 424px) {
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row { --ops-card-date: 70px; }
 }
 /* The smallest phones: the date takes two lines, to leave the time room. */
 @media (max-width: 349px) {
