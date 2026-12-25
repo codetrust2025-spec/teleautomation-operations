@@ -1050,6 +1050,7 @@
 @media (max-width: 767px) {
   .ops-slot-modal--phone .cand-modal-close { width: 44px !important; height: 44px !important; margin: -8px -10px -8px 0; }
   .ops-slot-modal--phone .dark-select__trigger { min-height: 44px; font-size: 16px; }
+  .ops-slot-modal--phone .desig-select__button { min-height: 44px; font-size: 16px; }
   .ops-slot-modal--phone .ops-slot-summary__row { display: flex; align-items: center; gap: 12px; }
   .ops-slot-modal--phone .ops-slot-summary__text {
     flex: 1 1 auto; min-width: 0; margin: 0;
@@ -1072,4 +1073,36 @@
     display: inline-flex; align-items: center; justify-content: center;
     color: #f87171; border-color: rgba(248, 113, 113, .4);
   }
+}
+
+/* ── Record status on a phone (25 Dec 2026) ─────────────────────────────────
+   Full edit, Cancel and Save status share one row above the home bar. They used
+   to wrap, which left Save status alone on a second line. */
+@media (max-width: 767px) {
+  .ops-record-sheet .cand-modal-close { flex: none; width: 44px; height: 44px; margin: -8px -10px -8px 0; }
+  .cand-modal.ops-record-sheet .cand-modal-footer {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.35fr); gap: 8px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .cand-modal.ops-record-sheet .cand-modal-footer .cand-btn { width: 100%; min-width: 0; min-height: 46px; margin: 0; padding-inline: 10px; white-space: nowrap; }
+}
+
+/* ── The calendar opened from the Filters sheet (25 Dec 2026) ───────────────
+   At its laptop size the arrow covered the last digit of the year and the days
+   were 30px tall. It sits at the bottom of the screen, as wide as the sheet,
+   with finger-sized controls. Calendars opened anywhere else are unchanged. */
+@media (max-width: 767px) {
+  body:has(.ops-filter-sheet) .ops-datepicker__popover {
+    top: auto !important; left: 8px !important; right: 8px; bottom: max(8px, env(safe-area-inset-bottom));
+    box-sizing: border-box; width: auto; max-width: 424px; max-height: calc(100dvh - 16px); margin-inline: auto; overflow-y: auto;
+  }
+  body:has(.ops-filter-sheet) .ops-datepicker__preset { height: 40px; font-size: 13px; }
+  body:has(.ops-filter-sheet) .ops-datepicker__step { width: 44px; height: 44px; }
+  body:has(.ops-filter-sheet) .ops-datepicker__select--year { flex: 0 0 88px; }
+  body:has(.ops-filter-sheet) .ops-datepicker__weekdays span { font-size: 11px; }
+  body:has(.ops-filter-sheet) .ops-datepicker__day { height: 40px; font-size: 14px; }
+}
+@media (max-width: 349px) {
+  body:has(.ops-filter-sheet) .ops-datepicker__step { width: 30px; }
+  body:has(.ops-filter-sheet) .ops-datepicker__select--year { flex-basis: 80px; }
 }
