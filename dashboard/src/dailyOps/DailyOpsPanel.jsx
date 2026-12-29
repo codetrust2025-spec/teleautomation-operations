@@ -1,17 +1,17 @@
 import { OperatorPreferenceScope, useChoicePreference } from '../hooks/useOperatorPreference.js'
-import { FilterDisclosure, FilterSearch, FilterSheet } from '../components/ui/Filters.jsx'
+import { FilterDisclosure, FilterSearch, FilterSheet, SortSelect } from '../components/ui/Filters.jsx'
 import { formatIstTime } from '../utils/istTime.js'
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { API } from '../config.js'
 import { STATUS_TABS } from './interviewStatuses.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { InterviewRoster } from './InterviewRoster.jsx'
-import { DEFAULT_ROSTER_SORT, ROSTER_SORT_OPTIONS, readRosterSort, rosterSortLabel, saveRosterSort } from './rosterSort.js'
+import { DEFAULT_ROSTER_SORT, ROSTER_SORT_OPTIONS, readRosterSort, saveRosterSort } from './rosterSort.js'
 import { DateCalendarPicker } from './DateCalendarPicker.jsx'
 import { DailyOpsFilterMenu, toFilterList } from './DailyOpsFilterMenu.jsx'
 import { appendFilterValues, sameValues } from './filterParams.js'
 import { ALL_BOOKING_TYPES, ROUND_FILTER_OPTIONS, ProfileRoundFilter, channelFor } from './ProfileRoundFilter.jsx'
-import { FeedbackStatusFilter } from './FeedbackStatusFilter.jsx'
+import { FEEDBACK_STATUS, StatusFilter } from './FeedbackStatusFilter.jsx'
 import { CALENDAR_PRESETS, addDaysIso, isValidIsoDay, resolveCalendarPreset, todayIso } from './calendarDates.js'
 
 // The calendar's quick picks, less Today: that is the button beside Filters.
@@ -22,8 +22,8 @@ import { DESKTOP_QUERY, PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuer
 import { MobileSheetSection } from '../components/mobile/MobileSheet.jsx'
 import { MobileSectionBar } from '../components/mobile/MobileSectionBar.jsx'
 import { useMobilePage } from '../components/mobile/MobilePage.jsx'
-import { designationFilterOptions, useDesignationTaxonomy } from '../designations/designationsApi.js'
 import { primeInterviewAttendees, useInterviewAttendees } from './interviewAttendees.js'
+import { useFittingPlaceholder } from './fittingPlaceholder.js'
 
 // Phones (14 Dec 2026, owner): every status is a card in one strip that
 // scrolls sideways, in the desktop order, so none of the nine is reachable only
@@ -74,6 +74,15 @@ export { DESKTOP_QUERY }
 // 1101-1399px the one row leaves the search box too narrow for the long
 // placeholder, so it takes the phone's shorter one.
 export const NARROW_DESKTOP_QUERY = '(min-width: 1101px) and (max-width: 1399px)'
+// 1101-1279px every control still shares the one row (owner, 20 Dec 2026),
+// and the search box has room for one word.
+export const COMPACT_DESKTOP_QUERY = '(min-width: 1101px) and (max-width: 1279px)'
+// Longest first. On the page the search box shows the longest that fits the
+// room the row leaves it (useFittingPlaceholder); the screen-width choice
+// above is where it starts, and what a page that cannot measure keeps.
+const SEARCH_PLACEHOLDERS = ['Search candidate or phone...', 'Search name or phone', 'Search']
+// Feedback with no Attended chosen: none, one list for every render.
+const NO_FEEDBACK = []
 /** The fields themselves, straight into the controls row. */
 function InlineFilterFields({ children }) {
   return <>{children}</>
@@ -200,33 +209,46 @@ export function DailyOpsPanel({
   // alternatives (Level HR or L2), different fields must all match.
   const [attendeeFilter, setAttendeeFilter] = useState([])
   const [roundFilter, setRoundFilter] = useState([])
-  // Designation (taxonomy ids from features/designation_taxonomy.json), any of them.
-  const [designationFilter, setDesignationFilter] = useState([])
-  // The designation filter lists the master's designations, the same names
-  // every page's filter offers, each with its bookings in the range.
-  const { taxonomy: designationTaxonomy } = useDesignationTaxonomy()
   // Booking type (Profile + Round's Profile-wise / Round-wise): both ticked
   // means the whole roster, one ticked sends it as `channel`.
   const [bookingTypeFilter, setBookingTypeFilter] = useState(ALL_BOOKING_TYPES)
   const bookingChannel = channelFor(bookingTypeFilter)
   const [candidateSearch, setCandidateSearch] = useState('')
   const [candidateFilter, setCandidateFilter] = useState([])
-  // The Status filter: interview feedback values (good, excellent, ...), any of them.
+  // Attended's feedback in the Status menu: good, excellent, ..., any of them.
   const [feedbackFilter, setFeedbackFilter] = useState([])
-  // What the loaded rows carry, for the Status menu's counts.
+  // What the loaded rows carry, for the Status menu's counts: each status,
+  // and the feedback of the attended rows.
+  const [statusCounts, setStatusCounts] = useState({})
   const [feedbackCounts, setFeedbackCounts] = useState({})
   const changeFeedbackFilter = next => setFeedbackFilter(prev => (sameValues(prev, next) ? prev : next))
   // Phones (iPhone request, 16 Nov): Status is a section of Profile + Round, not a button of its own.
   const phone = useMediaQuery(PHONE_QUERY)
   const desktop = useMediaQuery(DESKTOP_QUERY)
   const narrowDesktop = useMediaQuery(NARROW_DESKTOP_QUERY)
+  const compactDesktop = useMediaQuery(COMPACT_DESKTOP_QUERY)
+  const searchInput = useRef(null)
+  const searchPlaceholder = useFittingPlaceholder(
+    searchInput,
+    SEARCH_PLACEHOLDERS,
+    compactDesktop ? 'Search' : phone || narrowDesktop ? 'Search name or phone' : 'Search candidate or phone...',
+  )
   const FilterFields = desktop ? InlineFilterFields : FilterDisclosure
   const [statusFilter, setStatusFilter] = useChoicePreference('daily-ops.status', '', STATUS_TABS.map(tab => tab.filterValue))
-  // Sort By is a view preference, kept across reloads in this browser. Reset
+  // Feedback belongs to Attended alone (owner, 20 Dec 2026): the Status menu
+  // offers it under Attended, and any other status -- chosen in the menu, on a
+  // counter or by Reset -- clears it. Until the clear lands, none applies.
+  const feedbackInUse = statusFilter === FEEDBACK_STATUS ? feedbackFilter : NO_FEEDBACK
+  useEffect(() => {
+    if (statusFilter !== FEEDBACK_STATUS) setFeedbackFilter(prev => (prev.length ? [] : prev))
+  }, [statusFilter])
+  // Sort is a view preference, kept across reloads in this browser. Reset
   // Filters leaves it alone (6 Dec: one shared reset on every page, which keeps
   // view preferences; until then Reset also put the sort back, owner 25 Nov).
+  // Its own dropdown with two orders, Latest to oldest by default (owner, 20 Dec
+  // 2026); the key is new so a choice saved under the old default does not hold.
   const preferenceAccount = useContext(OperatorPreferenceScope)
-  const [sortOrder, setSortOrder] = useChoicePreference('daily-ops.sort', preferenceAccount ? DEFAULT_ROSTER_SORT : readRosterSort(), ROSTER_SORT_OPTIONS.map(option => option.value))
+  const [sortOrder, setSortOrder] = useChoicePreference('daily-ops.sort.v2', preferenceAccount ? DEFAULT_ROSTER_SORT : readRosterSort(), ROSTER_SORT_OPTIONS.map(option => option.value))
   const changeSortOrder = value => {
     setSortOrder(value)
     if (!preferenceAccount) saveRosterSort(value)
@@ -331,7 +353,6 @@ export function DailyOpsPanel({
       const params = new URLSearchParams({ from: range.from, to: range.to })
       appendFilterValues(params, 'attendee', attendeeFilter)
       appendFilterValues(params, 'round', roundFilter)
-      appendFilterValues(params, 'designation', designationFilter)
       if (bookingChannel) params.set('channel', bookingChannel)
       // The dropdown is a selection and the search box is a search: sent as
       // one `search`, "Asha M S" also matched "Ashok Kumar" on "ash".
@@ -374,7 +395,7 @@ export function DailyOpsPanel({
     } finally {
       if (revision === globalRequest.current) setLoading(false)
     }
-  }, [selectedDate, selectedPreset, attendeeFilter, roundFilter, designationFilter, bookingChannel, candidateSearch, candidateFilter, upcomingOnly, pendingStatusView, summaryReload])
+  }, [selectedDate, selectedPreset, attendeeFilter, roundFilter, bookingChannel, candidateSearch, candidateFilter, upcomingOnly, pendingStatusView, summaryReload])
 
   // Refresh has to move the counters, and they come from the roster's rows,
   // so it reloads the roster as well as the range summary. Declared after
@@ -416,7 +437,7 @@ export function DailyOpsPanel({
   // A change between two finished reads is news; the first finished read
   // after a load or a view change is only the new baseline (it is the rows the
   // summary just read), and the Status and Feedback filters only narrow rows.
-  const summaryView = JSON.stringify([selectedPreset, selectedDate, upcomingOnly, pendingStatusView, attendeeFilter, roundFilter, designationFilter, bookingChannel, candidateFilter, candidateSearch.trim(), statusFilter, feedbackFilter])
+  const summaryView = JSON.stringify([selectedPreset, selectedDate, upcomingOnly, pendingStatusView, attendeeFilter, roundFilter, bookingChannel, candidateFilter, candidateSearch.trim(), statusFilter, feedbackInUse])
   const rosterTally = settledTally
   useEffect(() => {
     const last = rosterChange.current
@@ -428,7 +449,6 @@ export function DailyOpsPanel({
     const params = new URLSearchParams({ from: today, to: today })
     appendFilterValues(params, 'attendee', attendeeFilter)
     appendFilterValues(params, 'round', roundFilter)
-    appendFilterValues(params, 'designation', designationFilter)
     if (bookingChannel) params.set('channel', bookingChannel)
     appendFilterValues(params, 'candidate', candidateFilter)
     if (candidateSearch.trim()) params.set('search', candidateSearch.trim())
@@ -439,7 +459,7 @@ export function DailyOpsPanel({
         if (data && revision === todayRequest.current && global === globalRequest.current) setTodayStats(data)
       })
       .catch(() => { /* the last counts stay until the next read */ })
-  }, [rosterTally, summaryView, upcomingOnly, attendeeFilter, roundFilter, designationFilter, bookingChannel, candidateFilter, candidateSearch])
+  }, [rosterTally, summaryView, upcomingOnly, attendeeFilter, roundFilter, bookingChannel, candidateFilter, candidateSearch])
 
   // The status tabs describe the rows on screen, so they read the roster's own
   // tally. globalStats is a summary over a whole date range and ignores the
@@ -452,7 +472,7 @@ export function DailyOpsPanel({
   // list in a way the summary cannot, and a status counter already chosen is
   // a filter on the list, so with either the counters stay on the list.
   // With no summary to read (the server refused it), they fall back to the list.
-  const todayScope = upcomingOnly && !statusFilter && feedbackFilter.length === 0 && (Boolean(todayStats) || loading)
+  const todayScope = upcomingOnly && !statusFilter && feedbackInUse.length === 0 && (Boolean(todayStats) || loading)
   const kpiCounts = todayScope ? (todayStats?.interviews || {}) : interviews
   const kpiLoading = todayScope ? loading && !todayStats : loading
   const scopeCaption = kpiScopeCaption({ todayScope, pendingStatusView, todayActive, selectedDate, selectedPreset })
@@ -477,16 +497,25 @@ export function DailyOpsPanel({
     { value: statusFilter, initial: '', set: setStatusFilter },
     { value: attendeeFilter, initial: [], set: setAttendeeFilter },
     { value: roundFilter, initial: [], set: setRoundFilter },
-    { value: designationFilter, initial: [], set: setDesignationFilter },
     { value: bookingTypeFilter, initial: ALL_BOOKING_TYPES, set: setBookingTypeFilter, isActive: () => Boolean(bookingChannel) },
     { value: candidateFilter, initial: [], set: setCandidateFilter },
-    { value: feedbackFilter, initial: [], set: setFeedbackFilter },
+    { value: feedbackInUse, initial: [], set: setFeedbackFilter },
   ], {
     onReset: () => {
       setSummaryReload(value => value + 1)
       setRefreshNonce(value => value + 1)
     },
   })
+
+  // The Status menu's choice: the counters' status, and Attended's feedback.
+  const statusChoice = {
+    status: statusFilter,
+    statusCounts,
+    onStatusChange: setStatusFilter,
+    feedback: feedbackInUse,
+    feedbackCounts,
+    onFeedbackChange: changeFeedbackFilter,
+  }
 
   // Date, Profile + Round, Filters, Today and Pending Status: the desktop row,
   // the tablet's Filters and sort, and the phone's bottom sheet all hold these.
@@ -516,38 +545,27 @@ export function DailyOpsPanel({
           setBookingTypeFilter(prev => (sameValues(prev, bookingTypes) ? prev : bookingTypes))
           setRoundFilter(prev => (sameValues(prev, round) ? prev : round))
         }}
-        status={phone ? { selected: feedbackFilter, counts: feedbackCounts, onChange: changeFeedbackFilter } : null}
+        status={phone ? statusChoice : null}
       />
 
-      {/* Status (owner's mockup, 15 Nov): the feedback the Status column
-          shows, several at once, with counts; applied on every click.
-          On a phone it is a section of Profile + Round instead (16 Nov). */}
-      {!phone && (
-        <FeedbackStatusFilter
-          selected={feedbackFilter}
-          counts={feedbackCounts}
-          onChange={changeFeedbackFilter}
-        />
-      )}
+      {/* Status (owner, 20 Dec 2026): the values the Status column shows,
+          with counts, and under Attended its feedback; applied on every
+          click. On a phone it is a section of Profile + Round instead (16 Nov). */}
+      {!phone && <StatusFilter {...statusChoice} />}
 
       <DailyOpsFilterMenu
         candidateFilter={candidateFilter}
         attendeeFilter={attendeeFilter}
-        sortOrder={sortOrder}
         candidateOptions={candidateOptions}
         attendeeOptions={attendeeOptions}
-        designationFilter={designationFilter}
-        designationOptions={dailyOpsDesignations(designationTaxonomy, rangeInterviews.designation_options)}
-        onApply={({ candidate, attendee, sort, designation }) => {
+        onApply={({ candidate, attendee }) => {
           // A field whose values did not change keeps its list, so Apply
-          // with only a new sort order does not reload from the server.
+          // without a change does not reload from the server.
           const keep = next => prev => (sameValues(prev, next) ? prev : next)
           const candidates = toFilterList(candidate)
           setCandidateFilter(keep(candidates))
           if (candidates.length) setCandidateSearch('')
           setAttendeeFilter(keep(toFilterList(attendee)))
-          setDesignationFilter(keep(toFilterList(designation)))
-          if (sort) changeSortOrder(sort)
         }}
       />
 
@@ -577,6 +595,18 @@ export function DailyOpsPanel({
           {awaitingCount !== null && <>{' '}<b className="ops-roster-today__count">({awaitingCount})</b></>}
         </span>
       </button>
+
+      {/* Sort (owner, 20 Dec 2026): Latest to oldest or Oldest to latest, by
+          each interview's date and time. After Pending Status, so Today stays
+          beside Filters. Only reorders what the filters put on screen:
+          nothing is requested, and Reset leaves it. */}
+      <SortSelect
+        label="Sort by"
+        className="ops-roster-sort"
+        value={sortOrder}
+        options={ROSTER_SORT_OPTIONS}
+        onChange={changeSortOrder}
+      />
     </>
   )
 
@@ -675,7 +705,8 @@ export function DailyOpsPanel({
           <FilterSearch
             className="ops-roster-search"
             type="text"
-            placeholder={phone || narrowDesktop ? 'Search name or phone' : 'Search candidate or phone...'}
+            placeholder={searchPlaceholder}
+            inputRef={searchInput}
             value={candidateSearch}
             onChange={setCandidateSearch}
             label="Candidate search"
@@ -728,12 +759,12 @@ export function DailyOpsPanel({
           }
           dashboardAttendeeFilter={attendeeFilter}
           dashboardRoundFilter={roundFilter}
-          dashboardDesignationFilter={designationFilter}
           dashboardCandidateTypeFilter={bookingChannel}
           dashboardCandidate={candidateFilter}
           dashboardCandidateSearch={candidateSearch}
           dashboardStatusFilter={statusFilter}
-          dashboardFeedbackFilter={feedbackFilter}
+          dashboardFeedbackFilter={feedbackInUse}
+          onStatusCountsChange={setStatusCounts}
           onFeedbackCountsChange={setFeedbackCounts}
           dashboardSortOrder={sortOrder}
           upcomingOnly={upcomingOnly}
@@ -749,14 +780,3 @@ export function DailyOpsPanel({
   )
 }
 
-
-/** The Daily Ops designation filter's options: the master's, with each one's bookings in the range. */
-export function dailyOpsDesignations(taxonomy, present) {
-  const counts = Object.fromEntries((present || []).map(item => [item.id, item.count || 0]))
-  if (!taxonomy) return present || []
-  return designationFilterOptions(taxonomy, counts).map(item => ({
-    id: item.value,
-    label: (present || []).find(p => p.id === item.value)?.label || item.label,
-    count: item.count,
-  }))
-}

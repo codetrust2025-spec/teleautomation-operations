@@ -880,6 +880,10 @@ def trusted_interview_result(decoded: dict[str, Any], attachments: list[dict[str
             "method": invite["method"], "summary": invite["summary"],
             "organizer": invite["organizer"],
             "attendee_count": len(invite["attendees"]),
+            # Whose people were invited besides the sender's and the candidate:
+            # a guest from another company means the sender may only be placing.
+            "guest_domains": sorted({_domain(a) for a in invite["attendees"]}
+                                    - {_domain(sender), _domain(organizer), _domain(recipient), ""}),
             "has_dtend": bool(invite["end"]),
         },
     }

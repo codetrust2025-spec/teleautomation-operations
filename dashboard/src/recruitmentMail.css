@@ -2757,6 +2757,40 @@
   overflow-wrap: anywhere;
 }
 
+/* AI Mail Review: naming the company of an interview booked without one. */
+.sot-company-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sot-company-form input {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 340px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--sot-border);
+  border-radius: 8px;
+  color: var(--sot-text);
+  background: var(--sot-card);
+  font-size: 13px;
+}
+.sot-company-link {
+  color: var(--sot-blue);
+  font-size: 12.5px;
+}
+.sot-relations > .sot-relations-change {
+  justify-self: start;
+}
+.sot-company-unsupported summary {
+  color: var(--sot-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.sot-company-unsupported > ul {
+  margin-top: 10px;
+}
+
 /* Selection alarm: pinned while a genuine selection alert is unacknowledged. */
 .selection-alarm {
   position: fixed;

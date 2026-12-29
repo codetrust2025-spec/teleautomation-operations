@@ -91,6 +91,19 @@ const PATHS = {
       <circle cx="12" cy="18.5" r="1.2" />
     </>
   ),
+  image: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <circle cx="8.5" cy="9.5" r="1.5" />
+      <path d="m3.5 17 5-5 4 4 3-3 5 5" />
+    </>
+  ),
+  briefcase: (
+    <>
+      <rect x="3.5" y="7.5" width="17" height="12" rx="2" />
+      <path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17" />
+    </>
+  ),
   'image-off': (
     <>
       <rect x="3.5" y="4.5" width="17" height="15" rx="2" />

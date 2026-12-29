@@ -5,8 +5,9 @@ read none, so Daily Ops showed a blank for interviews whose mail named the
 employer plainly. It also stored the agency or background-check vendor that
 wrote, when the model named that. Now the booking records the client an agency
 states it writes for, else the model's reading when it can be a company, else
-what the mail itself proves (`core.mail_alert_company.resolve`), else nothing
--- and Daily Ops shows "Company not specified".
+what the mail itself proves (`core.mail_alert_company.company_finding`; the
+calendar and sender-domain cases are in `test_interview_company_evidence.py`),
+else nothing -- and Daily Ops shows "Company not specified".
 """
 from __future__ import annotations
 
@@ -43,8 +44,11 @@ def _reading(company):
     # A background-check vendor checks for an employer; it is never one.
     ("Digiverifier", {"subject": "Interview", "body_text": ""}, ("", "")),
     # A name the mail states but nothing corroborates is not stored.
-    (None, {"subject": "Interview with Brillio for Data Engineer", "body_text": "",
+    (None, {"subject": "Interview with Fabrikam for Data Engineer", "body_text": "",
             "sender_email": "recruiter@example.com"}, ("", "")),
+    # Unless it is an employer everyone knows by that name (`core.company_directory`).
+    (None, {"subject": "Interview with Brillio for Data Engineer", "body_text": "",
+            "sender_email": "recruiter@example.com"}, ("Brillio", "subject")),
 ])
 def test_booking_company_comes_from_evidence(company, message, expected):
     assert booking_company(_reading(company), message) == expected

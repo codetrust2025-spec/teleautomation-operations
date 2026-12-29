@@ -3110,8 +3110,26 @@ _STAGE_RANK = {"completed": 4, "in_progress": 3, "fail": 2, "dropped": 1}
 
 
 def _merge_profile_rows_for_stats(rows: list[dict]) -> dict:
-    """Collapse slot clones for KPI aggregates — max payment once per profile."""
+    """Collapse slot clones for KPI aggregates — one profile's money, once.
+
+    The money is derived exactly as the month views derive it
+    (`_recompute_group_payment`): from the verified proofs of all the slots,
+    and from the typed amount only where no slot is under proof control. The
+    largest `payment` of any clone used to stand here, so a typed amount left
+    on one old slot outranked the verified total on the others, and the opening
+    balance carried commission no month had ever shown (14 Dec 2026: Rs 5,000
+    on a typed amount Rs 10,000 above the verified one).
+    """
     merged = _merge_profile_rows_for_pending(rows)
+    proofs: dict[str, dict] = {}
+    for r in rows:
+        for proof in partition_candidate_attachments(r)["payment_proofs"]:
+            pid = str(proof.get("id") or "")
+            if pid:
+                proofs.setdefault(pid, proof)
+    group = _recompute_group_payment({**merged, "payment_proofs": list(proofs.values())}, rows)
+    merged["payment"] = int(group.get("payment") or 0)
+    merged["balance_due"] = max(0, int(merged["expected_payment"] or 0) - merged["payment"])
     merged["stage"] = max(
         (r.get("stage") or "in_progress" for r in rows),
         key=lambda s: _STAGE_RANK.get(s, 0),
@@ -7549,6 +7567,25 @@ def _finish_public_slot_import(
 def normalise_interview_company(value: str | None) -> str:
     """A company name as typed on the booking form: one line, spaces collapsed, 120 chars."""
     return " ".join(str(value or "").split())[:120]
+
+
+def set_interview_company(candidate_id: str, company: str, *, expected: str) -> dict:
+    """Write one booking's company and nothing else, if it still holds `expected`.
+
+    AI Mail Review's write (`core.interview_company_review`). The check runs on
+    the row as freshly read, inside the write, so an answer never lands on a
+    company someone recorded in the meantime.
+    """
+    def change(row: dict) -> dict:
+        held = _clean_str(row.get("interview_company"))
+        if held != _clean_str(expected):
+            raise ValueError(f"This booking now records {held or 'no company'}. Nothing was changed.")
+        return {"interview_company": normalise_interview_company(company)}
+
+    row = _patch_row_fields(_clean_str(candidate_id), change)
+    if row is None:
+        raise LookupError("This interview booking was not found.")
+    return row
 
 
 def normalise_interview_detail(value: str | None, limit: int = 60) -> str:

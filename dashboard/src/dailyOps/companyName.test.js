@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { companyName, rowCompanyName } from './companyName.js'
-import { sortRosterRows } from './rosterSort.js'
 
 describe('companyName', () => {
   it.each([
@@ -92,16 +91,5 @@ describe('companyName', () => {
     expect(rowCompanyName(row)).toBe('')
     expect(rowCompanyName({ ...row, interview_company: 'Virtusa' })).toBe('Virtusa')
     expect(rowCompanyName(undefined)).toBe('')
-  })
-})
-
-describe('Missing Company First', () => {
-  it('counts a recorded value that is not a company as missing', () => {
-    const rows = [
-      { id: 'named', date: '2026-10-19', time: '10:00', interview_company: 'Virtusa' },
-      { id: 'contract', date: '2026-10-18', time: '10:00', interview_company: 'Contract' },
-      { id: 'empty', date: '2026-10-17', time: '10:00', interview_company: '' },
-    ]
-    expect(sortRosterRows(rows, 'missing_company_first').map(row => row.id)).toEqual(['contract', 'empty', 'named'])
   })
 })

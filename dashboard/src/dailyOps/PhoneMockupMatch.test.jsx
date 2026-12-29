@@ -27,7 +27,7 @@ describe('Daily Ops phone layout matches the 24 Nov mockup', () => {
   })
 
   it('names each card value with an icon instead of a caption', () => {
-    for (const [label, icon] of [['Date', 'calendar'], ['Company', 'building'], ['Designation', 'layers'], ['Round', 'list'], ['Attendee', 'user']]) {
+    for (const [label, icon] of [['Date', 'calendar'], ['Company', 'building'], ['Designation', 'briefcase'], ['Round', 'list'], ['Attendee', 'user']]) {
       expect(ICON_NAMES).toContain(icon)
       const cell = ROSTER.indexOf(`data-label="${label}"`)
       expect(cell).toBeGreaterThan(0)

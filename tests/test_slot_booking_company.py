@@ -78,6 +78,32 @@ def test_a_booking_without_a_company_is_refused_and_books_nothing(monkeypatch, t
     assert [r["interview_company"] for r in _booked_rows()] == ["Capgemini"]
 
 
+@pytest.mark.parametrize("typed", ["Contract", "Not specified", "Microsoft Teams", "L1 Interview - Java", "RAJU", "www.example.com"])
+def test_what_is_not_a_company_is_refused_like_a_blank(monkeypatch, tmp_path, typed):
+    """It used to be stored, and Daily Ops then showed "Company not specified" with nobody asked again."""
+    client = _client(monkeypatch, tmp_path)
+    booking = _booking(_upload(client))
+    booking.update({"date": AHEAD, "idempotency_key": f"raju-{AHEAD}", "company": typed})
+    if typed == "RAJU":
+        booking["company"] = booking["name"]
+    refused = _confirm(client, booking)
+    assert refused.status_code == 400
+    assert refused.json()["message"] == f"\u201c{booking['company']}\u201d is not a company name. Enter the company this interview is with."
+    assert not _booked_rows()
+    booking["company"] = "Capgemini"
+    assert _confirm(client, booking).status_code == 200
+
+
+def test_a_candidate_who_knows_only_the_agency_still_books_and_a_person_is_asked(monkeypatch, tmp_path):
+    from core.interview_company_review import missing_company
+
+    client = _client(monkeypatch, tmp_path)
+    booking = _booking(_upload(client))
+    booking.update({"date": AHEAD, "idempotency_key": f"raju-{AHEAD}", "company": "Kforce"})
+    assert _confirm(client, booking).status_code == 200
+    assert missing_company(_booked_rows()[0]) == "a recruiting agency", "AI Mail Review lists it"
+
+
 def test_a_profile_service_booking_needs_one_too(monkeypatch, tmp_path):
     client = _client(monkeypatch, tmp_path)
     booking = _profile_booking(key=f"ameldo-{AHEAD}")

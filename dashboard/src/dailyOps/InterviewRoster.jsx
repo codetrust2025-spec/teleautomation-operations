@@ -84,6 +84,24 @@ function CardIcon({ name }) {
   return <span className="ops-card-icon" aria-hidden="true"><Icon name={name} size={15} strokeWidth={1.9} /></span>
 }
 
+/** "10:00 AM – 10:30 AM", in two pieces that never split inside themselves,
+    so where a narrow desktop stacks the range it breaks after the dash. The
+    text reads exactly as the joined string did, and the cell still holds one
+    box: the phone and tablet cards lay their cells out as flex rows. */
+function TimeRange({ times }) {
+  if (!times.join(' – ')) return '—'
+  return (
+    <span className="ops-interview-time__range">
+      {times.map((time, index) => (
+        <React.Fragment key={index}>
+          {index > 0 && ' '}
+          <span className="ops-interview-time__part">{time}{index < times.length - 1 ? ' –' : ''}</span>
+        </React.Fragment>
+      ))}
+    </span>
+  )
+}
+
 export const UPCOMING_SECTION_TITLE = 'Upcoming interviews'
 export const ENDED_SECTION_TITLE = 'Ended — awaiting status update'
 // The page's opening view (11 Dec 2026, owner): Pending Status on top, then
@@ -259,12 +277,13 @@ function bookingSourceMeta(row) {
  * broken-image glyph for them. A file that fails to load shows a plain icon
  * instead, and still opens the viewer, which says what is missing.
  */
-function SlotShotThumb({ row, onOpen }) {
+function SlotShotThumb({ row, onOpen, compact }) {
   return (
     <ProofThumb
       src={`${API}${row.slot_screenshot_proof.url}`}
       subject={`booking screenshot for ${row.name}`}
       onOpen={onOpen}
+      compact={compact}
     />
   )
 }
@@ -281,6 +300,7 @@ function SlotScreenshotModal({ row, onClose }) {
       detail={`${formatDayLabel(row.date)} · ${[row.time, row.time_end].filter(Boolean).map(formatClockTime).join(' – ')}${row.interview_round ? ` · ${row.interview_round}` : ''}`}
       fileName={proof.original_name || 'Interview invite screenshot'}
       closeLabel="Close screenshot"
+      phoneFullScreen
       onClose={onClose}
     />
   )
@@ -494,14 +514,15 @@ export function InterviewRoster({
   dashboardAttendeeFilter = '',
   dashboardRoundFilter = '',
   dashboardTechnologyFilter = '',
-  dashboardDesignationFilter = '',
   dashboardCandidateSearch = '',
   // The Candidate dropdown's choice. Exact, unlike the search text above.
   dashboardCandidate = '',
   dashboardCandidateTypeFilter = '',
   dashboardStatusFilter = '',
-  // The Status filter (interview feedback: Good, Excellent, ...): any of them.
+  // Attended's feedback in the Status menu (Good, Excellent, ...): any of them.
   dashboardFeedbackFilter = '',
+  // The Status menu's counts: each status, and the attended rows' feedback.
+  onStatusCountsChange,
   onFeedbackCountsChange,
   dashboardSortOrder = DEFAULT_ROSTER_SORT,
   upcomingOnly = false,
@@ -532,6 +553,8 @@ export function InterviewRoster({
   const canEditAttendee = !enabled || role === 'admin'
   const handlerView = role === 'handler' && !!reference?.trim()
   const isDashboard = variant === 'dashboard'
+  // The phone card draws the invitation as an icon and View, not a thumbnail.
+  const phone = useMediaQuery(PHONE_QUERY)
   const hasRange = isDashboard && dashboardFromDate && dashboardToDate
   const isSingleDayRange = hasRange && dashboardFromDate === dashboardToDate
 
@@ -580,6 +603,8 @@ export function InterviewRoster({
   resultCountRef.current = onResultCountChange
   const feedbackCountsRef = useRef(onFeedbackCountsChange)
   feedbackCountsRef.current = onFeedbackCountsChange
+  const statusCountsRef = useRef(onStatusCountsChange)
+  statusCountsRef.current = onStatusCountsChange
   const awaitingCountRef = useRef(onAwaitingCountChange)
   awaitingCountRef.current = onAwaitingCountChange
   // The last Pending Status count read, so a save in Upcoming can still hand
@@ -681,11 +706,10 @@ export function InterviewRoster({
   const effectiveChannel = isDashboard ? dashboardCandidateTypeFilter : channelFilter
   const effectiveRound = useFilterList(isDashboard ? dashboardRoundFilter : '')
   const effectiveTechnology = useFilterList(isDashboard ? dashboardTechnologyFilter : '')
-  const effectiveDesignation = useFilterList(isDashboard ? dashboardDesignationFilter : '')
   const effectiveFeedback = useFilterList(isDashboard ? dashboardFeedbackFilter : '')
   serverFiltered.current = Boolean(
     effectiveAttendee.length || effectiveCandidate.length || effectiveSearch.trim()
-    || effectiveChannel || effectiveRound.length || effectiveTechnology.length || effectiveDesignation.length,
+    || effectiveChannel || effectiveRound.length || effectiveTechnology.length,
   )
 
   // The Status filter works on the rows already loaded, so a tick applies at
@@ -706,8 +730,11 @@ export function InterviewRoster({
 
   useEffect(() => {
     // The Status menu's counts: every loaded row, before the Status filter,
-    // so a value's count does not drop to 0 the moment another is ticked.
-    feedbackCountsRef.current?.(countFeedback(rows))
+    // so a value's count does not drop to 0 the moment another is chosen.
+    // Each status as the Status column reads it, and the feedback of the
+    // attended rows, the only ones the menu offers it for (20 Dec 2026).
+    statusCountsRef.current?.(countStatusRows(rows, resolvedStatus))
+    feedbackCountsRef.current?.(countFeedback(rows.filter(row => matchesStatusFilter(resolvedStatus(row), 'attended'))))
   }, [rows])
 
   const load = useCallback(async ({ silent = false } = {}) => {
@@ -735,7 +762,6 @@ export function InterviewRoster({
       if (effectiveChannel) params.set('channel', effectiveChannel)
       appendFilterValues(params, 'round', effectiveRound)
       appendFilterValues(params, 'technology', effectiveTechnology)
-      appendFilterValues(params, 'designation', effectiveDesignation)
       const read = async query => {
         const res = await fetch(`${url}?${query}`, { credentials: 'include', cache: 'no-store' })
         if (!(res.headers.get('content-type') || '').includes('application/json')) {
@@ -789,7 +815,6 @@ export function InterviewRoster({
     effectiveChannel,
     effectiveRound,
     effectiveTechnology,
-    effectiveDesignation,
     hasRange,
     isSingleDayRange,
     upcomingOnly,
@@ -966,7 +991,6 @@ export function InterviewRoster({
     (effectiveChannel === 'profile' || effectiveChannel === 'profile_service') && 'profile-wise bookings',
     effectiveRound.length > 0 && `round ${describeFilterValues(effectiveRound.map(roundFilterLabel))}`,
     effectiveTechnology.length > 0 && `profile ${describeFilterValues(effectiveTechnology)}`,
-    effectiveDesignation.length > 0 && `designation ${describeFilterValues(effectiveDesignation.map(v => v.replace(/_/g, ' ')))}`,
     effectiveCandidate.length > 0 && `candidate ${describeFilterValues(effectiveCandidate)}`,
     effectiveFeedback.length > 0 && `status ${describeFilterValues(effectiveFeedback.map(v => feedbackMeta(v)?.label || v))}`,
     effectiveSearch.trim() && `search "${effectiveSearch.trim()}"`,
@@ -1008,7 +1032,8 @@ export function InterviewRoster({
   // Upcoming and Pending Status are titled sections (8 Dec 2026): what is
   // still to come, and what has ended with no attendance or outcome recorded.
   const statusRows = shownRows.filter(row => matchesStatusFilter(resolvedStatus(row), dashboardStatusFilter))
-  const columnCount = 9 + (showAttendeeColumn ? 1 : 0)
+  // No Attendance column (owner, 20 Dec 2026): the status reads in Status.
+  const columnCount = 8 + (showAttendeeColumn ? 1 : 0)
   // 11 Dec 2026 (owner): the page opens on both sections at once, Pending
   // Status first and Upcoming straight under it, each with its own count and
   // a one-line message when it is empty. The Pending Status button beside
@@ -1139,7 +1164,6 @@ export function InterviewRoster({
             <col className="ops-col ops-col--tech" />
             <col className="ops-col ops-col--round" />
             {showAttendeeColumn && <col className="ops-col ops-col--attendee" />}
-            <col className="ops-col ops-col--attendance" />
             <col className="ops-col ops-col--screenshot" />
             <col className="ops-col ops-col--status" />
           </colgroup>
@@ -1152,7 +1176,6 @@ export function InterviewRoster({
               <th>Designation</th>
               <th>Round</th>
               {showAttendeeColumn && <th>Attendee</th>}
-              <th>Attendance</th>
               <th>Screenshot</th>
               <th>Status</th>
             </tr>
@@ -1190,7 +1213,7 @@ export function InterviewRoster({
                     {formatDayLabel(row.date)}
                   </td>
                   <td data-label="Time" className="ops-interview-time">
-                    {[row.time, row.time_end].filter(Boolean).map(formatClockTime).join(' – ') || '—'}
+                    <TimeRange times={[row.time, row.time_end].filter(Boolean).map(formatClockTime)} />
                     <InviteTimeMark row={row} />
                   </td>
                   <td data-label="Candidate">
@@ -1219,6 +1242,9 @@ export function InterviewRoster({
                       >
                         <Icon name={bookingSource.tone === 'auto' ? 'sparkles' : 'user-check'} size={11} strokeWidth={2.2} />
                         {bookingSource.tone === 'auto' && <span className="ops-booking-source__text" aria-hidden="true">AI</span>}
+                        {/* The phone card has a column for this badge, so both
+                            sources are named there. */}
+                        {phone && isDashboard && bookingSource.tone === 'candidate' && <span className="ops-booking-source__manual" aria-hidden="true">Manual</span>}
                       </span>
                     )}
                     {/* One interview held twice, as the server's one booking
@@ -1238,7 +1264,7 @@ export function InterviewRoster({
                         window. The row has to say which it is. */}
                     {row.booking_type === 'Assessment' && (
                       <span
-                        className="ops-booking-type ops-booking-type--assessment"
+                        className={`ops-booking-type ops-booking-type--assessment${knownRound(row) && knownRound(row) !== 'Assessment' ? '' : ' ops-booking-type--named-by-round'}`}
                         title="Online assessment, booked inside the window the invitation allowed"
                       >
                         Assessment
@@ -1260,14 +1286,23 @@ export function InterviewRoster({
                             the candidate's name and the job title. */}
                         {companyOf(row)
                           ? <span className="ops-interview-company__name" title={companyOf(row)}>{companyOf(row)}</span>
-                          : <span className="ops-interview-company__none" title="The interview's original email and invite do not name the employer." aria-label={COMPANY_NOT_SPECIFIED}>{COMPANY_NOT_SPECIFIED}</span>}
+                          : <span className="ops-interview-company__none" title="Not identified from the email. A company can be recorded in AI Mail Review." aria-label={COMPANY_NOT_SPECIFIED}>{COMPANY_NOT_SPECIFIED}</span>}
                       </td>
-                      <td data-label="Designation"><CardIcon name="layers" /><span>{rowDesignation(row).main}</span></td>
+                      <td data-label="Designation"><CardIcon name="briefcase" /><span>{rowDesignation(row).main}</span></td>
                       <td data-label="Round"><CardIcon name="list" />{knownRound(row) || (row.booking_type === 'Assessment' ? 'Assessment' : isNonInterviewBooking(row) ? <NotAnInterview row={row} /> : <RoundNeedsReview row={row} />)}</td>
                       {showAttendeeColumn && (
                         <td data-label="Attendee"><CardIcon name="user" />{row.interview_attendee_resolved || row.interview_attendee || defaultAttendee}</td>
                       )}
-                      <td data-label="Attendance" className="ops-interview-attendance-cell">
+                      <td data-label="Screenshot" className="ops-slot-shot-cell">
+                        {row.slot_screenshot_proof
+                          ? <SlotShotThumb row={row} onOpen={() => setScreenshotRow(row)} compact={phone && isDashboard} />
+                          : <span className="ops-slot-shot-empty" title="No booking screenshot" aria-label="No booking screenshot">—</span>}
+                      </td>
+                      {/* Status (was Notes, 15 Nov mockup): the attendance
+                          status, which had a column of its own until 20 Dec
+                          2026 (owner), then the feedback badge; the full note
+                          opens on hover, focus or tap. */}
+                      <td data-label="Status" className="ops-interview-status-cell">
                         {/* Read-only here (12 Oct): the outcome is changed in the
                             row's Edit dialog, with the note it needs. */}
                         <span className={`ops-attendance-status ops-attendance-status--${statusTone(status)}`} aria-label={`Attendance: ${statusLabel(status)}`}>{statusLabel(status)}</span>
@@ -1283,19 +1318,12 @@ export function InterviewRoster({
                             </button>
                           </span>
                         )}
-                      </td>
-                      <td data-label="Screenshot" className="ops-slot-shot-cell">
-                        {row.slot_screenshot_proof
-                          ? <SlotShotThumb row={row} onOpen={() => setScreenshotRow(row)} />
-                          : <span className="ops-slot-shot-empty" title="No booking screenshot" aria-label="No booking screenshot">—</span>}
-                      </td>
-                      {/* Status (was Notes, 15 Nov mockup): the feedback badge
-                          alone; the full note opens on hover, focus or tap. */}
-                      <td data-label="Status" className="ops-interview-status-cell">
-                        <FeedbackStatusBadge
-                          feedback={feedbackMeta(row.interview_feedback)}
-                          note={row.interview_attendance_remark}
-                        />
+                        {(feedbackMeta(row.interview_feedback) || String(row.interview_attendance_remark || '').trim()) && (
+                          <FeedbackStatusBadge
+                            feedback={feedbackMeta(row.interview_feedback)}
+                            note={row.interview_attendance_remark}
+                          />
+                        )}
                       </td>
                     </tr>
                   )

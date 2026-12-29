@@ -107,7 +107,7 @@ describe('the Status column (was Notes)', () => {
     expect(document.querySelector('td[data-label="Notes"]')).toBeNull()
   })
 
-  it('shows each row only the feedback badge that was stored; the note stays out of the row', async () => {
+  it('shows each row its attendance status and the feedback badge that was stored; the note stays out of the row', async () => {
     await renderPanel()
     const expected = ['Excellent', 'Good', 'Positive', 'Average', 'Needs Improvement', 'Negative']
     FEEDBACK.slice(0, 6).forEach((value, i) => {
@@ -115,11 +115,13 @@ describe('the Status column (was Notes)', () => {
       const pill = cell.querySelector('.ops-feedback-pill')
       expect(pill.textContent).toBe(expected[i])
       expect(pill.getAttribute('data-feedback')).toBe(value)
-      expect(cell.textContent).toBe(expected[i])
+      // The attendance status first: the Attendance column went (20 Dec 2026).
+      expect(cell.textContent).toBe(`Attended${expected[i]}`)
     })
     expect(screen.queryByText('went well')).toBeNull()
-    expect(statusOf('Person 6').querySelector('.ops-feedback-pill')).toBeNull()
-    expect(statusOf('Person 6').textContent).toBe('—')
+    // Nothing recorded: the status, no feedback badge and no dash.
+    expect(statusOf('Person 6').querySelector('.ops-feedback-pill, .ops-status-empty')).toBeNull()
+    expect(statusOf('Person 6').querySelector('.ops-attendance-status').textContent).toBe('Pending')
   })
 
   it('opens the full note on hover and closes it when the pointer leaves', async () => {

@@ -172,6 +172,10 @@ class TestWhatComesBackFromAReading:
     def test_a_reading_without_one_returns_an_empty_company_not_a_missing_key(self):
         assert self._read()["company"] == ""
 
+    def test_a_recruiting_agency_comes_back_empty_so_the_candidate_is_asked(self):
+        """Kforce writes the invite; the interview is with its client."""
+        assert self._read(company="Kforce India Pvt Ltd")["company"] == ""
+
     def test_a_placeholder_a_platform_or_the_candidate_comes_back_empty(self):
         assert self._read(company="Not visible")["company"] == ""
         assert self._read(company="HirePro")["company"] == ""

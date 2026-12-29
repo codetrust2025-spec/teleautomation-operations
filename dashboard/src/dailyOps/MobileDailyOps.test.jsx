@@ -140,9 +140,10 @@ describe('the status reads once', () => {
     await waitFor(() => expect(screen.getByText('Asha Rao')).toBeInTheDocument())
 
     // The label alone says the status (12 Oct: it is changed in Edit, not on
-    // the row). The pill that once sat under the old dropdown is not rendered;
+    // the row), in the Status cell since the Attendance column went (20 Dec
+    // 2026). The pill that once sat under the old dropdown is not rendered;
     // the phone rule that hid it stays as a guard.
-    const cell = screen.getByText('Asha Rao').closest('tr').querySelector('td[data-label="Attendance"]')
+    const cell = screen.getByText('Asha Rao').closest('tr').querySelector('td[data-label="Status"]')
     expect(cell.querySelector('.ops-attendance-status').textContent.trim()).toBe('Pending')
     expect(cell.querySelector('select')).toBeNull()
     expect(document.querySelector('.ops-interview-attendance-form .ops-status-pill')).toBeNull()
@@ -156,16 +157,17 @@ describe('the status reads once', () => {
 })
 
 describe('the card labels say what the control does', () => {
-  it('labels each card cell as its column head does: Attendance, and Status for the feedback', async () => {
+  it('labels each card cell as its column head does: Status for the attendance status and the feedback', async () => {
     await renderPanel()
     await waitFor(() => expect(screen.getByText('Asha Rao')).toBeInTheDocument())
 
-    // 15 Nov: Notes became Status, so the attendance cell (whose card caption
-    // is hidden anyway) is labelled Attendance, as its column head says.
-    expect(cell('Attendance').querySelector('.ops-attendance-status')).not.toBeNull()
+    // 15 Nov: Notes became Status. 20 Dec 2026: the Attendance column went and
+    // its status reads in Status, so there is no Attendance cell or heading.
+    expect(cell('Status').querySelector('.ops-attendance-status')).not.toBeNull()
     expect(cell('Status').classList.contains('ops-interview-status-cell')).toBe(true)
+    expect(cell('Attendance')).toBeNull()
     expect(cell('Notes')).toBeNull()
-    expect(screen.getByRole('columnheader', { name: 'Attendance' })).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Attendance' })).toBeNull()
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument()
   })
 
@@ -434,13 +436,14 @@ describe('on an iPhone (390-430px)', () => {
       .toEqual(['date', 'time', 'cand', 'comp', 'tech', 'attd', 'round', 'shot', 'attn', 'feed'])
   })
 
-  it('gives an empty status no space at all', () => {
-    // A row with nothing recorded holds only a dash; it took 39px of every
-    // such card. A badge (feedback, or Note) still shows.
-    const empty = ALL.filter(r => phoneOnly(r.media) &&
-      r.selector.includes('td[data-label="Status"]:not(:has(.ops-status-badge))')).at(-1)
-    expect(empty, 'nothing hides an empty note').toBeTruthy()
-    expect(empty.body).toMatch(/display\s*:\s*none/)
+  it('never gives a card a lone dash for an empty status', () => {
+    // A row with nothing recorded held only a dash, which took 39px of every
+    // such card and was hidden. Since 20 Dec 2026 Status always holds the
+    // attendance status, and the feedback badge is drawn only when there is
+    // feedback or a note, so no dash is drawn and no rule needs to hide one.
+    expect(ROSTER).toMatch(/\(feedbackMeta\(row\.interview_feedback\) \|\| String\(row\.interview_attendance_remark \|\| ''\)\.trim\(\)\) && \(\s*<FeedbackStatusBadge/)
+    const hides = ALL.filter(r => r.selector.includes('td[data-label="Status"]:not(:has(.ops-status-badge))'))
+    expect(hides).toEqual([])
   })
 
   it('names every value with an icon instead of a caption (24 Nov mockup)', () => {

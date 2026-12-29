@@ -2,8 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from '../components/ui/Icon.jsx'
 import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx'
 import { toFilterList } from './DailyOpsFilterMenu.jsx'
-import { FeedbackStatusOptions } from './FeedbackStatusFilter.jsx'
-import { feedbackMeta } from './feedbackScale.js'
+import { FEEDBACK_STATUS, StatusFilterOptions, describeStatusChoice } from './FeedbackStatusFilter.jsx'
 
 /** The standard rounds (STANDARD_INTERVIEW_ROUNDS), in interview order. L3
  *  was removed (owner, 24 Nov); interviews that say L3 are under Others. */
@@ -49,7 +48,8 @@ export function channelFor(types) {
  *   rounds and status back (owner, 25 Nov).
  * - `status` (phones, owner's iPhone request 16 Nov): the Status filter is a
  *   section of this menu instead of a button of its own -- the same options,
- *   counts and instant clicks.
+ *   counts and instant clicks: the Status column's values, and under Attended
+ *   its feedback (20 Dec 2026). The props are the Status button's.
  */
 export function ProfileRoundFilter({
   bookingTypes = ALL_BOOKING_TYPES,
@@ -69,8 +69,9 @@ export function ProfileRoundFilter({
   const chosenRounds = toFilterList(rounds)
   const roundSet = new Set(chosenRounds)
   const typeNarrowed = types.length === 1
-  const chosenStatus = status ? toFilterList(status.selected) : []
-  const count = chosenRounds.length + (typeNarrowed ? 1 : 0) + chosenStatus.length
+  const statusChosen = status?.status || ''
+  const statusFeedback = statusChosen === FEEDBACK_STATUS ? toFilterList(status.feedback) : []
+  const count = chosenRounds.length + (typeNarrowed ? 1 : 0) + (statusChosen ? 1 : 0) + statusFeedback.length
 
   useEffect(() => {
     if (!open) return undefined
@@ -122,7 +123,7 @@ export function ProfileRoundFilter({
   const typeLabel = typeNarrowed ? BOOKING_TYPES.find(t => t.id === types[0]).label : 'Profile-wise and Round-wise'
   const describe = count
     ? [`Bookings: ${typeLabel}`, chosenRounds.length && `Rounds: ${chosenRounds.map(roundFilterLabel).join(', ')}`,
-      chosenStatus.length && `Status: ${chosenStatus.map(v => feedbackMeta(v).label).join(', ')}`].filter(Boolean).join('\n')
+      describeStatusChoice(statusChosen, statusFeedback)].filter(Boolean).join('\n')
     : status ? 'Filter by booking type, interview round and status' : 'Filter by booking type and interview round'
 
   const box = checked => (
@@ -215,7 +216,7 @@ export function ProfileRoundFilter({
                 <div className="ops-profile-round-menu__label">
                   <span>Status</span>
                 </div>
-                <FeedbackStatusOptions selected={chosenStatus} counts={status.counts || {}} onChange={status.onChange} />
+                <StatusFilterOptions {...status} feedback={statusFeedback} />
               </>
             )}
 

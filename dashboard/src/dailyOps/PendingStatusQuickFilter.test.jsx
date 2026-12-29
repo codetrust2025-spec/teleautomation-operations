@@ -168,7 +168,8 @@ async function expectBothSections(ended = ['Asha', 'Bala', 'Chitra', 'Dev']) {
   expect(pending.searchParams.get('pending_status')).toBe('true')
   expect(upcoming.searchParams.has('pending_status')).toBe(false)
   await waitFor(() => expect(names('ended').sort()).toEqual(ended))
-  expect(names('upcoming')).toEqual(['Esha', 'Farah'])
+  // Latest to oldest, the Sort default (20 Dec 2026): 1 Mar 2027, then today.
+  expect(names('upcoming')).toEqual(['Farah', 'Esha'])
   const sections = [...document.querySelectorAll('tbody.ops-roster-section')].map(node => node.className.match(/--(\w+)/)[1])
   expect(sections).toEqual(['ended', 'upcoming'])
   // On a phone the button is in the Filters and sort sheet, closed.
@@ -298,6 +299,12 @@ describe('the controls row', () => {
   })
 
   it('gives the search box the short placeholder where the desktop row is tight', async () => {
+    // The screen-width starting point; on the page the box then shows the
+    // longest that fits the room it has (DailyOpsFullWidth.test.jsx).
+    screenWidth(1180)
+    await renderPanel()
+    expect(screen.getByLabelText('Candidate search').getAttribute('placeholder')).toBe('Search')
+    cleanup()
     screenWidth(1280)
     await renderPanel()
     expect(screen.getByLabelText('Candidate search').getAttribute('placeholder')).toBe('Search name or phone')

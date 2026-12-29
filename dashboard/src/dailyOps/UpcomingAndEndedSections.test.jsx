@@ -8,10 +8,11 @@
  * behind one quick filter, Pending Status, and the page opened on it alone,
  * so seeing what was still to come took a second click. Later on 11 Dec the
  * owner asked for both at once: the page opens on Pending Status (ended, no
- * status, any date) and Upcoming straight under it, nearest first, each with
- * its own count and a one-line message when empty. The Pending Status button
- * still narrows the page to the ended ones. A row leaves only when its
- * attendance or outcome is recorded. Names are invented.
+ * status, any date) and Upcoming straight under it, each with its own count
+ * and a one-line message when empty, both in the Sort order (latest first by
+ * default since 20 Dec 2026). The Pending Status button still narrows the
+ * page to the ended ones. A row leaves only when its attendance or outcome is
+ * recorded. Names are invented.
  */
 import React from 'react'
 import { readFileSync } from 'node:fs'
@@ -150,10 +151,13 @@ describe('as the page opens', () => {
     expect(document.querySelector('.ops-topbar__scope').textContent).toMatch(/^Today · /)
   })
 
-  it('lists Upcoming nearest first, whatever order the rows arrive in', async () => {
-    upcoming = [FURTHER_OFF, STILL_TO_COME, NEXT_UP]
+  it('lists Upcoming latest first by default, nearest first on Oldest to latest, whatever order the rows arrive in', async () => {
+    upcoming = [STILL_TO_COME, NEXT_UP, FURTHER_OFF]
     await renderPanel()
-    await waitFor(() => expect(sectionNames('upcoming')).toEqual(['Bina Testname', 'Asha Testname', 'Chandra Testname']))
+    // 15 Jan 2027, 30 Sep, today 15:00.
+    await waitFor(() => expect(sectionNames('upcoming')).toEqual(['Chandra Testname', 'Asha Testname', 'Bina Testname']))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value: 'date_asc' } })
+    expect(sectionNames('upcoming')).toEqual(['Bina Testname', 'Asha Testname', 'Chandra Testname'])
   })
 
   it('keeps Upcoming on screen when nothing is waiting for a status, with a one-line message', async () => {
