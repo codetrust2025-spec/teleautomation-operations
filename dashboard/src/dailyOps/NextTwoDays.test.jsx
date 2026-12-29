@@ -29,7 +29,7 @@ function jsonResponse(body) {
 }
 
 const TODAY_ROW = { id: 't1', name: 'Asha Fakename', phone: '9000000001', date: '2026-10-12', time: '15:00', time_end: '15:30',
-  technology: 'Python', interview_round: 'L1', interview_attendee: 'Bhavana', interview_attendance_status: '' }
+  technology: 'Python', interview_round: 'L1', interview_attendee: 'Beluna', interview_attendance_status: '' }
 const TOMORROW_ROW = { ...TODAY_ROW, id: 't2', name: 'Bala Fakename', phone: '9000000002', date: '2026-10-13', time: '11:00', time_end: '11:30' }
 
 beforeEach(() => {

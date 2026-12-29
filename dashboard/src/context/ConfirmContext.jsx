@@ -33,7 +33,7 @@ const ConfirmContext = getConfirmContext()
  *   const { confirm } = useConfirm()
  *   const ok = await confirm({
  *     title: 'Mark as "Attended"?',
- *     message: 'Select attendee for Pavan Ravi',
+ *     message: 'Select attendee for Asha Sample',
  *     confirmLabel: 'Attended',
  *     content: <AttendanceForm ref={formRef} />,
  *   })

@@ -890,6 +890,8 @@ def review_recommendation(
             target,
             str(recommendation["period_start"])[:7],
             active_until,
+            actor=str(actor.get("account_id") or ""),
+            reason=f"Attendance salary recommendation {recommendation_id} approved",
         )
     except Exception as exc:
         with get_connection() as conn, conn.cursor() as cur:

@@ -59,8 +59,18 @@ describe('DataRoomDaybreakTab', () => {
     expect(screen.getByText(/Signed in to Naukri on RTX 4060/)).toBeInTheDocument()
     expect(screen.getByText(/3 Naukri accounts · 2 match a Daybreak candidate by address · 1 not in Daybreak/)).toBeInTheDocument()
     expect(screen.getByText('Daybreak: Ravi K')).toBeInTheDocument()
-    expect(screen.getByText(/has not switched to its dedicated workers yet/)).toBeInTheDocument()
+    expect(screen.getByText(/Dedicated workers ready, not in use yet/)).toBeInTheDocument()
     expect(document.querySelector('input[type="password"]')).toBeNull()
+  })
+
+  it('offers a retry when the account snapshot is unavailable', async () => {
+    mockFetch({})
+    render(<DataRoomDaybreakTab />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the Daybreak account summary.')
+    mockFetch(VIEW)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Asha Rao')).toBeVisible()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('delivers nothing until every enrolled worker key is approved', async () => {
@@ -102,7 +112,7 @@ describe('DataRoomDaybreakTab', () => {
     mockFetch({ ...VIEW, workers: [WORKERS[0], { ...WORKERS[1], key: 'RSA-3072 RSA-OAEP-256' }] })
     render(<DataRoomDaybreakTab />)
     fireEvent.click(await screen.findByRole('button', { name: 'Approve key…' }))
-    expect(screen.getByText(/Type the publicKeyCanonicalSha256 that machine-check printed on Jagadeesh/)).toBeInTheDocument()
+    expect(screen.getByText(/publicKeyCanonicalSha256 from machine-check on Jagadeesh/)).toBeInTheDocument()
     expect(screen.getByText(/RSA-3072 RSA-OAEP-256/)).toBeInTheDocument()
   })
 
@@ -124,6 +134,25 @@ describe('DataRoomDaybreakTab', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Needs Attention · 1' }))
     expect(screen.queryByText('Asha Rao')).toBeNull()
     expect(screen.getByText('New Person')).toBeInTheDocument()
+  })
+
+  it('Reset Filters (shared) clears the status and the search together, and is off with neither set', async () => {
+    render(<DataRoomDaybreakTab />)
+    const reset = () => screen.getByRole('button', { name: 'Reset Filters' })
+    await screen.findByText('Asha Rao')
+    expect(reset()).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Needs Attention · 1' }))
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search accounts' }), { target: { value: 'new' } })
+    expect(screen.queryByText('Asha Rao')).toBeNull()
+    const before = calls.length
+    fireEvent.click(reset())
+    expect(screen.getByText('Asha Rao')).toBeInTheDocument()
+    expect(screen.getByText('Ravi Kumar')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Search accounts' })).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Needs Attention · 1' })).toHaveAttribute('aria-pressed', 'false')
+    expect(reset()).toBeDisabled()
+    expect(posts()).toHaveLength(0)
+    expect(calls.length).toBe(before)
   })
 })
 

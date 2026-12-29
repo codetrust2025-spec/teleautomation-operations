@@ -1,8 +1,18 @@
 import { useState, useMemo, useCallback, useEffect, Fragment } from "react";
+import { SortSelect } from "../components/ui/Filters.jsx";
 import "./EarningsBreakdown.css";
 import { normalizePaymentProofs } from "./paymentProofs.js";
 import { Icon } from "../components/ui/Icon.jsx";
 import { CandidateSelectedBadge } from "./SelectedBadge.jsx";
+import { formatINR } from "../utils/formatINR.js";
+
+const EARNINGS_SORT_OPTIONS = [
+  { value: "net_payable", label: "Balance owed" },
+  { value: "auto_earnings_total", label: "Total owed" },
+  { value: "revenue_completed", label: "Revenue" },
+  { value: "commission_total", label: "Commission" },
+  { value: "count", label: "Lead count" },
+];
 
 /** "2026-07" → "Jul 2026". Returns "" for anything that is not a real month. */
 function monthLabel(value) {
@@ -47,7 +57,7 @@ export default function EarningsBreakdown({
 }) {
   const fmt = formatCurrency || (v => {
     const n = Number(v) || 0;
-    return n === 0 ? "₹0" : n < 100000 ? `₹${n.toLocaleString("en-IN")}` : `₹${(n / 100000).toFixed(n % 100000 === 0 ? 0 : 1)}L`;
+    return n < 100000 ? formatINR(n) : formatINR(n, { compact: true });
   });
 
   const performers = useMemo(() => {
@@ -146,6 +156,7 @@ export default function EarningsBreakdown({
 
   const CLOSING_BALANCE_FORMULA =
     "Opening balance + earnings + salary − paid out";
+  const SETTLED_BEFORE_LEDGER_LABEL = "Settled Apr–May 2026, before the ledger";
 
   const scopeLabel = useMemo(() => {
     if (!month || month === "all") return null;
@@ -169,10 +180,8 @@ export default function EarningsBreakdown({
   };
   const unreconciledNotice = unreconciledSources.length ? (
     <p className="earn-unreconciled" role="alert">
-      <strong>Balances are unreconciled.</strong>{" "}
-      These figures were calculated without{" "}
-      {unreconciledSources.map(s => SOURCE_LABELS[s] || s).join(", ")}, so amounts
-      shown as payable are incomplete and must not be paid against.
+      <strong>Balances unreconciled</strong>: missing{" "}
+      {unreconciledSources.map(s => SOURCE_LABELS[s] || s).join(", ")}. Do not pay against them.
     </p>
   ) : null;
 
@@ -181,7 +190,7 @@ export default function EarningsBreakdown({
       <section className="earn-section">
         <header className="earn-header">
           <div className="earn-header-left">
-            <h3 className="earn-title">Earnings breakdown</h3>
+            <h3 className="earn-title sr-only">Earnings breakdown</h3>
             {scopeLabel && <span className="earn-scope">{scopeLabel}</span>}
           </div>
           {onAddExpense && (
@@ -200,12 +209,13 @@ export default function EarningsBreakdown({
     );
   }
 
+  // The Earnings tab names this section; its heading is for screen readers.
   return (
     <section className="earn-section">
       {/* Header */}
       <header className="earn-header">
         <div className="earn-header-left">
-          <h3 className="earn-title">Earnings breakdown</h3>
+          <h3 className="earn-title sr-only">Earnings breakdown</h3>
           {scopeLabel && <span className="earn-scope">{scopeLabel}</span>}
           <p className="earn-sub">
             {performers.length} handler{performers.length !== 1 ? "s" : ""} ·
@@ -219,16 +229,7 @@ export default function EarningsBreakdown({
               selector here drove the same state from the same options, so two
               controls appeared to filter independently when they never did.
               `scopeLabel` above still names the month this table is showing. */}
-          <label className="earn-filter">
-            <span className="earn-filter-label">Sort by</span>
-            <select className="cand-input cand-input--compact" value={sortBy} onChange={ev => setSortBy(ev.target.value)}>
-              <option value="net_payable">Balance owed</option>
-              <option value="auto_earnings_total">Total owed</option>
-              <option value="revenue_completed">Revenue</option>
-              <option value="commission_total">Commission</option>
-              <option value="count">Lead count</option>
-            </select>
-          </label>
+          <SortSelect className="earn-filter" label="Sort by" value={sortBy} onChange={setSortBy} options={EARNINGS_SORT_OPTIONS} />
           {onAddExpense && (
             <button
               type="button"
@@ -275,6 +276,9 @@ export default function EarningsBreakdown({
               const paid = Number(p.paid_out_total) || 0;
               const net = Number(p.net_payable) || 0;
               const priorBalance = Number(p.prior_balance) || 0;
+              // All-time only: earned minus paid in April–May 2026, which the
+              // ledger treats as settled outside it. Shown so the band adds up.
+              const settledBefore = Number(p.settled_before_ledger) || 0;
               const status = getStatus(net);
               const isExpanded = expanded === p.name;
               const cacheKey = candidateCacheKey(p.name);
@@ -343,13 +347,23 @@ export default function EarningsBreakdown({
                     aria-expanded={isExpanded}
                     onClick={() => toggleExpand(p.name)}
                   >
-                    <td className="earn-td--name">
+                    <td data-label="Handler" className="earn-td--name">
                       {/* One chevron, turned when open, in a small hit target. */}
                       <span className="earn-expand-icon" aria-hidden="true">▸</span>
                       <strong>{p.name}</strong>
+                      {/* Left the team (Attendance → Team management): the row
+                          and every figure stay; it is only labelled. */}
+                      {p.team_status === "former" && (
+                        <span
+                          className="ui-badge earn-former"
+                          title="Left the team. Their earnings history and any balance still owed are shown unchanged."
+                        >
+                          Former{p.team_inactive_from ? ` · from ${p.team_inactive_from}` : ""}
+                        </span>
+                      )}
                     </td>
-                    <td className="earn-td--num">{p.count || 0}</td>
-                    <td className="earn-td--num earn-green">
+                    <td data-label="Leads" className="earn-td--num">{p.count || 0}</td>
+                    <td data-label="Done" className="earn-td--num earn-green">
                       {p.completed || 0}
                       {(p.selected || 0) > 0 && (
                         <span className="earn-selected" title={`${p.selected} of them Selected (profile-wise, closed / completed)`}>
@@ -357,8 +371,8 @@ export default function EarningsBreakdown({
                         </span>
                       )}
                     </td>
-                    <td className="earn-td--money">{fmt(p.revenue_total || 0)}</td>
-                    <td className="earn-td--money earn-green">
+                    <td data-label="Revenue" className="earn-td--money">{fmt(p.revenue_total || 0)}</td>
+                    <td data-label="Earnings" className="earn-td--money earn-green">
                       {fmt(commission)}
                       {complimentary > 0 && (
                         <span className="earn-carry-fwd earn-carry-fwd--comp" title="Included completed-profile complimentary amounts">
@@ -366,10 +380,10 @@ export default function EarningsBreakdown({
                         </span>
                       )}
                     </td>
-                    <td className="earn-td--money earn-blue">{salary > 0 ? fmt(salary) : "—"}</td>
-                    <td className="earn-td--money"><strong>{fmt(owed)}</strong></td>
-                    <td className="earn-td--money earn-red">{paid > 0 ? fmt(paid) : "₹0"}</td>
-                    <td className={`earn-td--money ${net > 0 ? "earn-green" : net < 0 ? "earn-red" : "earn-settled"}`}>
+                    <td data-label="Salary" className="earn-td--money earn-blue">{salary > 0 ? fmt(salary) : "—"}</td>
+                    <td data-label="Current payable" className="earn-td--money"><strong>{fmt(owed)}</strong></td>
+                    <td data-label="Paid out" className="earn-td--money earn-red">{paid > 0 ? fmt(paid) : "₹0"}</td>
+                    <td data-label="Closing balance" className={`earn-td--money ${net > 0 ? "earn-green" : net < 0 ? "earn-red" : "earn-settled"}`}>
                       <strong title={CLOSING_BALANCE_FORMULA}>{net > 0 ? "+" : ""}{fmt(net)}</strong>
                       {/* "c/f" was an abbreviation nobody had to know. Spell the
                           opening balance out under the closing figure instead. */}
@@ -380,8 +394,13 @@ export default function EarningsBreakdown({
                           Opening balance: {signedCurrency(priorBalance)}
                         </span>
                       )}
+                      {settledBefore !== 0 && (
+                        <span className="earn-carry-fwd">
+                          {SETTLED_BEFORE_LEDGER_LABEL}: {signedCurrency(-settledBefore)}
+                        </span>
+                      )}
                     </td>
-                    <td className="earn-td--status">
+                    <td data-label="Status" className="earn-td--status">
                       <span className={`earn-status ${status.cls}`}>{status.label}</span>
                     </td>
                   </tr>
@@ -529,6 +548,12 @@ export default function EarningsBreakdown({
                                   <span className="earn-ledger-value earn-red" role="cell">−{fmt(recoveries)}</span>
                                 </div>
                               )}
+                              {settledBefore !== 0 && (
+                                <div className="earn-ledger-row" role="row">
+                                  <span className="earn-ledger-label" role="rowheader">{SETTLED_BEFORE_LEDGER_LABEL}</span>
+                                  <span className="earn-ledger-value" role="cell">{signedCurrency(-settledBefore)}</span>
+                                </div>
+                              )}
                               <div className="earn-ledger-row earn-ledger-row--total" role="row">
                                 <span className="earn-ledger-label" role="rowheader" title={CLOSING_BALANCE_FORMULA}>
                                   Closing balance
@@ -555,15 +580,15 @@ export default function EarningsBreakdown({
           </tbody>
           <tfoot>
             <tr className="earn-foot">
-              <td className="earn-td--name"><strong>Totals</strong></td>
-              <td className="earn-td--num">{performers.reduce((s, p) => s + (p.count || 0), 0)}</td>
-              <td className="earn-td--num">{performers.reduce((s, p) => s + (p.completed || 0), 0)}</td>
-              <td className="earn-td--money">{fmt(performers.reduce((s, p) => s + (Number(p.revenue_total) || 0), 0))}</td>
-              <td className="earn-td--money">{fmt(totals.commission)}</td>
-              <td className="earn-td--money">{fmt(totals.salary)}</td>
-              <td className="earn-td--money"><strong>{fmt(totals.owed)}</strong></td>
-              <td className="earn-td--money">{fmt(totals.paid)}</td>
-              <td className={`earn-td--money ${totals.net > 0 ? "earn-green" : totals.net < 0 ? "earn-red" : "earn-settled"}`}>
+              <td data-label="Totals" className="earn-td--name"><strong>Totals</strong></td>
+              <td data-label="Leads" className="earn-td--num">{performers.reduce((s, p) => s + (p.count || 0), 0)}</td>
+              <td data-label="Done" className="earn-td--num">{performers.reduce((s, p) => s + (p.completed || 0), 0)}</td>
+              <td data-label="Revenue" className="earn-td--money">{fmt(performers.reduce((s, p) => s + (Number(p.revenue_total) || 0), 0))}</td>
+              <td data-label="Earnings" className="earn-td--money">{fmt(totals.commission)}</td>
+              <td data-label="Salary" className="earn-td--money">{fmt(totals.salary)}</td>
+              <td data-label="Current payable" className="earn-td--money"><strong>{fmt(totals.owed)}</strong></td>
+              <td data-label="Paid out" className="earn-td--money">{fmt(totals.paid)}</td>
+              <td data-label="Closing balance" className={`earn-td--money ${totals.net > 0 ? "earn-green" : totals.net < 0 ? "earn-red" : "earn-settled"}`}>
                 <strong title={CLOSING_BALANCE_FORMULA}>{fmt(totals.net)}</strong>
                 {totals.opening !== 0 && month && month !== "all" && (
                   <span className="earn-carry-fwd">
@@ -571,7 +596,7 @@ export default function EarningsBreakdown({
                   </span>
                 )}
               </td>
-              <td></td>
+              <td data-label="Status"></td>
             </tr>
           </tfoot>
         </table>

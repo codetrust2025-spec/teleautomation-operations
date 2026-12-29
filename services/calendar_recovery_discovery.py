@@ -96,7 +96,7 @@ def classify_records(records, *, calendars, slots, audits, links, now=None, fami
             matched_by = 'calendar event'
             if not persisted:
                 # A slot booked by hand carries no calendar id, so the UID can
-                # never match and the invite reads as unbooked: Keerthi's 21 Sep
+                # never match and the invite reads as unbooked: a candidate's 21 Sep
                 # interview was reported as having no booking the day before it,
                 # while the booking sat in Daily Ops. The schedule can still be
                 # matched, and strictly -- the same person, the same day, the

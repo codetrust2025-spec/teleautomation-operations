@@ -108,14 +108,16 @@ describe('the Data Room tabs', () => {
   it('have one Credentials tab, open first, counting all 33, and no sub-tabs inside it', async () => {
     render(<DataRoomPanel />)
     await screen.findByText('Candidate 1')
-    const labels = [...document.querySelectorAll('.dr-tab .dr-tab-label')].map((l) => l.textContent)
+    const list = screen.getByRole('tablist', { name: 'Data room sections' })
+    const labels = within(list).getAllByRole('tab').map((t) => t.querySelector('.ui-tabs__label').textContent)
     // Daybreak (28 Oct): where the Naukri accounts stand in Daybreak; the admin's only.
     expect(labels).toEqual(['Credentials', 'Opportunities', 'Prompts', 'Key Links', 'Offers', 'Daybreak'])
-    const open = document.querySelector('.dr-tab[aria-current="page"]')
-    expect(open.querySelector('.dr-tab-label').textContent).toBe('Credentials')
-    expect(open.querySelector('.dr-tab-count').textContent).toBe('33')
-    expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.queryByRole('tab')).toBeNull()
+    const open = within(list).getByRole('tab', { selected: true })
+    expect(open.querySelector('.ui-tabs__label').textContent).toBe('Credentials')
+    expect(open.querySelector('.ui-tabs__count').textContent).toBe('33')
+    // No sub-tabs inside Credentials: the section tabs are the only ones.
+    expect(screen.getAllByRole('tablist')).toHaveLength(1)
+    expect(screen.getAllByRole('tab')).toHaveLength(6)
     expect(document.querySelectorAll('.dr-page table')).toHaveLength(1)
     expect(rows()).toHaveLength(33)
     captureLayout('data-room-accounts-one-table', document.querySelector('.dr-page'))
@@ -260,22 +262,33 @@ describe('a dashboard login row', () => {
     expect(writes()).toEqual([{ url: expect.stringMatching(/\/data-room\/credentials\/handlers\/kiran$/), method: 'PATCH', body: { username: 'kiran', reference: 'Kiran K', notes: '' } }])
   })
 
-  it('is removed at the handlers endpoint once confirmed', async () => {
+  it('is switched off at the handlers endpoint once confirmed, never deleted', async () => {
     const onReload = vi.fn()
     renderTable({ onReload })
     confirmMock.answer = false
     fireEvent.click(editRow('Kiran'))
     const dialog = screen.getByRole('dialog', { name: 'Edit dashboard login' })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Switch off sign-in' }))
     await waitFor(() => expect(confirmMock.asked).toHaveLength(1))
     expect(writes()).toHaveLength(0)
     expect(screen.getByRole('dialog', { name: 'Edit dashboard login' })).toBeInTheDocument()
     confirmMock.answer = true
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Switch off sign-in' }))
     await waitFor(() => expect(onReload).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit dashboard login' })).toBeNull())
-    expect(confirmMock.asked[1]).toMatchObject({ title: 'Remove handler?' })
+    expect(confirmMock.asked[1]).toMatchObject({ title: 'Switch off sign-in?', confirmLabel: 'Switch off' })
     expect(writes()).toEqual([{ url: expect.stringMatching(/\/data-room\/credentials\/handlers\/kiran$/), method: 'DELETE', body: null }])
+  })
+})
+
+describe('a switched-off dashboard login', () => {
+  it('offers no second switch-off', () => {
+    const handlers = HANDLERS.map((h) => (h.username === 'kiran' ? { ...h, disabled_at: '2026-12-15T00:00:00Z' } : h))
+    renderTable({ logins: { admin: ADMIN, handlers } })
+    fireEvent.click(editRow('Kiran'))
+    const dialog = screen.getByRole('dialog', { name: 'Edit dashboard login' })
+    expect(within(dialog).queryByRole('button', { name: 'Switch off sign-in' })).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: 'Delete' })).toBeNull()
   })
 })
 
@@ -376,8 +389,13 @@ describe('a handler', () => {
     render(<DataRoomPanel />)
     await screen.findByText('Operations opportunities')
     expect(calls.some((c) => c.url.includes('/data-room/credentials'))).toBe(false)
-    fireEvent.click(screen.getByRole('button', { name: /^Credentials/ }))
-    await waitFor(() => expect(document.querySelector('.dr-tab[aria-current="page"] .dr-tab-label').textContent).toBe('Opportunities'))
+    expect(screen.queryByRole('tab', { name: /^(Credentials|Prompts|Key Links|Offers|Daybreak)/ })).toBeNull()
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
+    expect(screen.getByRole('tab', { selected: true }).querySelector('.ui-tabs__label').textContent).toBe('Opportunities')
+    // Its + Add is the one a handler always had; the admin tabs' adds are not offered.
+    expect(screen.getByRole('button', { name: 'Add opportunity' })).toHaveClass('ui-add-action--header')
+    expect(screen.queryByRole('button', { name: /^Add (credential|prompt|link|offer)$/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Add opportunity/ })).toBeVisible()
     expect(document.querySelector('.dr-acct-table')).toBeNull()
   })
 })

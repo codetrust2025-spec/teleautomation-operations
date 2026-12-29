@@ -27,106 +27,16 @@
 /* The live pill beside the page title in the shell header. */
 .business-header__live { flex: none; }
 
-/* Counters = tabs: all five in one compact row at every width (16 Nov 2026;
-   four columns had pushed All Alerts onto a second row). */
-.mcp-tiles {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  container: mcp-tiles / inline-size;
-  padding: 8px;
-  border: 1px solid var(--mcp-border);
-  border-radius: 14px;
-  background: var(--mcp-bg-card);
-}
-.mcp-tile {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.mcp-tile + .mcp-tile::before {
-  position: absolute;
-  top: 20%;
-  bottom: 20%;
-  left: 0;
-  width: 1px;
-  background: var(--mcp-border);
-  content: "";
-}
-.mcp-tile:hover { background: rgba(148, 163, 184, 0.06); }
-.mcp-tile:focus-visible { outline: 2px solid var(--mcp-blue); outline-offset: 2px; }
-.mcp-tile--active { background: rgba(59, 130, 246, 0.12); box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.45), inset 0 -3px 0 var(--mcp-blue); }
-.mcp-tile--active::before, .mcp-tile--active + .mcp-tile::before { display: none; }
-.mcp-tile__icon { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border-radius: 11px; }
-.mcp-tile--unread .mcp-tile__icon { background: #1d3a6e; color: #8ec5ff; }
-.mcp-tile--opened .mcp-tile__icon { background: #1e3aa8; color: #dbe6ff; }
-.mcp-tile--retry .mcp-tile__icon { background: #4c2a96; color: #ddd0ff; }
-.mcp-tile--all .mcp-tile__icon { background: #22345a; color: #c7d2fe; }
-.mcp-tile--booking .mcp-tile__icon { background: #1f3147; color: #dbe3ef; }
-.mcp-tile__text { display: flex; min-width: 0; flex-direction: column; gap: 1px; }
-.mcp-tile__label { overflow: hidden; color: var(--mcp-text-2); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
-.mcp-tile__count { color: var(--mcp-text); font-size: 24px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-/* A counter too narrow for icon beside text (a row under ~916px: tablets, a
-   narrow desktop window, the sidebar open) stacks icon over label over count,
-   as the approved Selection Related iPhone mockup draws it, so nothing clips. */
-@container mcp-tiles (max-width: 915px) {
-  .mcp-tile { flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; padding: 8px 4px 6px; text-align: center; }
-  .mcp-tile__icon { width: 36px; height: 36px; border-radius: 9px; }
-  .mcp-tile__icon .mcp-glyph { width: 19px; height: 19px; }
-  .mcp-tile__text { align-items: center; max-width: 100%; }
-  .mcp-tile__label { max-width: 100%; font-size: 13px; }
-  .mcp-tile__count { font-size: 22px; }
-  .mcp-tile + .mcp-tile::before { top: 12%; bottom: 12%; }
-}
+/* Counters = tabs: the common Tabs (components/ui/Tabs.jsx), one row that
+   scrolls sideways when the five do not fit. */
 
-/* Search, company and status in one row. */
-.mcp-filters { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-.mcp-search,
-.mcp-select {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: 46px;
-  padding: 0 14px;
-  border: 1px solid var(--mcp-border);
-  border-radius: 11px;
-  background: var(--mcp-bg-field);
-  color: var(--mcp-text-2);
-}
-.mcp-search:focus-within,
-.mcp-select:focus-within { border-color: var(--mcp-blue); }
-.mcp-search input,
-.mcp-select select {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--mcp-text);
-  font: inherit;
-  font-size: 16px; /* under 16px iOS zooms into the field */
-  text-overflow: ellipsis;
-}
-.mcp-search input::placeholder { color: var(--mcp-muted); }
-.mcp-select select { appearance: none; -webkit-appearance: none; padding-right: 22px; cursor: pointer; }
-.mcp-select select option { background: #111a2e; color: var(--mcp-text); }
-.mcp-select .mcp-glyph--chevron { position: absolute; right: 12px; pointer-events: none; color: var(--mcp-text-2); }
+/* Search, company, status, sort and Reset: the shared filter row
+   (components/ui/filters.css, 16 Dec 2026); this places it. */
+.mcp-search { flex: 1 1 300px; }
 
-/* Download menu and the alert sound, one row. */
-.mcp-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+/* Refresh, Download, Selection's All Mails / By Candidate switch and the
+   alert sound, one row. */
+.mcp-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px 16px; }
 .mcp-download { position: relative; }
 .mcp-download__button {
   display: inline-flex;
@@ -179,7 +89,6 @@
 .mcp-sound { display: flex; flex: 1 1 320px; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; color: var(--mcp-text-2); }
 .mcp-sound input[type="range"] { flex: 0 1 220px; min-width: 70px; accent-color: var(--mcp-blue); }
 .mcp-sound output { flex: none; min-width: 3.4em; color: var(--mcp-text-2); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-.mcp-sound__label { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; white-space: nowrap; }
 .mcp-icon-btn {
   display: grid;
   flex: none;
@@ -195,11 +104,9 @@
 .mcp-icon-btn:hover { background: rgba(148, 163, 184, 0.08); }
 .mcp-icon-btn[aria-pressed="true"] { border-color: rgba(245, 158, 11, 0.8); color: #fbbf24; }
 .mcp-icon-btn:focus-visible { outline: 2px solid var(--mcp-blue); outline-offset: 2px; }
+/* Refresh is a word: the square icon box would cut it. */
+.mcp-icon-btn.mcp-refresh { width: auto; padding: 0 14px; font: inherit; font-size: 15px; font-weight: 600; }
 
-.mcp-results { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
-.mcp-results h2 { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--mcp-text); font-size: 21px; font-weight: 700; }
-.mcp-results h2 .mcp-glyph { color: #a5b4fc; }
-.mcp-results span { color: var(--mcp-text-2); font-size: 15px; white-space: nowrap; }
 
 /* One full-width card per row on every screen, Selection and Interview alike
    (owner, 12 Nov 2026: no two-column grid on desktop). */
@@ -243,10 +150,12 @@
 .mcp-group__main { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
 .mcp-group__name { overflow: hidden; color: var(--mcp-text); font-size: 17px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .mcp-group__meta { display: flex; min-width: 0; overflow: hidden; color: var(--mcp-text-2); font-size: 14px; white-space: nowrap; }
-.mcp-group__email { overflow: hidden; color: #b9c6ff; text-overflow: ellipsis; }
-.mcp-group__email + .mcp-group__company::before { margin: 0 8px; color: var(--mcp-muted); content: "·"; }
+/* The candidate's email is an Email icon (ContactActions, 15 Dec 2026) before
+   the company; the row keeps room for the icon's focus ring. */
+.mcp-group__meta:has(> .mcp-group__contact) { align-items: center; overflow: visible; }
+.mcp-group__contact { align-self: center; }
 .mcp-group__company { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
-.mcp-group__email + .mcp-group__company { flex: 0 1 auto; }
+.mcp-group__contact + .mcp-group__company { flex: 0 1 auto; margin-left: 10px; }
 .mcp-group__badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
 .mcp-pill {
   display: inline-flex;
@@ -388,9 +297,6 @@
 /* The history: a timeline, newest first. */
 .mcp-history-wrap { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .mcp-history__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
-.mcp-history__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; color: var(--mcp-text-2); font-size: 13px; }
-.mcp-history__summary b { color: var(--mcp-text); }
-.mcp-history__unread { color: #93c5fd; font-weight: 600; }
 .mcp-markall {
   min-height: 32px;
   padding: 0 12px;
@@ -500,32 +406,13 @@
 /* iPhone (320-430px), as the mockup draws it. */
 @media (max-width: 640px) {
   .mcp { gap: 10px; padding: 0 2px 22px; font-size: 13.5px; }
-  .mcp-tiles { padding: 6px 2px; border-radius: 12px; }
-  .mcp-tile { gap: 5px; padding: 5px 4px; }
-  .mcp-tile__icon { width: 30px; height: 30px; border-radius: 8px; }
-  .mcp-tile__icon .mcp-glyph { width: 16px; height: 16px; }
-  .mcp-tile__label { font-size: 11.5px; letter-spacing: -0.01em; }
-  .mcp-tile__count { font-size: 19px; }
-  /* Search across the row; company and status side by side under it. */
-  .mcp-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
-  .mcp-search { grid-column: 1 / -1; }
-  /* The filter text reads in full: the selects' leading icons give way. */
-  .mcp-select > .mcp-glyph:first-child { display: none; }
-  .mcp-search, .mcp-select { gap: 6px; min-height: 42px; padding: 0 8px; border-radius: 10px; }
-  .mcp-search .mcp-glyph, .mcp-select > .mcp-glyph:first-child { width: 17px; height: 17px; }
-  .mcp-search input, .mcp-select select { height: 40px; font-size: 16px; }
-  .mcp-select select { padding-right: 16px; }
-  .mcp-select .mcp-glyph--chevron { right: 6px; width: 15px; height: 15px; }
   .mcp-tools { gap: 8px; flex-wrap: nowrap; }
   .mcp-download__button { gap: 6px; min-height: 42px; padding: 0 10px; font-size: 15px; }
   .mcp-sound { flex: 1 1 auto; gap: 6px; }
   .mcp-sound > .mcp-glyph--speaker { display: none; }
   .mcp-sound input[type="range"] { flex: 1 1 auto; min-width: 40px; }
   .mcp-sound output { min-width: 3.2em; font-size: 12.5px; }
-  .mcp-sound__label { display: none; }
   .mcp-icon-btn { width: 40px; height: 40px; border-radius: 10px; }
-  .mcp-results h2 { gap: 8px; font-size: 18px; }
-  .mcp-results span { font-size: 13.5px; }
   .mcp-group { padding: 10px; border-radius: 12px; }
   .mcp-group__head { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "logo main chevron" "logo main opened"; gap: 2px 10px; }
   .mcp-logo { grid-area: logo; align-self: start; width: 58px; height: 54px; }
@@ -534,10 +421,9 @@
   /* Names and companies are read whole: a long name takes a second line. */
   .mcp-group__name { display: -webkit-box; font-size: 16px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .mcp-group__meta { flex-direction: column; gap: 1px; font-size: 13px; white-space: normal; }
-  .mcp-group__email { white-space: nowrap; }
-  .mcp-group__email + .mcp-group__company::before { content: none; }
-  .mcp-group__company, .mcp-group__email + .mcp-group__company { max-width: none; overflow-wrap: anywhere; white-space: normal; }
-  .mcp-history__summary { font-size: 12.5px; }
+  .mcp-group__meta:has(> .mcp-group__contact) { align-items: flex-start; }
+  .mcp-group__contact { align-self: flex-start; }
+  .mcp-group__company, .mcp-group__contact + .mcp-group__company { max-width: none; margin-left: 0; overflow-wrap: anywhere; white-space: normal; }
   .mcp-group__badges { gap: 6px; }
   .mcp-pill { min-height: 26px; padding: 1px 9px; font-size: 13px; }
   .mcp-group__opened { grid-area: opened; padding: 0 0 2px 10px; font-size: 15px; }
@@ -555,10 +441,6 @@
 @media (max-width: 640px) {
   .mcp-list { gap: 8px; }
   .mcp--interview .mcp-list { gap: 8px; }
-}
-/* The narrowest phones: the counters keep one row with the icon above. */
-@media (max-width: 385px) {
-  .mcp-tile { flex-direction: column; align-items: flex-start; gap: 4px; padding: 5px 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mcp-chevron .mcp-glyph { transition: none; }
@@ -603,6 +485,38 @@
 @media (max-width: 640px) {
   .mcp-read { padding: 10px; }
   .mcp-read__actions .mcp-read__gmail { margin-left: 0; }
+}
+
+/* Employment processes (7 Dec 2026): a card that is several companies of one
+   hiring process lists them with their roles and the joining date; a company
+   whose tie to a process no mail proves is an unverified association, shown
+   under that process with a dashed edge and decided in AI Mail Review. */
+.mcp-process { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--mcp-text-2); font-size: 13px; }
+.mcp-process__member {
+  display: inline-flex; min-width: 0; max-width: 100%; align-items: baseline; gap: 4px; overflow: hidden;
+  padding: 1px 8px; border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 999px;
+  color: var(--mcp-text); text-overflow: ellipsis; white-space: nowrap;
+}
+.mcp-process__member em { flex: none; color: var(--mcp-muted); font-size: 12px; font-style: normal; font-weight: 600; }
+.mcp-process__date { padding: 1px 8px; border: 1px solid rgba(52, 211, 153, 0.5); border-radius: 999px; color: #6ee7b7; white-space: nowrap; }
+.mcp-pill--unverified { border-style: dashed; border-color: rgba(250, 204, 21, 0.8); background: rgba(234, 179, 8, 0.08); color: #fde047; }
+.mcp-group__meta .mcp-pill--unverified { min-height: 22px; max-width: 100%; overflow: hidden; padding: 0 8px; font-size: 12.5px; text-overflow: ellipsis; }
+.mcp-group--unverified { border-style: dashed; }
+.mcp-evidence { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--mcp-border-soft); border-radius: 10px; background: rgba(30, 41, 66, 0.35); color: var(--mcp-text-2); font-size: 13px; }
+.mcp-evidence strong { display: block; margin-bottom: 4px; color: var(--mcp-text); font-size: 13px; }
+.mcp-evidence ul { margin: 0; padding-left: 18px; }
+.mcp-evidence li { overflow-wrap: anywhere; }
+.mcp-evidence--unverified { border-style: dashed; border-color: rgba(250, 204, 21, 0.6); }
+.mcp-evidence__review {
+  margin-top: 8px; padding: 4px 12px; border: 1px solid rgba(250, 204, 21, 0.7); border-radius: 8px;
+  background: transparent; color: #fde047; font: inherit; font-weight: 600; cursor: pointer;
+}
+.mcp-evidence__review:focus-visible { outline: 2px solid var(--mcp-blue); outline-offset: 2px; }
+.mcp-mail__from { overflow: hidden; color: #b9c6ff; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-email__process { overflow: hidden; color: var(--mcp-text-2); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-email__process--unverified { color: #fde047; }
+@container mcp-emails (min-width: 720px) {
+  .mcp-email__process { grid-column: 1 / -1; }
 }
 
 /* Unread vs Opened, both category pages, every screen size (owner, 12 Nov
@@ -683,11 +597,9 @@
 /* Selection Related on an iPhone, matched to the approved mockup (owner,
    16 Nov 2026; an iPhone 430pt wide). Phones only and Selection only: desktop
    and Interview Related keep the rules above. Kept last so it wins over the
-   phone and unread rules. The mockup's sizes: five counters in one row (icon
-   over label over count), 41px fields with their icons, a 39px tool row, cards
+   phone and unread rules. The mockup's sizes: 41px fields with their icons, a 39px tool row, cards
    with a 54px logo, 18px names and 23px pills. Inputs stay 16px (iOS zoom).
-   The counter rules (.mcp-tile*) also serve Interview Related phones, so both
-   pages show all five counters in one row (16 Nov 2026). */
+   The counters are the common Tabs on both pages (15 Dec 2026). */
 @media (max-width: 640px) {
   .mcp--selection { gap: 14px; margin-top: -4px; --mcp-text-2: #d3dae4; }
   /* The mockup's page is navy-black, a shade darker than the shell's grey. */
@@ -699,35 +611,6 @@
   .business-desktop-app:has(.mcp--selection) .business-header__title { font-size: 19px; font-weight: 800; }
   .business-desktop-app:has(.mcp--selection) .business-header__live { gap: 7px; min-height: 22px; padding: 0 11px; background: #063b22; color: #4ade80; font-size: 13px; }
   .business-desktop-app:has(.mcp--selection) .desktop-header__user { flex: none; width: 33px; min-width: 33px; height: 33px; font-size: 13px; }
-
-  :is(.mcp--selection, .mcp--interview) .mcp-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px; border-color: #1e2a3a; border-radius: 12px; background: #080e19; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile { flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; min-height: 84px; padding: 6px 2px 3px; border-radius: 10px; text-align: center; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile:hover { background: transparent; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile + .mcp-tile::before { top: 10%; bottom: 10%; background: #2d3c4d; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__icon { width: 31px; height: 31px; margin-bottom: 1px; border-radius: 7px; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__icon .mcp-glyph { width: 18px; height: 18px; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--unread .mcp-tile__icon { background: #0060aa; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--opened .mcp-tile__icon { background: #0040d4; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--retry .mcp-tile__icon { background: #7229c9; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--booking .mcp-tile__icon { background: #1f3147; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--all .mcp-tile__icon { background: #21427e; color: #fff; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__text { align-items: center; gap: 0; max-width: 100%; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__label { max-width: 100%; color: #e8ecf2; font-size: 13px; letter-spacing: 0; line-height: 16px; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__count { font-size: 23px; line-height: 27px; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile--active { background: #09193e; box-shadow: inset 0 0 0 2px #1d5fe0; }
-
-  .mcp--selection .mcp-filters { gap: 14px 12px; }
-  .mcp--selection .mcp-search,
-  .mcp--selection .mcp-select { gap: 12px; min-height: 41px; padding: 0 10px 0 11px; border-color: #1f2c3d; border-radius: 9px; background: #0b1523; }
-  .mcp--selection .mcp-search { gap: 13px; }
-  .mcp--selection .mcp-select > .mcp-glyph:first-child { display: block; width: 21px; height: 21px; color: #e8ecf2; }
-  .mcp--selection .mcp-search .mcp-glyph { width: 21px; height: 21px; color: #e8ecf2; }
-  .mcp--selection .mcp-search input,
-  .mcp--selection .mcp-select select { height: 39px; min-height: 0; }
-  .mcp--selection .mcp-select select { padding-right: 22px; }
-  /* index.css holds phone inputs at 44px with (0,3,1) specificity; this field is the mockup's 41px. */
-  .mcp--selection .mcp-search input:not([type='checkbox']):not([type='radio']):not([type='range']) { min-height: 0; height: 39px; padding: 0; }
-  .mcp--selection .mcp-select .mcp-glyph--chevron { right: 9px; width: 17px; height: 17px; color: #e8ecf2; }
 
   .mcp--selection .mcp-tools { gap: 11px; }
   .mcp--selection .mcp-download__button { gap: 9px; min-height: 39px; padding: 0 12px; border: 1.5px solid #16a34a; border-radius: 9px; background: #013824; color: #4ade80; font-size: 16px; font-weight: 700; }
@@ -751,10 +634,6 @@
   .mcp--selection .mcp-icon-btn + .mcp-icon-btn { margin-left: -4px; }
   .mcp--selection .mcp-icon-btn .mcp-glyph { width: 22px; height: 22px; }
 
-  .mcp--selection .mcp-results { margin-top: 1px; }
-  .mcp--selection .mcp-results h2 { gap: 10px; font-size: 21px; }
-  .mcp--selection .mcp-results h2 .mcp-glyph { width: 26px; height: 26px; color: #a5b4fc; }
-  .mcp--selection .mcp-results span { color: #e8ecf2; font-size: 15px; }
   .mcp--selection .mcp-list { gap: 9px; margin-top: -4px; }
 
   .mcp--selection .mcp-group { padding: 8px 10px 10px 11px; border-radius: 11px; }
@@ -768,7 +647,6 @@
   .mcp--selection .mcp-group__name,
   .mcp--selection .mcp-group:not(.mcp-group--unread) .mcp-group__name { color: #fff; font-size: 18px; font-weight: 700; line-height: 22px; }
   .mcp--selection .mcp-group__meta { gap: 0; font-size: 15px; line-height: 18px; }
-  .mcp--selection .mcp-group__email { color: #8ea8ff; }
   .mcp--selection .mcp-group__company { color: #d3dae4; }
   .mcp--selection .mcp-group__badges { gap: 9px 8px; margin-top: 7px; }
   .mcp--selection .mcp-group .mcp-pill { min-height: 23px; padding: 0 10px; gap: 7px; font-size: 14px; line-height: 21px; }
@@ -790,9 +668,6 @@
    volume slider keeps its width (the percentage gives way; the slider still
    announces it). */
 @media (max-width: 400px) {
-  .mcp--selection .mcp-search, .mcp--selection .mcp-select { gap: 8px; padding-left: 9px; }
-  .mcp--selection .mcp-select select { padding-right: 18px; }
-  .mcp--selection .mcp-select .mcp-glyph--chevron { right: 7px; }
   .mcp--selection .mcp-tools, .mcp--selection .mcp-sound { gap: 8px; }
   .mcp--selection .mcp-sound input[type="range"] { min-width: 56px; }
 }
@@ -801,7 +676,6 @@
   .business-desktop-app:has(.mcp--selection) .business-header__live { gap: 5px; padding: 0 8px; font-size: 11px; }
   .mcp--selection .mcp-download__button { gap: 6px; padding: 0 9px; }
   .mcp--selection .mcp-sound output { display: none; }
-  :is(.mcp--selection, .mcp--interview) .mcp-tile__label { font-size: 11.5px; }
   .mcp--selection .mcp-group__head { column-gap: 11px; }
   .mcp--selection .mcp-logo { width: 48px; height: 46px; }
   .mcp--selection .mcp-logo--md span { font-size: 10px; }
@@ -809,11 +683,6 @@
   .mcp--selection .mcp-group:not(.mcp-group--unread) .mcp-group__name { font-size: 16px; line-height: 20px; }
   .mcp--selection .mcp-group__meta { font-size: 13.5px; line-height: 17px; }
   .mcp--selection .mcp-group .mcp-pill { padding: 0 8px; gap: 5px; font-size: 13px; }
-}
-/* The narrowest phones (320px): the filter text reads in full; the selects'
-   leading icons give way, as they did before the mockup. */
-@media (max-width: 350px) {
-  .mcp--selection .mcp-select > .mcp-glyph:first-child { display: none; }
 }
 
 /* Selection Related, 24 Nov: one card per candidate. The candidate card is a
@@ -843,11 +712,14 @@
 .mcp--selection .mcp-group__badges .mcp-pill--status { margin-left: auto; }
 .mcp--selection .mcp-group__name { display: block; overflow: visible; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 .mcp--selection .mcp-group__meta { overflow: visible; white-space: normal; }
-.mcp--selection .mcp-group__email { overflow: visible; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 .mcp--selection .mcp-group.mcp-group--nested .mcp-group__head { gap: 8px 10px; }
+/* A candidate's only visible company (6 Dec 2026): no badge row, so no empty
+   grid row or gap under its name either. */
+.mcp--selection .mcp-group.mcp-group--nested.mcp-group--alone .mcp-group__head { grid-template-areas: "logo main chevron"; }
+/* The history's head holds only "Mark all as read" (6 Dec 2026): to the right. */
+.mcp--selection .mcp-history__head > .mcp-markall { margin-left: auto; }
 .mcp--selection .mcp-mail__subject { display: -webkit-box; overflow: hidden; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .mcp--selection .mcp-mail__label { white-space: normal; overflow-wrap: anywhere; }
-.mcp--selection .mcp-history__summary { flex-wrap: wrap; gap: 2px 10px; }
 @media (max-width: 640px) {
   .mcp--selection .mcp-group { padding: 10px 12px; }
   .mcp--selection .mcp-group__head { gap: 8px 10px; }
@@ -871,47 +743,5 @@
   .mcp--selection .mcp-mail__when { justify-self: end; }
 }
 
-/* By Candidate / All Mails (Selection Related, 29 Nov 2026): two equal halves
-   of one control, the active one filled in the page's blue. */
-.mcp--selection .mcp-view { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-top: 2px;
-  border: 1px solid var(--mcp-border, rgba(148, 163, 184, .2)); border-radius: 12px; background: rgba(15, 23, 42, .55); }
-.mcp--selection .mcp-view__option { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 12px;
-  border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--mcp-text-2, #94a3b8);
-  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
-.mcp--selection .mcp-view__option:hover { color: var(--mcp-text, #e8ecf2); }
-.mcp--selection .mcp-view__option:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
-.mcp--selection .mcp-view__option--active { border-color: #3b82f6; background: rgba(59, 130, 246, .18); color: #dbeafe; }
-
-/* Selection Related on a phone, compact (owner, 29 Nov 2026): the counters
-   lose their icon squares, the search shares its row with a Filters button
-   that opens company, status, Download and sound, and the All Mails / By
-   Candidate switch takes the title's line, so the mails start high. */
-.mcp--selection .mcp-more { display: none; }
-@media (max-width: 640px) {
-  .mcp--selection .mcp-tiles .mcp-tile { min-height: 52px; padding: 6px 2px 5px; justify-content: center; }
-  .mcp--selection .mcp-tiles .mcp-tile__icon { display: none; }
-  .mcp--selection .mcp-tiles .mcp-tile__label { font-size: 12.5px; line-height: 15px; }
-  .mcp--selection .mcp-tiles .mcp-tile__count { font-size: 21px; line-height: 24px; }
-  .mcp--selection .mcp-tiles .mcp-tile--unread .mcp-tile__count { color: #60a5fa; }
-  .mcp--selection .mcp-tiles .mcp-tile--retry .mcp-tile__count { color: #c084fc; }
-
-  .mcp--selection .mcp-filters { display: flex; flex-wrap: wrap; gap: 10px 8px; }
-  .mcp--selection .mcp-filters .mcp-search { flex: 1 1 calc(100% - 130px); min-width: 0; order: 1; }
-  .mcp--selection .mcp-filters .mcp-more { flex: none; order: 2; }
-  .mcp--selection .mcp-filters .mcp-select { flex: 1 1 calc(50% - 4px); min-width: 0; order: 3; }
-  .mcp--selection .mcp-more {
-    display: inline-flex; align-items: center; gap: 6px; height: 41px; padding: 0 10px;
-    border: 1px solid #3b82f6; border-radius: 9px; background: rgba(59, 130, 246, .12); color: #dbeafe;
-    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
-  }
-  .mcp--selection .mcp-more .mcp-glyph:last-child { transition: transform .15s; }
-  .mcp--selection .mcp-more--open .mcp-glyph:last-child { transform: rotate(180deg); }
-  .mcp--selection .mcp-more__count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #2563eb; color: #fff; font-size: 11px; }
-  .mcp--selection.mcp--tools-closed .mcp-filters .mcp-select,
-  .mcp--selection.mcp--tools-closed .mcp-tools { display: none; }
-
-  .mcp--selection .mcp-results h2 { display: none; }
-  .mcp--selection .mcp-results .mcp-view { flex: 1 1 auto; margin: 0; padding: 3px; }
-  .mcp--selection .mcp-results .mcp-view__option { min-height: 34px; font-size: 14px; gap: 6px; }
-  .mcp--selection .mcp-results > span { font-size: 14px; }
-}
+/* By Candidate / All Mails (Selection Related): the common Tabs, size sm,
+   in the tools row; on a phone, in the list's bar beside its actions. */

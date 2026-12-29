@@ -16,7 +16,7 @@ import {
 const TEJAS = {
   event: "slot_auto_booked",
   status: "Auto Booked",
-  candidate_name: "Tejas Shinde",
+  candidate_name: "Tejas Shalvok",
   company_name: "Mindstix",
   interview_date: "2026-08-04",
   start_time: "17:00",
@@ -28,9 +28,9 @@ const TEJAS = {
   candidate_id: "5e798ac0d7",
 };
 
-const CHARAN = {
+const CHORVAN = {
   ...TEJAS,
-  candidate_name: "Reddy Charan M S",
+  candidate_name: "Reddy Chorvan M S",
   company_name: "Capgemini",
   start_time: "11:30",
   end_time: "12:00",
@@ -43,16 +43,16 @@ describe("a booked interview says who, when and which round", () => {
   it("reads exactly as specified", () => {
     expect(buildBookingNotification(TEJAS)).toEqual({
       title: "Interview Auto-Booked",
-      body: "Tejas Shinde · Mindstix\n4 Aug 2026 · 5:00 PM–6:00 PM\nRound: L2",
+      body: "Tejas Shalvok · Mindstix\n4 Aug 2026 · 5:00 PM–6:00 PM\nRound: L2",
       tag: "interview-booking-6ac39d0a25",
     });
   });
 
   it("distinguishes two bookings that used to look identical", () => {
     const first = buildBookingNotification(TEJAS);
-    const second = buildBookingNotification(CHARAN);
+    const second = buildBookingNotification(CHORVAN);
     expect(second.body).toBe(
-      "Reddy Charan M S · Capgemini\n4 Aug 2026 · 11:30 AM–12:00 PM\nRound: L1",
+      "Reddy Chorvan M S · Capgemini\n4 Aug 2026 · 11:30 AM–12:00 PM\nRound: L1",
     );
     expect(first.body).not.toBe(second.body);
     expect(first.tag).not.toBe(second.tag);
@@ -66,7 +66,7 @@ describe("a rescheduled interview says what changed", () => {
       start_time: "11:30", end_time: "12:00",
     })).toEqual({
       title: "Interview Rescheduled",
-      body: "Tejas Shinde · Mindstix\nChanged to 4 Aug 2026 · 11:30 AM–12:00 PM",
+      body: "Tejas Shalvok · Mindstix\nChanged to 4 Aug 2026 · 11:30 AM–12:00 PM",
       tag: "interview-booking-6ac39d0a25",
     });
   });
@@ -80,7 +80,7 @@ describe("a blocked booking says why", () => {
       block_reason: "No matching slot available",
     })).toEqual({
       title: "Automatic Booking Blocked",
-      body: "Tejas Shinde · 4 Aug 2026 · 5:00 PM\nReason: No matching slot available",
+      body: "Tejas Shalvok · 4 Aug 2026 · 5:00 PM\nReason: No matching slot available",
       tag: "interview-booking-audit-1",
     });
   });
@@ -89,7 +89,7 @@ describe("a blocked booking says why", () => {
     const note = buildBookingNotification({
       ...TEJAS, event: "slot_booking_blocked", block_reason: "",
     });
-    expect(note.body).toBe("Tejas Shinde · 4 Aug 2026 · 5:00 PM");
+    expect(note.body).toBe("Tejas Shalvok · 4 Aug 2026 · 5:00 PM");
     expect(note.body).not.toContain("Reason:");
   });
 });
@@ -97,12 +97,12 @@ describe("a blocked booking says why", () => {
 describe("missing pieces are omitted, never rendered empty", () => {
   it("drops the company rather than printing a stray separator", () => {
     const note = buildBookingNotification({ ...TEJAS, company_name: "" });
-    expect(note.body).toBe("Tejas Shinde\n4 Aug 2026 · 5:00 PM–6:00 PM\nRound: L2");
+    expect(note.body).toBe("Tejas Shalvok\n4 Aug 2026 · 5:00 PM–6:00 PM\nRound: L2");
   });
 
   it("drops the round line when no round is known", () => {
     const note = buildBookingNotification({ ...TEJAS, interview_round: null });
-    expect(note.body).toBe("Tejas Shinde · Mindstix\n4 Aug 2026 · 5:00 PM–6:00 PM");
+    expect(note.body).toBe("Tejas Shalvok · Mindstix\n4 Aug 2026 · 5:00 PM–6:00 PM");
     expect(note.body).not.toContain("Round:");
   });
 
@@ -132,7 +132,7 @@ describe("missing pieces are omitted, never rendered empty", () => {
     const note = buildBookingNotification({
       ...TEJAS, interview_date: "2026-13-40", start_time: "99:99", end_time: "nope",
     });
-    expect(note.body).toBe("Tejas Shinde · Mindstix\nRound: L2");
+    expect(note.body).toBe("Tejas Shalvok · Mindstix\nRound: L2");
   });
 });
 

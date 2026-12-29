@@ -4,7 +4,7 @@
  *
  * The stand-in is not a list of canned numbers. It holds interview rows and
  * answers `/candidates/interviews/global` and `/candidates/interviews/monitor`
- * the way the server does -- range, then technology and level, then the
+ * the way the server does -- range, then designation and level, then the
  * candidate selection, with `interviews.by_candidate` taken before the
  * candidate narrows the rows -- so every figure the page shows has to have
  * come through the API. Change the rows and the page has to follow; nothing
@@ -31,6 +31,18 @@ const PEOPLE = [
   ['Zubin Lastrow', 1, 'ETL'],
 ]
 const LEVELS = ['L1', 'L1', 'L2', 'Screening', '', 'Final', 'HR']
+// The designation each booking reads as (the server's, from the master); a
+// vague technology ("Python", "ETL") is Unclassified.
+const DESIGNATION_OF = {
+  'React JS': ['react_js_developer', 'React.js Developer'],
+  ServiceNow: ['servicenow_developer', 'ServiceNow Developer'],
+  'Power BI': ['power_bi_developer', 'Power BI Developer'],
+  'Java Full Stack': ['java_full_stack_developer', 'Java Full Stack Developer'],
+  Salesforce: ['salesforce_developer', 'Salesforce Developer'],
+  'Azure DevOps': ['azure_devops_engineer', 'Azure DevOps Engineer'],
+  Python: ['unclassified', 'Unclassified'],
+  ETL: ['unclassified', 'Unclassified'],
+}
 // Meena's profile is Closed / Completed (★ Selected); Ravi's round-wise work is
 // completed too, which stays Closed / Completed.
 const PLACED = 'Meena Sample'
@@ -49,13 +61,15 @@ function buildRows(people = PEOPLE) {
         name,
         technology,
         technology_resolved: technology,
+        designation_id: DESIGNATION_OF[technology][0],
+        designation: DESIGNATION_OF[technology][1],
         stage: name === PLACED || name === ROUND_DONE ? 'completed' : 'in_progress',
         service_type: name === ROUND_DONE ? 'round_wise' : 'profile_service',
         candidate_selected: name === PLACED,
         interview_round: LEVELS[n % LEVELS.length],
         interview_attendance_status: OUTCOMES[n % OUTCOMES.length],
         interview_attendance_status_resolved: OUTCOMES[n % OUTCOMES.length],
-        interview_attendee: n % 2 ? 'Bhavana' : 'Nikhila',
+        interview_attendee: n % 2 ? 'Beluna' : 'Nimora',
         interview_company: `Company ${n % 5}`,
         date: `2026-${month}-${String((n % 27) + 1).padStart(2, '0')}`,
         time: '15:00',
@@ -80,8 +94,8 @@ function bucketList(map, keyName = 'count') {
 function select(url) {
   const p = url.searchParams
   let rows = ROWS.filter(row => row.date >= p.get('from') && row.date <= p.get('to'))
-  if (p.get('technology')) rows = rows.filter(row => row.technology === p.get('technology'))
-  if (p.get('round')) rows = rows.filter(row => (row.interview_round || 'Needs Review') === p.get('round'))
+  if (p.get('designation')) rows = rows.filter(row => row.designation_id === p.get('designation'))
+  if (p.get('round')) rows = rows.filter(row => (row.interview_round || 'Round not specified') === p.get('round'))
   const optionRows = rows
   if (p.get('candidate')) rows = rows.filter(row => row.name === p.get('candidate'))
   return { rows, optionRows }
@@ -100,16 +114,19 @@ function summary(url) {
     entry[row.interview_attendance_status || 'pending'] += 1
     byCandidate.set(row.name, entry)
   }
-  const levels = new Map(); const techs = new Map(); const people = new Map()
+  const levels = new Map(); const techs = new Map(); const people = new Map(); const designations = new Map()
   for (const row of rows) {
     tally(row.interview_attendance_status || 'pending', counts)
-    tally(row.interview_round || 'Needs Review', levels)
+    tally(row.interview_round || 'Round not specified', levels)
     tally(row.technology, techs)
+    const d = designations.get(row.designation_id) || { id: row.designation_id, name: row.designation, count: 0 }
+    d.count += 1
+    designations.set(row.designation_id, d)
     tally(row.name, people)
   }
   return {
     status: 'ok',
-    booking_overview: { total: rows.length, by_candidate: bucketList(people).map(entry => ({ ...entry, selected: selected.has(entry.name) })), by_level: bucketList(levels), by_technology: bucketList(techs) },
+    booking_overview: { total: rows.length, by_candidate: bucketList(people).map(entry => ({ ...entry, selected: selected.has(entry.name) })), by_level: bucketList(levels), by_technology: bucketList(techs), by_designation: [...designations.values()] },
     interviews: {
       count: rows.length,
       pending_count: counts.get('pending') || 0,
@@ -183,14 +200,16 @@ describe('Bookings Analytics reads every figure from the API', () => {
 })
 
 describe('Top 10, search and View all', () => {
-  it('lists the ten with the most bookings, and says how many more there are', async () => {
+  it('lists the ten with the most bookings, counted once, by the chart', async () => {
     await openPage()
     const rows = bodyRows(topTable())
     expect(rows).toHaveLength(10)
     // Most bookings first; a tie reads alphabetically.
     const expected = [...PEOPLE].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([name]) => name)
     expect(rows.map(row => row.querySelector('.ba-table__name').textContent)).toEqual(expected)
-    expect(screen.getByText(`Showing 10 of ${PEOPLE.length} candidates`)).toBeTruthy()
+    // The chart's head counts the candidates; the Top 10 card does not say it again.
+    expect(screen.getByText(`${PEOPLE.length} candidates`)).toBeTruthy()
+    expect(screen.queryByText(/^Showing \d+ of/)).toBeNull()
     // The donut folds the rest into one slice that opens the full list.
     const others = within(screen.getByRole('list', { name: 'Candidates in the chart' })).getByRole('button', { name: /Others \(3\)/ })
     expect(others.querySelector('strong').textContent).toBe('5')
@@ -218,7 +237,7 @@ describe('Top 10, search and View all', () => {
   })
 })
 
-describe('choosing a candidate, a level or a technology narrows the page', () => {
+describe('choosing a candidate, a level or a designation narrows the page', () => {
   it('a candidate: the counters follow, the list keeps everyone to switch to', async () => {
     await openPage()
     const [name, count] = PEOPLE[1]
@@ -227,36 +246,38 @@ describe('choosing a candidate, a level or a technology narrows the page', () =>
     expect(globalReads().at(-1).searchParams.get('candidate')).toBe(name)
     expect(bodyRows(topTable())).toHaveLength(10)
     expect(within(topTable()).getByRole('button', { name }).getAttribute('aria-pressed')).toBe('true')
-    // The technology card describes that one person now.
-    const techs = within(screen.getByRole('list', { name: 'Technologies' })).getAllByRole('button')
-    expect(techs.map(b => b.querySelector('.ba-bar__name').textContent)).toEqual([PEOPLE[1][2]])
+    // The designation card describes that one person now.
+    const shown = within(screen.getByRole('list', { name: 'Designations' })).getAllByRole('button')
+    expect(shown.map(b => b.querySelector('.ba-bar__name').textContent)).toEqual([DESIGNATION_OF[PEOPLE[1][2]][1]])
     // Choosing them again shows everyone.
     fireEvent.click(within(topTable()).getByRole('button', { name }))
     await waitFor(() => expect(kpiValue('Total bookings')).toBe(String(ROWS.length)))
   })
 
-  it('a technology: the others stay listed, dimmed, to switch to', async () => {
+  it('a designation: the others stay listed, dimmed, to switch to', async () => {
     await openPage()
-    const techList = () => within(screen.getByRole('list', { name: 'Technologies' }))
-    fireEvent.click(techList().getByRole('button', { name: /^React JS/ }))
+    const list = () => within(screen.getByRole('list', { name: 'Designations' }))
+    fireEvent.click(list().getByRole('button', { name: /^React\.js Developer/ }))
     const react = ROWS.filter(row => row.technology === 'React JS').length
     await waitFor(() => expect(kpiValue('Total bookings')).toBe(String(react)))
-    expect(globalReads().some(url => url.searchParams.get('technology') === 'React JS')).toBe(true)
-    expect(techList().getAllByRole('button').length).toBeGreaterThan(1)
-    expect(techList().getByRole('button', { name: /^React JS/ }).getAttribute('aria-pressed')).toBe('true')
+    expect(globalReads().some(url => url.searchParams.get('designation') === 'react_js_developer')).toBe(true)
+    expect(globalReads().every(url => !url.searchParams.has('technology'))).toBe(true)
+    expect(list().getAllByRole('button').length).toBeGreaterThan(1)
+    expect(list().getByRole('button', { name: /^React\.js Developer/ }).getAttribute('aria-pressed')).toBe('true')
     // Only React JS people are left in the candidate list.
     const names = bodyRows(topTable()).map(row => row.querySelector('.ba-table__name').textContent)
     expect(names.sort()).toEqual(PEOPLE.filter(([, , tech]) => tech === 'React JS').map(([name]) => name).sort())
-    fireEvent.click(screen.getByRole('button', { name: /Clear filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Filters (1 set)' }))
     await waitFor(() => expect(kpiValue('Total bookings')).toBe(String(ROWS.length)))
+    expect(screen.getByRole('button', { name: 'Reset Filters' })).toBeDisabled()
   })
 
   it('a level, including bookings with none recorded', async () => {
     await openPage()
-    fireEvent.click(within(screen.getByRole('list', { name: 'Interview levels' })).getByRole('button', { name: /^Needs Review/ }))
+    fireEvent.click(within(screen.getByRole('list', { name: 'Interview levels' })).getByRole('button', { name: /^Round not specified/ }))
     const none = ROWS.filter(row => !row.interview_round).length
     await waitFor(() => expect(kpiValue('Total bookings')).toBe(String(none)))
-    expect(globalReads().some(url => url.searchParams.get('round') === 'Needs Review')).toBe(true)
+    expect(globalReads().some(url => url.searchParams.get('round') === 'Round not specified')).toBe(true)
     // The level list itself is read without the level, so the other levels stay listed.
     expect(within(screen.getByRole('list', { name: 'Interview levels' })).getAllByRole('button').length).toBeGreaterThan(1)
   })
@@ -380,12 +401,79 @@ describe('★ Selected', () => {
       range: { from: '2000-01-01', to: '2100-12-31' }, comparison: null, filters: {},
       summary: { interviews: { count: 3 } }, previous: null,
       candidates: [{ name: PLACED, count: 2, percent: 66.7, selected: true }, { name: ROUND_DONE, count: 1, percent: 33.3, selected: false }],
-      levels: [], technologies: [],
+      levels: [],
     })
     const lines = csv.replace(/^\uFEFF/, '').split('\r\n')
     expect(lines).toContain('Selected candidates,1')
     expect(lines).toContain(`${PLACED},Selected,2,66.7,0,0,0,0,0,0,0,0`)
     expect(lines).toContain(`${ROUND_DONE},,1,33.3,0,0,0,0,0,0,0,0`)
     expect(lines.some(l => l.startsWith('Candidate,Status,Bookings,Share %,Pending,Attended'))).toBe(true)
+  })
+})
+
+// Phones (13 Dec 2026 mobile trim): four counters in view, the rest one tap
+// away under "More outcomes" -- the same numbers, each still opening its
+// interviews. Wider screens keep every counter in the row.
+describe('on a phone', () => {
+  const phone = width => vi.stubGlobal('matchMedia', query => {
+    const max = query.match(/max-width:\s*(\d+)px/)
+    return { matches: Boolean(max) && width <= Number(max[1]), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }
+  })
+  const labels = group => [...group.querySelectorAll(':scope > .ba-kpi .ba-kpi__label')].map(el => el.textContent)
+  const count = status => ROWS.filter(row => row.interview_attendance_status === status).length
+
+  it('keeps Total, Attended, Pending and Not attended in view and folds the rest under More outcomes', async () => {
+    phone(390)
+    await openPage()
+    expect(labels(counters())).toEqual(['Total bookings', 'Attended', 'Pending', 'Not attended'])
+    const more = document.querySelector('details.ba-kpis-more')
+    expect(more).toBeTruthy()
+    expect(more.open).toBe(false)
+    const rest = within(more).getByRole('group', { name: 'More booking counters' })
+    expect(labels(rest)).toEqual(['Cancelled', 'Rescheduled', 'Other outcomes'])
+    // Its summary counts every interview it holds.
+    const held = ROWS.filter(row => !['attended', '', 'not_attended'].includes(row.interview_attendance_status)).length
+    expect(more.querySelector('summary b').textContent).toBe(String(held))
+    expect(within(rest).getAllByRole('button').find(b => b.querySelector('.ba-kpi__label')?.textContent === 'Cancelled')
+      .querySelector('.ba-kpi__value').textContent).toBe(String(count('cancelled')))
+  })
+
+  it('opens the interviews a folded counter counts, as the row does on a laptop', async () => {
+    phone(390)
+    await openPage()
+    const rest = within(document.querySelector('details.ba-kpis-more')).getByRole('group', { name: 'More booking counters' })
+    fireEvent.click(within(rest).getAllByRole('button').find(b => b.querySelector('.ba-kpi__label')?.textContent === 'Rescheduled'))
+    const view = await screen.findByRole('dialog', { name: 'Interviews' })
+    await waitFor(() => expect(bodyRows(within(view).getByRole('table', { name: 'Interviews' }))).toHaveLength(count('rescheduled')))
+    expect(within(view).getByRole('tab', { name: /Rescheduled/ }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('leaves tablets and laptops with every counter in one row and no fold', async () => {
+    phone(768)
+    await openPage()
+    expect(labels(counters())).toEqual(['Total bookings', 'Attended', 'Pending', 'Not attended', 'Cancelled', 'Rescheduled', 'Other outcomes'])
+    expect(document.querySelector('.ba-kpis-more')).toBeNull()
+  })
+})
+
+
+describe('one way to group bookings (owner, 14 Dec 2026)', () => {
+  it('has no Technology filter, no Technology/Designation switch, and counts every Unclassified booking', async () => {
+    await openPage()
+    expect(screen.queryByRole('group', { name: 'Group bookings by' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Technologies' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Technology' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Technical Designation' })).toBeTruthy()
+    const unclassified = ROWS.filter(row => row.designation_id === 'unclassified').length
+    const bars = within(screen.getByRole('list', { name: 'Designations' })).getAllByRole('button')
+    const row = bars.find(b => b.querySelector('.ba-bar__name').textContent === 'Unclassified')
+    // Six bars are on the card; Unclassified may be among the rest in View all.
+    if (row) expect(row.textContent).toContain(String(unclassified))
+    fireEvent.click(screen.getByRole('button', { name: /^View all \d+/ }))
+    const view = screen.getByRole('dialog', { name: 'All designations' })
+    const all = within(within(view).getByRole('list', { name: 'Designations' })).getAllByRole('button')
+    expect(all.map(b => b.querySelector('.ba-bar__name').textContent).sort()).toEqual(
+      [...new Set(Object.values(DESIGNATION_OF).map(([, name]) => name))].sort(),
+    )
   })
 })

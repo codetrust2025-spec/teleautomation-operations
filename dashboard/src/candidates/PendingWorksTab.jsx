@@ -6,6 +6,7 @@ import {
   stashPendingWorkOpenIntent,
 } from "../dailyOps/PendingWorksProvider.jsx";
 import "./PendingWorksTab.css";
+import { cleanDesignation } from "../designations/designationsApi.js";
 
 /**
  * The work behind the Candidates badge, on the page the badge names.
@@ -174,6 +175,7 @@ export function PendingWorksTab({ onOpenCandidate }) {
           key,
           name: work.candidate_name || "Unnamed candidate",
           technology: work.technology || "",
+          designation: work.designation || "",
           reference: work.reference || "",
           tasks: [],
         });
@@ -183,6 +185,7 @@ export function PendingWorksTab({ onOpenCandidate }) {
       // Technology is per-row and a merged profile may leave it blank on one
       // of them; keep the first real value rather than showing a dash.
       if (!group.technology && work.technology) group.technology = work.technology;
+      if (!group.designation && work.designation) group.designation = work.designation;
     }
     return Array.from(byCandidate.values()).sort((a, b) => {
       const byPriority =
@@ -223,7 +226,6 @@ export function PendingWorksTab({ onOpenCandidate }) {
     return (
       <div className="cand-pending-empty">
         <p className="cand-pending-empty__title">No pending work</p>
-        <p>Every active candidate has a reference and a phone number, and every Profile service candidate a resume.</p>
       </div>
     );
   }
@@ -255,7 +257,7 @@ export function PendingWorksTab({ onOpenCandidate }) {
           <thead>
             <tr>
               <th className="cand-pending-th--cand">Candidate</th>
-              <th className="cand-pending-th--tech">Technology</th>
+              <th className="cand-pending-th--tech">Technical Designation</th>
               <th className="cand-pending-th--item">Missing item</th>
               <th className="cand-pending-th--prio">Priority</th>
               <th className="cand-pending-th--action">Action</th>
@@ -297,8 +299,8 @@ export function PendingWorksTab({ onOpenCandidate }) {
                             </span>
                           )}
                         </td>
-                        <td data-label="Technology" rowSpan={group.tasks.length}>
-                          {group.technology || "—"}
+                        <td data-label="Designation" rowSpan={group.tasks.length}>
+                          {cleanDesignation(group.designation) || "Unclassified"}
                         </td>
                       </>
                     ) : null}

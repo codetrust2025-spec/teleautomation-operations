@@ -1,12 +1,25 @@
+import { useChoicePreference } from "../hooks/useOperatorPreference.js";
+import { Tabs } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
+import { formatIstDate, formatIstTime, istDayIso, parseInstant } from "../utils/istTime.js";
 import { useConfirm } from "../context/ConfirmContext.jsx";
 import { mailboxUiStatus, reconnectWorklist } from "../utils/mailboxStatus.js";
 import { publishGmailExpired } from "../notifications/gmailExpired.js";
-import { ButtonContent, InlineLoader, OverlayLoader } from "../Loader.jsx";
+import { ButtonContent, OverlayLoader } from "../Loader.jsx";
 import { ReconnectWorklist } from "./ReconnectWorklist.jsx";
 import { useReconnectStatus } from "../hooks/useReconnectStatus.js";
 import { readMailboxHealth } from "../notifications/mailboxHealth.js";
+import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
+import { EmploymentRelationshipsReview } from "./EmploymentRelationshipsReview.jsx";
+import { InterviewCompanyReview } from "./InterviewCompanyReview.jsx";
+import { designationName } from "../designations/designationsApi.js";
+import { ContactActions } from "./ui/ContactActions.jsx";
+import { FilterSearch, FilterSelect } from "./ui/Filters.jsx";
+import { DateRangePicker } from "./ui/DateRangePicker.jsx";
+import { useMobilePage } from "./mobile/MobilePage.jsx";
+import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery.js";
+import { AddAction } from "./ui/AddAction.jsx";
 
 const request = async (path, options = {}) => {
   const isGet = !options.method || options.method === "GET";
@@ -29,210 +42,22 @@ const request = async (path, options = {}) => {
   return body;
 };
 
-const trackedStatuses = new Set([
-  "SELECTED",
-  "FINAL_SELECTION_CONFIRMED",
-  "OFFER_INDICATION",
-  "OFFER_IN_PROGRESS",
-  "OFFER_APPROVED",
-  "OFFER_LETTER_RECEIVED",
-  "APPOINTMENT_LETTER_RECEIVED",
-  "OFFER_ACCEPTED",
-  "JOINING_CONFIRMED",
-  "JOINED",
-  "POST_SELECTION_ONBOARDING",
-  "INTERVIEW_CONFIRMED",
-  "INTERVIEW_SHORTLISTED",
-  "MANUAL_REVIEW_REQUIRED",
-  "AI_RETRY_PENDING",
-]);
-const hiddenReviews = new Set(["IGNORED", "FALSE_POSITIVE", "DUPLICATE"]);
-// Mirrors the automation groups exposed by
-// core/recruitment_mail_store.py::summarize_selection_tracking_events.
-const STATUS_GROUP_STATUSES = {
-  automation_pending: ["AI_RETRY_PENDING", "MANUAL_REVIEW_REQUIRED", "IGNORED_LOW_CONFIDENCE"],
-  selected: ["SELECTED", "FINAL_SELECTION_CONFIRMED"],
-  offers_received: [
-    "OFFER_INDICATION",
-    "OFFER_IN_PROGRESS",
-    "OFFER_APPROVED",
-    "OFFER_LETTER_RECEIVED",
-    "APPOINTMENT_LETTER_RECEIVED",
-  ],
-  offers_accepted: ["OFFER_ACCEPTED"],
-  joining_confirmed: ["JOINING_CONFIRMED"],
-  joined: ["JOINED"],
-  offers: [
-    "OFFER_INDICATION",
-    "OFFER_IN_PROGRESS",
-    "OFFER_APPROVED",
-    "OFFER_LETTER_RECEIVED",
-    "APPOINTMENT_LETTER_RECEIVED",
-    "OFFER_ACCEPTED",
-  ],
-  joining: ["JOINING_CONFIRMED", "JOINED"],
-};
+
 const human = (value) =>
   String(value || "")
     .replaceAll("_", " ")
     .toLowerCase()
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
-/** Epoch seconds from the node breaker into something readable at a glance. */
-const whenever = (epochSeconds) => {
-  if (!epochSeconds) return "—";
-  const seconds = Math.max(0, Math.round(Date.now() / 1000 - epochSeconds));
-  if (seconds < 60) return `${seconds}s ago`;
-  if (seconds < 3600) return `${Math.round(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.round(seconds / 3600)}h ago`;
-  return `${Math.round(seconds / 86400)}d ago`;
+
+const formatTime = (value) => {
+  const date = parseInstant(value);
+  if (!date) return "Never";
+  const label = istDayIso(date) === istDayIso() ? "Today" : formatIstDate(date);
+  return `${label}, ${formatIstTime(date, { second: undefined })}`;
 };
 
-const AI_FAILURE_REASONS = {
-  OLLAMA_CONNECTION_FAILED: "Ollama connection failed",
-  OLLAMA_REQUEST_TIMEOUT: "Ollama request timed out",
-  OLLAMA_MODEL_NOT_FOUND: "Configured AI model is not installed",
-  OLLAMA_MODEL_LOAD_FAILED: "AI model failed to load",
-  OLLAMA_INVALID_JSON: "AI returned invalid JSON",
-  OLLAMA_SCHEMA_VALIDATION_FAILED: "AI response failed schema validation",
-  OLLAMA_INTERNAL_ERROR: "AI service returned an internal error",
-  REVERSE_SSH_TUNNEL_UNAVAILABLE: "AI tunnel is unreachable",
-};
-const aiFailureCode = (event) => {
-  const model = String(event?.ai_model || "");
-  return model.startsWith("unavailable:")
-    ? model.slice("unavailable:".length).toUpperCase()
-    : "";
-};
-const aiFailureReason = (event) => {
-  const code = aiFailureCode(event);
-  if (!code) return "AI validation is temporarily unavailable.";
-  return AI_FAILURE_REASONS[code] || human(code);
-};
-const isManualAuditKeep = (event) =>
-  event?.cleanup_version === "manual_content_audit_keep_v1";
-const isManuallyApproved = (event) =>
-  String(event?.review_status || "").toUpperCase() === "APPROVED" &&
-  String(event?.validation_status || "").toUpperCase() === "APPROVED";
-const aiNeverRan = (event) => {
-  const aiStatus = String(
-    event?.ai_status || event?.structured_result?.ai_status || "",
-  ).toUpperCase();
-  const validation = String(
-    event?.validation_status ||
-      event?.structured_result?.validation_status ||
-      "",
-  ).toUpperCase();
-  return (
-    Boolean(aiFailureCode(event)) ||
-    aiStatus === "RETRY_PENDING" ||
-    aiStatus === "NOT_REQUIRED" ||
-    validation === "RETRY_PENDING" ||
-    validation === "NOT_REQUIRED"
-  );
-};
-// Single source of truth for the "AI / Validation" label shown in both the
-// automation activity table and the Detection Evidence drawer.
-const describeAiStatus = (event) => {
-  const aiStatus = String(
-    event?.ai_status || event?.structured_result?.ai_status || "",
-  ).toUpperCase();
-  const validation = String(
-    event?.validation_status ||
-      event?.structured_result?.validation_status ||
-      "",
-  ).toUpperCase();
-  if (isManualAuditKeep(event)) {
-    return {
-      status: "Manual audit",
-      reason: "Content verified; automatic AI retry disabled",
-    };
-  }
-  if (isManuallyApproved(event)) {
-    return {
-      status: "Legacy approval",
-      reason: aiFailureCode(event)
-        ? `Legacy approval recorded after ${aiFailureReason(event).toLowerCase()}`
-        : "Legacy approval recorded",
-    };
-  }
-  if (aiFailureCode(event) || aiStatus === "RETRY_PENDING") {
-    return { status: "Retry Pending", reason: aiFailureReason(event) };
-  }
-  if (aiStatus === "NOT_REQUIRED" || validation === "NOT_REQUIRED") {
-    return {
-      status: "Not required",
-      reason:
-        event?.evidence_summary ||
-        event?.structured_result?.evidence_summary ||
-        "Deterministic noise filter classified this email as non-actionable.",
-    };
-  }
-  const statusLabel = human(aiStatus || "Unknown");
-  const validationLabel = human(validation || event?.review_status || "");
-  return {
-    status: statusLabel,
-    reason:
-      validationLabel && validationLabel !== statusLabel ? validationLabel : "",
-  };
-};
-const formatTime = (value) => {
-  if (!value) return "Never";
-  const date = new Date(value);
-  const today = new Date();
-  const label =
-    date.toDateString() === today.toDateString()
-      ? "Today"
-      : date.toLocaleDateString();
-  return `${label}, ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-};
-const formatEmailDate = (value) => {
-  if (!value) return "Never";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Never";
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  return `${day}-${month}-${date.getFullYear()}`;
-};
-const formatEmailBody = (value) => {
-  let body = String(value || "")
-    .replace(/\r\n?/g, "\n")
-    .replace(/[ \t]+>[ \t]+/g, "\n")
-    .replace(/^\s*>+\s?/gm, "")
-    .replace(/(?:^|\s)\*\s+(?=[A-Z])/g, "\n• ")
-    .replace(/\*([^*\n]+)\*/g, "$1")
-    .replace(/\s+_{12,}\s+/g, "\n\n")
-    .replace(/[ \t]+\n/g, "\n")
-    .trim();
-  body = body
-    .replace(/\bInvitation\s+(Dear\s+)/i, "Invitation\n\n$1")
-    .replace(/,\s+(Greetings from\s+)/i, ",\n$1")
-    .replace(/!\s+(We are pleased\s+)/i, "!\n\n$1")
-    .replace(/\.\s+(Please find the interview details below:)/i, ".\n\n$1")
-    .replace(
-      /Skill\s+(.+?)\s+Date\s+(.+?)\s+Time\s+(.+?)\s+Duration\s+(.+?)\s+Mode\s+(.+?)\s+Meeting Link\b/i,
-      "Skill\n$1\n\nDate\n$2\n\nTime\n$3\n\nDuration\n$4\n\nMode\n$5\n\nMeeting Link",
-    )
-    .replace(
-      /Microsoft Teams meeting\s+Join:/i,
-      "Microsoft Teams meeting\nJoin:",
-    )
-    .replace(/(https?:\/\/\S+)\s+(Meeting ID:)/i, "$1\n$2")
-    .replace(/(Meeting ID:\s+.+?)\s+(Passcode:)/i, "$1\n$2")
-    .replace(/(Passcode:\s+\S+)\s+(Important Instructions:)/i, "$1\n\n$2")
-    .replace(/(scheduled time\.)\s+(We wish)/i, "$1\n\n$2")
-    .replace(/(discussion\.)\s+(Regards,)/i, "$1\n\n$2")
-    .replace(/(TAG Team)\s+(This is an automated)/i, "$1\n\n$2")
-    .replace(/(invitation email\.)\s+(Information contained)/i, "$1\n\n$2")
-    .replace(/\n{3,}/g, "\n\n");
-  return body.trim();
-};
-const formatEmailAddress = (name, email) => {
-  const safeName = String(name || "").trim();
-  const safeEmail = String(email || "").trim();
-  if (safeName && safeEmail) return `${safeName} <${safeEmail}>`;
-  return safeEmail || safeName || "Unknown";
-};
+
 const initials = (name) =>
   String(name || "?")
     .split(/\s+/)
@@ -240,23 +65,7 @@ const initials = (name) =>
     .map((part) => part[0])
     .join("")
     .toUpperCase();
-const isVisibleEvent = (event) =>
-  (trackedStatuses.has(event.primary_status) ||
-    String(event.automation_state || "").toUpperCase() === "AI_RETRY_PENDING") &&
-  !hiddenReviews.has(event.review_status) &&
-  event.visible_in_offer_review !== false &&
-  (String(event.automation_state || "").toUpperCase() === "AI_RETRY_PENDING" ||
-    String(event.primary_status || "").toUpperCase() === "AI_RETRY_PENDING" ||
-    (event.primary_status === "MANUAL_REVIEW_REQUIRED" &&
-    ((event.validation_status || event.structured_result?.validation_status) ===
-      "RETRY_PENDING" ||
-      event.cleanup_version === "manual_content_audit_keep_v1")) ||
-    (Number(event.confidence || 0) >= 0.8 &&
-      Boolean(event.structured_result?.evidence?.length)));
 
-const isActionRequiredEvent = (event) =>
-  isVisibleEvent(event) &&
-  String(event.review_status || "").toUpperCase() === "PENDING";
 
 export function SummaryCard({
   tone,
@@ -340,17 +149,17 @@ export function FilterButton({ active, children, onClick }) {
   );
 }
 
+// The shared filter search box (components/ui/Filters.jsx).
 export function SearchInput({ value, onChange }) {
   return (
-    <label className="sot-search">
-      <span aria-hidden="true">⌕</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label="Search candidate or Gmail account"
-        placeholder="Search…"
-      />
-    </label>
+    <FilterSearch
+      className="sot-search"
+      type="text"
+      value={value}
+      onChange={onChange}
+      label="Search candidate or Gmail account"
+      placeholder="Search…"
+    />
   );
 }
 
@@ -416,11 +225,16 @@ export function MailboxRow({ row, busy, onAction }) {
             <span className="sot-avatar">{initials(row.candidate.name)}</span>
             <div>
               <strong>{row.candidate.name}</strong>
-              {/* Phone and candidate id are shown on separate labelled lines.
+              {/* Call / WhatsApp and the candidate id are on separate lines.
                   This table is used to diagnose duplicate identities, so two
                   candidate rows that share a phone number must stay visually
                   distinguishable by their real candidate id. */}
-              <small>Phone: {row.candidate.phone || "Not added"}</small>
+              <ContactActions
+                className="sot-contact"
+                phone={row.candidate.phone}
+                name={row.candidate.name}
+                fallback={<small>Phone: Not added</small>}
+              />
               <small>Candidate ID: {row.candidate.id}</small>
             </div>
           </div>
@@ -467,7 +281,8 @@ export function MailboxRow({ row, busy, onAction }) {
 
 export function MailboxTable({ rows, busy, onAction }) {
   return (
-    <div className="sot-table-wrap">
+    // Focusable so a keyboard can scroll it sideways when it overflows.
+    <div className="sot-table-wrap" tabIndex={0} role="region" aria-label="Connected Gmail accounts">
       <table className="sot-mailbox-table">
         <thead>
           <tr>
@@ -503,13 +318,13 @@ export function MailboxTable({ rows, busy, onAction }) {
 
 export function PendingMailboxTable({ candidates, busy, onConnect }) {
   return (
-    <div className="sot-table-wrap">
+    <div className="sot-table-wrap" tabIndex={0} role="region" aria-label="Candidates waiting to connect Gmail">
       <table className="sot-mailbox-table sot-pending-mailbox-table">
         <thead>
           <tr>
             <th>Candidate</th>
             <th>Phone</th>
-            <th>Technology</th>
+            <th>Technical Designation</th>
             <th>Email on profile</th>
             <th>Action</th>
           </tr>
@@ -529,9 +344,11 @@ export function PendingMailboxTable({ candidates, busy, onConnect }) {
                     </div>
                   </div>
                 </td>
-                <td data-label="Phone">{candidate.phone || "Not added"}</td>
-                <td data-label="Technology">
-                  {candidate.technology || "Not specified"}
+                <td data-label="Phone">
+                  <ContactActions phone={candidate.phone} name={candidate.name} fallback="Not added" />
+                </td>
+                <td data-label="Designation">
+                  {designationName(candidate)}
                 </td>
                 <td data-label="Email on profile">
                   {candidate.email ||
@@ -555,7 +372,7 @@ export function PendingMailboxTable({ candidates, busy, onConnect }) {
           ) : (
             <tr>
               <td colSpan={5} className="sot-empty">
-                Every in-progress profile candidate has a linked Gmail account.
+                No pending Gmail
               </td>
             </tr>
           )}
@@ -599,24 +416,14 @@ export function AdvancedToolsAccordion({
             ))}
           </select>
         </label>
-        <label>
-          From date
-          <input
-            type="date"
-            value={range.range_start}
-            max={range.range_end}
-            onChange={(e) => onRange({ ...range, range_start: e.target.value })}
-          />
-        </label>
-        <label>
-          To date
-          <input
-            type="date"
-            value={range.range_end}
-            min={range.range_start}
-            onChange={(e) => onRange({ ...range, range_end: e.target.value })}
-          />
-        </label>
+        {/* The shared date range (the Daily Ops calendar). */}
+        <DateRangePicker
+          from={range.range_start}
+          to={range.range_end}
+          presets={[]}
+          label="Reprocess dates"
+          onChange={(next) => onRange({ ...range, range_start: next.from, range_end: next.to })}
+        />
         <button
           className="sot-primary-button"
           disabled={!selected || busy}
@@ -641,264 +448,6 @@ export function AdvancedToolsAccordion({
   );
 }
 
-function AddMailboxForm({
-  candidates,
-  candidateId,
-  email,
-  busy,
-  onCandidate,
-  onEmail,
-  onSubmit,
-}) {
-  return (
-    <form
-      className="sot-add-mailbox-form sot-main-add-mailbox-form"
-      onSubmit={onSubmit}
-    >
-      <div className="sot-add-mailbox-copy">
-        <h3>Connect a candidate Gmail</h3>
-      </div>
-      <label>
-        Candidate
-        <select
-          aria-label="Candidate Gmail owner"
-          value={candidateId}
-          onChange={(event) => onCandidate(event.target.value)}
-          required
-        >
-          <option value="">Select candidate</option>
-          {candidates.map((candidate) => (
-            <option key={candidate.id} value={candidate.id}>
-              {candidate.name} · {candidate.phone || "no phone"}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Gmail address
-        <input
-          type="email"
-          value={email}
-          onChange={(event) => onEmail(event.target.value)}
-          placeholder="candidate@gmail.com (or 2nd Gmail)"
-          autoComplete="email"
-          required
-        />
-      </label>
-      <button
-        type="submit"
-        className="sot-primary-button"
-        disabled={busy || !candidateId || !email.trim()}
-      >
-        {busy ? "Starting…" : "Connect Gmail"}
-      </button>
-    </form>
-  );
-}
-
-function AutomationActivity({
-  events,
-  names,
-  candidateId,
-  onClearCandidate,
-  statusFilterLabel,
-  onClearStatusFilter,
-  onEvidence,
-  onAddMailbox,
-  addMailboxOpen,
-}) {
-  const pendingEvents = events.filter((event) =>
-    String(event.automation_state || event.primary_status || "").toUpperCase() ===
-      "AI_RETRY_PENDING",
-  );
-  const interviewEvents = events.filter((event) =>
-    String(event.primary_status || "").startsWith("INTERVIEW_"),
-  );
-  const selectionEvents = events.length - interviewEvents.length;
-  return (
-    <section className="sot-content-card sot-priority-review">
-      <header>
-        <div>
-          <span className="sot-workspace-eyebrow">AUTOMATED FLOW</span>
-          <h2>Mail Automation</h2>
-          <p>
-            {statusFilterLabel
-              ? `Showing only "${statusFilterLabel}" emails.`
-              : "Every retained mail is being processed automatically; evidence remains available for audit."}
-          </p>
-        </div>
-        <div className="sot-review-header-actions">
-          <button
-            type="button"
-            className="sot-add-mailbox-button"
-            onClick={onAddMailbox}
-            aria-expanded={addMailboxOpen}
-          >
-            {addMailboxOpen ? "Close Gmail form" : "+ Add candidate Gmail"}
-          </button>
-          {candidateId && (
-            <button onClick={onClearCandidate}>Show all candidates</button>
-          )}
-          {statusFilterLabel && (
-            <button onClick={onClearStatusFilter}>
-              Clear "{statusFilterLabel}" filter
-            </button>
-          )}
-          <span>{events.length} records</span>
-        </div>
-      </header>
-      <div
-        className="sot-priority-review-summary"
-        aria-label="Priority review summary"
-      >
-        <article className={pendingEvents.length ? "is-urgent" : ""}>
-          <small>Automatic retries</small>
-          <strong>{pendingEvents.length}</strong>
-        </article>
-        <article>
-          <small>Selection &amp; offers</small>
-          <strong>{selectionEvents}</strong>
-        </article>
-        <article>
-          <small>Interviews</small>
-          <strong>{interviewEvents.length}</strong>
-        </article>
-      </div>
-      <div className="sot-table-wrap">
-        <table className="sot-review-table">
-          <thead>
-            <tr>
-              <th>Candidate</th>
-              <th>Email Subject</th>
-              <th>Intent / Lifecycle</th>
-              <th>Company</th>
-              <th>Confidence</th>
-              <th>AI / Validation</th>
-              <th>Evidence Summary</th>
-              <th>Evidence</th>
-            </tr>
-          </thead>
-          <tbody>
-            {events.length ? (
-              events.map((event) => {
-                const fallback =
-                  event.structured_result?.classification_source ===
-                    "FALLBACK" ||
-                  String(event.ai_model || "").includes("fallback:") ||
-                  String(event.ai_model || "").includes("ai-unavailable");
-                return (
-                  <tr key={event.id}>
-                    <td>
-                      <strong>
-                        {event.candidate_name ||
-                          names[event.canonical_candidate_id] ||
-                          names[event.candidate_id] ||
-                          event.candidate_id}
-                      </strong>
-                      <small title="Email received time">
-                        {formatEmailDate(
-                          event.email_sent_at || event.created_at,
-                        )}
-                      </small>
-                    </td>
-                    <td>{event.subject || "No subject"}</td>
-                    <td>
-                      <small>
-                        {human(
-                          event.email_intent ||
-                            event.structured_result?.email_intent ||
-                            "Unknown",
-                        )}
-                      </small>
-                      <span className="sot-outcome-badge">
-                        {human(event.primary_status)}
-                      </span>
-                      <span
-                        className={`sot-mail-domain ${String(event.primary_status || "").startsWith("INTERVIEW_") ? "is-interview" : "is-selection"}`}
-                      >
-                        {String(event.primary_status || "").startsWith(
-                          "INTERVIEW_",
-                        )
-                          ? "Interview"
-                          : "Selection / Offer"}
-                      </span>
-                    </td>
-                    <td>
-                      <strong>{event.company_name || "Unknown company"}</strong>
-                      <small>{event.job_title || "Unknown role"}</small>
-                    </td>
-                    <td>
-                      {isManualAuditKeep(event) ? (
-                        <span className="sot-fallback-confidence">
-                          Manual audit
-                        </span>
-                      ) : fallback ? (
-                        <span
-                          className="sot-fallback-confidence"
-                          title={
-                            event.structured_result?.fallback_reason ||
-                            "AI validation unavailable"
-                          }
-                        >
-                          Fallback evidence
-                        </span>
-                      ) : aiNeverRan(event) ? (
-                        <span
-                          className="sot-fallback-confidence"
-                          title="AI has not analyzed this email; 0% would be misleading"
-                        >
-                          {describeAiStatus(event).status === "Not required"
-                            ? "Not analyzed"
-                            : "Pending AI"}
-                        </span>
-                      ) : (
-                        `${Math.round(Number(event.confidence) * 100)}%`
-                      )}
-                    </td>
-                    <td>
-                      <strong>
-                        {isManualAuditKeep(event)
-                          ? "Legacy audit"
-                          : aiFailureCode(event)
-                            ? "AI unavailable"
-                            : event.ai_model || "Not analyzed"}
-                      </strong>
-                      <small>
-                        {describeAiStatus(event).status}
-                        {describeAiStatus(event).reason && (
-                          <> · {describeAiStatus(event).reason}</>
-                        )}
-                      </small>
-                    </td>
-                    <td>
-                      {event.evidence_summary ||
-                        event.structured_result?.evidence_summary ||
-                        event.summary ||
-                        "No summary"}
-                    </td>
-                    <td>
-                      <div className="sot-review-actions">
-                        <button onClick={() => onEvidence(event.id)}>
-                          Evidence
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            ) : (
-              <tr>
-                <td colSpan={8} className="sot-empty">
-                  No mail is awaiting automated processing.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
 
 // Daily Ops opens on a booking the same way Mail Alerts sends it there.
 function openBooking(bookingId, candidateId) {
@@ -982,708 +531,32 @@ export function CandidateOutcomes({
   );
 }
 
-function Analytics({
-  charts,
-  flags,
-  names,
-}) {
-  return (
-    <section className="sot-analytics">
-      {[
-        ["Events by day", charts.events_by_day || [], "day"],
-        ["Status distribution", charts.status_distribution || [], "status"],
-      ].map(([title, rows, key]) => (
-        <article className="sot-content-card" key={title}>
-          <h2>{title}</h2>
-          {rows.length ? (
-            rows.map((row) => (
-              <div className="sot-bar" key={row[key]}>
-                <span>{human(row[key])}</span>
-                <i
-                  style={{ width: `${Math.min(100, Number(row.count) * 10)}%` }}
-                />
-                <strong>{row.count}</strong>
-              </div>
-            ))
-          ) : (
-            <p className="sot-empty">No data yet.</p>
-          )}
-        </article>
-      ))}
-      <article className="sot-content-card">
-        <h2>Conflicts and duplicates</h2>
-        {flags.length ? (
-          flags.map((flag) => (
-            <p key={flag.id}>
-              <strong>{human(flag.flag_type)}</strong> ·{" "}
-              {names[flag.candidate_id] || flag.candidate_id}
-            </p>
-          ))
-        ) : (
-          <p className="sot-empty">No pending risk flags.</p>
-        )}
-      </article>
-    </section>
-  );
-}
-
-const EVIDENCE_LOAD_TIMEOUT_MS = 15000;
-
-function EvidenceDrawer({ id, onClose, onChanged }) {
-  // LOADING | SUCCESS | NO_EVIDENCE | AI_RETRY_PENDING | ERROR
-  const [status, setStatus] = useState("LOADING");
-  const [event, setEvent] = useState(null);
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    setStatus("LOADING");
-    setEvent(null);
-    setError("");
-    const timeoutId = window.setTimeout(() => {
-      if (!active) return;
-      active = false;
-      setStatus("ERROR");
-      setError("The request took too long to respond.");
-    }, EVIDENCE_LOAD_TIMEOUT_MS);
-    request(`/api/ai-recruitment/events/${id}`)
-      .then((body) => {
-        if (!active) return;
-        const row = body.event;
-        if (!row) {
-          setStatus("NO_EVIDENCE");
-          return;
-        }
-        setEvent(row);
-        if (describeAiStatus(row).status === "Retry Pending") {
-          setStatus("AI_RETRY_PENDING");
-        } else if (
-          !row.evidence_summary &&
-          !row.structured_result?.evidence_summary &&
-          !(row.structured_result?.evidence || []).length
-        ) {
-          setStatus("NO_EVIDENCE");
-        } else {
-          setStatus("SUCCESS");
-        }
-      })
-      .catch((err) => {
-        if (!active) return;
-        setStatus("ERROR");
-        setError(err.message || "Unable to load detection evidence.");
-      })
-      .finally(() => {
-        active = false;
-        window.clearTimeout(timeoutId);
-      });
-    return () => {
-      active = false;
-      window.clearTimeout(timeoutId);
-    };
-  }, [id, attempt]);
-
-  return (
-    <aside className="sot-evidence">
-      <header>
-        <h2>Detection Evidence</h2>
-        <button onClick={onClose}>Close</button>
-      </header>
-      {status === "LOADING" && (
-        <div className="sot-evidence-status">
-          <InlineLoader label="Loading detection evidence…" />
-        </div>
-      )}
-      {status === "ERROR" && (
-        <div className="sot-evidence-status">
-          <p>Unable to load detection evidence.</p>
-          {error && <small>{error}</small>}
-          <button
-            className="sot-primary-button"
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            Retry
-          </button>
-        </div>
-      )}
-      {status === "NO_EVIDENCE" && (
-        <p className="sot-evidence-status">
-          No detection evidence is available for this record.
-        </p>
-      )}
-      {status === "AI_RETRY_PENDING" && event && (
-        <>
-          <h3>{event.received_email?.subject || event.subject}</h3>
-          <p>
-            AI analysis is pending because the AI service was unavailable. The
-            source email and deterministic fallback evidence are retained while
-            the worker retries automatically.
-          </p>
-          <dl>
-            <div>
-              <dt>Classification</dt>
-              <dd>{human(event.primary_status)} (fallback)</dd>
-            </div>
-            <div>
-              <dt>AI Status</dt>
-              <dd>Retry Pending</dd>
-            </div>
-            <div>
-              <dt>Reason</dt>
-              <dd>{aiFailureReason(event)}</dd>
-            </div>
-            <div>
-              <dt>Candidate Status</dt>
-              <dd>Unchanged</dd>
-            </div>
-            <div>
-              <dt>Interview Schedule</dt>
-              <dd>
-                {[
-                  event.structured_result?.interview?.date,
-                  event.structured_result?.interview?.time,
-                  event.structured_result?.interview?.timezone,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || "Not extracted"}
-              </dd>
-            </div>
-          </dl>
-          <p>
-            {event.evidence_summary ||
-              event.structured_result?.evidence_summary ||
-              "Fallback evidence will be re-evaluated automatically."}
-          </p>
-          <ul>
-            {(event.structured_result?.evidence || []).map((item, index) => (
-              <li key={index}>
-                <strong>{human(item.meaning)}</strong>
-                <span>{item.text}</span>
-              </li>
-            ))}
-          </ul>
-          <section className="sot-full-email">
-            <h4>Complete email</h4>
-            <dl>
-              <div>
-                <dt>From</dt>
-                <dd>
-                  {formatEmailAddress(
-                    event.received_email?.sender_name || event.sender_name,
-                    event.received_email?.sender_email || event.sender_email,
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>To</dt>
-                <dd>
-                  {event.received_email?.recipient_email ||
-                    event.recipient_email ||
-                    "Unknown"}
-                </dd>
-              </div>
-              <div>
-                <dt>Received</dt>
-                <dd>
-                  {formatEmailDate(
-                    event.received_email?.sent_at ||
-                      event.email_sent_at ||
-                      event.created_at,
-                  )}
-                </dd>
-              </div>
-            </dl>
-            <pre>
-              {formatEmailBody(
-                event.received_email?.body || event.email_body,
-              ) || "Email body is not available."}
-            </pre>
-          </section>
-          <button className="sot-primary-button" onClick={onChanged}>
-            Refresh record
-          </button>
-        </>
-      )}
-      {status === "SUCCESS" && event && (
-        <>
-          <h3>{event.received_email?.subject || event.subject}</h3>
-          <p>
-            {isManuallyApproved(event) && aiFailureCode(event)
-              ? "This record was manually approved from the complete source email. The earlier AI timeout is retained only in audit history."
-              : event.summary}
-          </p>
-          <dl>
-            <div>
-              <dt>Email intent</dt>
-              <dd>
-                {human(
-                  event.email_intent ||
-                    event.structured_result?.email_intent ||
-                    "Unknown",
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Document</dt>
-              <dd>
-                {human(
-                  event.document_type ||
-                    event.structured_result?.document_type ||
-                    "None",
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Lifecycle event</dt>
-              <dd>
-                {human(
-                  (String(
-                    event.structured_result?.lifecycle_event || "",
-                  ).toUpperCase() === "NONE"
-                    ? ""
-                    : event.structured_result?.lifecycle_event) ||
-                    event.primary_status,
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Validation</dt>
-              <dd>
-                {describeAiStatus(event).status}
-                {describeAiStatus(event).reason
-                  ? ` · ${describeAiStatus(event).reason}`
-                  : ""}
-              </dd>
-            </div>
-            <div>
-              <dt>Sender</dt>
-              <dd>
-                {formatEmailAddress(
-                  event.received_email?.sender_name || event.sender_name,
-                  event.received_email?.sender_email || event.sender_email,
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>{isManuallyApproved(event) ? "Legacy method" : "Model"}</dt>
-              <dd>
-                {isManuallyApproved(event)
-                  ? "Legacy approval"
-                  : isManualAuditKeep(event)
-                    ? "Manual operator audit"
-                    : event.ai_model}
-              </dd>
-            </div>
-          </dl>
-          <p>
-            {isManuallyApproved(event) && aiFailureCode(event)
-              ? "Source email evidence was reviewed and approved."
-              : event.evidence_summary ||
-                event.structured_result?.evidence_summary}
-          </p>
-          <ul>
-            {(event.structured_result?.evidence || []).map((item, index) => (
-              <li key={index}>
-                <strong>{human(item.meaning)}</strong>
-                <span>{item.text}</span>
-              </li>
-            ))}
-          </ul>
-          <section className="sot-full-email">
-            <h4>Complete email</h4>
-            <dl>
-              <div>
-                <dt>From</dt>
-                <dd>
-                  {formatEmailAddress(
-                    event.received_email?.sender_name || event.sender_name,
-                    event.received_email?.sender_email || event.sender_email,
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>To</dt>
-                <dd>
-                  {event.received_email?.recipient_email ||
-                    event.recipient_email ||
-                    "Unknown"}
-                </dd>
-              </div>
-              <div>
-                <dt>Received</dt>
-                <dd>
-                  {formatEmailDate(
-                    event.received_email?.sent_at ||
-                      event.email_sent_at ||
-                      event.created_at,
-                  )}
-                </dd>
-              </div>
-            </dl>
-            <pre>
-              {formatEmailBody(
-                event.received_email?.body || event.email_body,
-              ) || "Email body is not available."}
-            </pre>
-          </section>
-          <button className="sot-primary-button" onClick={onChanged}>
-            Refresh record
-          </button>
-        </>
-      )}
-    </aside>
-  );
-}
-
-const INTERVIEW_CLASSIFICATIONS = new Set([
-  "interview_confirmed",
-  "interview_rescheduled",
-  "interview_cancelled",
-]);
-
-function JourneyFlow({ steps, tone = "blue" }) {
-  return (
-    <ol className={`sot-journey-flow is-${tone}`}>
-      {steps.map((step, index) => (
-        <li key={step.title}>
-          <span className="sot-journey-index">{index + 1}</span>
-          <div>
-            <strong>{step.title}</strong>
-            {step.detail && <small>{step.detail}</small>}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function MonitoringOverview({
-  metrics,
-  mailboxRows,
-  interviewSummary,
-  onOpen,
-}) {
-  const activeMailboxes = mailboxRows.filter((row) =>
-    ["CONNECTED", "SYNCING", "SYNC_QUEUED"].includes(row.uiStatus),
-  ).length;
-  return (
-    <section className="sot-monitoring-overview">
-      <div className="sot-command-strip">
-        <article>
-          <span>01</span>
-          <div>
-            <strong>Gmail monitoring</strong>
-            <small>{activeMailboxes} accounts actively watched</small>
-          </div>
-        </article>
-        <i aria-hidden="true">&rarr;</i>
-        <article>
-          <span>02</span>
-          <div>
-            <strong>Relevance filter</strong>
-          </div>
-        </article>
-        <i aria-hidden="true">&rarr;</i>
-        <article>
-          <span>03</span>
-          <div>
-            <strong>AI validation</strong>
-          </div>
-        </article>
-        <i aria-hidden="true">&rarr;</i>
-        <article>
-          <span>04</span>
-          <div>
-            <strong>Outcome router</strong>
-          </div>
-        </article>
-      </div>
-
-      <div className="sot-journey-grid">
-        <article className="sot-journey-card is-selection">
-          <header>
-            <div>
-              <span className="sot-journey-kicker">CAREER OUTCOMES</span>
-              <h2>Selection &amp; Offer flow</h2>
-            </div>
-            <strong className="sot-journey-total">
-              {(metrics.selected || 0) +
-                (metrics.offers_received || 0) +
-                (metrics.joining_confirmed || 0)}
-            </strong>
-          </header>
-          <JourneyFlow
-            tone="blue"
-            steps={[
-              {
-                title: "Selected",
-              },
-              {
-                title: "Offer received",
-              },
-              {
-                title: "Offer accepted",
-              },
-              {
-                title: "Joining",
-              },
-            ]}
-          />
-          <button type="button" onClick={() => onOpen("selection")}>
-            Open Selection &amp; Offers <span>&rarr;</span>
-          </button>
-        </article>
-
-        <article className="sot-journey-card is-interview">
-          <header>
-            <div>
-              <span className="sot-journey-kicker">SCHEDULE OPERATIONS</span>
-              <h2>Interview monitoring flow</h2>
-            </div>
-            <strong className="sot-journey-total">
-              {interviewSummary.auto_booked_interviews || 0}
-            </strong>
-          </header>
-          <JourneyFlow
-            tone="violet"
-            steps={[
-              {
-                title: "Interview detected",
-              },
-              {
-                title: "Safety validation",
-              },
-              {
-                title: "Slot booked",
-              },
-              {
-                title: "Attendance",
-              },
-            ]}
-          />
-          <button type="button" onClick={() => onOpen("interviews")}>
-            Open Interview Monitoring <span>&rarr;</span>
-          </button>
-        </article>
-      </div>
-
-      <aside className="sot-review-rule">
-        <span className="sot-review-rule-icon">!</span>
-        <div>
-          <strong>Fail-safe automation</strong>
-        </div>
-        <button type="button" onClick={() => onOpen("reviews")}>
-          {metrics.automation_pending ?? 0} retrying
-        </button>
-      </aside>
-    </section>
-  );
-}
-
-function InterviewWorkspace({ notifications, summary, onOpenMail }) {
-  const today = new Date().toISOString().slice(0, 10);
-  const upcoming = notifications.filter(
-    (item) =>
-      String(item.interview_date || "") >= today &&
-      !["Cancelled", "Blocked", "Processing Failed"].includes(
-        item.booking_status,
-      ),
-  ).length;
-  const blocked = notifications.filter((item) =>
-    ["Blocked", "Processing Failed"].includes(item.booking_status),
-  ).length;
-  return (
-    <section className="sot-workspace sot-interview-workspace">
-      <header className="sot-workspace-head">
-        <div>
-          <span className="sot-workspace-eyebrow">INTERVIEW OPERATIONS</span>
-          <h2>Interview Monitoring</h2>
-        </div>
-      </header>
-      <div className="sot-interview-metrics">
-        <MailboxMetric
-          icon="AI"
-          label="Detected alerts"
-          value={notifications.length}
-        />
-        <MailboxMetric
-          icon="OK"
-          label="Auto-booked"
-          value={summary.auto_booked_interviews || 0}
-          tone="green"
-        />
-        <MailboxMetric
-          icon="UP"
-          label="Upcoming"
-          value={upcoming}
-          tone="blue"
-        />
-        <MailboxMetric
-          icon="!"
-          label="Blocked / failed"
-          value={blocked}
-          tone="amber"
-        />
-      </div>
-      <JourneyFlow
-        tone="violet"
-        steps={[
-          {
-            title: "Confirmed email",
-          },
-          {
-            title: "Structured schedule",
-          },
-          {
-            title: "Operations checks",
-          },
-          {
-            title: "Daily Ops slot",
-          },
-        ]}
-      />
-      <div className="sot-interview-list">
-        <div className="sot-section-title">
-          <div>
-            <h3>Recent interview activity</h3>
-          </div>
-          <span>{notifications.length} records</span>
-        </div>
-        {notifications.length ? (
-          <div className="sot-table-shell">
-            <table className="sot-interview-table">
-              <thead>
-                <tr>
-                  <th>Candidate</th>
-                  <th>Interview</th>
-                  <th>Company / role</th>
-                  <th>AI confidence</th>
-                  <th>Booking result</th>
-                </tr>
-              </thead>
-              <tbody>
-                {notifications.slice(0, 20).map((item) => {
-                  const eventId = item.ai_recruitment_event_id;
-                  const openMail = () => eventId && onOpenMail(eventId);
-                  return (
-                    <tr
-                      key={item.id}
-                      className={eventId ? "is-clickable" : ""}
-                      tabIndex={eventId ? 0 : undefined}
-                      aria-label={
-                        eventId
-                          ? `Open source mail: ${item.email_subject || item.candidate_name || "interview notification"}`
-                          : undefined
-                      }
-                      onClick={openMail}
-                      onKeyDown={(keyboardEvent) => {
-                        if (
-                          eventId &&
-                          (keyboardEvent.key === "Enter" ||
-                            keyboardEvent.key === " ")
-                        ) {
-                          keyboardEvent.preventDefault();
-                          openMail();
-                        }
-                      }}
-                    >
-                      <td>
-                        <strong>{item.candidate_name || "Candidate"}</strong>
-                        <small>{item.email_subject || "No subject"}</small>
-                      </td>
-                      <td>
-                        <strong>
-                          {item.interview_date || "Date unavailable"}
-                        </strong>
-                        <small>
-                          {[
-                            item.interview_time,
-                            item.interview_timezone,
-                            item.interview_round,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ") || "Schedule incomplete"}
-                        </small>
-                      </td>
-                      <td>
-                        {item.company_name || "Unknown company"}
-                        <small>
-                          {item.job_role || human(item.classification)}
-                        </small>
-                      </td>
-                      <td>
-                        {Math.round(Number(item.ai_confidence || 0) * 100)}%
-                      </td>
-                      <td>
-                        <span
-                          className={`sot-booking-state is-${String(
-                            item.booking_status || "detected",
-                          )
-                            .toLowerCase()
-                            .replace(/\s+/g, "-")}`}
-                        >
-                          {item.booking_status || human(item.classification)}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="sot-empty-state">
-            <strong>No interview notifications yet</strong>
-            <span>
-              Validated interview emails and booking results will appear here.
-            </span>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
 
 export default function RecruitmentMailPanelRedesign() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDayIso();
   const { confirm } = useConfirm();
-  // This page is intentionally mailbox-only. Career review and interview
-  // operations live in their dedicated pages.
-  const [tab, setTab] = useState("mailboxes");
-  const [metrics, setMetrics] = useState({
-    automation_pending: 0,
-    selected: 0,
-    offers_received: 0,
-    offers_accepted: 0,
-    joining_confirmed: 0,
-    joined: 0,
-  });
-  const [charts, setCharts] = useState({});
-  const [flags, setFlags] = useState([]);
-  const [events, setEvents] = useState([]);
-  const [offers, setOffers] = useState([]);
   const [candidates, setCandidates] = useState([]);
   const [mailboxes, setMailboxes] = useState([]);
-  const [monitoringSummary, setMonitoringSummary] = useState({
-    auto_booked_interviews: 0,
-    automation_pending: 0,
-    unread: 0,
-  });
-  const [interviewNotifications, setInterviewNotifications] = useState([]);
   const [candidateId, setCandidateId] = useState("");
-  const [reviewStatusFilter, setReviewStatusFilter] = useState("");
-  const [timeline, setTimeline] = useState([]);
   const [search, setSearch] = useState("");
-  const [mailboxListMode, setMailboxListMode] = useState("linked");
+  const [mailboxListMode, setMailboxListMode] = useChoicePreference("ai-mail.mailbox-view", "linked", ["linked", "pending", "reconnect"]);
   const reconnectAutomation = useReconnectStatus(mailboxListMode === "reconnect");
   const [showAddMailbox, setShowAddMailbox] = useState(false);
+  // The header's + Add is far from the form it opens: bring the form into
+  // view and put the cursor in its first field.
+  const addMailboxFormRef = useRef(null);
+  useEffect(() => {
+    if (!showAddMailbox) return;
+    const form = addMailboxFormRef.current;
+    form?.scrollIntoView?.({ block: "nearest" });
+    form?.querySelector("select, input")?.focus({ preventScroll: true });
+  }, [showAddMailbox]);
   const [newMailboxCandidateId, setNewMailboxCandidateId] = useState("");
   const [newMailboxEmail, setNewMailboxEmail] = useState("");
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [evidenceId, setEvidenceId] = useState(null);
   const [updatedAt, setUpdatedAt] = useState(null);
   const loadInFlight = useRef(null);
   const activeSyncRefreshInFlight = useRef(false);
@@ -1695,10 +568,8 @@ export default function RecruitmentMailPanelRedesign() {
       try {
       setMessage("");
       const [people, mailboxOverview] = await Promise.all([
-        request("/candidates?limit=500"),
-        request("/api/candidate-mailboxes/overview").catch(() => ({
-          mailboxes: [],
-        })),
+        request("/candidates?view=mailbox-picker"),
+        request("/api/candidate-mailboxes/overview"),
       ]);
       const candidateList = people.candidates || [];
       const candidatesById = new Map(
@@ -1812,16 +683,6 @@ export default function RecruitmentMailPanelRedesign() {
     }, 3000);
     return () => window.clearInterval(timer);
   }, [activeSyncSignature]);
-  useEffect(() => {
-    if (!candidateId) {
-      setTimeline([]);
-      return;
-    }
-    request(`/api/candidates/${candidateId}/timeline`)
-      .then((body) => setTimeline(body.entries || []))
-      .catch((error) => setMessage(error.message));
-  }, [candidateId]);
-
   const run = async (action, feedback = {}) => {
     setBusy(true);
     setMessage("");
@@ -2008,16 +869,6 @@ export default function RecruitmentMailPanelRedesign() {
         : allRows,
     [allRows, candidateId],
   );
-  const visibleInterviewNotifications = useMemo(
-    () =>
-      candidateId
-        ? interviewNotifications.filter(
-            (notification) =>
-              String(notification.candidate_id) === String(candidateId),
-          )
-        : interviewNotifications,
-    [candidateId, interviewNotifications],
-  );
   const visibleRows = rows.filter((row) => {
     const needle = search.trim().toLowerCase();
     const matchesSearch =
@@ -2069,90 +920,44 @@ export default function RecruitmentMailPanelRedesign() {
         !needle ||
         `${candidate.name || ""} ${candidate.phone || ""} ${
           candidate.technology || ""
-        } ${candidate.email || ""}`
+        } ${candidate.designation || ""} ${candidate.email || ""}`
           .toLowerCase()
           .includes(needle)
       );
     },
   );
   const availableMailboxCandidates = candidates;
-  const names = Object.fromEntries(
-    candidates.map((candidate) => [candidate.id, candidate.name]),
-  );
-  const summary = [
-    {
-      tone: "amber",
-      icon: "△",
-      value: metrics.automation_pending ?? 0,
-      title: "AI Retry Pending",
-      group: "automation_pending",
+  const filterReset = useFilterReset([
+    { value: candidateId, initial: "", set: setCandidateId },
+    { value: search, initial: "", set: setSearch },
+  ]);
+  // Phones: the header's search action (SearchAction) is this list's search,
+  // so the toolbar draws no box of its own there.
+  useMobilePage({
+    search: {
+      value: search,
+      onChange: setSearch,
+      placeholder: "Search name or Gmail",
+      label: "Search candidate or Gmail account",
     },
-    {
-      tone: "blue",
-      icon: "♙",
-      value: metrics.selected ?? 0,
-      title: "Selected",
-      group: "selected",
-    },
-    {
-      tone: "blue",
-      icon: "✉",
-      value: `${metrics.offers_received ?? 0} / ${metrics.offers_accepted ?? 0}`,
-      title: "Offers",
-      subtitle: "Received / Accepted",
-      group: "offers",
-    },
-    {
-      tone: "green",
-      icon: "♧",
-      value: `${metrics.joining_confirmed ?? 0} / ${metrics.joined ?? 0}`,
-      title: "Joining",
-      subtitle: "Confirmed / Joined",
-      group: "joining",
-    },
-  ];
-
-  const prioritizedReviewEvents = useMemo(
-    () =>
-      [...events].sort((left, right) => {
-        const pendingRank = (event) =>
-          String(event.review_status || "").toUpperCase() === "PENDING" ? 0 : 1;
-        const rankDifference = pendingRank(left) - pendingRank(right);
-        if (rankDifference) return rankDifference;
-        const leftTime = new Date(
-          left.email_sent_at || left.created_at || 0,
-        ).getTime();
-        const rightTime = new Date(
-          right.email_sent_at || right.created_at || 0,
-        ).getTime();
-        return rightTime - leftTime;
-      }),
-    [events],
-  );
-  const selectStatusFilter = (group) => {
-    setReviewStatusFilter((current) => (current === group ? "" : group));
-    setTab("reviews");
-  };
+  });
+  const phone = useMediaQuery(PHONE_QUERY);
   return (
-    <main className="sot-page sot-mailboxes-page">
+    // A div, not <main>: the shell's body is the page's one main landmark.
+    <div className="sot-page sot-mailboxes-page">
       {/* The page is named once, in the shell header ("AI Mail Review"); this
           row holds only the page's controls. */}
       <header className="sot-header">
         <div className="sot-header-actions">
-          <label className="sot-global-candidate-filter">
-            <select
-              aria-label="Global candidate filter"
-              value={candidateId}
-              onChange={(event) => setCandidateId(event.target.value)}
-            >
-              <option value="">All candidates</option>
-              {candidates.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>
-                  {candidate.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FilterSelect
+            className="sot-global-candidate-filter"
+            icon="user"
+            label="Global candidate filter"
+            value={candidateId}
+            onChange={setCandidateId}
+            options={[{ value: "", label: "All candidates" }, ...candidates.map((candidate) => ({ value: candidate.id, label: candidate.name }))]}
+          />
+          <ResetFilters filters={filterReset} className="ui-filter-bar__reset sot-reset" />
           <button
             type="button"
             className="sot-manage-ai-controls"
@@ -2160,16 +965,13 @@ export default function RecruitmentMailPanelRedesign() {
           >
             Manage AI Controls
           </button>
-          <span>
-            Last updated: {updatedAt
-              ? formatTime(updatedAt)
-              : <InlineLoader label="Loading data…" />}
-          </span>
+          {/* When it last read is Refresh's tooltip, not a line of its own. */}
           <button
             onClick={() => {
               load({ showLoader: true });
             }}
             disabled={busy || loading}
+            title={updatedAt ? `Refresh. Updated ${formatTime(updatedAt)}` : "Refresh"}
           >
             <ButtonContent loading={loading} loadingLabel="Refreshing">
               ↻ Refresh
@@ -2182,77 +984,19 @@ export default function RecruitmentMailPanelRedesign() {
           <OverlayLoader label="Loading candidate mailboxes…" />
         </div>
       )}
-      {message && <div className="sot-alert">{message}</div>}
+      {message && <div className="sot-alert" role="alert">{message}</div>}
       {notice && (
         <div className="sot-notice" role="status">
           <span aria-hidden="true">✓</span>
           {notice}
         </div>
       )}
-      {tab === "overview" && (
-        <>
-          <MonitoringOverview
-            metrics={metrics}
-            mailboxRows={rows}
-            interviewSummary={monitoringSummary}
-            onOpen={setTab}
-          />
-          <details className="sot-content-card sot-overview-analytics">
-            <summary>Mail operational analytics</summary>
-            <Analytics
-              charts={charts}
-              flags={flags}
-              names={names}
-            />
-          </details>
-        </>
-      )}
-      {tab === "selection" && (
-        <>
-          <section className="sot-workspace sot-selection-workspace">
-            <header className="sot-workspace-head">
-              <div>
-                <span className="sot-workspace-eyebrow">CAREER OUTCOMES</span>
-                <h2>Selection &amp; Offer Tracking</h2>
-              </div>
-              <button
-                type="button"
-                className="sot-secondary-button"
-                onClick={() => setTab("reviews")}
-              >
-                Open automation activity
-              </button>
-            </header>
-            <section className="sot-summary-grid">
-              {summary.map((card) => (
-                <SummaryCard
-                  key={card.title}
-                  {...card}
-                  onClick={() => selectStatusFilter(card.group)}
-                  active={reviewStatusFilter === card.group}
-                />
-              ))}
-            </section>
-          </section>
-          {candidateId && (
-            <CandidateOutcomes
-              offers={offers}
-              selectedId={candidateId}
-              timeline={timeline}
-              onEvidence={setEvidenceId}
-            />
-          )}
-        </>
-      )}
-      {tab === "interviews" && (
-        <InterviewWorkspace
-          notifications={visibleInterviewNotifications}
-          summary={monitoringSummary}
-          onOpenMail={setEvidenceId}
-        />
-      )}
-      {tab === "mailboxes" && (
-        <>
+      {/* Companies Mail Alerts did not merge into an employment process
+          because no mail states the tie: a person decides here. Renders
+          nothing while none are waiting and none were answered. */}
+      <EmploymentRelationshipsReview />
+      {/* Interviews booked without a company, because no mail proves one. */}
+      <InterviewCompanyReview />
           <section className="sot-content-card sot-mailbox-overview">
             {/* Search and Add Gmail used to sit here, a full row above the
                 four metric cards, which pushed the list they act on further
@@ -2274,39 +1018,17 @@ export default function RecruitmentMailPanelRedesign() {
                 above it. The tablist stays its own element: search and a button
                 are not tabs and must not sit inside it. */}
             <div className="sot-list-toolbar">
-              <div
+              <Tabs
+                label="Mailbox list"
                 className="sot-mailbox-view-tabs"
-                role="tablist"
-                aria-label="Mailbox list"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mailboxListMode === "linked"}
-                  className={mailboxListMode === "linked" ? "active" : ""}
-                  onClick={() => setMailboxListMode("linked")}
-                >
-                  <i aria-hidden="true">&#9993;</i> Linked <span>{rows.length}</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mailboxListMode === "pending"}
-                  className={mailboxListMode === "pending" ? "active" : ""}
-                  onClick={() => setMailboxListMode("pending")}
-                >
-                  <i aria-hidden="true">!</i> Pending Gmail <span>{pendingMailboxCandidates.length}</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mailboxListMode === "reconnect"}
-                  className={mailboxListMode === "reconnect" ? "active" : ""}
-                  onClick={() => setMailboxListMode("reconnect")}
-                >
-                  <i aria-hidden="true">&#8635;</i> Reconnect <span>{reconnectWorklistTotal}</span>
-                </button>
-              </div>
+                value={mailboxListMode}
+                onChange={setMailboxListMode}
+                tabs={[
+                  { id: "linked", label: "Linked", icon: "mail", count: rows.length },
+                  { id: "pending", label: "Pending Gmail", icon: "info", count: pendingMailboxCandidates.length, tone: "amber" },
+                  { id: "reconnect", label: "Reconnect", icon: "refresh", count: reconnectWorklistTotal },
+                ]}
+              />
               {/* A reading, not a filter: there is no Active list to show,
                   so it is a <p> rather than a fourth tab that would do
                   nothing when pressed. */}
@@ -2315,20 +1037,23 @@ export default function RecruitmentMailPanelRedesign() {
                 Active <span>{activeMailboxCount}</span>
               </p>
               <div className="sot-list-toolbar-actions">
-                <SearchInput value={search} onChange={setSearch} />
-                <button
-                  type="button"
-                  className="sot-add-mailbox-button"
-                  onClick={() => setShowAddMailbox((visible) => !visible)}
+                {!phone && <SearchInput value={search} onChange={setSearch} />}
+                {/* The page's + Add, in the header before Search and the
+                    bell; the form it opens has its own Cancel. */}
+                <AddAction
+                  placement="header"
+                  label="Add Gmail"
+                  onClick={() => setShowAddMailbox(true)}
                   aria-expanded={showAddMailbox}
-                >
-                  {showAddMailbox ? "Cancel" : "+ Add Gmail"}
-                </button>
+                  aria-controls={showAddMailbox ? "sot-add-mailbox-form" : undefined}
+                />
               </div>
             </div>
             </div>
             {showAddMailbox && (
               <form
+                id="sot-add-mailbox-form"
+                ref={addMailboxFormRef}
                 className="sot-add-mailbox-form"
                 onSubmit={connectNewMailbox}
               >
@@ -2371,6 +1096,13 @@ export default function RecruitmentMailPanelRedesign() {
                 >
                   {busy ? "Starting…" : "Connect Gmail"}
                 </button>
+                <button
+                  type="button"
+                  className="cand-btn cand-btn--ghost"
+                  onClick={() => setShowAddMailbox(false)}
+                >
+                  Cancel
+                </button>
               </form>
             )}
             {mailboxListMode === "reconnect" ? (
@@ -2394,59 +1126,6 @@ export default function RecruitmentMailPanelRedesign() {
               />
             )}
           </section>
-        </>
-      )}
-      {tab === "reviews" && (
-        <>
-          {showAddMailbox && (
-            <AddMailboxForm
-              candidates={availableMailboxCandidates}
-              candidateId={newMailboxCandidateId}
-              email={newMailboxEmail}
-              busy={busy}
-              onCandidate={selectNewMailboxCandidate}
-              onEmail={setNewMailboxEmail}
-              onSubmit={connectNewMailbox}
-            />
-          )}
-          <AutomationActivity
-            events={prioritizedReviewEvents
-              .filter((event) =>
-                candidateId
-                  ? String(event.candidate_id) === String(candidateId) ||
-                    String(event.canonical_candidate_id) === String(candidateId)
-                  : true,
-              )
-              .filter((event) =>
-                reviewStatusFilter
-                  ? (STATUS_GROUP_STATUSES[reviewStatusFilter] || []).includes(
-                      event.primary_status,
-                    )
-                  : true,
-              )}
-            names={names}
-            candidateId={candidateId}
-            onClearCandidate={() => setCandidateId("")}
-            statusFilterLabel={
-              reviewStatusFilter
-                ? summary.find((card) => card.group === reviewStatusFilter)
-                    ?.title
-                : ""
-            }
-            onClearStatusFilter={() => setReviewStatusFilter("")}
-            onEvidence={setEvidenceId}
-            onAddMailbox={() => setShowAddMailbox((visible) => !visible)}
-            addMailboxOpen={showAddMailbox}
-          />
-        </>
-      )}
-      {evidenceId && (
-        <EvidenceDrawer
-          id={evidenceId}
-          onClose={() => setEvidenceId(null)}
-          onChanged={load}
-        />
-      )}
-    </main>
+    </div>
   );
 }

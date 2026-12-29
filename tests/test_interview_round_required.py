@@ -46,7 +46,7 @@ def booking(cid, **over):
         "id": cid, "name": "Ravi Fakename", "phone": "9000000801",
         "service_type": "profile_service", "stage": "in_progress", "slot_confirmed": True,
         "date": "2026-11-10", "time": "12:30", "time_end": "13:00", "interview_round": "",
-        "interview_attendee": "Bhavana", "technology": "React JS", "reference": "Referrer One",
+        "interview_attendee": "Beluna", "technology": "React JS", "reference": "Referrer One",
         "logged_date": "2026-11-01", "created_at": "2026-11-01T10:00:00+00:00",
     }
     base.update(over)
@@ -93,7 +93,7 @@ def test_every_status_update_on_a_roundless_row_is_refused(role, status, who):
     seed([booking("c1", interview_attendance_status="attended", interview_feedback="good",
                   interview_attendance_remark="went well")])
     before = stored("c1")
-    out = mark("c1", status=status, remark="note", attendee="Bhavana", feedback="good")
+    out = mark("c1", status=status, remark="note", attendee="Beluna", feedback="good")
     assert out == {"status": "error", "code": "round_missing", "message": MESSAGE}
     assert stored("c1") == before
 
@@ -102,14 +102,14 @@ def test_every_status_update_on_a_roundless_row_is_refused(role, status, who):
 def test_a_round_sent_with_the_status_is_not_a_way_round_it(role, status):
     seed([booking("c1")])
     before = stored("c1")
-    out = mark("c1", status=status, remark="note", attendee="Bhavana", feedback="good", interview_round="L2")
+    out = mark("c1", status=status, remark="note", attendee="Beluna", feedback="good", interview_round="L2")
     assert out["code"] == "round_missing"
     assert stored("c1") == before
 
 
 def test_an_unrecognised_round_counts_as_missing_and_is_never_guessed(role):
     seed([booking("c1", interview_round="Technical round")])
-    assert mark("c1", status="attended", remark="x", attendee="Bhavana", feedback="good")["code"] == "round_missing"
+    assert mark("c1", status="attended", remark="x", attendee="Beluna", feedback="good")["code"] == "round_missing"
     assert edit_slot("c1", interview_round="Round 7")["status"] == "error"
     assert stored("c1")["interview_round"] == "Technical round"
     assert "interview_round_history" not in stored("c1")
@@ -118,7 +118,7 @@ def test_an_unrecognised_round_counts_as_missing_and_is_never_guessed(role):
 @pytest.mark.parametrize("status", ["attended", "not_attended", "rescheduled", "cancelled"])
 def test_rows_with_a_round_record_statuses_as_before(role, status):
     seed([booking("c1", interview_round="L1")])
-    out = mark("c1", status=status, remark="note", attendee="Bhavana", feedback="good")
+    out = mark("c1", status=status, remark="note", attendee="Beluna", feedback="good")
     assert out["status"] == "ok"
     row = stored("c1")
     assert row["interview_attendance_status"] == status
@@ -135,13 +135,13 @@ def test_an_admin_sets_the_round_in_the_edit_then_the_status_saves(role, monkeyp
         "monitoring_enabled": True, "last_error_message": "", "monitoring_excluded": False,
     }])
     seed([booking("c1")])
-    assert mark("c1", status="attended", remark="x", attendee="Bhavana", feedback="good")["code"] == "round_missing"
+    assert mark("c1", status="attended", remark="x", attendee="Beluna", feedback="good")["code"] == "round_missing"
     out = edit_slot("c1", interview_round="L2")
     assert out["status"] == "ok" and out["candidate"]["interview_round"] == "L2"
     [entry] = stored("c1")["interview_round_history"]
     assert entry["from"] == "" and entry["to"] == "L2" and entry["by"] == "admin1"
     assert entry["source"] == "slot-edit" and entry["at"]
-    assert mark("c1", status="attended", remark="x", attendee="Bhavana", feedback="good")["status"] == "ok"
+    assert mark("c1", status="attended", remark="x", attendee="Beluna", feedback="good")["status"] == "ok"
 
 
 @pytest.mark.parametrize("current", ["", "L1"])
@@ -204,7 +204,7 @@ def test_a_non_interview_booking_records_its_outcome_without_a_round(role, kind)
     # A career consultation or BGV call has no interview round (23 Nov); its
     # outcome is recorded without one, and no round is stored for it.
     seed([booking("c1", booking_type=kind)])
-    out = mark("c1", status="attended", remark="done", attendee="Bhavana", feedback="good")
+    out = mark("c1", status="attended", remark="done", attendee="Beluna", feedback="good")
     assert out["status"] == "ok"
     row = stored("c1")
     assert row["interview_attendance_status"] == "attended"

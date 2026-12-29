@@ -31,9 +31,9 @@ def row(cid, name, **overrides):
     base = {
         "id": cid, "name": name, "phone": f"98{abs(hash(name)) % 10**8:08d}",
         "stage": "in_progress", "task": "in_progress", "service_type": "profile_service",
-        "reference": "Ravinder", "technology": "Python", "payment": 0,
+        "reference": "Rumelo", "technology": "Python", "payment": 0,
         "date": "2026-09-10", "time": "10:00", "time_end": "11:00", "slot_confirmed": True,
-        "interview_round": "L1", "interview_attendee": "Bhavana", "logged_date": "2026-09-01",
+        "interview_round": "L1", "interview_attendee": "Beluna", "logged_date": "2026-09-01",
         "ctc_percentage": 8,
     }
     base.update(overrides)
@@ -157,9 +157,9 @@ def test_the_counters_name_the_selected(store):
     stats = cs.stats()
     assert stats["selected_count"] == 2
     assert stats["by_stage"]["completed"] == 3
-    ravinder = next(p for p in stats["top_performers"] if p["name"] == "Ravinder")
-    assert ravinder["selected"] == 2
-    assert ravinder["completed"] == 3
+    rumelo = next(p for p in stats["top_performers"] if p["name"] == "Rumelo")
+    assert rumelo["selected"] == 2
+    assert rumelo["completed"] == 3
 
 
 def test_selected_changes_no_other_figure(store, monkeypatch):
@@ -196,3 +196,34 @@ def test_the_mark_is_the_candidates_whatever_the_period(store):
     summary = cs.interview_global_summary("2026-10-01", "2026-10-31")
     names = {c["name"]: c["selected"] for c in summary["booking_overview"]["by_candidate"]}
     assert names == {"Asha Fakename": True}
+
+
+def test_mailbox_picker_uses_the_same_scoped_candidates_without_financial_fields(store, monkeypatch):
+    from core import dashboard_access
+
+    calls = []
+
+    def scope(request, reference):
+        calls.append(reference)
+        return None
+
+    monkeypatch.setattr(dashboard_access, "handler_reference_scope", scope)
+
+    def get(view):
+        return asyncio.run(route.candidates_list(
+            request=None, stage=None, task=None, search=None, month=None, pending_only=False,
+            reference=None, service_type=None, ai_filter=None, view=view,
+        ))
+
+    full = get(None)
+    picker = get("mailbox-picker")
+    assert calls == [None, None]
+    assert picker["count"] == full["count"]
+    assert [row["id"] for row in picker["candidates"]] == [row["id"] for row in full["candidates"]]
+    assert all(
+        row.keys() <= {"id", "name", "phone", "technology", "stage", "service_type",
+                       "email", "email_address", "gmail_address", "candidate_email",
+                       # The classification (no money in it) names the role beside the person.
+                       "designation_id", "designation", "designation_display", "technology_stack", "classification_status"}
+        for row in picker["candidates"]
+    )

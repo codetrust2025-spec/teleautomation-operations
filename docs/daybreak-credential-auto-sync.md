@@ -10,7 +10,7 @@ Every pass handles up to ten uniquely matched, consented, enabled accounts with 
 
 ## Source vs destination counts
 
-Operations currently lists 28 Naukri credential records and Daybreak lists 24 accounts. Exact normalized email comparison identifies four unmatched Data Room records: Kalyan Goud, Keerthi Nannapaneni Frontend Developer, Purra Gouthami and Surekha Gaddagolla. **The background loop never creates missing candidates or interprets the four-account mismatch as permission to add them.** The existing Data Room → Daybreak UI has a manual **Add** flow which requires confirmation of each candidate's consent. Surekha has a protected quarantine and must not be automatically added or reactivated.
+Operations currently lists 28 Naukri credential records and Daybreak lists 24 accounts. Exact normalized email comparison identifies four unmatched Data Room records; the reconciliation view lists them by name. **The background loop never creates missing candidates or interprets the four-account mismatch as permission to add them.** The existing Data Room → Daybreak UI has a manual **Add** flow which requires confirmation of each candidate's consent. One of the four has a protected quarantine and must not be automatically added or reactivated.
 
 To verify: inspect Data Room → Daybreak reconciliation, worker-key approvals, receipts, and Daybreak connections independently. A delivered credential is not automatically a verified Naukri login. Disable by setting the env flag to `0` and restarting. Disabling the loop does not affect existing Daybreak sessions, automation settings, or saved headlines.
 

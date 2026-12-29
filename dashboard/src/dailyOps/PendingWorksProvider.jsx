@@ -84,7 +84,7 @@ function usePendingWorksQuery({ month = 'all', enabled = true, deferMs = 0 } = {
   // re-reads rather than trusting the detail.
   useEffect(() => {
     if (!enabled) return undefined
-    const onChanged = () => reload({ silent: true })
+    const onChanged = event => { if (!isFirstReadAnnouncement(event)) reload({ silent: true }) }
     window.addEventListener(PENDING_CHANGED, onChanged)
     return () => window.removeEventListener(PENDING_CHANGED, onChanged)
   }, [enabled, reload])
@@ -99,11 +99,19 @@ function usePendingWorksQuery({ month = 'all', enabled = true, deferMs = 0 } = {
  */
 const PENDING_CHANGED = 'teleautomation:pending-work-changed'
 
-export function publishPendingWorkChanged(pendingCount) {
+export function publishPendingWorkChanged(pendingCount, { firstRead = false } = {}) {
   const detail = Number.isFinite(Number(pendingCount))
     ? { pendingCount: Math.max(0, Number(pendingCount)) }
     : {}
+  // A roster's first read of a view is not a change (Phase 2, F8): the badge
+  // may take its count, but nothing re-reads what it read a moment ago.
+  if (firstRead) detail.firstRead = true
   window.dispatchEvent(new CustomEvent(PENDING_CHANGED, { detail }))
+}
+
+/** True for the roster's first read of a view, which changed nothing. */
+export function isFirstReadAnnouncement(event) {
+  return event?.detail?.firstRead === true
 }
 
 function usePendingInterviewsQuery({ enabled = true, deferMs = 5000, days = 7 } = {}) {
@@ -119,7 +127,11 @@ function usePendingInterviewsQuery({ enabled = true, deferMs = 5000, days = 7 } 
     }
     if (!silent) setLoading(true)
     try {
-      const params = new URLSearchParams({ days: String(days), include_today: 'true' })
+      // Every date (11 Dec 2026): the badge counts each interview still
+      // waiting for a status, however old or far off -- the set Daily Ops
+      // lists between Upcoming and Pending Status. A 30-day window each way
+      // left the badge short of what the page shows.
+      const params = new URLSearchParams({ days: String(days), include_today: 'true', all_time: 'true' })
       const res = await fetch(`${API}/candidates/interviews/upcoming?${params}`, { credentials: 'include' })
       if (!(res.headers.get('content-type') || '').includes('application/json')) {
         throw new Error(`Server returned ${res.status}`)

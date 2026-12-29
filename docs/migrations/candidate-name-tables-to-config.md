@@ -5,10 +5,10 @@ people's names. They are the last personal data in the repository after the
 fixture cleanup, and unlike a fixture they cannot simply be renamed: each one
 decides something about live rows.
 
-This is the design for moving them into the Operations data layer. **It has not
-been carried out.** It is written down so the decision to do it — or not — is
-made against the real inventory and a real rollback, rather than against a
-guess.
+This is the design for moving them into the Operations data layer. It was
+deferred on 2026-09-17 and **carried out from 2026-12-15** at the owner's
+request (see the decisions at the end), as the people registry:
+`features/people_registry.py`.
 
 ## What is actually in there
 
@@ -135,3 +135,50 @@ What would change this answer: one of these tables needing a functional edit
 anyway (a new alias, a new free-service candidate), an outside contributor
 gaining repository access, or a decision to rewrite history -- at which point
 doing this in the same window costs almost nothing extra.
+
+## Decision, 2026-12-15: carried out
+
+The owner asked for personal information to leave the code, without changing
+business logic and without rewriting history. Done as designed, with three
+changes found while doing it:
+
+- **Wider than the eight tables.** The registry
+  (`<OPERATIONS_DATA_DIR>/people_registry.json`, or `PEOPLE_REGISTRY_FILE`;
+  mode 0600, on the backed-up data volume) also holds the default slot
+  booker, the Reference presets, the public slot-booker lists, the interview
+  attendees and their default, the merge rule's preferred referrer, the
+  company payee aliases (`COMPANY_PAYMENT_RECEIVER_NAMES` still overrides
+  them) and the payment prompt's example payee. The dashboard's attendee
+  lists come from the server on the interviews read it already makes.
+- **Seeded, not hand-deployed.** Phase 1 writes the file at start-up from the
+  embedded values when it is missing, and never overwrites it, so no one
+  copies names onto the host by hand.
+- **A live self-check instead of committed digests.**
+  `GET /api/people-registry/status` (payroll administrator; counts and a
+  digest, never names) says which source answered, whether it equals the
+  embedded values, and replays every stored candidate name through the
+  registry rules and the old inline rules (kept verbatim in
+  `features/people_registry_defaults.py`), counting disagreements. Phase 2
+  deletes that module once the check reads `file`, equal, zero mismatches in
+  production; from then a missing or malformed file stops the service at
+  start-up, and the host's release check rolls the release back.
+
+**Phase 2, same day.** With production reading `file`, equal to the embedded
+values and zero mismatches over every stored name, the embedded values and
+the old inline rules were deleted. `main.py` now calls
+`people_registry.require()` at start-up: no file, or a malformed one, and the
+service does not start, so the host's release check restores the previous
+release (for this change that is phase 1, which still works without the
+file). Tests read the synthetic `tests/fixtures/people_registry.json`, which
+keeps the real registry's shape and relationships (the owner is the default
+booker, the payout exclusion and the merge preference) with invented names.
+
+To change a rule about a person now, edit the file on the volume as the
+service user (it is mode 0600; keep a copy of the old one). The service reads
+it once per process, so the change takes effect at the next release through
+`teleautomation-deploy`, which verifies it. A rollback restores the image,
+not the file: if the service will not start, put the old copy back. `GET /api/people-registry/status` then
+shows the new digest.
+
+Names already in git history stay there: rewriting history needs its own
+approval.

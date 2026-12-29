@@ -34,18 +34,15 @@ and the rest are role addresses at companies, not personal data, and the domain
 is the thing under test — the noise rules key on it. Replace the local part if
 it names a person; leave the domain alone.
 
-**The company's own payee identity.** Its UPI handle, the handle derived from
-its registered phone, and the near-misses that prove the matching is not
-forgiving. The same values are the payee configuration in
-`features/payment_verification_engine.py`; a pseudonym in the test would only
-make the test stop describing the rule it is named after.
+**The company's own payment phone.** It is registered as the receiver, and the
+matching is tested against it. Its UPI handles carry a person's name, so tests
+use stand-ins (`companypayee1111@ybl` and its near-misses) configured the same
+way production configures the real ones.
 
-**Names that production logic keys on.** `features/candidate_store.py`
-canonicalises a few real names and `features/handler_expenses.py` knows one
-referrer by name. A test that renames them stops testing the rule. These are
-listed as a known exposure in the security audit, with moving the tables into
-the operations data directory as the fix — that is a data migration, not a
-fixture edit.
+**Names that production logic keys on** live in the private people registry
+(`people_registry.json` in the operations data directory), not in the code.
+Tests read the invented registry in `tests/fixtures/people_registry.json`, so a
+rule is tested against pseudonyms that behave exactly like the real entries.
 
 ## The guard
 

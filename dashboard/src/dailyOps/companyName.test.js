@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { companyName, rowCompanyName } from './companyName.js'
-import { sortRosterRows } from './rosterSort.js'
 
 describe('companyName', () => {
   it.each([
@@ -55,7 +54,7 @@ describe('companyName', () => {
   it("is never the candidate's or the attendee's own name", () => {
     expect(companyName('Asha Rao', ['Asha Rao'])).toBe('')
     expect(companyName('Asha Rao Technologies', ['Asha Rao'])).toBe('')
-    expect(companyName('Bhavana', ['Asha Rao', 'Bhavana'])).toBe('')
+    expect(companyName('Beluna', ['Asha Rao', 'Beluna'])).toBe('')
     // A one-word name is only refused as the whole value, so a company that shares it survives,
     // and a name is matched as whole words, never inside one.
     expect(companyName('Infosys', ['Info'])).toBe('Infosys')
@@ -74,7 +73,7 @@ describe('companyName', () => {
   it('refuses a name word only as the whole value, never inside one', () => {
     expect(companyName('Infosys', ['Info Rao'])).toBe('Infosys')
     expect(companyName('Raoji Systems', ['Asha Rao'])).toBe('Raoji Systems')
-    expect(companyName('Asha Infotech', ['Asha Rao', 'Bhavana'])).toBe('Asha Infotech')
+    expect(companyName('Asha Infotech', ['Asha Rao', 'Beluna'])).toBe('Asha Infotech')
   })
 
   it("shows unknown when a row's company is a word of the candidate's or attendee's name", () => {
@@ -86,22 +85,11 @@ describe('companyName', () => {
 
   it('reads the row, never its role, subject, email or notes', () => {
     const row = {
-      name: 'Asha Rao', interview_attendee: 'Bhavana', interview_company: '',
+      name: 'Asha Rao', interview_attendee: 'Beluna', interview_company: '',
       interview_role: 'R1 Interview - Asha Rao', email: 'asha@virtusa.example', notes: 'Virtusa panel',
     }
     expect(rowCompanyName(row)).toBe('')
     expect(rowCompanyName({ ...row, interview_company: 'Virtusa' })).toBe('Virtusa')
     expect(rowCompanyName(undefined)).toBe('')
-  })
-})
-
-describe('Missing Company First', () => {
-  it('counts a recorded value that is not a company as missing', () => {
-    const rows = [
-      { id: 'named', date: '2026-10-19', time: '10:00', interview_company: 'Virtusa' },
-      { id: 'contract', date: '2026-10-18', time: '10:00', interview_company: 'Contract' },
-      { id: 'empty', date: '2026-10-17', time: '10:00', interview_company: '' },
-    ]
-    expect(sortRosterRows(rows, 'missing_company_first').map(row => row.id)).toEqual(['contract', 'empty', 'named'])
   })
 })

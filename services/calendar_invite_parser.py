@@ -7,15 +7,62 @@ less remains on the semantic AI/manual-review path.
 from __future__ import annotations
 
 import re
-import os
 from datetime import datetime, timedelta, timezone
 from email.utils import parseaddr
-from typing import Any
+from typing import Any, Iterable
 from urllib.parse import unquote
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfoNotFoundError
+
+from features import interview_round_evidence as round_evidence
 
 
 _INTERVIEW_RE = re.compile(r"\b(interview|technical round|managerial round|hr round)\b", re.I)
+
+# Meetings that only happen after selection: onboarding, the offer, joining,
+# background and employment verification. They come from the same employer
+# domain, to the same candidate, as small Teams meetings, so the employer shape
+# alone cannot tell them from a round. Without this, the HR onboarding call
+# for a candidate's first day, an "Offer Acceptance Guidance" call, a BGV
+# document-verification call and a PF-passbook employment verification were
+# each auto-booked as an interview.
+#
+# The title is read for the meeting's name. A role named after the activity
+# ("Onboarding Specialist", "Background Verification Executive") is a job, so
+# a job-title word straight after the term keeps the invitation.
+_POST_SELECTION_TITLE_RE = re.compile(
+    r"\b(?:"
+    r"on-?\s?boarding|induction|orientation"
+    r"|pre-?\s?joining|joining\s+(?:formalities|kit|call|day|date|process|confirmation|session)"
+    r"|(?:date|day)\s+of\s+joining"
+    r"|welcome\s+(?:aboard|call|session|meeting)"
+    r"|offer\s+(?:acceptance|discussion|guidance|letter|rollout|roll-out|release|signing"
+    r"|negotiation|walkthrough|call|meeting)"
+    r"|documents?\s+(?:verification|collection|submission|validation)"
+    r"|background\s+(?:verification|check|screening)|bgv"
+    r"|employment\s+verification|(?:pf|uan)\s+(?:passbook\s+)?(?:validation|verification)"
+    r"|new\s+(?:joiner|hire|employee)s?"
+    r")\b"
+    r"(?!\s+(?:analyst|specialist|associate|executive|manager|engineer|lead|consultant"
+    r"|coordinator|officer|developer|administrator|admin)s?\b)",
+    re.I,
+)
+# A title that opens with a greeting ("Welcome To <Company> HR Connect") is a
+# welcome, not a round.
+_WELCOME_TITLE_RE = re.compile(r"^\W*welcome\s+to\b", re.I)
+# The covering note, read only for phrases addressed to someone already
+# selected. Single words are left out on purpose: "joining" alone is how every
+# invitation says "joining the discussion" or "Joining video calls made
+# simpler", and "onboarding" alone appears in job descriptions.
+_POST_SELECTION_TEXT_RE = re.compile(
+    r"\byour\s+first\s+day\b"
+    r"|\bwelcom(?:e|ing)\s+you\s+(?:aboard|onboard|to\s+the\s+team)\b|\bwelcome\s+aboard\b"
+    r"|\bonboarding\s+(?:team|process|formalities|session|call|documents?)\b"
+    r"|\b(?:smooth|your)\s+onboarding\b"
+    r"|\bjoining\s+formalities\b|\bdate\s+of\s+joining\b"
+    r"|\b(?:document|background|employment)\s+verification\s+(?:call|meeting|session)\b"
+    r"|\boffer\s+acceptance\b",
+    re.I,
+)
 
 # Consumer mail providers. An invitation from one of these is somebody's own
 # diary — a friend, a family event, the candidate inviting themselves — not an
@@ -83,11 +130,32 @@ def _decode(value: str) -> str:
             .replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\"))
 
 
+def _split_unquoted(text: str, separator: str, limit: int = -1) -> list[str]:
+    """Split on `separator` outside double quotes (RFC 5545 quoted parameters)."""
+    parts: list[str] = []
+    current: list[str] = []
+    quoted = False
+    for char in text:
+        if char == '"':
+            quoted = not quoted
+        if char == separator and not quoted and (limit < 0 or len(parts) < limit):
+            parts.append("".join(current))
+            current = []
+            continue
+        current.append(char)
+    parts.append("".join(current))
+    return parts
+
+
 def _property(line: str) -> tuple[str, dict[str, str], str] | None:
-    if ":" not in line:
+    # A parameter value holding ":" or ";" is quoted -- Outlook writes
+    # TZID="(UTC+05:30) Chennai, Kolkata, Mumbai, New Delhi" -- so the name and
+    # value split at the first colon outside quotes, not the first colon.
+    split = _split_unquoted(line, ":", 1)
+    if len(split) < 2:
         return None
-    left, value = line.split(":", 1)
-    pieces = left.split(";")
+    left, value = split
+    pieces = _split_unquoted(left, ";")
     params: dict[str, str] = {}
     for item in pieces[1:]:
         if "=" in item:
@@ -117,16 +185,31 @@ def _parse_datetime(value: str, params: dict[str, str]) -> tuple[datetime | None
             parsed = datetime.strptime(raw, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
             return parsed, "UTC"
         if not tzid:
+            # A floating time: no zone at all, so India time, as every
+            # interview time with no zone written is
+            # (`services.interview_timezones.with_ist_default`).
+            from services import interview_timezones
+
+            parsed = datetime.strptime(raw, "%Y%m%dT%H%M%S").replace(tzinfo=interview_timezones.operations_zone())
+            return parsed, interview_timezones.OPERATIONS_TIMEZONE
+        # The shared reader (`services.interview_timezones`) knows IANA names,
+        # the Windows ids Outlook writes ("India Standard Time") and its display
+        # names ("(UTC+05:30) Chennai, Kolkata, Mumbai, New Delhi"). A TZID it
+        # cannot settle -- an ambiguous or unknown one -- gives no start, which
+        # keeps the invitation off the trusted calendar path.
+        from services import interview_timezones
+
+        reading = interview_timezones.read_zone(_WINDOWS_TZ.get(tzid, tzid))
+        if not reading.resolved:
             return None, None
-        zone = ZoneInfo(_WINDOWS_TZ.get(tzid, tzid))
-        parsed = datetime.strptime(raw, "%Y%m%dT%H%M%S").replace(tzinfo=zone)
-        return parsed, zone.key
+        parsed = datetime.strptime(raw, "%Y%m%dT%H%M%S").replace(tzinfo=reading.zone)
+        return parsed, reading.label
     except (ValueError, ZoneInfoNotFoundError):
         return None, None
 
 
 def parse_calendar(text: str) -> dict[str, Any] | None:
-    """Return the first VEVENT with explicit timezone-bearing DTSTART."""
+    """Return the first VEVENT with a timed DTSTART (a floating one is IST)."""
     method = ""
     event: dict[str, list[tuple[dict[str, str], str]]] = {}
     in_event = False
@@ -457,20 +540,30 @@ def _clock(hour: str, minute: str | None, meridiem: str) -> tuple[int, int]:
     return value, int(minute or 0)
 
 
-def _timezone_policy(sender_domain: str, text: str) -> tuple[str | None, str | None]:
-    explicit = re.search(r"\b(IST|UTC|GMT)\b", text, re.I)
-    if explicit:
-        label = explicit.group(1).upper()
-        return ({"IST": "Asia/Kolkata", "UTC": "UTC", "GMT": "UTC"}[label], "EXPLICIT")
-    default = str(os.getenv("AI_INTERVIEW_DEFAULT_TIMEZONE") or "").strip()
-    domains = {item.strip().lower() for item in str(os.getenv("AI_INTERVIEW_DEFAULT_TIMEZONE_DOMAINS") or "").split(",") if item.strip()}
-    aligned = any(sender_domain == item or sender_domain.endswith("." + item) for item in domains)
-    if default and aligned:
-        try:
-            return ZoneInfo(default).key, "DOMAIN_POLICY"
-        except ZoneInfoNotFoundError:
-            return None, None
-    return None, None
+def _timezone_policy(sender_domain: str, text: str, at: Any = None) -> tuple[str | None, str | None]:
+    """The zone of the invitation's time, through `services.interview_timezones`.
+
+    The zone written beside the time comes first ("7am - 7:30am (UTC)"), then
+    the one zone the text writes for its times. It used to be the first of
+    IST/UTC/GMT anywhere in the text, so "GMT+05:30" was read as UTC and
+    "Coordinated Universal Time" fell through to the sender policy. Only when
+    nothing is written does the operator's sender policy apply, and without
+    one the time is India time (`DEFAULT_IST`); an ambiguous or conflicting
+    zone gives none, so the mail is not trusted here.
+    """
+    from services import interview_timezones as zones
+
+    reading = zones.find_zone(text, at=at) if at is not None else zones.find_zone(text)
+    if reading.problem == zones.NOT_FOUND:
+        reading = zones.find_zone(text)
+    if reading.resolved:
+        return reading.label, "EXPLICIT"
+    if reading.problem != zones.MISSING:
+        return None, None
+    policy = zones.sender_default_zone(sender_domain)
+    if policy.resolved:
+        return policy.label, "DOMAIN_POLICY"
+    return zones.OPERATIONS_TIMEZONE, "DEFAULT_IST"
 
 
 def _plain_text_interview_result(decoded: dict[str, Any]) -> dict[str, Any] | None:
@@ -486,7 +579,13 @@ def _plain_text_interview_result(decoded: dict[str, Any]) -> dict[str, Any] | No
     # authenticated invitation that actually arrived in that mailbox.
     if not sender or not recipient:
         return None
-    if not _sender_authenticated(decoded, sender) or not _INTERVIEW_RE.search(text):
+    # The interview word has to name this meeting: not a mock interview, not
+    # "interview tips", not the trial call "before the interview".
+    if not _sender_authenticated(decoded, sender) or not _INTERVIEW_RE.search(
+        round_evidence.without_other_interviews(text)
+    ):
+        return None
+    if _names_a_non_interview_session((("email.subject", subject), ("email.body", body))):
         return None
     invitation = re.search(r"\b(invite|invitation|please\s+join|interview\s+details|interview\s+will\s+be)\b", text, re.I)
     meeting_links = [url.rstrip(".,);>") for url in _URL_RE.findall(text) if any(
@@ -496,14 +595,23 @@ def _plain_text_interview_result(decoded: dict[str, Any]) -> dict[str, Any] | No
     day = _plain_date(text, reference)
     time_match = re.search(r"\b(0?[1-9]|1[0-2])(?::([0-5]\d))?\s*(AM|PM)\b", text, re.I)
     time_24_match = re.search(r"\b([01]?\d|2[0-3]):([0-5]\d)\s*(?:IST|UTC|GMT)\b", text, re.I)
-    timezone_name, timezone_source = _timezone_policy(_domain(sender), text)
-    if not (invitation and meeting_links and day and (time_match or time_24_match) and timezone_name):
-        return None
     if time_match:
         hour, minute = _clock(*time_match.groups())
-    else:
+    elif time_24_match:
         hour, minute = (int(time_24_match.group(1)), int(time_24_match.group(2)))
-    zone = ZoneInfo(timezone_name)
+    else:
+        hour, minute = None, None
+    timezone_name, timezone_source = _timezone_policy(
+        _domain(sender), text, at=(hour * 60 + minute) if hour is not None else None,
+    )
+    if not (invitation and meeting_links and day and hour is not None and timezone_name):
+        return None
+    from services import interview_timezones
+
+    # A written offset ("UTC+05:30") is a label ZoneInfo cannot open.
+    zone = interview_timezones.resolve(timezone_name)
+    if zone is None:
+        return None
     start = day.replace(hour=hour, minute=minute, tzinfo=zone)
     schedule_state = "PAST" if start <= datetime.now(zone) else "FUTURE"
     company_name = "Tata Consultancy Services" if _domain(sender) == "tcs.com" else None
@@ -587,7 +695,7 @@ def _accepts_as_interview(
     """Whether a trusted calendar invitation counts as an interview.
 
     The keyword used to be mandatory, and that veto discarded a real booking:
-    Sourcebae titled the event "Fullstack Ai || Pujitha", which is how
+    Sourcebae titled the event "Fullstack Ai || <candidate name>", which is how
     recruiters normally title them — by the role, not by the ceremony. Every
     other signal had already passed, so the invitation was cryptographically
     authenticated, organizer-aligned, addressed to the monitored candidate and
@@ -595,11 +703,64 @@ def _accepts_as_interview(
 
     The keyword is still *sufficient* on its own, so nothing that worked before
     stops working. It is simply no longer *necessary* when the invitation is
-    plainly an employer inviting this candidate.
+    plainly an employer inviting this candidate -- unless the invitation names
+    a meeting that only follows selection (`names_a_post_selection_meeting`):
+    the employer is the same, the shape is the same, and it is not a round.
+
+    Since 15 Dec 2026 the keyword counts only where it names this meeting, and
+    a session the invitation names as something else refuses first, whatever
+    else it says: a career consultation, a mock interview or interview
+    preparation, the trial call "before the interview", a background check
+    (`_names_a_non_interview_session`).
     """
-    if _INTERVIEW_RE.search(" ".join((subject, invite["summary"], invite["description"][:500]))):
+    if _names_a_non_interview_session((
+        ("email.subject", subject), ("calendar.title", invite["summary"]),
+        ("calendar.description", invite["description"][:2000]),
+        ("email.body", str(decoded.get("body") or "")[:2000]),
+    )):
+        return False
+    if _INTERVIEW_RE.search(round_evidence.without_other_interviews(
+        " ".join((subject, invite["summary"], invite["description"][:500]))
+    )):
         return True
+    if names_a_post_selection_meeting(
+        (subject, invite["summary"]),
+        (invite["description"][:2000], str(decoded.get("body") or "")[:2000]),
+    ):
+        return False
     return _is_employer_invitation(sender, recipient, invite)
+
+
+#: What the invitation reader calls a session that is no interview, even from
+#: an employer and even where the word "interview" appears: a career-services
+#: consultation, interview preparation or a mock interview, a trial or test
+#: call ahead of the real one, a background check, an exit interview (15 Dec
+#: 2026). Onboarding and the offer stay with `names_a_post_selection_meeting`.
+_NON_INTERVIEW_SESSIONS = frozenset({
+    "a career consultation", "interview preparation", "a trial or test call",
+    "a background verification", "an exit interview", "a call before or after an interview",
+})
+
+
+def _names_a_non_interview_session(sources) -> bool:
+    """Whether the invitation's own words, read in context, name such a session."""
+    verdict = round_evidence.invitation_purpose(sources)
+    return verdict["status"] == "not_an_interview" and verdict["purpose"] in _NON_INTERVIEW_SESSIONS
+
+
+def names_a_post_selection_meeting(titles: Iterable[str], texts: Iterable[str] = ()) -> bool:
+    """Whether an invitation is for onboarding, the offer, joining or verification.
+
+    `titles` are the subject and the calendar SUMMARY; `texts` the description
+    and the covering note. Only an invitation with no interview word reaches
+    this, so a title such as "Onboarding Specialist - Technical Round" is still
+    accepted by the keyword before it is asked.
+    """
+    for title in titles:
+        title = str(title or "")
+        if _POST_SELECTION_TITLE_RE.search(title) or _WELCOME_TITLE_RE.search(title):
+            return True
+    return any(_POST_SELECTION_TEXT_RE.search(str(text or "")) for text in texts)
 
 
 def trusted_interview_result(decoded: dict[str, Any], attachments: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -719,6 +880,10 @@ def trusted_interview_result(decoded: dict[str, Any], attachments: list[dict[str
             "method": invite["method"], "summary": invite["summary"],
             "organizer": invite["organizer"],
             "attendee_count": len(invite["attendees"]),
+            # Whose people were invited besides the sender's and the candidate:
+            # a guest from another company means the sender may only be placing.
+            "guest_domains": sorted({_domain(a) for a in invite["attendees"]}
+                                    - {_domain(sender), _domain(organizer), _domain(recipient), ""}),
             "has_dtend": bool(invite["end"]),
         },
     }

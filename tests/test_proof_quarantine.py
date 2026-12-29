@@ -15,7 +15,7 @@ def ledger(tmp_path, monkeypatch):
             "evidence_id": "ev_k", "verification_state": "VERIFIED_COMPANY_PAYMENT",
             "amount_minor": 400000, "transaction_reference": "784453317186",
             "transaction_references": {"utr_number": "784453317186"},
-            "receiver_type": "company", "receiver_registry_name": "J RAVINDER",
+            "receiver_type": "company", "receiver_registry_name": "J RUMELO",
             "purpose": "candidate_payment", "candidate_id": "bccf8ba36d",
         }],
         "entries": [{

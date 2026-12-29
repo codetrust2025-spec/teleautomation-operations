@@ -120,7 +120,6 @@ export function CommonModal({
       className="cm-backdrop"
       onClick={loading ? undefined : onClose}
       role="presentation"
-      aria-hidden="true"
     >
       <div
         ref={cardRef}

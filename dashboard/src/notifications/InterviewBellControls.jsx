@@ -8,7 +8,6 @@ export function InterviewBellControls() {
   useEffect(() => subscribeInterviewBell(setMuted), [])
   return (
     <div className="selection-alarm__controls" role="group" aria-label="Interview alert sound">
-      <span className="interview-bell__label">Interview bell</span>
       <button
         type="button" className="selection-alarm__btn" aria-pressed={muted}
         onClick={() => { unlockNotificationSound(); setInterviewBellMuted(!muted) }}

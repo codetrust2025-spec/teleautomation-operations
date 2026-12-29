@@ -9,7 +9,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CandidatesMoreMenu, HeaderAction } from "./CandidatesMoreMenu.jsx";
+import { CandidatesMoreMenu } from "./CandidatesMoreMenu.jsx";
+import { HeaderAction } from "../components/ui/HeaderAction.jsx";
 import { recordDateOf } from "./candidatesModule.jsx";
 
 const CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "index.css"), "utf-8").replace(/\r\n/g, "\n");
@@ -80,7 +81,9 @@ describe("the phone card stylesheet", () => {
 
   it("keeps every control at least 44px tall", () => {
     expect(BLOCK).toMatch(/\.cand-bar__more \{ height: 44px; min-height: 44px;/);
-    expect(BLOCK).toMatch(/\.cand-tabs__btn \{\s*flex: 0 1 auto; min-height: 44px;/);
+    // The section tabs are the common Tabs, 44px on a phone (tabs.css).
+    const TABS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "components", "ui", "tabs.css"), "utf-8").replace(/\r\n/g, "\n");
+    expect(TABS.slice(TABS.indexOf("@media (max-width: 767px)"))).toMatch(/\.ui-tabs__tab \{[^}]*min-height: 44px;/);
     expect(BLOCK).toMatch(/\.cand-more__item \{[^}]*min-height: 44px;/);
   });
 

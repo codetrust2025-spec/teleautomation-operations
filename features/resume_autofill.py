@@ -67,7 +67,7 @@ def _tokens(name: str) -> list[str]:
 def same_person(a: str, b: str) -> bool:
     """Do two names plausibly belong to one person?
 
-    Tolerates spelling variants ("Vekateshwarlu"/"Venkateshwarlu"), word order and
+    Tolerates spelling variants ("Sampel"/"Sample"), word order and
     an extra surname, but not a different person. Each token of the shorter name
     must have a close match in the longer one.
     """

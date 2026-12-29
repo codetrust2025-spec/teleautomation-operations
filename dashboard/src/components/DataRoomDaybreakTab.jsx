@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { formatIstDateTime } from '../utils/istTime.js'
+import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
+import { FilterSearch } from './ui/Filters.jsx'
+import { useMobilePage } from './mobile/MobilePage.jsx'
+import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
+import { OpenDaybreakAction } from './OpenDaybreakAction.jsx'
 
 // Data Room -> Daybreak. The Naukri accounts here are the logins Daybreak's workers (RTX 4060, Jagadeesh) use.
 // Operations seals each password to every enrolled worker and hands the sealed copies to Daybreak's own
@@ -71,7 +76,7 @@ function Worker({ worker, onApprove, onRevoke, busy }) {
           }}
         >
           <label>
-            Type the publicKeyCanonicalSha256 that machine-check printed on {worker.name} (at least 16 characters)
+            publicKeyCanonicalSha256 from machine-check on {worker.name}
             <input value={fingerprint} onChange={e => setFingerprint(e.target.value)} placeholder="first 16+ characters" autoComplete="off" />
           </label>
           <button type="submit" className="dr-add-btn" disabled={busy || fingerprint.replace(/[^0-9a-f]/gi, '').length < 16}>Approve</button>
@@ -85,7 +90,7 @@ function Worker({ worker, onApprove, onRevoke, busy }) {
   )
 }
 
-export function DataRoomDaybreakTab() {
+export function DataRoomDaybreakTab({ canOpenDaybreak = false } = {}) {
   const { confirm } = useConfirm()
   const [view, setView] = useState(null)
   const [error, setError] = useState('')
@@ -93,11 +98,27 @@ export function DataRoomDaybreakTab() {
   const [busy, setBusy] = useState(false)
   const [filter, setFilter] = useState('')
   const [search, setSearch] = useState('')
+  // Reset Filters (shared): the status chip and the search back to every account.
+  // The accounts ticked for delivery are a selection, not a filter, and stay.
+  const filterReset = useFilterReset([
+    { value: filter, initial: '', set: setFilter },
+    { value: search, initial: '', set: setSearch },
+  ])
+  // Phones: the header's search action (SearchAction) is this tab's search,
+  // so the tab draws no box of its own there.
+  useMobilePage({ search: { value: search, onChange: setSearch, placeholder: 'Search name or address', label: 'Search accounts' } })
+  const phone = useMediaQuery(PHONE_QUERY)
   const [selected, setSelected] = useState(() => new Set())
 
   const load = useCallback(async () => {
     try {
-      setView(await call('/data-room/daybreak'))
+      const snapshot = await call('/data-room/daybreak')
+      if (snapshot?.status !== 'ok' || !Array.isArray(snapshot.accounts) ||
+          !Array.isArray(snapshot.workers) || !Array.isArray(snapshot.daybreak_only) ||
+          !snapshot.counts || !snapshot.reconciliation) {
+        throw new Error('Could not load the Daybreak account summary.')
+      }
+      setView(snapshot)
       setError('')
     } catch (err) {
       setError(err.message)
@@ -152,7 +173,7 @@ export function DataRoomDaybreakTab() {
     if (!ids.length) return
     const ok = await confirm({
       title: `Deliver ${ids.length} login${ids.length === 1 ? '' : 's'} to ${workerNames}?`,
-      message: `Each password is sealed to every enrolled worker and passed through Daybreak's queue. When a worker collects it, it replaces the password that worker held for the candidate. Nothing runs on Naukri because of this.`,
+      message: `Replaces the password each worker holds for these candidates. Nothing runs on Naukri.`,
       confirmLabel: 'Deliver',
     })
     if (!ok) return
@@ -168,7 +189,7 @@ export function DataRoomDaybreakTab() {
   const addToDaybreak = async row => {
     const ok = await confirm({
       title: `Add ${row.label} to Daybreak?`,
-      message: `${row.label} (${row.email}) is not a Daybreak candidate. Confirm that this candidate agreed to Daybreak managing their Naukri headline. Daybreak adds them and their login is sealed to ${workerNames}. Daybreak's daily round only runs the candidates on its own list, so nothing is saved to Naukri until someone adds them there.`,
+      message: `Confirm ${row.label} (${row.email}) agreed to Daybreak managing their Naukri headline. Their login is sealed to ${workerNames}.`,
       confirmLabel: 'Candidate agreed · Add',
     })
     if (ok) await act(async () => [await call('/data-room/daybreak/deliveries', {
@@ -184,21 +205,30 @@ export function DataRoomDaybreakTab() {
   const revoke = async worker => {
     const ok = await confirm({
       title: `Revoke approval of ${worker.name}'s key?`,
-      message: 'No login is sealed while an enrolled worker\'s key is not approved. Copies the worker already holds stay in its own vault.',
+      message: 'No new logins are sealed to this key. Copies already held stay in the worker\'s vault.',
       confirmLabel: 'Revoke', variant: 'danger',
     })
     if (ok) await act(() => call(`/data-room/daybreak/workers/${encodeURIComponent(worker.key_id)}/revoke`, { method: 'POST' }), `${worker.name}'s approval revoked.`)
   }
 
-  if (!view) return error ? <p className="dr-error" role="alert">{error}</p> : <p className="dr-muted">Loading Daybreak sync…</p>
+  if (!view) return error ? (
+    <div className="dr-error" role="alert">
+      {error}{' '}
+      <button type="button" className="cand-btn" onClick={load}>Retry</button>
+    </div>
+  ) : <p className="dr-muted" role="status">Loading Daybreak sync…</p>
 
   const deliverable = row => row.synced && row.attention_codes.every(code => REDELIVERABLE.has(code))
   const selectable = rows.filter(deliverable)
   const rec = view.reconciliation
   return (
     <section className="dr-db" aria-label="Daybreak sync">
-      {error && <p className="dr-error" role="alert">{error}</p>}
+      {error && <div className="dr-error" role="alert">{error}{' '}
+        <button type="button" className="cand-btn" onClick={load}>Refresh Daybreak</button>
+      </div>}
       {notice && <p className="dr-db-notice" role="status">{notice}</p>}
+
+      {canOpenDaybreak && <OpenDaybreakAction />}
 
       <div className="dr-db-counts">
         {Object.entries(STATUS_LABELS).map(([key, label]) => (
@@ -210,11 +240,9 @@ export function DataRoomDaybreakTab() {
       </div>
 
       <h3 className="dr-db-h">Daybreak workers</h3>
-      {view.remote_control && (
-        <p className="dr-muted">
-          {view.remote_control.enabled ? 'Daybreak runs on its dedicated workers.' : 'Daybreak has not switched to its dedicated workers yet; they hold the logins ready.'}
-          {' '}Read from Daybreak {when(view.fetched_at)}.
-        </p>
+      {/* Only the state worth knowing: workers enrolled but not yet in use. */}
+      {view.remote_control && !view.remote_control.enabled && (
+        <p className="dr-muted">Dedicated workers ready, not in use yet</p>
       )}
       {view.workers.length === 0
         ? <p className="dr-muted">Daybreak has no enrolled worker.</p>
@@ -239,7 +267,10 @@ export function DataRoomDaybreakTab() {
       )}
 
       <div className="dr-tab-header">
-        <input className="dr-db-search" type="search" placeholder="Search name or address" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search accounts" />
+        <div className="dr-db-filters">
+          {!phone && <FilterSearch className="dr-db-search" placeholder="Search name or address" value={search} onChange={setSearch} label="Search accounts" />}
+          <ResetFilters filters={filterReset} className="ui-filter-bar__reset dr-reset" iconSize={14} />
+        </div>
         <div className="dr-tab-header-actions">
           {!allApproved && <span className="dr-muted">Approve every worker&apos;s key before delivering.</span>}
           <button type="button" className="dr-add-btn" disabled={busy || !allApproved || selected.size === 0}
@@ -253,7 +284,7 @@ export function DataRoomDaybreakTab() {
         <table className="cand-table dr-table dr-db-table">
           <thead>
             <tr>
-              <th>
+              <th className="dr-db-pick">
                 <input type="checkbox" aria-label="Select all deliverable accounts"
                   checked={selectable.length > 0 && selectable.every(row => selected.has(row.account_id))}
                   onChange={e => setSelected(e.target.checked ? new Set(selectable.map(r => r.account_id)) : new Set())} />
@@ -268,7 +299,7 @@ export function DataRoomDaybreakTab() {
             {rows.length === 0 && <tr><td colSpan={5} className="dr-empty">No accounts</td></tr>}
             {rows.map(row => (
               <tr key={row.account_id}>
-                <td>
+                <td data-label="Select" className="dr-db-pick">
                   <input type="checkbox" aria-label={`Select ${row.label}`} disabled={!deliverable(row)}
                     checked={selected.has(row.account_id)}
                     onChange={e => {
@@ -278,12 +309,12 @@ export function DataRoomDaybreakTab() {
                       setSelected(next)
                     }} />
                 </td>
-                <td>
+                <td data-label="Account">
                   <div className="dr-db-name">{row.label}</div>
                   <div className="dr-muted">{row.email}</div>
                   {row.notes.includes('name_differs') && row.profile && <div className="dr-muted">Daybreak: {row.profile.name}</div>}
                 </td>
-                <td>
+                <td data-label="Status">
                   <span className={`dr-status dr-db-status--${row.status}`}>{STATUS_LABELS[row.status]}</span>
                   <div className="dr-db-steps" aria-label="Progress">
                     <span className={row.synced ? 'dr-db-step--done' : ''}>Synced</span>
@@ -291,7 +322,7 @@ export function DataRoomDaybreakTab() {
                     <span className={row.connected ? 'dr-db-step--done' : ''}>Connected</span>
                   </div>
                 </td>
-                <td className="dr-db-details">
+                <td className="dr-db-details" data-label="Details">
                   {row.attention.map(reason => <div key={reason} className="dr-db-reason">{reason}</div>)}
                   {row.delivery && (
                     <div>
@@ -302,7 +333,7 @@ export function DataRoomDaybreakTab() {
                   )}
                   {row.connection && <div>Signed in to Naukri on {row.connection.worker} {when(row.connection.signed_in_at)}</div>}
                 </td>
-                <td className="dr-db-actions">
+                <td className="dr-db-actions" data-label="Actions">
                   {row.can_add_to_daybreak && allApproved && (
                     <button type="button" className="dr-copy-btn" disabled={busy} onClick={() => addToDaybreak(row)}>Add to Daybreak</button>
                   )}

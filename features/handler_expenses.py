@@ -1,5 +1,5 @@
 """Persistent ledger of expenses incurred for a handler / reference
-(the person who refers candidates — e.g. Thrilok, Venugopal, Referrer One).
+(the person who refers candidates — e.g. Referrer One, Referrer Three).
 
 This is intentionally separate from the per-candidate `expenses` free-text
 field. Those were one-off operator notes ("12000 gym"). This new ledger is
@@ -500,7 +500,7 @@ def summary_by_handler(month: str | None = None) -> dict[str, dict]:
     The lowercase key lets the candidates module match against its own
     `reference` field without worrying about casing. The display name in
     `name` is taken from the most-recently-seen casing (since operators
-    sometimes type 'Thrilok' / 'THRILOK' / 'thrilok' interchangeably)."""
+    sometimes type 'Referrer One' / 'REFERRER ONE' / 'referrer one' interchangeably)."""
     rows = list_expenses(month=month)
     out: dict[str, dict] = {}
     for r in rows:

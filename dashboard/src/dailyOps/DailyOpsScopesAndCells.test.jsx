@@ -13,7 +13,7 @@ import React from 'react'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../context/AuthContext.jsx', () => ({
@@ -53,10 +53,10 @@ const rule = selector => {
 
 const ROWS = [
   { id: 'a', name: 'Asha Rao', phone: '9000000001', date: TODAY, time: '10:00', time_end: '10:30', technology: 'Python',
-    interview_round: 'L1', interview_attendee: 'Bhavana', interview_attendance_status: '', interview_booking_source: 'candidate_booked',
+    interview_round: 'L1', interview_attendee: 'Beluna', interview_attendance_status: '', interview_booking_source: 'candidate_booked',
     slot_screenshot_proof: { url: '/files/a.png' } },
   { id: 'b', name: 'Vikram Devi', phone: '9000000002', date: TODAY, time: '12:00', time_end: '12:30', technology: 'Java',
-    interview_round: 'L2', interview_attendee: 'Bhavana', interview_attendance_status: 'attended', interview_booking_source: 'ai_auto_booked' },
+    interview_round: 'L2', interview_attendee: 'Beluna', interview_attendance_status: 'attended', interview_booking_source: 'ai_auto_booked' },
 ]
 
 function jsonResponse(body) {
@@ -99,7 +99,7 @@ describe('Candidate tasks are not on Daily Ops (20 Oct)', () => {
     expect(document.querySelector('.ops-topbar__right').textContent).not.toMatch(/12/)
     // What stays: the status counters, the bookings by technology, the roster.
     expect(screen.getByRole('button', { name: /^Scheduled/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Pending/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Pending(?! Status)/ })).toBeInTheDocument()
     expect(screen.getByText('Asha Rao')).toBeInTheDocument()
   })
 
@@ -114,8 +114,13 @@ describe('every status counter says what it counts', () => {
     await renderPanel()
     const pendingTab = STATUS_TABS.find(tab => tab.filterValue === 'pending')
     expect(kpiScope(pendingTab)).toBe('Interviews in the current view with no status recorded yet')
-    expect(screen.getByRole('button', { name: /^Pending/ })).toHaveAttribute('title', kpiScope(pendingTab))
-    expect(screen.getByRole('button', { name: /^Scheduled/ })).toHaveAttribute('title', 'Every interview in the current view')
+    // The opening view's counters count today (Phase 2, F4) and say so.
+    expect(screen.getByRole('button', { name: /^Pending(?! Status)/ })).toHaveAttribute('title', kpiScope(pendingTab, 'today'))
+    expect(screen.getByRole('button', { name: /^Scheduled/ })).toHaveAttribute('title', "Every interview booked for today. Click to open Today's interviews.")
+    expect(screen.getByRole('button', { name: /^Attended/ })).toHaveAttribute('title', "Today's interviews marked Attended. Click to list them.")
+    // Any other view counts its own list.
+    fireEvent.click(screen.getByRole('button', { name: /^Pending Status/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Scheduled/ })).toHaveAttribute('title', 'Every interview in the current view'))
     expect(screen.getByRole('button', { name: /^Attended/ })).toHaveAttribute('title', 'Interviews in the current view marked Attended')
   })
 })
@@ -146,12 +151,12 @@ describe('Status and Actions', () => {
     expect(cell).toMatch(/text-align:\s*left/)
   })
 
-  it('keeps Status (was Notes) narrower than Candidate', () => {
-    // No row menu to sit beside since 12 Oct; Notes took some of the width
-    // Attendance gave up when its dropdown became a pill.
+  it('gives Status (was Notes) the Attendance column\'s width as well as its own', () => {
+    // No row menu to sit beside since 12 Oct. Since 20 Dec 2026 Status holds
+    // the attendance status too, so it has the 9% the Attendance column had.
     const width = col => new RegExp(`col\\.ops-col--${col}\\{width:([^}]+)\\}`).exec(CSS)?.[1]
-    expect(width('status')).toBe('11%')
-    expect(Number.parseFloat(width('status'))).toBeLessThan(Number.parseFloat(width('candidate')))
+    expect(width('status')).toBe('20%')
+    expect(width('candidate')).toBe('16%')
   })
 
   it('applies none of this to phones, which lay rows out as cards', () => {

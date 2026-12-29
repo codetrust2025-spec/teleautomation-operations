@@ -9,7 +9,7 @@ import secrets
 import time
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Body, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 router = APIRouter(prefix="/api/integrations/daybreak", tags=["daybreak"])
@@ -193,6 +193,8 @@ def _rewrite_candidate(request: DaybreakHeadlineRequest, content: str) -> tuple[
         return None, "dropped_facts"
     if _invented_terms(request, candidate):
         return None, "invented_terms"
+    if _breaks_brackets(request, candidate):
+        return None, "split_brackets"
     return candidate, "accepted"
 
 
@@ -232,8 +234,72 @@ def _already_used(request: DaybreakHeadlineRequest, candidate: str) -> bool:
     return any(candidate == used for used in _avoided(request))
 
 
+def _brackets_balanced(text: str) -> bool:
+    depth = 0
+    for char in text:
+        depth += (char == "(") - (char == ")")
+        if depth < 0:
+            return False
+    return depth == 0
+
+
+def _rewrite_source(request: DaybreakHeadlineRequest) -> str:
+    """The current headline, with one split bracket pair put back together.
+
+    Until 29 Dec 2026 a reorder could cut "Big Data (Hadoop, Hive)" at its inner comma and save
+    "Hive), AWS, Big Data (Hadoop, Snowflake", which claims Snowflake is a Big Data (Hadoop) item.
+    Every later rewrite then copied the damage. Only the unambiguous case is repaired: exactly one
+    phrase left open and exactly one left closing. Anything else is passed through untouched.
+    """
+    original = request.previous_headline.strip()
+    if _brackets_balanced(original):
+        return original
+    parts = [part.strip() for part in re.split(r"[|,]", original) if part.strip()]
+    excess = [part.count("(") - part.count(")") for part in parts]
+    if sorted(value for value in excess if value) != [-1, 1]:
+        return original
+    opening, closing = excess.index(1), excess.index(-1)
+    whole = parts[opening] + ", " + parts[closing]
+    if opening == closing or not _brackets_balanced(whole):
+        return original
+    repaired = ", ".join(whole if i == opening else part for i, part in enumerate(parts) if i != closing)
+    return repaired if _brackets_balanced(repaired) else original
+
+
+def _bracket_lists(text: str) -> list[list[str]]:
+    """The comma-separated lists held inside balanced brackets, nested ones included, in any item order."""
+    lists, opened = [], []
+    for position, char in enumerate(text):
+        if char == "(":
+            opened.append(position)
+        elif char == ")":
+            items = _rewrite_fragments(text[opened.pop() + 1:position])
+            if len(items) > 1:
+                lists.append(sorted(item.casefold() for item in items))
+    return lists
+
+
+def _breaks_brackets(request: DaybreakHeadlineRequest, candidate: str) -> bool:
+    """True when a draft splits a bracketed list or moves a different skill into one."""
+    source = _rewrite_source(request)
+    if not _brackets_balanced(source):
+        return False  # The live headline is already beyond a safe repair; do not block every rewrite.
+    held = _bracket_lists(source)
+    return not _brackets_balanced(candidate) or any(items not in held for items in _bracket_lists(candidate))
+
+
 def _rewrite_fragments(original: str) -> list[str]:
-    return [part.strip() for part in re.split(r"[|,]", original) if part.strip()]
+    """The headline's phrases. A comma inside brackets belongs to its phrase and never splits it."""
+    if not _brackets_balanced(original):
+        return [part.strip() for part in re.split(r"[|,]", original) if part.strip()]
+    parts, depth = [""], 0
+    for char in original:
+        depth += (char == "(") - (char == ")")
+        if char in "|," and depth == 0:
+            parts.append("")
+        else:
+            parts[-1] += char
+    return [part.strip() for part in parts if part.strip()]
 
 
 def _rewrite_prompt(request: DaybreakHeadlineRequest, correction: dict | None = None) -> str:
@@ -255,7 +321,7 @@ def _rewrite_prompt(request: DaybreakHeadlineRequest, correction: dict | None = 
         "- No invented results, roles, credentials, achievements, or exaggerated claims.\n"
         "- Maximum " + str(limit) + " characters in the COMPLETE output.\n"
         "- Return ONLY the headline, without explanations, labels or numbering.\n\n"
-        "ORIGINAL HEADLINE:\n" + request.previous_headline.strip()
+        "ORIGINAL HEADLINE:\n" + _rewrite_source(request)
     )
     used = _avoided(request)
     if used:
@@ -281,6 +347,8 @@ def _refusal(request: DaybreakHeadlineRequest, draft: str, reason: str) -> dict:
     refusal = {"reason": reason, "maximum_characters": min(250, request.max_length),
                "facts_that_must_reappear": _dropped_facts(request, candidate),
                "words_not_in_the_approved_facts": _invented_terms(request, candidate)}
+    if reason == "split_brackets":
+        refusal["bracketed_lists_that_must_stay_whole"] = [text.strip() for text in re.findall(r"[^|,()]*\([^()]*\)", _rewrite_source(request))]
     if reason in ("already_used", "unchanged", "whitespace_only"):
         # Repeating a wording is the one refusal the model cannot infer from the draft alone.
         refusal["wordings_that_must_not_come_back"] = _avoided(request) + [request.previous_headline.strip()]
@@ -288,7 +356,7 @@ def _refusal(request: DaybreakHeadlineRequest, draft: str, reason: str) -> dict:
 
 
 def _rewrite_plan_prompt(request: DaybreakHeadlineRequest, rejected: str, reason: str) -> str:
-    fragments = _rewrite_fragments(request.previous_headline.strip())
+    fragments = _rewrite_fragments(_rewrite_source(request))
     return (
         "Make one corrective plan for a professional Naukri headline rewrite. "
         "The free-text draft lost details, exceeded the limit or kept the same structure. "
@@ -311,7 +379,7 @@ def _rewrite_plan_prompt(request: DaybreakHeadlineRequest, rejected: str, reason
 
 
 def _rewrite_plan_schema(request: DaybreakHeadlineRequest) -> dict:
-    ids = [str(i) for i in range(len(_rewrite_fragments(request.previous_headline.strip()))) ]
+    ids = [str(i) for i in range(len(_rewrite_fragments(_rewrite_source(request)))) ]
     return {"type": "object", "additionalProperties": False, "required": ["groups"], "properties": {
         "groups": {"type": "object", "additionalProperties": False, "required": ids,
                    "properties": {i: {"type": "integer", "enum": [0, 1, 2, 3, 4]} for i in ids}}}}
@@ -319,7 +387,7 @@ def _rewrite_plan_schema(request: DaybreakHeadlineRequest) -> dict:
 
 def _render_rewrite_plan(request: DaybreakHeadlineRequest, content: str) -> str:
     plan = json.loads(content)
-    fragments = _rewrite_fragments(request.previous_headline.strip())
+    fragments = _rewrite_fragments(_rewrite_source(request))
     if not isinstance(plan, dict) or set(plan) != {"groups"} or not isinstance(plan["groups"], dict):
         raise ValueError("invalid rewrite plan")
     groups = plan["groups"]
@@ -340,6 +408,15 @@ def _render_rewrite_plan(request: DaybreakHeadlineRequest, content: str) -> str:
     if _same_wording(draft, request.previous_headline.strip()) or _already_used(request, draft):
         for shift in range(1, len(tail)):
             rotated = render(anchors + tail[shift:] + tail[:shift])
+            if not _same_wording(rotated, request.previous_headline.strip()) and not _already_used(request, rotated):
+                return rotated
+        # Nothing in the tail can move when every phrase is pinned above, as in a degree plus a role
+        # with its experience ("B.Tech in ..., 3 Years 1 Month as a Guidewire Developer"). That
+        # headline came back unchanged on 21 of 22 runs in December 2026. Let the pinned phrases
+        # move too, still copied verbatim, rather than return the headline it was asked to change.
+        for shift in range(1, len(fragments)):
+            order = list(range(len(fragments)))
+            rotated = render(order[shift:] + order[:shift])
             if not _same_wording(rotated, request.previous_headline.strip()) and not _already_used(request, rotated):
                 return rotated
     return draft
@@ -425,3 +502,39 @@ def generate_headline(
         raise HTTPException(status_code=503, detail="AI generation unavailable") from None
     except (ValueError, TypeError, json.JSONDecodeError):
         raise HTTPException(status_code=502, detail="AI generation returned an invalid result") from None
+
+
+# ── One-click sign-in to Daybreak (features/daybreak_sso.py) ───────────────────
+
+@router.post("/sso/start")
+async def daybreak_sso_start(request: Request):
+    """A one-time code for the signed-in payroll administrator, and where to post it."""
+    from core import dashboard_auth_vps as auth
+    from features import daybreak_sso
+    from features.daybreak_credential_sync import daybreak_url
+
+    profile = auth.operator_profile_from_cookies(dict(request.cookies))
+    if not (profile or {}).get("username"):
+        raise HTTPException(status_code=401, detail="Sign in to Operations first.")
+    if not auth.is_payroll_admin_profile(profile):
+        raise HTTPException(status_code=403, detail="Only the Operations administrator can open Daybreak from here.")
+    try:
+        issued = daybreak_sso.issue_code(str(profile.get("username")))
+    except daybreak_sso.SsoUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"status": "ok", "action": f"{daybreak_url()}/sso/operations", **issued}
+
+
+@router.post("/sso/redeem")
+async def daybreak_sso_redeem(body: dict = Body(default_factory=dict)):
+    """Daybreak, server to server: who this one-time code was issued to, once.
+
+    Public (Daybreak has no Operations session): the code is the credential.
+    A refusal says nothing about why.
+    """
+    from features import daybreak_sso
+
+    grant = daybreak_sso.redeem_code((body or {}).get("code"))
+    if grant is None:
+        raise HTTPException(status_code=403, detail="Sign-in refused.")
+    return {"status": "ok", **grant}

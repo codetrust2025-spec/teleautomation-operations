@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 
+// Phones cannot drop a file, so under 768px the box says what a tap does
+// (13 Dec 2026 mockup). Only one of the two is ever displayed.
+function DropCopy({ desk, touch }) {
+  return (
+    <>
+      <strong className="submit-slot-drop-copy__desk">{desk}</strong>
+      <strong className="submit-slot-drop-copy__touch">{touch}</strong>
+    </>
+  )
+}
+
 export function SubmitSlotFileDrop({
   label,
   hint,
@@ -89,6 +100,10 @@ export function SubmitSlotFileDrop({
           disabled={disabled || busy}
           onChange={onInput}
           tabIndex={-1}
+          // The drop zone around it is the control people and screen readers
+          // use; this input only receives the chosen file. Exposed, it was an
+          // unnamed control nested inside a button.
+          aria-hidden="true"
         />
         {previewUrl ? (
           <div className="submit-slot-drop-thumb">
@@ -117,7 +132,7 @@ export function SubmitSlotFileDrop({
               </>
             ) : (
               <>
-                <strong>{compact ? 'Upload screenshots' : 'Drop payment screenshots here'}</strong>
+                {compact ? <strong>Upload screenshots</strong> : <DropCopy desk="Drop payment screenshots here" touch="Choose payment screenshots" />}
               </>
             )
           ) : file ? (
@@ -126,7 +141,7 @@ export function SubmitSlotFileDrop({
             </>
           ) : (
             <>
-              <strong>{compact ? 'Upload screenshot' : 'Drop invite screenshot here'}</strong>
+              {compact ? <strong>Upload screenshot</strong> : <DropCopy desk="Drop invite screenshot here" touch="Choose invite screenshot" />}
             </>
           )}
         </div>

@@ -16,11 +16,13 @@ from api.routers.career_funnel import router as career_funnel_router
 from api.routers.candidates import router as candidates_router
 from api.routers.attendance import router as attendance_router
 from api.routers.data_room import router as data_room_router
+from api.routers.designations import router as designations_router
 from api.routers.expenses import router as expenses_router
 from api.routers.operations_ai import router as operations_ai_router
 from api.routers.daybreak_integration import router as daybreak_integration_router
 from api.routers.daybreak_credential_sync import router as daybreak_credential_sync_router
 from api.routers.referrers import router as referrers_router
+from api.routers.people_registry import router as people_registry_router
 from core.dashboard_auth_api import install_dashboard_auth
 from core.log_redaction import install_access_log_redaction
 from core.public_slot_api import install_public_slot_routes
@@ -39,12 +41,14 @@ install_public_slot_routes(app)
 install_recruitment_mail_routes(app)
 app.include_router(candidates_router)
 app.include_router(career_funnel_router)
+app.include_router(designations_router)
 app.include_router(attendance_router)
 app.include_router(expenses_router)
 # Before the Data Room router: its GET /data-room/{oid} would otherwise answer /data-room/daybreak as an opportunity.
 app.include_router(daybreak_credential_sync_router)
 app.include_router(data_room_router)
 app.include_router(referrers_router)
+app.include_router(people_registry_router)
 app.include_router(operations_ai_router)
 app.include_router(daybreak_integration_router)
 
@@ -53,6 +57,12 @@ app.include_router(daybreak_integration_router)
 from core.response_compression import CompressionMiddleware
 
 app.add_middleware(CompressionMiddleware)
+
+# Outside even compression: a 401 from the auth gate, a 304, a static asset and
+# an error page all carry the same security headers.
+from core.security_headers import SecurityHeadersMiddleware
+
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 class OpportunityCommandV1(BaseModel):
@@ -199,6 +209,12 @@ async def startup() -> None:
 
     apply_migrations()
     ensure_schema()
+    # The names business rules depend on live only in the private people
+    # registry file. Without it the service must not start: the release check
+    # then restores the previous release instead of serving wrong answers.
+    from features import people_registry
+
+    people_registry.require()
     try:
         from features.data_room_credentials_store import hash_stored_admin_password
 

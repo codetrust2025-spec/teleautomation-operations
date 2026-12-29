@@ -54,7 +54,7 @@ def _install_extractor(monkeypatch, value):
     )
 
 
-def _company(monkeypatch, names="J Ravinder,Jollu Ravinder", upi_ids=""):
+def _company(monkeypatch, names="J Rumelo,Jemba Rumelo", upi_ids=""):
     """Pin the company receiver so these tests never read ambient config."""
     monkeypatch.setenv("COMPANY_PAYMENT_RECEIVER_NAMES", names)
     monkeypatch.setenv("COMPANY_PAYMENT_UPI_IDS", upi_ids)
@@ -184,7 +184,7 @@ def test_masked_payee_handle_is_not_treated_as_an_identifier(monkeypatch):
     _company(monkeypatch)
 
     receiver = engine.classify_receiver(
-        {"receiver_name": "JOLLU RAVINDER", "receiver_upi_id": "XXXXXX4573@ybl"}
+        {"receiver_name": "JEMBA RUMELO", "receiver_upi_id": "XXXXXX4573@ybl"}
     )
 
     assert receiver["receiver_identifier_masked"] is True
@@ -200,14 +200,14 @@ def test_a_real_handle_still_outranks_the_name(monkeypatch):
     _company(monkeypatch, upi_ids="real@ybl")
 
     conflicting = engine.classify_receiver(
-        {"receiver_name": "JOLLU RAVINDER", "receiver_upi_id": "someoneelse@ybl"}
+        {"receiver_name": "JEMBA RUMELO", "receiver_upi_id": "someoneelse@ybl"}
     )
     assert conflicting["receiver_identifier_masked"] is False
     assert conflicting["receiver_identifier_conflict"] is True
     assert conflicting["receiver_type"] == "unknown"
 
     matching = engine.classify_receiver(
-        {"receiver_name": "JOLLU RAVINDER", "receiver_upi_id": "real@ybl"}
+        {"receiver_name": "JEMBA RUMELO", "receiver_upi_id": "real@ybl"}
     )
     assert matching["receiver_match"] == "upi"
     assert matching["receiver_match_score"] == 100
@@ -235,7 +235,7 @@ def test_masked_company_payment_needs_review_rather_than_silent_zero(
         monkeypatch,
         _extraction(
             amount=10000,
-            receiver_name="JOLLU RAVINDER",
+            receiver_name="JEMBA RUMELO",
             receiver_upi_id="XXXXXX4573@ybl",
             utr_number="757988842904",
             transaction_id="T2608071210007608760634",
@@ -247,7 +247,7 @@ def test_masked_company_payment_needs_review_rather_than_silent_zero(
         source_module="candidate_payment_proof",
         expected_amount=20000,
         entity_id="poojitha",
-        referrer_hint="Ravinder",
+        referrer_hint="Rumelo",
     )
 
     assert result["verification_state"] == "INCOMPLETE_PAYMENT_EVIDENCE"

@@ -53,25 +53,25 @@ def payment_kinds(store):
     }
 
 
-def sowmya_shape(store):
+def sarvia_shape(store):
     row(store, "lead", created="2026-09-02T08:51:00+00:00", date="2026-09-02")
     row(store, "booked", created="2026-09-02T17:59:00+00:00", booked=True, proofs=[PROOF])
 
 
 def test_the_unbooked_row_is_named_for_what_it_is_not_asked_for_a_receipt(store):
-    sowmya_shape(store)
+    sarvia_shape(store)
     assert payment_kinds(store) == {"lead": "payment_evidenced_elsewhere"}
 
 
 def test_the_item_says_which_row_and_where_the_proof_is(store):
-    sowmya_shape(store)
+    sarvia_shape(store)
     item = next(w for w in store.pending_works(month="all")["works"] if w["candidate_id"] == "lead")
     assert item["date"] == "2026-09-02" and "2026-09-03" in item["detail"]
     assert "twice" in item["detail"]
 
 
 def test_the_row_carries_the_same_reconciled_state_to_the_list_and_the_editor(store):
-    sowmya_shape(store)
+    sarvia_shape(store)
     listed = next(r for r in store.list_candidates(stage="all", month="all") if r["id"] == "lead")
     single = store.get_candidate("lead")
     detail = store.get_candidate_detail("lead")
@@ -81,7 +81,7 @@ def test_the_row_carries_the_same_reconciled_state_to_the_list_and_the_editor(st
 
 
 def test_the_booked_row_is_unaffected(store):
-    sowmya_shape(store)
+    sarvia_shape(store)
     booked = store.get_candidate("booked")
     assert "payment_evidenced_on" not in booked and booked["payment_unevidenced"] is False
     assert "booked" not in payment_kinds(store)
@@ -140,7 +140,7 @@ def test_a_row_with_nothing_recorded_is_not_flagged_at_all(store):
 def test_pending_works_and_the_editor_never_disagree_for_any_row(store):
     """Every row Pending Works flags for a payment gap is the row the editor
     calls unevidenced, and every row the editor calls evidenced is never flagged."""
-    sowmya_shape(store)
+    sarvia_shape(store)
     row(store, "plain-missing", created="2026-09-05T08:00:00+00:00", booked=True, phone="9000000602", name="Plain")
     row(store, "plain-ok", created="2026-09-05T08:00:00+00:00", booked=True, proofs=[PROOF], phone="9000000603", name="Fine")
     flagged = payment_kinds(store)

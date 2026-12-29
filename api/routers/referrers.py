@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 
-from core.operations_api_helpers import operations_actor, require_admin
+from core.operations_api_helpers import operations_actor, require_admin, require_payroll_admin
 
 router = APIRouter()
 
@@ -38,8 +38,8 @@ async def referrers_list(status: str = Query("all")):
     }
 
 
-@router.post("/api/referrers/{referrer_id}/lifecycle", dependencies=[Depends(require_admin)])
-@router.post("/referrers/{referrer_id}/lifecycle", dependencies=[Depends(require_admin)])
+@router.post("/api/referrers/{referrer_id}/lifecycle", dependencies=[Depends(require_payroll_admin)])
+@router.post("/referrers/{referrer_id}/lifecycle", dependencies=[Depends(require_payroll_admin)])
 async def referrer_lifecycle_set(request: Request, referrer_id: str, body: dict = Body(...)):
     """Mark a referrer Active or Inactive with a month-granular effective date.
 
@@ -64,8 +64,8 @@ async def referrer_lifecycle_set(request: Request, referrer_id: str, body: dict 
     return {"status": "ok", "referrer": referrer}
 
 
-@router.get("/api/referrers/{referrer_id}/payment-accounts", dependencies=[Depends(require_admin)])
-@router.get("/referrers/{referrer_id}/payment-accounts", dependencies=[Depends(require_admin)])
+@router.get("/api/referrers/{referrer_id}/payment-accounts", dependencies=[Depends(require_payroll_admin)])
+@router.get("/referrers/{referrer_id}/payment-accounts", dependencies=[Depends(require_payroll_admin)])
 async def payment_accounts_list(referrer_id: str):
     from features.referrer_registry import list_payment_accounts, resolve_referrer
 
@@ -79,8 +79,8 @@ async def payment_accounts_list(referrer_id: str):
     }
 
 
-@router.post("/api/referrers/{referrer_id}/payment-accounts", dependencies=[Depends(require_admin)])
-@router.post("/referrers/{referrer_id}/payment-accounts", dependencies=[Depends(require_admin)])
+@router.post("/api/referrers/{referrer_id}/payment-accounts", dependencies=[Depends(require_payroll_admin)])
+@router.post("/referrers/{referrer_id}/payment-accounts", dependencies=[Depends(require_payroll_admin)])
 async def payment_account_add(request: Request, referrer_id: str, body: dict = Body(...)):
     from features.referrer_registry import add_payment_account
 
@@ -91,8 +91,8 @@ async def payment_account_add(request: Request, referrer_id: str, body: dict = B
     return {"status": "ok", "account": account}
 
 
-@router.patch("/api/referrer-payment-accounts/{account_id}", dependencies=[Depends(require_admin)])
-@router.patch("/referrer-payment-accounts/{account_id}", dependencies=[Depends(require_admin)])
+@router.patch("/api/referrer-payment-accounts/{account_id}", dependencies=[Depends(require_payroll_admin)])
+@router.patch("/referrer-payment-accounts/{account_id}", dependencies=[Depends(require_payroll_admin)])
 async def payment_account_update(request: Request, account_id: str, body: dict = Body(...)):
     from features.referrer_registry import update_payment_account
 
@@ -103,8 +103,8 @@ async def payment_account_update(request: Request, account_id: str, body: dict =
     return {"status": "ok", "account": account}
 
 
-@router.delete("/api/referrer-payment-accounts/{account_id}", dependencies=[Depends(require_admin)])
-@router.delete("/referrer-payment-accounts/{account_id}", dependencies=[Depends(require_admin)])
+@router.delete("/api/referrer-payment-accounts/{account_id}", dependencies=[Depends(require_payroll_admin)])
+@router.delete("/referrer-payment-accounts/{account_id}", dependencies=[Depends(require_payroll_admin)])
 async def payment_account_delete(request: Request, account_id: str):
     from features.referrer_registry import remove_unverified_payment_account
 

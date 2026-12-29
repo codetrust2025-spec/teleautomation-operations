@@ -59,11 +59,14 @@ describe('AI Mail Review on a phone', () => {
     }
   })
 
-  it('puts the candidate filter beside Refresh and the switches under them', () => {
+  it('puts the candidate filter, Reset Filters and Refresh on one row, each in its own cell', () => {
     const head = rule(`${P} .sot-header-actions`)
     expect(head).toMatch(/display:\s*grid/)
-    expect(head).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto/)
-    expect(rule(`${P} .sot-header-actions > button`)).toMatch(/grid-column:\s*2;\s*grid-row:\s*1/)
+    expect(head).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto\s+auto/)
+    // Reset Filters and Refresh used to share column 2 and were drawn one
+    // over the other (11 Dec 2026).
+    expect(rule(`${P} .sot-header-actions > button`)).toMatch(/grid-column:\s*3;\s*grid-row:\s*1/)
+    expect(rule(`${P} .sot-header-actions > .sot-reset`)).toMatch(/grid-column:\s*2;\s*grid-row:\s*1/)
   })
 
   it('lays each AI node out on two short lines', () => {
@@ -74,7 +77,8 @@ describe('AI Mail Review on a phone', () => {
   })
 
   it('keeps the three list tabs on one row, and search full width', () => {
-    expect(rule(`${P} .sot-mailbox-toolbar .sot-mailbox-view-tabs`)).toMatch(/grid-template-columns:\s*repeat\(3,\s*auto\)/)
+    // One full-width row of the common Tabs, scrolling if it must.
+    expect(rule(`${P} .sot-mailbox-toolbar .sot-mailbox-view-tabs`)).toMatch(/flex:\s*1 1 100%/)
     expect(rule(`${P} .sot-mailbox-toolbar .sot-list-toolbar-actions`)).toMatch(/display:\s*contents/)
     const search = rule(`${P} .sot-mailbox-toolbar .sot-list-toolbar-actions .sot-search`)
     expect(search).toMatch(/flex:\s*1 1 100%/)
@@ -131,7 +135,7 @@ describe('AI Mail Review on a phone', () => {
     expect(areas('sot-pending-mailbox-table')).toContain('"candidate action"')
     const reconnect = areas('sot-reconnect-table')
     expect(reconnect).toContain('"candidate candidate"')
-    expect(reconnect).toContain('"reminders action"')
+    expect(reconnect).toContain('"reminders reminders" "grant action"')
   })
 
   it('never shrinks a field below 16px, which makes iOS Safari zoom on tap', () => {

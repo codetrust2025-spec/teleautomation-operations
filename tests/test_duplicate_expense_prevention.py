@@ -31,8 +31,8 @@ def _recovery(**over):
         "source_module": "public_slot_booking",
         "amount": 5000,
         "date": "2026-07-22",
-        "receiver": "pavan kalyan",
-        "handler": "Pavan Kalyan",
+        "receiver": "pirun kelvar",
+        "handler": "Pirun Kelvar",
         "created_at": "2026-07-22T11:47:00+00:00",
     }
     row.update(over)
@@ -47,7 +47,7 @@ def test_an_expense_repeating_a_posted_recovery_is_refused(store, monkeypatch):
     )
     with pytest.raises(transaction_identity.DuplicateTransactionError) as caught:
         store.create_expense(
-            {"reference": "Pavan Kalyan", "amount": 5000, "date": "2026-07-22",
+            {"reference": "Pirun Kelvar", "amount": 5000, "date": "2026-07-22",
              "category": "commission"}
         )
     assert "already recorded as a candidate-payment recovery" in str(caught.value)
@@ -62,7 +62,7 @@ def test_a_genuine_second_expense_on_another_day_is_accepted(store, monkeypatch)
         financial_reconciliation, "_ledger_transactions", lambda: [_recovery()]
     )
     row = store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 5000, "date": "2026-07-29",
+        {"reference": "Pirun Kelvar", "amount": 5000, "date": "2026-07-29",
          "category": "travel"}
     )
     assert row["amount"] == 5000
@@ -71,23 +71,23 @@ def test_a_genuine_second_expense_on_another_day_is_accepted(store, monkeypatch)
 
 def test_two_unrelated_expenses_of_the_same_amount_both_survive(store):
     store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 1200, "date": "2026-07-22", "category": "food"}
+        {"reference": "Pirun Kelvar", "amount": 1200, "date": "2026-07-22", "category": "food"}
     )
     # Same amount and day, different handler: two real expenses.
     store.create_expense(
-        {"reference": "Venugopal", "amount": 1200, "date": "2026-07-22", "category": "food"}
+        {"reference": "Vantoril", "amount": 1200, "date": "2026-07-22", "category": "food"}
     )
     assert len(store.list_expenses()) == 2
 
 
 def test_the_same_expense_entered_twice_is_refused(store):
     store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 3000, "date": "2026-07-10",
+        {"reference": "Pirun Kelvar", "amount": 3000, "date": "2026-07-10",
          "category": "commission"}
     )
     with pytest.raises(transaction_identity.DuplicateTransactionError):
         store.create_expense(
-            {"reference": "Pavan Kalyan", "amount": 3000, "date": "2026-07-10",
+            {"reference": "Pirun Kelvar", "amount": 3000, "date": "2026-07-10",
              "category": "commission"}
         )
     assert len(store.list_expenses()) == 1
@@ -95,7 +95,7 @@ def test_the_same_expense_entered_twice_is_refused(store):
 
 def test_a_voided_expense_keeps_its_record_but_stops_counting(store):
     row = store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 5000, "date": "2026-07-22",
+        {"reference": "Pirun Kelvar", "amount": 5000, "date": "2026-07-22",
          "category": "commission", "note": "candidate payment"}
     )
     voided = store.void_expense(
@@ -111,18 +111,18 @@ def test_a_voided_expense_keeps_its_record_but_stops_counting(store):
 
     assert store.list_expenses() == []                     # no longer money paid
     assert len(store.list_expenses(include_voided=True)) == 1
-    assert store.total_for_handler("Pavan Kalyan") == 0
+    assert store.total_for_handler("Pirun Kelvar") == 0
     assert store.summary_by_handler() == {}
 
 
 def test_voiding_frees_the_slot_so_a_correct_entry_can_be_made(store):
     row = store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 5000, "date": "2026-07-22",
+        {"reference": "Pirun Kelvar", "amount": 5000, "date": "2026-07-22",
          "category": "commission"}
     )
     store.void_expense(row["id"], status="VOIDED_DUPLICATE", reason="entered twice")
     replacement = store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 5000, "date": "2026-07-22",
+        {"reference": "Pirun Kelvar", "amount": 5000, "date": "2026-07-22",
          "category": "commission", "note": "corrected"}
     )
     assert replacement["note"] == "corrected"
@@ -131,7 +131,7 @@ def test_voiding_frees_the_slot_so_a_correct_entry_can_be_made(store):
 
 def test_a_void_must_say_why(store):
     row = store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 500, "date": "2026-07-22", "category": "food"}
+        {"reference": "Pirun Kelvar", "amount": 500, "date": "2026-07-22", "category": "food"}
     )
     with pytest.raises(ValueError):
         store.void_expense(row["id"], status="VOIDED_DUPLICATE", reason="")
@@ -141,7 +141,7 @@ def test_a_void_must_say_why(store):
 
 def test_voiding_is_idempotent(store):
     row = store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 500, "date": "2026-07-22", "category": "food"}
+        {"reference": "Pirun Kelvar", "amount": 500, "date": "2026-07-22", "category": "food"}
     )
     first = store.void_expense(row["id"], status="VOIDED_DUPLICATE", reason="entered twice")
     again = store.void_expense(row["id"], status="VOIDED_DUPLICATE", reason="different reason")
@@ -151,7 +151,7 @@ def test_voiding_is_idempotent(store):
 
 def test_editing_an_expense_never_resurrects_a_void(store):
     row = store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 500, "date": "2026-07-22", "category": "food"}
+        {"reference": "Pirun Kelvar", "amount": 500, "date": "2026-07-22", "category": "food"}
     )
     store.void_expense(row["id"], status="VOIDED_DUPLICATE", reason="entered twice")
     store.update_expense(row["id"], {"note": "checked by admin"})
@@ -160,7 +160,7 @@ def test_editing_an_expense_never_resurrects_a_void(store):
 
 def test_a_proof_upload_records_the_image_hash(store):
     row = store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 500, "date": "2026-07-22", "category": "food"}
+        {"reference": "Pirun Kelvar", "amount": 500, "date": "2026-07-22", "category": "food"}
     )
     entry = store.add_proof(
         row["id"], data=b"fake-image-bytes", original_name="p.jpg", mime_type="image/jpeg"
@@ -175,11 +175,11 @@ def test_the_same_screenshot_filed_against_a_second_expense_is_reported(store):
     # Refusing the re-attached receipt happens in refuse_duplicate_proof, which the proof
     # route calls first -- see tests/test_expense_duplicate_guard.py.
     first = store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 500, "date": "2026-07-22", "category": "food"}
+        {"reference": "Pirun Kelvar", "amount": 500, "date": "2026-07-22", "category": "food"}
     )
     store.add_proof(first["id"], data=b"receipt", original_name="p.jpg", mime_type="image/jpeg")
     second = store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 500, "date": "2026-08-02", "category": "food"}
+        {"reference": "Pirun Kelvar", "amount": 500, "date": "2026-08-02", "category": "food"}
     )
     store.add_proof(second["id"], data=b"receipt", original_name="p.jpg", mime_type="image/jpeg")
     from features import financial_reconciliation
@@ -196,7 +196,7 @@ def test_the_report_changes_nothing(store, monkeypatch):
         financial_reconciliation, "_ledger_transactions", lambda: [_recovery()]
     )
     store.create_expense(
-        {"reference": "Pavan Kalyan", "amount": 5000, "date": "2026-07-29", "category": "travel"}
+        {"reference": "Pirun Kelvar", "amount": 5000, "date": "2026-07-29", "category": "travel"}
     )
     before = store.list_expenses(include_voided=True)
     report = financial_reconciliation.reconciliation_report()

@@ -138,6 +138,9 @@ describe('operations backend routes are reachable from the UI', () => {
     /^\/api\/integrations\/daybreak\//,
     // The route scanner records the decorator path without APIRouter prefixes.
     /^\/headline$/,
+    // Daybreak redeeming an administrator's one-time sign-in code, server to
+    // server (features/daybreak_sso.py); the UI only starts a sign-in.
+    /^\/sso\/redeem$/,
     /pubsub/,                    // Gmail push delivery endpoint
     // Payment gateway webhook: called by Razorpay, signed, never by the dashboard.
     /^\/public\/career-payments\/razorpay-webhook$/,
@@ -147,6 +150,15 @@ describe('operations backend routes are reachable from the UI', () => {
     // Inventory only. Historical calendar mail must be reported and explicitly
     // selected for bounded recovery, never exposed as a bulk-book UI action.
     /^\/api\/mail-monitoring\/calendar-recovery-discovery$/,
+    // Audited salary correction and its audit log: an exceptional correction
+    // made against the exact record that was reviewed, backed up first. It is
+    // deliberately not a routine dashboard control.
+    /^\/handler-salaries\/\{reference\}\/end$/,
+    /^\/handler-salaries\/audit$/,
+    // Read-only release check for an administrator: where the people
+    // registry's names come from and whether its rules agree with the old
+    // ones (counts only). Not a dashboard control.
+    /^\/api\/people-registry\/status$/,
   ]
 
   // The client builds parameterised routes as template literals, so the literal

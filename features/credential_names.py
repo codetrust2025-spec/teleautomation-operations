@@ -4,8 +4,8 @@ One rule for the table, its search, a new or edited record, and every export
 (dashboard/src/utils/credentialNames.js is its twin for the browser):
 
 - spaces collapsed, and a word typed all in lower case (or a long word all in
-  capitals) given a capital: "uday kumar" -> "Uday Kumar";
-- a word with capitals of its own inside it left as typed: "RajaGopal";
+  capitals) given a capital: "asha rao" -> "Asha Rao";
+- a word with capitals of its own inside it left as typed: "McLeod";
 - technology names spelled their own way: "Servicenow" -> "ServiceNow",
   "Sailpoint" -> "SailPoint", "Data Engineer" stays "Data Engineer";
 - a last word that only repeats the credential's type dropped, because the type
@@ -61,7 +61,7 @@ def _capitalise(word: str) -> str:
     all_lower = all(c.islower() for c in letters)
     shouting = all(c.isupper() for c in letters) and len(letters) > 3
     if not (all_lower or shouting):
-        return word                                   # capitals of its own: "RajaGopal", "QA"
+        return word                                   # capitals of its own: "McLeod", "QA"
     # Each part of a hyphenated or apostrophised word: "sai-kiran" -> "Sai-Kiran".
     parts = re.split(r"([-'])", core.lower())
     return lead + "".join(p[:1].upper() + p[1:] if p not in ("-", "'") else p for p in parts) + trail

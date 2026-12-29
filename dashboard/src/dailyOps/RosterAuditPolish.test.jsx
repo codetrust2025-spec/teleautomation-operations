@@ -36,7 +36,7 @@ function jsonResponse(body) {
 function row(id, name, extra) {
   return {
     id, name, phone: '9000000111', date: TODAY, time: '16:00', time_end: '16:30',
-    technology: 'React JS', interview_round: 'L1', interview_company: 'Example Co', interview_attendee: 'Bhavana',
+    technology: 'React JS', interview_round: 'L1', interview_company: 'Example Co', interview_attendee: 'Beluna',
     interview_attendance_status: '', interview_booking_source: 'candidate_booked',
     ...extra,
   }
@@ -106,7 +106,7 @@ describe('one interview booked twice', () => {
 
 describe('long values', () => {
   it('carry their full text in a tooltip', async () => {
-    const long = 'Yamini Venkataramanan Subrahmanyam'
+    const long = 'Yelora Venkataramanan Subrahmanyam'
     interviews = [row('a1', long, { interview_company: 'A Very Long Company Name Private Limited' })]
     render(<InterviewRoster />)
     const name = await screen.findByText(long, { selector: 'strong' })
@@ -141,9 +141,9 @@ describe('the stylesheet', () => {
     expect(CSS.match(/min-width: 940px/g)).toHaveLength(1)
   })
 
-  it('gives Attendance, which holds only a pill, less room than Candidate and Status', () => {
-    const width = col => Number.parseFloat(new RegExp(`col\\.ops-col--${col}\\{width:([^}]+)\\}`).exec(CSS)?.[1])
-    expect(width('attendance')).toBeLessThan(width('candidate'))
-    expect(width('attendance')).toBeLessThan(width('status'))
+  it('sizes no Attendance column: the status reads in Status (20 Dec 2026)', () => {
+    const width = col => new RegExp(`col\\.ops-col--${col}\\{width:([^}]+)\\}`).exec(CSS)?.[1]
+    expect(width('attendance')).toBeUndefined()
+    expect(Number.parseFloat(width('status'))).toBeGreaterThan(Number.parseFloat(width('candidate')))
   })
 })

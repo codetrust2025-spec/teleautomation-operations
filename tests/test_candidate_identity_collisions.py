@@ -105,7 +105,7 @@ def test_one_persons_spellings_on_one_phone_still_group(store, variant):
 
 
 def test_an_alias_on_one_phone_still_groups(store):
-    store["candidates"] += [row("p1", "Perla Abhilash"), row("p2", "Abilash Perla")]
+    store["candidates"] += [row("p1", "Pelvo Amheldo"), row("p2", "Ameldo Pelvo")]
     assert len(table(store)) == 1
 
 

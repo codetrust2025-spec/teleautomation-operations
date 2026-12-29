@@ -1,4 +1,4 @@
-"""Nitin's JD-and-invite failure, with private meeting credentials redacted."""
+"""Nolvin's JD-and-invite failure, with private meeting credentials redacted."""
 from copy import deepcopy
 from datetime import datetime
 import json
@@ -20,15 +20,15 @@ JD = ('Job details: Payroll: Vidhai Technologies Pvt Ltd Client: NTT Data Servic
       'Onsite/Remote: Hybrid, Bangalore. Job Description: We are seeking a ServiceNow Developer '
       'with 3+ years of development experience. Roles and Responsibilities: Support, maintain, '
       'develop and customize solutions across ServiceNow ITSM modules using platform best practices.')
-BODY = 'Hi Nitin, As discussed, please find the JD and interview invite details below. Kindly acknowledge receipt. ' + ASSERTION + ' ' + MEETING + ' ' + JD
-HTML = '<div>Hi Nitin,</div><div><b>Your Client interview scheduled on Wednesday,16</b><sup><b>th</b></sup><b>&nbsp;Sep\'26 at 3:30pm.</b></div><div>' + MEETING + '</div><div>' + JD + '</div>'
+BODY = 'Hi Nolvin, As discussed, please find the JD and interview invite details below. Kindly acknowledge receipt. ' + ASSERTION + ' ' + MEETING + ' ' + JD
+HTML = '<div>Hi Nolvin,</div><div><b>Your Client interview scheduled on Wednesday,16</b><sup><b>th</b></sup><b>&nbsp;Sep\'26 at 3:30pm.</b></div><div>' + MEETING + '</div><div>' + JD + '</div>'
 
 
 def payload():
     value = model_result('INTERVIEW_CONFIRMED', requires_review=False, risk_flags=[])
     value.update(company={'name': 'Vidhai Technologies Pvt Ltd', 'domain': 'vidhaitech.com'},
                  job={'title': 'ServiceNow Developer', 'employment_type': 'Hybrid', 'location': 'Bangalore'},
-                 candidate={'name': 'Nitin', 'email': 'candidate@test.invalid'},
+                 candidate={'name': 'Nolvin', 'email': 'candidate@test.invalid'},
                  evidence=[{'source': 'EMAIL_BODY', 'text': ASSERTION, 'meaning': 'INTERVIEW_CONFIRMED'}],
                  interview={'date': '2026-09-16', 'time': '15:30', 'timezone': 'Asia/Kolkata',
                             'mode': 'Microsoft Teams', 'round': None, 'location': None,
@@ -59,12 +59,11 @@ def test_standalone_ads_and_unsupported_invites_are_not_bookable(subject, body):
     assert context['interview_event'] != 'INTERVIEW_CONFIRMED'
 
 
-@pytest.mark.parametrize('html_only', [False, True])
-def test_exact_shape_reaches_real_automatic_persistence_path(monkeypatch, html_only):
+def _process_invite(monkeypatch, html_only):
     """Only network responses and storage are fake; processing/gates are real."""
     monkeypatch.setenv('AI_INTERVIEW_AUTO_BOOKING_ENABLED', 'true')
     candidate, audits = install_store_fakes(monkeypatch)
-    candidate['name'] = 'Nitin'
+    candidate['name'] = 'Nolvin'
     writes = []
     monkeypatch.setattr(booking.candidate_store, 'assign_interview_slot', slot_writer('persisted-slot', capture=writes))
     original_schedule = booking.normalized_schedule
@@ -91,6 +90,36 @@ def test_exact_shape_reaches_real_automatic_persistence_path(monkeypatch, html_o
                'sender_email': 'recruiter@example.com', 'recipient_email': 'candidate@test.invalid',
                'message_direction': 'INBOUND', 'sent_at': '2026-09-11T06:38:07Z'}
     event = agent.process_message({'id': 'mb1', 'candidate_id': 'c1', 'email_address': 'candidate@test.invalid'}, message, [])
+    return event, writes, audits
+
+
+@pytest.mark.parametrize('html_only', [False, True])
+def test_a_bare_time_with_no_sender_policy_is_booked_as_ist(monkeypatch, html_only):
+    """"at 3:30pm" says no zone, and no sender policy names one: IST (Phase 4, 12 Dec 2026)."""
+    monkeypatch.delenv('AI_INTERVIEW_DEFAULT_TIMEZONE', raising=False)
+    monkeypatch.delenv('AI_INTERVIEW_DEFAULT_TIMEZONE_DOMAINS', raising=False)
+    event, writes, audits = _process_invite(monkeypatch, html_only)
+    assert event['auto_booking']['automation_state'] == 'AUTO_BOOKED'
+    assert (writes[0]['date'], writes[0]['time'], writes[0]['time_end']) == ('2026-09-16', '15:30', '16:00')
+    assert audits[-1]['auto_booked'] is True
+
+
+@pytest.mark.parametrize('html_only', [False, True])
+def test_a_sender_policy_zone_wins_over_the_ist_default(monkeypatch, html_only):
+    """An operator who says a sender writes UTC is believed: 3:30 PM UTC is 9:00 PM IST."""
+    monkeypatch.setenv('AI_INTERVIEW_DEFAULT_TIMEZONE', 'UTC')
+    monkeypatch.setenv('AI_INTERVIEW_DEFAULT_TIMEZONE_DOMAINS', 'example.com')
+    event, writes, audits = _process_invite(monkeypatch, html_only)
+    assert event['auto_booking']['automation_state'] == 'AUTO_BOOKED'
+    assert (writes[0]['date'], writes[0]['time'], writes[0]['time_end']) == ('2026-09-16', '21:00', '21:30')
+
+
+@pytest.mark.parametrize('html_only', [False, True])
+def test_exact_shape_reaches_real_automatic_persistence_path(monkeypatch, html_only):
+    """A sender the operator has said writes India time books its bare times as IST."""
+    monkeypatch.setenv('AI_INTERVIEW_DEFAULT_TIMEZONE', 'Asia/Kolkata')
+    monkeypatch.setenv('AI_INTERVIEW_DEFAULT_TIMEZONE_DOMAINS', 'example.com')
+    event, writes, audits = _process_invite(monkeypatch, html_only)
     assert event and event['auto_booking']['automation_state'] == 'AUTO_BOOKED'
     assert len(writes) == 1
     assert (writes[0]['date'], writes[0]['time'], writes[0]['time_end']) == ('2026-09-16', '15:30', '16:00')

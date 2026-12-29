@@ -3,7 +3,7 @@
  *
  * The mail agent books them from their invitations. They keep their slot on
  * the roster, say what they are, and have no interview round -- so they read
- * "Not an interview", never "Needs Review", which no evidence could ever clear.
+ * "Not an interview", never "Round not specified", which no evidence could ever clear.
  */
 import React from 'react'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -27,7 +27,7 @@ function jsonResponse(body) {
 function row(name, extra) {
   return {
     id: name, name, phone: '9000000001', date: TODAY, time: '19:05', time_end: '20:05',
-    technology: 'Automation', interview_attendee: 'Bhavana', interview_attendance_status: '',
+    technology: 'Automation', interview_attendee: 'Beluna', interview_attendance_status: '',
     interview_booking_source: 'ai_auto_booked', interview_round: '', ...extra,
   }
 }
@@ -60,7 +60,7 @@ afterEach(() => {
 })
 
 describe('bookings that are not interviews', () => {
-  it('are labelled by type and are not Needs Review; a roundless interview still is', async () => {
+  it('are labelled by type and are not Round not specified; a roundless interview still is', async () => {
     render(<InterviewRoster />)
 
     for (const [name, kind] of [['Consultation Candidate', 'Career Consultation'], ['Verification Candidate', 'BGV Verification']]) {
@@ -68,14 +68,14 @@ describe('bookings that are not interviews', () => {
       await waitFor(() => expect(within(cell.closest('td')).getByText(kind)).toBeTruthy())
       const rowEl = cell.closest('tr')
       expect(within(rowEl).getByText('Not an interview')).toBeTruthy()
-      expect(within(rowEl).queryByText('Needs Review')).toBeNull()
+      expect(within(rowEl).queryByText('Round not specified')).toBeNull()
     }
     const plain = (await screen.findByText('Roundless Candidate')).closest('tr')
-    expect(within(plain).getByText('Needs Review')).toBeTruthy()
+    expect(within(plain).getByText('Round not specified')).toBeTruthy()
     // An assessment stored without a round is counted as Assessment by the
-    // server; the roster says the same instead of "Needs Review".
+    // server; the roster says the same instead of "Round not specified".
     const assessment = (await screen.findByText('Blank Assessment Candidate')).closest('tr')
-    expect(within(assessment).queryByText('Needs Review')).toBeNull()
+    expect(within(assessment).queryByText('Round not specified')).toBeNull()
     expect(assessment.querySelector('td[data-label="Round"]').textContent).toBe('Assessment')
   })
 })

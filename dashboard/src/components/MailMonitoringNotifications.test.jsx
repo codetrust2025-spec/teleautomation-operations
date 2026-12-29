@@ -1,7 +1,7 @@
 import React from "react";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MailMonitoringNotifications, MailNotificationBell, mailStatusTone, blockingReason, BOOKING_RESULTS } from "./MailMonitoringNotifications.jsx";
+import { MailMonitoringNotifications, mailStatusTone, blockingReason, BOOKING_RESULTS } from "./MailMonitoringNotifications.jsx";
 import { ConfirmProvider } from "../context/ConfirmContext.jsx";
 import BLOCKED from "./__fixtures__/blockedBookingNotification.json";
 
@@ -79,14 +79,6 @@ describe("mail monitoring notifications", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows the persisted unread count and latest notification", async () => {
-    render(<MailNotificationBell />);
-    await waitFor(() => expect(screen.getByLabelText("1 unread mail monitoring notifications")).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText("1 unread mail monitoring notifications"));
-    expect(await screen.findByText(/Rahul Kumar · Infosys/)).toBeInTheDocument();
-    expect(screen.getByText("Offer Received")).toBeInTheDocument();
-  });
-
   it("renders summary and evidence without manual decision actions", async () => {
     renderNotifications();
     // The page no longer repeats its own title ("Mail Monitoring
@@ -95,8 +87,9 @@ describe("mail monitoring notifications", () => {
     expect(await screen.findByText("Formal employment offer")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Mail Monitoring Notifications" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Clear all notifications" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Mail received" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Tool detected" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Received (IST)" })).toBeInTheDocument();
+    // When the tool detected it is in the alert itself.
+    expect(screen.queryByRole("columnheader", { name: "Tool detected" })).not.toBeInTheDocument();
     // The eighteen-classification dropdown was replaced by two groups plus a
     // candidate filter; see MailAlertsFilters.test.jsx for their behaviour.
     expect(screen.getByLabelText("Alert type filter")).toBeInTheDocument();
@@ -160,7 +153,9 @@ describe("mail monitoring notifications", () => {
     await screen.findByText(/We are pleased to offer you the role/);
     const footer = document.querySelector(".mail-detail footer");
     const labels = [...footer.querySelectorAll("button")].map((node) => node.textContent);
-    expect(labels).toEqual(["View booking", "Open meeting link"]);
+    // Then the page's own: mark read / unread and dismiss, which the table no
+    // longer repeats on every row.
+    expect(labels).toEqual(["View booking", "Open meeting link", "Mark as unread", "Dismiss alert"]);
   });
 
   it("writes nothing when the panel is merely opened and closed", async () => {
@@ -391,15 +386,24 @@ describe("booking result filter", () => {
   const lastList = () => listRequests.filter((p) => p.get("limit") !== "1").at(-1);
   const bookingFilter = () => screen.getByRole("combobox", { name: "Booking result filter" });
 
-  it("sits last in the filter row with the three labels", async () => {
+  it("groups booking, candidate and alert type controls under Filters", async () => {
     renderNotifications();
     await screen.findByText("Rahul Kumar");
-    const row = bookingFilter().closest(".mail-filters");
-    const controls = [...row.querySelectorAll("input, select")].map((control) => control.getAttribute("aria-label"));
-    expect(controls).toEqual(["Search notifications", "Candidate filter", "Alert type filter", "Booking result filter"]);
+    const row = bookingFilter().closest(".mail-alerts__toolbar");
+    const controls = [...row.querySelectorAll(".ui-filter-disclosure__fields > input, .ui-filter-disclosure__fields > .ui-filter-select > select")].map((control) => control.getAttribute("aria-label"));
+    expect(controls).toEqual(["Candidate filter", "Alert type filter", "Booking result filter"]);
+    expect(within(row).getByRole("combobox", { name: "Sort" })).toHaveValue("newest");
     expect([...bookingFilter().options].map((option) => option.textContent))
       .toEqual(["All booking results", "Successfully booked", "Blocked"]);
     expect(BOOKING_RESULTS.map((result) => result.value)).toEqual(["booked", "blocked"]);
+  });
+
+  it("requests the selected server sort order", async () => {
+    renderNotifications();
+    await screen.findByText("Rahul Kumar");
+    fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), { target: { value: "oldest" } });
+    await waitFor(() => expect(lastList().get("sort")).toBe("oldest"));
+    expect(lastList().get("offset")).toBe("0");
   });
 
   it("asks the server for booked or blocked alerts, and for everything again", async () => {
@@ -434,14 +438,14 @@ describe("booking result filter", () => {
     renderNotifications();
     await screen.findByText("Rahul Kumar");
     const allTab = screen.getByRole("tab", { name: /All Alerts/ });
-    // No filter: the badge is the summary's visible_total (109, shown as 99+).
-    expect(allTab.textContent).toContain("99+");
+    // No filter: the badge is the summary's visible_total, in full.
+    expect(allTab.textContent).toContain("109");
     fireEvent.change(bookingFilter(), { target: { value: "booked" } });
     await waitFor(() => expect(lastList().get("booking_result")).toBe("booked"));
     // The summary (sidebar, bell) is never filtered...
     expect(summaryRequests.every((path) => !path.includes("?"))).toBe(true);
     // ...but the badge counts what the All Alerts table holds under the filter.
-    await waitFor(() => expect(allTab.querySelector(".mail-tab__count").textContent).toBe("1"));
+    await waitFor(() => expect(allTab.querySelector(".ui-tabs__count").textContent).toBe("1"));
     expect(allTab).toHaveAttribute("title", "1 of 109 match the filters");
     expect(listRequests.some((p) => p.get("limit") === "1" && p.get("booking_result") === "booked" && !p.has("is_read") && !p.has("priority"))).toBe(true);
   });

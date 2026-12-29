@@ -1,9 +1,9 @@
 """Receiver validation, stated as the matrix it has to satisfy.
 
-Every payload is the one production actually logged for the real Sowmya
+Every payload is the one production actually logged for the real Sarvia
 receipt, read from the pending-payment index on the live host:
 
-    receiver_name='J RAVINDER' receiver_upi='.....1111@ybl' receiver_account=''
+    receiver_name='J RUMELO' receiver_upi='.....1111@ybl' receiver_account=''
     sender_upi='.....2761@okaxis' sender_account='State Bank of India 4485'
     amount=5000 status='SUCCESS' txn='661139834383'
 
@@ -23,7 +23,7 @@ from features.ollama_payment_extract import _drop_sender_values_from_receiver_fi
 from features.payment_fraud_detection import assess_payment_proof
 
 
-REGISTERED_UPI = "raviarvind1111@ybl"
+REGISTERED_UPI = "companypayee1111@ybl"
 PRODUCTION_RECEIVER_UPI = ".....1111@ybl"
 PRODUCTION_SENDER_UPI = ".....2761@okaxis"
 SENDER_BANK_ACCOUNT = "State Bank of India 4485"
@@ -32,11 +32,11 @@ TRANSACTION_ID = "661139834383"
 
 @pytest.fixture
 def registry(monkeypatch):
-    """One registered company account: J Ravinder's, exactly as configured."""
+    """One registered company account: J Rumelo's, exactly as configured."""
     company = eng._receiver_record(
-        "company-j-ravinder-upi", "company", "J Ravinder",
+        "company-j-rumelo-upi", "company", "J Rumelo",
         upi_ids=[REGISTERED_UPI],
-        aliases=["Jollu Ravinder", "J RAVINDER"],
+        aliases=["Jemba Rumelo", "J RUMELO"],
         verification_status="VERIFIED", verified_by="test",
     )
     monkeypatch.setattr(eng, "receiver_registry", lambda **_kw: [company])
@@ -44,7 +44,7 @@ def registry(monkeypatch):
 
 def classify(**overrides) -> dict:
     payload = {
-        "receiver_name": "J RAVINDER",
+        "receiver_name": "J RUMELO",
         "receiver_upi_id": PRODUCTION_RECEIVER_UPI,
         "receiver_account": "",
         "receiver_phone_number": "",
@@ -74,7 +74,7 @@ class TestTheSenderIsNeverTheReceiver:
 
     def test_12_the_senders_sbi_4485_is_not_used_as_the_receiver_account(self):
         extraction = {
-            "receiver_name": "J RAVINDER",
+            "receiver_name": "J RUMELO",
             "receiver_upi_id": PRODUCTION_RECEIVER_UPI,
             "receiver_account": SENDER_BANK_ACCOUNT,
             "receiver_account_identifier": SENDER_BANK_ACCOUNT,
@@ -103,7 +103,7 @@ class TestTheSenderIsNeverTheReceiver:
         assert eng._masked_upi_alias_match(PRODUCTION_SENDER_UPI, [REGISTERED_UPI]) == ""
         result = classify(receiver_upi_id=PRODUCTION_SENDER_UPI)
         assert result["receiver_match"] != "masked_upi_alias"
-        assert result["receiver_registry_id"] != "company-j-ravinder-upi" or (
+        assert result["receiver_registry_id"] != "company-j-rumelo-upi" or (
             result["receiver_match"] == "name"
         )
 
@@ -135,7 +135,7 @@ class TestWhatMustBeRefused:
     def test_16_the_wrong_receiver_name_is_refused(self, registry):
         """A mask only resolves for a name already on the account. Without that,
         four visible digits would be the whole security boundary."""
-        result = classify(receiver_name="NOT RAVINDER")
+        result = classify(receiver_name="NOT RUMELO")
         assert result["receiver_match"] != "masked_upi_alias"
         assert result["receiver_type"] != "company"
 
@@ -168,14 +168,14 @@ class TestWhatMustBeRefused:
         assessment = assess_payment_proof(
             b"receipt",
             {"status": status, "transaction_id": TRANSACTION_ID, "amount": 5000},
-            candidate_name="Sowmya",
+            candidate_name="Sarvia",
         )
         assert assessment["decision"] == "rejected"
         assert any(status in reason for reason in assessment["reasons"])
 
     def test_17b_a_receipt_with_no_transaction_reference_is_refused(self):
         assessment = assess_payment_proof(
-            b"receipt", {"status": "success", "amount": 5000}, candidate_name="Sowmya"
+            b"receipt", {"status": "success", "amount": 5000}, candidate_name="Sarvia"
         )
         assert assessment["decision"] == "rejected"
         assert any("UTR" in reason for reason in assessment["reasons"])

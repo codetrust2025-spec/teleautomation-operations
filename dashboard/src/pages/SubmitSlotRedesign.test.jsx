@@ -58,7 +58,7 @@ describe('the measurements', () => {
   it('never cuts a dropdown short: long values end in an ellipsis', () => {
     expect(BLOCK).toContain('.sbs-screen .sbs-field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }')
     expect(BLOCK).toMatch(/\.sbs-form \.sbs-select \{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \}/)
-    expect(PAGE).toContain('<option value="">Select round</option>')
+    expect(PAGE).toContain("'Round not specified' : 'Select round'")
   })
 })
 

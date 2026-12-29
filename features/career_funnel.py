@@ -294,7 +294,7 @@ def _validate_start(starts_at: datetime, now: datetime) -> None:
 
 def _release_waitlist(cur) -> int:
     cur.execute(
-        """SELECT lead.id, lead.waitlisted_at FROM career_funnel_leads lead
+        """SELECT lead.id, lead.waitlisted_at, lead.booking_open_until FROM career_funnel_leads lead
         WHERE lead.waitlisted_at IS NOT NULL AND lead.qualified_at IS NOT NULL AND NOT lead.withdrawn
         AND lead.merged_into IS NULL AND lead.erased_at IS NULL AND lead.booking_open_until > NOW()
         AND NOT EXISTS (SELECT 1 FROM career_consultation_slots s WHERE s.lead_id=lead.id
@@ -302,8 +302,9 @@ def _release_waitlist(cur) -> int:
         FOR UPDATE SKIP LOCKED""")
     released = 0
     for row in cur.fetchall():
-        if not _free_slot_exists(cur, datetime.max.replace(tzinfo=timezone.utc)):
-            break
+        # Only a time this candidate's own link can offer is worth telling them about.
+        if not _free_slot_exists(cur, row["booking_open_until"]):
+            continue
         _enqueue(cur, row["id"], "slots_available", f"slots:{row['id']}:{row['waitlisted_at'].isoformat()}",
                  {"booking_link": booking_link(row["id"])})
         cur.execute("UPDATE career_funnel_leads SET waitlisted_at=NULL WHERE id=%s", (row["id"],))
@@ -468,6 +469,14 @@ def quote(lead_id: UUID, offer_code: str, customer_name: str) -> dict:
             (str(lead_id),))
         if not cur.fetchone():
             raise FunnelConflict("Complete the consultation before recording a quote")
+        # A sale part-paid and still owed is outstanding; one paid in full and then
+        # partly refunded reads the same status but owes nothing, so it does not block.
+        cur.execute(
+            """SELECT 1 FROM career_quotes q WHERE q.lead_id=%s AND q.status='partially_paid'
+            AND (SELECT COALESCE(SUM(amount_minor),0) FROM career_payments WHERE quote_id=q.id) < q.price_minor""",
+            (str(lead_id),))
+        if cur.fetchone():
+            raise FunnelConflict("This enquiry already has an outstanding quote")
         referral = lead["source"] == "referral"
         commission = terms["referral_commission_minor"] if referral else 0
         try:
@@ -623,6 +632,21 @@ def _ingest_refund(refund_id: str) -> bool:
     return new
 
 
+def sync_refunds(days: int = 30) -> dict:
+    """Record refunds whose webhook never came, or came before their payment was recorded."""
+    recorded = 0
+    for refund in gateway.list_refunds(_now() - timedelta(days=days)):
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """SELECT EXISTS (SELECT 1 FROM career_payments WHERE payment_id=%s)
+                AND NOT EXISTS (SELECT 1 FROM career_refunds WHERE refund_id=%s)""",
+                (refund.get("payment_id"), refund.get("id")))
+            missing = cur.fetchone()[0]
+        if missing and _ingest_refund(str(refund["id"])):
+            recorded += 1
+    return {"days": days, "recorded": recorded}
+
+
 def handle_webhook(raw: bytes, signature: str, event_id: str) -> dict:
     if not gateway.valid_signature(raw, signature):
         raise PermissionError("Invalid webhook signature")
@@ -757,6 +781,10 @@ def maintenance() -> dict:
                 failures += 1
         report["reconciled_quotes"] = len(quote_ids) - failures
         report["reconcile_failures"] = failures
+        try:
+            report["refunds"] = sync_refunds()
+        except gateway.GatewayUnavailable as error:
+            report["refunds"] = {"error": str(error)}
         try:
             report["settlements"] = sync_settlements()
         except gateway.GatewayUnavailable as error:

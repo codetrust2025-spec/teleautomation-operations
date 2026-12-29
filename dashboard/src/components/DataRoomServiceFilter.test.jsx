@@ -63,7 +63,8 @@ const passwordReads = () => calls.filter(c => c.url.endsWith('/password'))
 describe('the Account type filter', () => {
   it('sits beside the search with every service and its count', () => {
     renderTab()
-    expect(filter().previousElementSibling).toBe(screen.getByRole('searchbox').closest('.dr-search-wrap'))
+    // The shared dropdown (its label wraps the select) right after the shared search box.
+    expect(filter().closest('.ui-filter-select').previousElementSibling).toBe(screen.getByRole('searchbox').closest('.dr-search-wrap'))
     expect([...filter().options].map(o => [o.value, o.textContent])).toEqual([
       ['all', 'All Credentials (5)'], [LOGIN_TYPE, 'Dashboard / Tool Logins (0)'], ['Naukri', 'Naukri (2)'], ['Gmail', 'Gmail (1)'],
       ['Telegram', 'Telegram (1)'], [UNSET_SERVICE, 'Not set (1)'],
@@ -143,7 +144,7 @@ describe('the Account type filter', () => {
   it('explains an empty Gmail list: a Naukri login on a Gmail address is Naukri', () => {
     renderTab({ accounts: ACCOUNTS.filter(a => a.service !== 'Gmail') })
     choose('Gmail')
-    expect(screen.getByText('No Gmail accounts. Naukri logins that use a Gmail address are under Naukri.')).toBeInTheDocument()
+    expect(screen.getByText('No Gmail accounts')).toBeInTheDocument()
   })
 
   it('narrows the same list as the search', () => {
@@ -239,12 +240,10 @@ describe('adding and editing', () => {
     expect(writes()[0]).toMatchObject({ method: 'POST', body: { id: 'kiran_naukri', service: 'Naukri', password: 'kiran-pw' } })
   })
 
-  it('says under the Account type that a Naukri login on a Gmail address is Naukri', () => {
+  it('adds no explanation under the Account type of a service account', () => {
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: 'Add credential' }))
-    const select = field('Credential type')
-    expect(document.getElementById(select.getAttribute('aria-describedby')).textContent)
-      .toBe('A Naukri login is Naukri even when its username is a Gmail address.')
+    expect(field('Credential type').hasAttribute('aria-describedby')).toBe(false)
   })
 
   it('adds a Telegram account when Telegram is chosen', async () => {

@@ -51,9 +51,9 @@ describe('operations sidebar order', () => {
     expect(labels).toEqual(EXPECTED)
   })
 
-  it('opens on Daily Ops', () => {
+  it('falls back to Daily Ops without a valid view link', () => {
     expect(app).toMatch(/const DEFAULT_VIEW = 'daily-ops'/)
-    expect(app).toMatch(/useState\(DEFAULT_VIEW\)/)
+    expect(app).toMatch(/useState\(viewFromLocation\)/)
   })
 
   it('does not hardcode a landing view that bypasses DEFAULT_VIEW', () => {
@@ -77,14 +77,9 @@ describe('operations sidebar order', () => {
     expect(ids).toContain(defaultView)
   })
 
-  it('has no persisted or routed view that could override the default', () => {
-    // There is no router and no storage behind the sidebar, so DEFAULT_VIEW is
-    // what login, a refresh and the Operations root all land on. If any of
-    // these appear later, this file's claim about refresh stops being true and
-    // the new mechanism needs its own test.
-    for (const escape of ['localStorage', 'sessionStorage', 'useSearchParams', 'window.location.hash']) {
-      expect(app).not.toContain(escape)
-    }
+  it('keeps navigation out of browser storage', () => {
+    expect(app).not.toContain('localStorage')
+    expect(app).not.toContain('sessionStorage')
   })
 
   it('never paints an icon as text beside its label', () => {

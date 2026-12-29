@@ -3,18 +3,11 @@
    block at the end of the sheet shows them. */
 .ops-card-icon { display: none; }
 
-/* WhatsApp beside the candidate's number on every booking (24 Nov): WhatsApp
-   green on the page's dark surface; a 32px target on a phone. */
-.ops-whatsapp {
-  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
-  width: 24px; height: 24px; margin-left: 6px; vertical-align: middle; border-radius: 999px;
-  color: #25d366; background: rgba(37, 211, 102, .12); border: 1px solid rgba(37, 211, 102, .35);
-  text-decoration: none;
-}
-.ops-whatsapp:hover, .ops-whatsapp:focus-visible { background: rgba(37, 211, 102, .22); border-color: #25d366; outline: none; }
+/* Call + WhatsApp beside the candidate's name on every booking (24 Nov; the
+   shared ContactActions since 15 Dec 2026, which draws and sizes them). */
+.ops-interview-identity .ops-contact { margin-left: 8px; }
 @media (max-width: 767px) {
-  .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp { width: 32px; height: 32px; margin-left: 2px; align-self: center; }
-  .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp svg { width: 17px; height: 17px; }
+  .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-contact { margin-left: 0; align-self: center; }
 }
 
 .ta-table-responsive--cards table,.ta-table-responsive--cards .cand-table,.ta-table-responsive--cards .ops-interview-table,.ta-table-responsive--cards .admin-table,.ta-table-responsive--cards .fleet-health-table,.ta-table-responsive--cards .dr-table{min-width:0!important;display:block;width:100%}
@@ -59,7 +52,6 @@
 .ops-interview-table th,.ops-interview-table td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:middle}
 .ops-interview-table th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#94a3b8;font-weight:600}
 .ops-interview-row--done{position:relative;border-left:5px solid rgba(34,197,94,.75);background:linear-gradient(90deg,rgba(34,197,94,.14) 0%,rgba(34,197,94,.05) 52%,transparent 100%)}
-.ops-interview-row--done:after{content:"ATTENDED";position:absolute;right:10%;top:50%;transform:translateY(-50%) rotate(-10deg);font-size:clamp(16px,2vw,26px);font-weight:800;letter-spacing:.14em;color:#22c55e29;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:0}
 .ops-interview-row--done td{position:relative;z-index:1}
 .ops-interview-row--missed{position:relative;border-left:5px solid rgba(239,68,68,.75);background:linear-gradient(90deg,rgba(239,68,68,.14) 0%,rgba(239,68,68,.04) 52%,transparent 100%)}
 .ops-interview-row--missed:after{content:"MISSED";position:absolute;right:10%;top:50%;transform:translateY(-50%) rotate(-10deg);font-size:clamp(14px,1.8vw,22px);font-weight:800;letter-spacing:.12em;color:#ef444424;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:0}
@@ -101,9 +93,12 @@ button.ops-status-badge:focus-visible{outline:2px solid rgba(96,165,250,.7);outl
 .ops-interview-attendance-status{min-width:130px;flex:0 0 auto}
 .ops-interview-attendance-remark{flex:1 1 160px;min-width:140px}
 .ops-interview-time{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:#fbbf24}
+/* The invite's own zone beside an IST time (InviteTimeMark): "UTC" when the
+   invite was converted, amber-red when the booked time is not the invite's. */
+.ops-invite-zone{display:inline-block;margin-left:5px;padding:0 4px;border-radius:4px;font-size:10px;line-height:15px;font-weight:600;vertical-align:middle;color:#93c5fd;background:rgba(59,130,246,0.14);cursor:help}
+.ops-invite-zone--warn{color:#fca5a5;background:rgba(248,113,113,0.16)}
 .ops-interview-date{font-variant-numeric:tabular-nums;white-space:nowrap;color:#cbd5e1;font-weight:600}
-.ops-interview-phone{display:block;font-size:12px;color:#94a3b8;margin-top:2px}
-/* Name + number, grouped for the phone card. `display:contents` means the
+/* Name + Call / WhatsApp, grouped for the phone card. `display:contents` means the
    wrapper is not laid out at all here: the desktop sees the same two boxes
    inside the cell that it saw before this element existed. */
 .ops-interview-identity{display:contents}
@@ -254,7 +249,7 @@ button.ops-status-badge:focus-visible{outline:2px solid rgba(96,165,250,.7);outl
 .ops-dash-attendance-modal__body{display:flex;flex-direction:column;gap:12px}
 .ops-dash-attend-cell__controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .ops-dash-attendee-saved{display:inline-flex;align-items:center;min-height:28px;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;letter-spacing:.01em;color:#e2e8f0;background:#ffffff0f;border:1px solid rgba(255,255,255,.1);white-space:nowrap}
-.ops-dash-attendee-saved--nikhila,.ops-dash-attendee-saved--bhavana{color:#bfdbfe;background:#3b82f61a;border-color:#3b82f638}
+.ops-dash-attendee-saved--staff{color:#bfdbfe;background:#3b82f61a;border-color:#3b82f638}
 .ops-dash-attendee-saved--tool{color:#cbd5e1;background:#94a3b81f;border-color:#94a3b83d}
 .ops-dash-attendee-empty{display:inline-block;min-height:28px;padding:4px 2px;font-size:12px;color:#64748b}
 .ops-dash-attendee-na{display:inline-block;min-height:28px;padding:4px 8px;font-size:11px;font-weight:600;letter-spacing:.04em;color:#94a3b8}
@@ -520,7 +515,6 @@ button.ops-status-badge:focus-visible{outline:2px solid rgba(96,165,250,.7);outl
 .ops-dash-attend-icon--rescheduled{color:#60a5fa;background:#3b82f629;border-color:#3b82f673}
 .ops-dash-table--v3 tbody tr{position:relative;border-left-width:5px;border-left-style:solid;border-left-color:transparent;background:transparent}
 .ops-dash-table--v3 tbody tr.ops-interview-row--done{border-left-color:#22c55ecc;background:linear-gradient(90deg,#22c55e2e,#22c55e12 48%,#0f172a59)}
-.ops-dash-table--v3 tbody tr.ops-interview-row--done:after{content:"ATTENDED";position:absolute;right:8%;top:50%;transform:translateY(-50%) rotate(-10deg);font-size:clamp(14px,1.6vw,22px);font-weight:800;letter-spacing:.12em;color:#22c55e24;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:0}
 .ops-dash-table--v3 tbody tr.ops-interview-row--done td{position:relative;z-index:1}
 .ops-dash-table--v3 tbody tr.ops-interview-row--missed{border-left-color:#ef4444cc;background:linear-gradient(90deg,#ef444429,#ef44440d 48%,#0f172a59)}
 .ops-dash-table--v3 tbody tr.ops-interview-row--missed:after{content:"MISSED";position:absolute;right:8%;top:50%;transform:translateY(-50%) rotate(-10deg);font-size:clamp(13px,1.5vw,20px);font-weight:800;letter-spacing:.1em;color:#ef444424;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:0}
@@ -631,6 +625,9 @@ button.ops-status-badge:focus-visible{outline:2px solid rgba(96,165,250,.7);outl
 /* Destructive "Remove slot" lives in the edit modal footer now; danger text on
    the shared ghost button, pushed to the left so it reads apart from Save. */
 .ops-slot-modal__remove{margin-right:auto;color:#f87171}
+/* The dialog takes focus itself when it opens, so the keyboard starts inside it;
+   the dialog as a whole draws no ring (its controls keep theirs). */
+.ops-slot-modal:focus{outline:none}
 /* Shared row-click Edit (utils/rowEdit.js): every editable table row looks and
    behaves like a Daily Ops row, and Delete sits where Daily Ops puts Remove slot. */
 tr.row-edit{cursor:pointer}
@@ -1422,6 +1419,59 @@ tr.row-edit :is(button,a){cursor:pointer}
   min-width: 0;
   margin-bottom: 4px;
 }
+/* Phase 2 (12 Dec 2026), F4/F11: what the counters count, named in the space
+   above them. Absolutely placed, so it takes no room and moves nothing. */
+.ops-topbar { position: relative; }
+.ops-topbar__scope {
+  position: absolute; left: 0; bottom: 100%; margin: 0 0 1px;
+  font-size: 11.5px; line-height: 16px; font-weight: 600; letter-spacing: .02em;
+  color: #94a3b8; white-space: nowrap; pointer-events: none;
+}
+/* Phase 2 (F5): Attended / Not attended on an interview waiting for its
+   status. In the table, two icon buttons take the Pending pill's place in the
+   Status cell, so no column moves; the phone card names them in full. */
+.ops-quick-status { display: inline-flex; gap: 6px; align-items: center; }
+.ops-quick-status__btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: 32px; height: 28px; padding: 0 8px; border-radius: 8px;
+  border: 1px solid; font: inherit; font-weight: 700; cursor: pointer;
+}
+.ops-quick-status__btn--attended { color: #4ade80; border-color: rgba(34, 197, 94, .55); background: rgba(34, 197, 94, .12); }
+.ops-quick-status__btn--not_attended { color: #fca5a5; border-color: rgba(239, 68, 68, .55); background: rgba(239, 68, 68, .1); }
+.ops-quick-status__btn:hover { filter: brightness(1.2); }
+.ops-quick-status__btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.ops-quick-status__text { display: none; }
+@media (min-width: 768px) {
+  .ops-interview-status-cell:has(.ops-quick-status) .ops-attendance-status { display: none; }
+}
+/* Record status: a dialog on a laptop, a sheet from the bottom on a phone. */
+.ops-record-sheet { max-width: 520px; }
+.ops-record-body { display: flex; flex-direction: column; gap: 14px; padding: 16px 20px; overflow-y: auto; }
+.ops-record-group { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ops-record-group > legend, .ops-record-label { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 650; color: #cbd5e1; }
+.ops-record-note .ops-record-label { margin-bottom: 0; }
+.ops-record-note textarea { resize: vertical; min-height: 64px; }
+.ops-record-status { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ops-record-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ops-record-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 38px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, .35); background: rgba(148, 163, 184, .06); color: #e2e8f0;
+}
+.ops-record-chip.is-selected { border-color: #60a5fa; background: rgba(59, 130, 246, .18); color: #dbeafe; }
+.ops-record-chip:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.ops-record-status__btn { min-height: 46px; border-radius: 12px; font-weight: 700; }
+.ops-record-status__btn--attended.is-selected { border-color: #22c55e; background: rgba(34, 197, 94, .16); color: #86efac; }
+.ops-record-status__btn--not_attended.is-selected { border-color: #ef4444; background: rgba(239, 68, 68, .14); color: #fca5a5; }
+.ops-record-blocked { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; color: #fcd34d; background: rgba(245, 158, 11, .1); border: 1px solid rgba(245, 158, 11, .35); }
+.ops-record-hint { margin: 0; font-size: 13px; color: #94a3b8; }
+.ops-record-full { align-self: flex-start; }
+.ops-record-sheet .cand-modal-footer .ops-record-more { margin-right: auto; }
+@media (max-width: 767px) {
+  .cand-modal-backdrop.ops-record-backdrop { align-items: flex-end; }
+  .cand-modal.ops-record-sheet { height: auto; max-height: 92dvh; border-radius: 18px 18px 0 0; }
+  .ops-record-body { padding: 14px 16px; }
+}
 /* Merge topbar and controls into single line */
 .ops-topbar + .ops-dash-controls-row {
   display: flex;
@@ -1581,20 +1631,15 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-roster-control--candidate{min-width:190px}
 .ops-roster-control .cand-input{height:32px;min-height:32px;width:100%;max-width:none!important;border-color:rgba(148,163,184,.16);background:#0c1119;color:#dbe4f0;font-size:11px;text-transform:none;letter-spacing:0}
 .ops-roster-controls .ops-ctrl-date{width:132px!important;max-width:none!important;height:32px!important;background:#0c1119}
-.ops-roster-search{position:relative;display:flex;align-items:center;flex:1 1 270px;min-width:200px;height:34px;border:1px solid rgba(148,163,184,.16);border-radius:7px;background:#0c1119}
-.ops-roster-search:focus-within{border-color:#3b82f6;box-shadow:0 0 0 2px rgba(59,130,246,.12)}
-.ops-roster-search__icon{display:inline-flex;align-items:center;padding-left:11px;color:#64748b;font-size:18px;line-height:1}
-.ops-roster-search input{width:100%;height:100%;padding:0 10px;border:0;outline:0;background:transparent;color:#e2e8f0;font-size:12px}
-.ops-roster-search input::placeholder{color:#526071}
 .ops-roster-controls__actions{display:flex;align-items:center;gap:7px;margin-left:auto;flex-shrink:0}
 .ops-roster-clear,.ops-roster-refresh{height:34px;border-radius:7px;font-size:11px;font-weight:650;cursor:pointer;white-space:nowrap}
-.ops-roster-clear{padding:0 9px;border:0;background:transparent;color:#94a3b8}.ops-roster-clear:hover{color:#f8fafc;background:rgba(255,255,255,.06)}
-.ops-roster-clear .ops-roster-reset__count{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:3px;border-radius:99px;background:rgba(148,163,184,.14);font-size:9px}
+.ops-roster-clear{padding:0 9px;border:0;background:transparent;color:#94a3b8}.ops-roster-clear:hover:not(:disabled){color:#f8fafc;background:rgba(255,255,255,.06)}
+.ops-roster-clear .ui-reset-filters__count{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:3px;border-radius:99px;background:rgba(148,163,184,.14);font-size:9px}
 .ops-roster-refresh{display:flex;align-items:center;gap:6px;padding:0 12px;border:1px solid rgba(59,130,246,.45);background:rgba(37,99,235,.14);color:#bfdbfe}.ops-roster-refresh:hover:not(:disabled){background:rgba(37,99,235,.25);border-color:#3b82f6}.ops-roster-refresh:disabled{opacity:.55;cursor:wait}.ops-roster-refresh span{font-size:15px}
 .ops-booking-pie{display:flex;align-items:center;gap:9px;padding:4px 9px 4px 5px;border:1px solid rgba(148,163,184,.13);border-radius:9px;background:rgba(15,20,28,.72)}
 .ops-booking-pie__chart{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;box-shadow:0 0 16px rgba(59,130,246,.08)}
 .ops-booking-pie__chart>span{width:31px;height:31px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b1017;color:#f8fafc;line-height:1}
-.ops-booking-pie__chart strong{font-size:12px}.ops-booking-pie__chart small{margin-top:2px;color:#64748b;font-size:6px;text-transform:uppercase;letter-spacing:.05em}
+.ops-booking-pie__chart strong{font-size:12px}.ops-booking-pie__chart small{margin-top:2px;color:#7e8c9f;font-size:6px;text-transform:uppercase;letter-spacing:.05em}
 .ops-booking-pie__copy{display:grid;grid-template-columns:repeat(3,auto);gap:2px 8px;color:#94a3b8;font-size:8px;white-space:nowrap}
 .ops-booking-pie__copy>strong{grid-column:1/-1;color:#cbd5e1;font-size:9px;letter-spacing:.04em}
 .ops-booking-pie__copy span{display:flex;align-items:center;gap:3px}.ops-booking-pie__copy i{width:5px;height:5px;border-radius:50%}.ops-booking-pie__copy .is-attended{background:#22c55e}.ops-booking-pie__copy .is-pending{background:#f59e0b}.ops-booking-pie__copy .is-missed{background:#ef4444}
@@ -1730,6 +1775,16 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-roster-empty{display:flex;flex-direction:column;gap:3px;padding:22px 0}
 .ops-roster-empty strong{color:#cbd5e1;font-size:14px;font-weight:650}
 .ops-roster-empty span{color:#64748b;font-size:11px}
+/* Upcoming's two sections (8 Dec 2026): still to come, and ended with no status recorded. */
+.ops-roster-section-head th{padding:12px 12px 6px;text-transform:none;letter-spacing:0;font-size:12px;color:#cbd5e1;font-weight:650;background:rgba(255,255,255,.02)}
+.ops-roster-section-count{display:inline-block;margin-left:8px;min-width:18px;padding:0 6px;border-radius:9px;background:rgba(148,163,184,.18);color:#e2e8f0;font-size:11px;text-align:center}
+.ops-roster-section--ended .ops-roster-section-head th{color:#fbbf24}
+.ops-roster-section--ended .ops-roster-section-count{background:rgba(251,191,36,.18);color:#fde68a}
+.ops-roster-section-empty td{color:#64748b;font-size:12px;padding:10px 12px}
+@media (max-width:767px){
+  .ops-roster-section-head,.ops-roster-section-empty{display:block}
+  .ops-roster-section-head th,.ops-roster-section-empty td{display:block;border:0}
+}
 
 @media(min-width:1101px){
   .ops-roster-control--date{min-width:0;max-width:none}
@@ -1919,6 +1974,12 @@ tr.row-edit :is(button,a){cursor:pointer}
     max-width: calc(100vw - 24px);
   }
 }
+/* Up to 599px the Edit dialog fills the screen at z-index 3000 (index.css), so
+   a menu at 1100 opened behind it: on a phone, Attendee and Interview feedback
+   could not be chosen, and Attended could not be saved (found 12 Dec 2026). */
+@media (max-width: 599px) {
+  .dark-select__menu { z-index: 3100; }
+}
 
 /* ── Daily Ops desktop: column widths, Company, Reset, booking chips ────────
    The v3 table is fixed-layout, and its <th> carried no width, so all ten
@@ -1934,9 +1995,10 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-dash-table--v3 col.ops-col--tech{width:10%}
 .ops-dash-table--v3 col.ops-col--round{width:7%}
 .ops-dash-table--v3 col.ops-col--attendee{width:7%}
-.ops-dash-table--v3 col.ops-col--attendance{width:9%}
 .ops-dash-table--v3 col.ops-col--screenshot{width:88px}
-.ops-dash-table--v3 col.ops-col--status{width:11%}
+/* Status holds the attendance status and the feedback since the Attendance
+   column went (owner, 20 Dec 2026), so it takes that column's 9% too. */
+.ops-dash-table--v3 col.ops-col--status{width:20%}
 /* Attendance on the row is read-only (12 Oct): it is changed in the row's Edit
    dialog, alongside the note it needs. One tone per status, as the row colour. */
 .ops-attendance-status{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:999px;border:1px solid rgba(148,163,184,.25);background:rgba(15,23,42,.55);color:#e2e8f0;font-size:11.5px;font-weight:600;line-height:1.2;white-space:nowrap}
@@ -1958,7 +2020,10 @@ tr.row-edit :is(button,a){cursor:pointer}
     display: table-cell; width: auto; text-align: left; vertical-align: middle;
     padding-left: 2px; padding-right: 4px;
   }
-  .ops-dash-table--v3 td.ops-interview-status-cell { padding-right: 4px; }
+  .ops-dash-table--v3 td.ops-interview-status-cell { padding-right: 4px; white-space: normal; }
+  /* The attendance status, then the feedback: side by side, the feedback
+     on a line of its own only when the column is too narrow for both. */
+  .ops-dash-table--v3 td.ops-interview-status-cell > :is(.ops-attendance-status, .ops-quick-status, .ops-feedback-pill) { margin: 2px 6px 2px 0; vertical-align: middle; }
   /* A heading is one line: "ROUND" broke into "ROUN / D" at 1440px. */
   .ops-dash-table--v3 thead th { white-space: nowrap; }
   /* One screenshot box for every row: a thumbnail, a file that will not
@@ -1990,11 +2055,8 @@ tr.row-edit :is(button,a){cursor:pointer}
    slot") and spilled out of its column on a 1280px laptop; it fits the
    column now and the chosen value still reads in full at every status. */
 .ops-dash-table--v3 .ops-attendance-select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
-/* The filter bar is one row on a wide screen; below about 1450px its
-   controls ran out of the bar instead of onto a second line. */
-@media (min-width: 1101px) {
-  .ops-roster-controls { flex-wrap: wrap; row-gap: 8px; }
-}
+/* The filter bar is one row at every desktop width (20 Dec 2026): see
+   "Desktop, one row" below for how it fits without running out of the bar. */
 
 /* Company: the name, and the role under it when one was recorded. */
 .ops-interview-company{overflow:hidden}
@@ -2004,7 +2066,6 @@ tr.row-edit :is(button,a){cursor:pointer}
 /* Booking source: a small chip on the phone-number line rather than a third
    line of "Candidate booked" in every row. The chip names itself on hover and
    to a screen reader; an AI booking also shows "AI". */
-.ops-dash-table--v3 td[data-label=Candidate] .ops-interview-phone{display:inline}
 .ops-booking-source{display:inline-flex;align-items:center;gap:2px;height:16px;margin-left:6px;padding:0 4px;border-radius:999px;border:1px solid rgba(148,163,184,.3);background:rgba(148,163,184,.1);color:#94a3b8;font-size:9px;font-weight:700;line-height:1;vertical-align:middle;cursor:default}
 .ops-booking-source--candidate{border-color:rgba(16,185,129,.3);background:rgba(16,185,129,.1);color:#6ee7b7}
 .ops-booking-source--auto{border-color:rgba(99,102,241,.4);background:rgba(99,102,241,.14);color:#c7d2fe}
@@ -2014,8 +2075,9 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-slot-shot-thumb--missing{display:inline-flex;align-items:flex-start;justify-content:center;padding-top:6px;color:#64748b;border-color:rgba(148,163,184,.25)}
 
 /* Reset: icon, word and how many things it will put back. */
-.ops-roster-reset{display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(148,163,184,.22)}
-.ops-roster-reset:hover{border-color:rgba(148,163,184,.45)}
+/* Reset Filters (the shared button) sized to this toolbar: 34px like Refresh. */
+.ops-roster-reset{display:inline-flex;align-items:center;gap:4px;min-height:0;border:1px solid rgba(148,163,184,.22)}
+.ops-roster-reset:hover:not(:disabled){border-color:rgba(148,163,184,.45)}
 
 /* Interview feedback in the Notes column: the stored value's own label, in
    its tone -- green for Excellent / Good / (legacy) Positive, slate for
@@ -2083,7 +2145,6 @@ tr.row-edit :is(button,a){cursor:pointer}
 @media (min-width: 901px) {
   .ops-dash-table--v3 thead th { font-size: 11px; letter-spacing: .05em; }
   .ops-dash-table--v3 tbody td { font-size: 12px; line-height: 1.35; padding-top: 6px; padding-bottom: 6px; }
-  .ops-dash-table--v3 tbody td .ops-interview-phone { font-size: 11px; }
   .ops-dash-table--v3 tbody td[data-label="Candidate"] strong,
   .ops-dash-table--v3 tbody td .ops-interview-company__name {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
@@ -2101,7 +2162,7 @@ tr.row-edit :is(button,a){cursor:pointer}
      `min-width:0!important`, which is meant for the phone layout. */
   .ta-table-responsive--cards .ops-interview-table.ops-dash-table--v3 { min-width: 940px !important; }
   .ops-dash-table--v3 tbody td.ops-interview-date { white-space: normal; }
-  /* One-word values ("Screening", "Bhavana") never split mid-word. */
+  /* One-word values ("Screening", "Assessment") never split mid-word. */
   .ops-dash-table--v3 tbody td[data-label="Round"],
   .ops-dash-table--v3 tbody td[data-label="Attendee"] { padding-left: 4px; padding-right: 4px; word-break: normal; overflow-wrap: normal; }
 }
@@ -2110,7 +2171,27 @@ tr.row-edit :is(button,a){cursor:pointer}
 }
 @media (min-width: 1181px) {
   .ops-dash-table--v3 tbody td { font-size: 13px; }
-  .ops-dash-table--v3 tbody td .ops-interview-phone { font-size: 12px; }
+}
+/* Desktop (owner, 20 Dec 2026): the table is exactly as wide as its frame and
+   each column as wide as what it holds. The fixed layout's widths added up to
+   84% plus the 88px thumbnail, and Chrome left the rest empty at the right
+   (171px of 1601px at 1920) whenever no section title row was on screen.
+   Date and time stay on one line -- below 1280px the time breaks after its
+   dash, as the rows are two lines tall there anyway -- Screenshot keeps its
+   88px, and the other columns share the rest by their content. Names and
+   companies wrap instead of being cut at two lines, so the table fits its
+   frame at every desktop width and needs no floor or sideways scroll. */
+@media (min-width: 1101px) {
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-table.ops-dash-table--v3 { table-layout: auto; width: 100%; min-width: 0 !important; }
+  .ops-dash-table--v3 col.ops-col:not(.ops-col--screenshot) { width: auto; }
+  .ops-dash-table--v3 tbody td.ops-interview-date,
+  .ops-dash-table--v3 tbody td.ops-interview-time { white-space: nowrap; }
+  .ops-dash-table--v3 tbody td[data-label="Candidate"] strong,
+  .ops-dash-table--v3 tbody td .ops-interview-company__name { display: block; -webkit-line-clamp: none; overflow: visible; }
+}
+@media (min-width: 1101px) and (max-width: 1279px) {
+  .ops-dash-table--v3 tbody td.ops-interview-time { white-space: normal; }
+  .ops-dash-table--v3 .ops-interview-time__part { white-space: nowrap; }
 }
 /* A row that opens Edit answers the pointer: its cells brighten while the
    status stripe and tone stay. The tint is an inset shadow, laid over each
@@ -2139,71 +2220,6 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-filter-dropdown-wrap {
   position: relative;
   display: inline-flex;
-}
-
-/* "Filters" trigger button at top right */
-.ops-filter-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(59, 130, 246, 0.35);
-  background: rgba(30, 41, 59, 0.7);
-  color: #e2e8f0;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-}
-
-.ops-filter-trigger:hover,
-.ops-filter-trigger--open {
-  background: rgba(30, 58, 138, 0.4);
-  border-color: rgba(96, 165, 250, 0.6);
-  color: #ffffff;
-}
-
-.ops-filter-trigger--active {
-  background: rgba(37, 99, 235, 0.25);
-  border-color: #3b82f6;
-  color: #ffffff;
-}
-
-.ops-filter-trigger__icon {
-  display: inline-flex;
-  align-items: center;
-  color: #60a5fa;
-}
-
-.ops-filter-trigger__label {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.ops-filter-trigger__badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: #2563eb;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.ops-filter-trigger__chevron {
-  display: inline-flex;
-  align-items: center;
-  color: #94a3b8;
-  margin-left: 2px;
 }
 
 /* "Today" quick filter, right beside Filters (Oct 2026): the same height and
@@ -2241,100 +2257,19 @@ tr.row-edit :is(button,a){cursor:pointer}
 }
 .ops-roster-today--active svg { color: #ffffff; }
 .ops-roster-today:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+/* Pending Status (11 Dec 2026) is the same button as Today, beside it. */
 
-/* Floating dark-themed panel matching screenshot */
-.ops-filter-panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  width: 440px;
-  max-width: min(94vw, 460px);
-  z-index: 1050;
-  border-radius: 12px;
-  border: 1px solid rgba(59, 130, 246, 0.32);
-  background: #0d131f;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04), 0 0 20px rgba(37, 99, 235, 0.12);
-  padding: 18px 20px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  animation: opsFilterFadeIn 0.15s ease-out;
-}
-
-@keyframes opsFilterFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Header */
-.ops-filter-panel__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.ops-filter-panel__title-wrap {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.ops-filter-panel__title-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #3b82f6;
-  margin-top: 2px;
-}
-
-.ops-filter-panel__title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: #ffffff;
-  letter-spacing: -0.01em;
-}
-
-.ops-filter-panel__subtitle {
-  margin: 3px 0 0;
-  font-size: 11.5px;
-  line-height: 1.35;
+/* The calendar is labelled Date, so it never reads as a second Today. */
+.ops-datepicker__label {
+  flex: 0 0 auto;
+  padding-right: 7px;
+  border-right: 1px solid rgba(148, 163, 184, 0.3);
   color: #94a3b8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
-
-.ops-filter-panel__clear-btn {
-  background: transparent;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  border-radius: 6px;
-  padding: 5px 12px;
-  color: #cbd5e1;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s ease;
-}
-
-.ops-filter-panel__clear-btn:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: #ffffff;
-  border-color: rgba(148, 163, 184, 0.4);
-}
-
-/* Form Body */
-.ops-filter-panel__body {
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-  margin: 0;
-}
+.ops-datepicker__trigger--set .ops-datepicker__label { color: #bfdbfe; }
 
 .ops-filter-field {
   display: flex;
@@ -2349,123 +2284,10 @@ tr.row-edit :is(button,a){cursor:pointer}
   margin: 0;
 }
 
-.ops-filter-field__select-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.ops-filter-field__select {
-  width: 100%;
-  height: 38px;
-  padding: 0 32px 0 12px;
-  border-radius: 7px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  background: #090e17;
-  color: #e2e8f0;
-  font-size: 12.5px;
-  font-weight: 450;
-  outline: none;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.ops-filter-field__select:hover {
-  border-color: rgba(148, 163, 184, 0.35);
-}
-
-.ops-filter-field__select:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
-}
-
-.ops-filter-field__arrow {
-  position: absolute;
-  right: 12px;
-  pointer-events: none;
-  color: #94a3b8;
-  display: inline-flex;
-  align-items: center;
-}
-
-/* Footer Actions */
-.ops-filter-panel__footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 6px;
-  padding-top: 4px;
-}
-
-.ops-filter-panel__btn {
-  height: 36px;
-  padding: 0 18px;
-  border-radius: 7px;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.ops-filter-panel__btn--reset {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  color: #cbd5e1;
-}
-
-.ops-filter-panel__btn--reset:hover {
-  background: rgba(30, 41, 59, 0.8);
-  color: #ffffff;
-  border-color: rgba(148, 163, 184, 0.4);
-}
-
-.ops-filter-panel__btn--apply {
-  background: #2563eb;
-  border: 1px solid #3b82f6;
-  color: #ffffff;
-  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
-}
-
-.ops-filter-panel__btn--apply:hover {
-  background: #1d4ed8;
-  border-color: #2563eb;
-}
-
 /* ── Multi-select filters (Nov 2026) ─────────────────────────────────────
    Every field is a checkbox list: several values in one field match any of
    them, different fields must all match. The panel body scrolls between a
    fixed header and footer, so Apply is always in reach. */
-.ops-filter-trigger__summary {
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #bfdbfe;
-  font-weight: 500;
-  font-size: 11.5px;
-}
-
-.ops-filter-panel {
-  max-height: min(78vh, 680px);
-}
-.ops-filter-panel__body {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.ops-filter-panel__fields {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  overflow-y: auto;
-  min-height: 0;
-  margin: 0 -6px;
-  padding: 0 6px 2px;
-  overscroll-behavior: contain;
-}
-.ops-filter-panel__body { overflow: hidden; }
 
 .ops-filter-field__head {
   display: flex;
@@ -2503,7 +2325,7 @@ tr.row-edit :is(button,a){cursor:pointer}
 }
 /* Matches the global small-screen input rule's specificity (0,3,1) and comes
    later, so the room for the icon survives below 900px. */
-.ops-filter-panel .ops-filter-field__search input[type='search'] {
+.ui-filter-panel .ops-filter-field__search input[type='search'] {
   width: 100%;
   height: 34px;
   padding: 0 10px 0 32px;
@@ -2515,7 +2337,7 @@ tr.row-edit :is(button,a){cursor:pointer}
   font-size: 12.5px;
   outline: none;
 }
-.ops-filter-panel .ops-filter-field__search input[type='search']:focus {
+.ui-filter-panel .ops-filter-field__search input[type='search']:focus {
   border-color: #3b82f6;
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
@@ -2633,34 +2455,81 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls { overflow: visible; }
 }
 
-/* Below 1100px the controls wrap and Filters starts its row, so the panel
-   opens to the right of the button instead of hanging off the left edge
-   (it ran 29px past it at 900px). The component also nudges it back inside
-   the viewport and caps its height to the room below the button. */
-@media (max-width: 1100px) {
-  .ops-filter-panel { left: 0; right: auto; }
-}
+/* Below 1100px the controls wrap and Filters starts its row: the panel then
+   opens to the right of the button instead of hanging off the left edge (it
+   ran 29px past it at 900px). AnchoredPopover chooses the side that fits. */
 /* 1101-1240px: one row, little spare width. A long summary took it from the
    search box; the tooltip still names every choice. */
 /* With Profile + Round beside it, the Filters summary fits only on
    a wide screen: below 1500px it took the search box down to 111px and split
    Today from Filters at 1024 and 768px. The count and the tooltip stay. */
 @media (max-width: 1499px) {
-  .ops-filter-trigger__summary { display: none; }
-}
-/* One row above 1100px: the search box keeps a readable width, and when the
-   row is full Reset and Refresh wrap under it instead (they come last, so the
-   Filters + Today pair stays together). It went down to 40px at 1280. */
-@media (min-width: 1101px) {
-  .ops-roster-controls .ops-roster-search { min-width: 210px; }
-}
-@media (min-width: 1101px) and (max-width: 1240px) {
-  .ops-filter-trigger__chevron,
-  .ops-levels-trigger__chevron { display: none; }
+  .ui-filter-button__summary { display: none; }
 }
 
-/* Phones and small tablets: the panel is a bottom sheet over a dimmed page,
-   the full width of the screen, so nothing is cut off at either edge. */
+/* Desktop, one row (11 Dec 2026): search, Date, Profile + Round, Status,
+   Filters, Today, Pending Status, Sort, Reset and Refresh never wrap; the
+   owner asked for that again once Sort had joined the row (20 Dec 2026). The
+   search box takes what is left, down to its icon when every filter shows a
+   count on a narrow screen, and shows as much of its placeholder as fits
+   (useFittingPlaceholder) rather than cutting it. Sort keeps its whole width
+   (squeezed it read "Latest to old…"); Reset and Refresh keep their icons
+   (and Reset its count) with their names in aria-label and title, and the
+   last-update time moves into Refresh's tooltip until the screen has room. */
+.ops-roster-refresh .ops-roster-refresh__label { font-size: inherit; }
+.ops-roster-today__count { font-weight: 800; }
+.ops-roster-today--waiting:not(.ops-roster-today--active) .ops-roster-today__count { color: #fbbf24; }
+@media (min-width: 1101px) {
+  .ops-roster-controls { flex-wrap: nowrap; }
+  .ops-roster-controls .ops-roster-search { flex: 1 1 0; min-width: 36px; }
+  .ops-roster-controls .ops-roster-sort { flex: none; }
+  .ops-roster-controls .ops-roster-controls__actions { gap: 6px; margin-left: 0; }
+  .ops-roster-controls .ops-roster-today { height: 30px; padding: 0 10px; }
+}
+@media (min-width: 1101px) and (max-width: 1799px) {
+  .ops-roster-controls .ops-roster-reset .ui-reset-filters__label,
+  .ops-roster-controls .ops-roster-refresh__label { display: none; }
+  .ops-roster-controls .ops-roster-refresh { width: 30px; padding: 0; justify-content: center; }
+  .ops-roster-controls .ops-roster-reset { min-width: 30px; padding: 0 7px; justify-content: center; }
+  /* The summary is up to 220px: on this row it would take the search box.
+     The count and the tooltip still name the choices. */
+  .ops-roster-controls .ui-filter-button__summary { display: none; }
+}
+/* Below 1600px the icons that only decorate a named control go, so the search
+   box keeps room for its placeholder down to 1101px. With Sort in the row,
+   1400-1599px needed it too: the search box was down to 88px at 1440. */
+@media (min-width: 1101px) and (max-width: 1599px) {
+  .ops-roster-controls { gap: 6px; }
+  .ops-roster-controls .ops-datepicker__icon,
+  .ops-roster-controls .ops-datepicker__caret,
+  .ops-roster-controls .ops-levels-trigger > svg,
+  .ops-roster-controls .ops-levels-trigger__chevron,
+  .ops-roster-controls .ui-filter-button__icon,
+  .ops-roster-controls .ui-filter-button__chevron,
+  .ops-roster-controls .ops-roster-today > svg,
+  .ops-roster-controls .ops-roster-sort .ui-filter-select__icon { display: none; }
+  .ops-roster-controls .ops-roster-sort select { padding-left: 11px; }
+  .ops-roster-controls .ops-roster-today { padding: 0 9px; }
+  .ops-roster-controls .ops-roster-search .ui-filter-search__icon { margin-left: 9px; }
+  .ops-roster-controls .ops-roster-search input { padding: 0 6px; }
+}
+/* 1101-1279px: the same row, tighter. The date control drops its "Date" label
+   (its value and its screen-reader name stay), and the buttons and the sort
+   box lose a little padding and keep their counts closer. */
+@media (min-width: 1101px) and (max-width: 1279px) {
+  .ops-roster-controls { gap: 4px; }
+  .ops-roster-controls .ops-datepicker__label { display: none; }
+  .ops-roster-controls .ops-datepicker__trigger,
+  .ops-roster-controls .ops-levels-trigger,
+  .ops-roster-controls .ui-filter-button { padding-left: 7px; padding-right: 7px; gap: 4px; }
+  .ops-roster-controls .ops-roster-today { padding: 0 6px; }
+  .ops-roster-controls .ops-roster-sort select { min-width: 0; padding-right: 24px; }
+  .ops-roster-controls .ops-roster-sort .ui-filter-select__chevron { right: 7px; }
+}
+
+/* Phones and small tablets: the panel opens under Filters over a dimmed
+   page, the width of the screen less 8px a side, so nothing is cut off at
+   either edge. */
 @media (max-width: 767px) {
   .ops-filter-backdrop {
     display: block;
@@ -2669,25 +2538,8 @@ tr.row-edit :is(button,a){cursor:pointer}
     z-index: 1049;
     background: rgba(2, 6, 23, 0.6);
   }
-  .ops-filter-panel {
-    position: fixed;
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    width: 100%;
-    max-width: 100%;
-    border-radius: 16px 16px 0 0;
-    padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-    max-height: 88vh;
-    max-height: 88dvh;
-    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.7);
-  }
-  .ops-filter-trigger__summary { display: none; }
   .ops-filter-option { min-height: 38px; font-size: 13px; }
   .ops-filter-options--list { max-height: 30vh; }
-  .ops-filter-panel__footer { margin-top: 2px; }
-  .ops-filter-panel__btn { flex: 1 1 0; height: 42px; }
 }
 
 /* ── Interview Levels (Nov 2026) ─────────────────────────────────────────
@@ -2738,9 +2590,8 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-levels-trigger__chevron svg { color: #94a3b8; }
 
 .ops-levels-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
+  /* Fixed, under the trigger: AnchoredPopover (components/ui). */
+  position: fixed;
   z-index: 1050;
   width: 230px;
   max-width: calc(100vw - 24px);
@@ -2872,6 +2723,64 @@ tr.row-edit :is(button,a){cursor:pointer}
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+/* The Status column's values (owner, 20 Dec 2026): one at a time, so a round
+   box, and each in the pill the column draws it in. */
+.ops-levels-option__box--radio { border-radius: 50%; }
+.ops-feedback-filter-option--checked .ops-levels-option__box--radio::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.ops-status-filter-list .ops-status-filter-pill { align-self: center; min-height: 22px; padding: 0 10px; }
+/* Attended's feedback in a panel beside the statuses (owner, 21 Dec 2026),
+   not below Attended: the menu widens to two equal columns, every status
+   stays where it was, and the menu is no taller than the status list (the
+   panel is shorter), so it does not scroll. AnchoredPopover places the wider
+   menu again and keeps it inside the viewport. */
+.ops-feedback-filter-menu.ops-feedback-filter-menu--with-feedback { width: 520px; }
+.ops-status-filter--with-feedback {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+}
+.ops-status-filter-feedback {
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid rgba(148, 163, 184, 0.16);
+}
+.ops-status-filter-feedback__label {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 6px 4px;
+  color: #94a3b8;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+/* Short windows (a 720-768px laptop screen less the browser's bars, about
+   620px): rows of 32px, not 38, so the eight statuses still fit under the
+   button without the menu scrolling -- at 38px a 620px window scrolled it by
+   14px. The phone sheet keeps its 46px rows. */
+@media (min-width: 768px) and (max-height: 700px) {
+  .ops-feedback-filter-menu .ops-feedback-filter-option { min-height: 32px; }
+}
+/* Under 600px (a phone's Profile + Round sheet: the Status button is not
+   shown there) two columns do not fit the pills and their counts, so the
+   panel follows the whole status list instead of standing beside it. */
+@media (max-width: 599px) {
+  .ops-status-filter--with-feedback { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+  .ops-status-filter-feedback {
+    padding: 10px 0 0;
+    border-left: 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+  }
+}
+
 
 /* ── Profile + Round (Nov 2026) ───────────────────────────────────────────
    Booking type (Profile-wise / Round-wise) above the six interview rounds,
@@ -2954,6 +2863,17 @@ tr.row-edit :is(button,a){cursor:pointer}
 .ops-slot-resume .ops-slot-round-hint{flex-basis:100%}
 
 
+/* Tablet, 768-900px (Phase 3). Nine counters on one row left each 77-92px,
+   narrower than "Technical issue" or "Awaiting new slot", and those labels ran
+   over the next counter. Here a counter is never narrower than its label, and
+   the strip takes a second row, as it already does from 1000px. After the
+   900px block so it wins there at equal specificity; phones (below 768px) and
+   anything wider than 900px are untouched. */
+@media (min-width: 768px) and (max-width: 900px) {
+  .ops-topbar__kpis { flex-wrap: wrap; }
+  .ops-topbar__kpis .ops-dash-kpi { min-width: max-content; }
+}
+
 /* ── Phone: Daily Ops, read and worked one-handed ────────────────────────
    Measured on a 440px viewport (iPhone 16 Pro Max). Everything here is inside
    the phone breakpoint: the desktop layout above 767px is untouched.
@@ -3022,7 +2942,7 @@ tr.row-edit :is(button,a){cursor:pointer}
   }
 
   /* A card has the height to wrap a name; a table column has not. Measured at
-     440px, "Keerthi Nannapaneni" wanted 129px of a 122px cell and lost its
+     440px, a 19-character candidate name wanted 129px of a 122px cell and lost its
      last letters -- to an ellipsis inherited from the desktop table. */
   .ops-dash-table--v3 td[data-label=Candidate] strong,
   .ops-interview-table td[data-label=Candidate] strong {
@@ -3122,10 +3042,6 @@ tr.row-edit :is(button,a){cursor:pointer}
     flex: 1 1 auto;
   }
 
-  .ops-interview-identity .ops-interview-phone {
-    margin-top: 0;
-  }
-
   .ops-dash-table-wrap.ta-table-responsive--cards td[data-label=Candidate] .ops-booking-source,
   .ops-interview-table-wrap .ops-interview-table td[data-label=Candidate] .ops-booking-source {
     flex: 0 0 auto;
@@ -3196,24 +3112,23 @@ tr.row-edit :is(button,a){cursor:pointer}
      next row without splitting them. */
   .ops-roster-controls__filters .ops-levels-filter { order: 3; flex: 0 0 auto; }
   .ops-roster-controls__filters .ops-roster-control--date { flex: 1 1 110px; }
-  .ops-roster-controls__filters .ops-filter-trigger,
+  .ops-roster-controls__filters .ui-filter-button,
   .ops-roster-controls__filters .ops-levels-trigger,
   .ops-roster-controls__filters .ops-roster-today { height: 40px; }
-  /* Levels on a phone: a bottom sheet, like Filters, so the controls box
-     cannot clip it and it never runs off the right edge. */
+  /* Levels on a phone: under its trigger over a dimmed page, like Filters,
+     the width of the screen less 8px a side. Being fixed, the controls box
+     cannot clip it, and AnchoredPopover keeps it off both edges. */
   .ops-levels-backdrop {
     display: block; position: fixed; inset: 0; z-index: 1049; background: rgba(2, 6, 23, 0.6);
   }
   .ops-levels-menu {
-    position: fixed; top: auto; bottom: 0; left: 0; right: 0; width: 100%; max-width: 100%;
-    border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.7);
+    width: calc(100vw - 16px); max-width: none; padding: 16px;
   }
   .ops-levels-menu__list { grid-template-columns: 1fr 1fr 1fr; }
   .ops-levels-option { min-height: 42px; font-size: 13.5px; }
-  .ops-profile-round-menu { width: 100%; max-height: 88vh; max-height: 88dvh; overflow-y: auto; }
+  .ops-profile-round-menu { width: calc(100vw - 16px); max-height: 88vh; max-height: 88dvh; overflow-y: auto; }
   .ops-profile-round-type { min-height: 42px; font-size: 13.5px; }
-  .ops-feedback-filter-menu { width: 100%; max-height: 88vh; max-height: 88dvh; }
+  .ops-feedback-filter-menu { width: calc(100vw - 16px); max-height: 88vh; max-height: 88dvh; }
   .ops-feedback-filter-option { min-height: 46px; }
   .ops-roster-controls__filters .ops-roster-controls__actions {
     order: 1; flex: 0 0 auto; width: auto; margin-left: 0; gap: 6px;
@@ -3223,6 +3138,10 @@ tr.row-edit :is(button,a){cursor:pointer}
     font-size: 0; justify-content: center;
   }
   .ops-roster-controls__actions .ops-roster-refresh > span { font-size: 18px; }
+  /* The icon is the button on a phone; its name stays in aria-label and title.
+     The label is a span of its own since 11 Dec 2026 and took the icon's 18px
+     above, spilling "Refresh" out of the 44px button. */
+  .ops-roster-controls__actions .ops-roster-refresh > .ops-roster-refresh__label { display: none; }
   .ops-roster-controls__actions .ops-roster-clear { min-height: 40px; }
 
   /* 3. cards */
@@ -3245,7 +3164,7 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td::before { min-width: 0; padding-top: 0; font-size: 9.5px; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"],
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] { grid-column: span 3; }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Technology"],
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"],
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"],
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendee"] { grid-column: span 2; overflow-wrap: anywhere; }
   /* These values name themselves -- a date, a time range, a person and their
@@ -3258,8 +3177,6 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"]::before,
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Actions"]::before { display: none; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Status"] { order: 1; flex-direction: row; align-items: center; max-width: none; width: auto; }
-  /* Nothing recorded yet takes no space: the cell holds only a dash then. */
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Status"]:not(:has(.ops-status-badge)) { display: none; }
   /* The last row: status on the shared columns, screenshot and menu fixed. */
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendance"] { order: 2; grid-column: span 4; justify-content: center; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"] {
@@ -3331,7 +3248,7 @@ tr.row-edit :is(button,a){cursor:pointer}
   }
   .ops-roster-controls .ops-roster-controls__actions .ops-roster-refresh { width: 44px; flex: 0 0 44px; padding: 0; }
   /* Reset keeps its icon and count; its name stays in the aria-label and title. */
-  .ops-roster-controls .ops-roster-reset__label { display: none; }
+  .ops-roster-controls .ops-roster-reset .ui-reset-filters__label { display: none; }
 
   .ops-roster-controls .ops-roster-controls__filters .ops-roster-control--date,
   .ops-roster-controls .ops-roster-controls__filters .ops-roster-today {
@@ -3344,12 +3261,12 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls .ops-roster-control--date .ops-datepicker__trigger,
   .ops-roster-controls .ops-roster-controls__filters .ops-roster-today,
   .ops-roster-controls .ops-roster-controls__filters .ops-levels-trigger,
-  .ops-roster-controls .ops-roster-controls__filters .ops-filter-trigger {
+  .ops-roster-controls .ops-roster-controls__filters .ui-filter-button {
     width: 100%; min-width: 0; height: 40px; min-height: 40px; border-radius: 8px;
     justify-content: center; gap: 6px; padding: 0 10px;
   }
   .ops-roster-controls .ops-roster-controls__filters .ops-levels-trigger__label,
-  .ops-roster-controls .ops-roster-controls__filters .ops-filter-trigger > span,
+  .ops-roster-controls .ops-roster-controls__filters .ui-filter-button > span,
   .ops-roster-controls .ops-roster-control--date .ops-datepicker__trigger > span {
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
@@ -3367,7 +3284,7 @@ tr.row-edit :is(button,a){cursor:pointer}
    labels, so "Profile + Round" is never cut short. */
 @media (max-width: 360px) {
   .ops-roster-controls .ops-roster-controls__filters .ops-levels-trigger__chevron,
-  .ops-roster-controls .ops-roster-controls__filters .ops-filter-trigger__chevron { display: none; }
+  .ops-roster-controls .ops-roster-controls__filters .ui-filter-button__chevron { display: none; }
 }
 
 /* Narrow phones (29 Nov): placed before the main phone block, with the
@@ -3385,8 +3302,24 @@ tr.row-edit :is(button,a){cursor:pointer}
   .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] { padding-right: 34px; }
   .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-booking-source__text) > td[data-label="Time"] { padding-right: 52px; }
   .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-source { right: 8px; padding: 0 6px; }
-  .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Technology"], [data-label="Round"]) { font-size: 13px; }
+  .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Designation"], [data-label="Round"]) { font-size: 13px; }
   .daily-ops-page .ops-dash-table-wrap.ta-table-responsive--cards .ops-card-icon { margin-right: 6px; }
+}
+
+/* Phones up to 440px (11 Dec 2026): Date, Today and Pending Status share the
+   first row, so their icons give their room to the labels. Placed before the
+   main phone block, with the page class for weight, so that block stays last. */
+@media (max-width: 440px) {
+  .daily-ops-page .ops-roster-controls .ops-roster-controls__filters .ops-roster-today > svg,
+  .daily-ops-page .ops-roster-controls .ops-roster-control--date .ops-datepicker__icon { display: none; }
+  .daily-ops-page .ops-roster-controls .ops-roster-controls__filters .ops-roster-today,
+  .daily-ops-page .ops-roster-controls .ops-roster-control--date .ops-datepicker__trigger { padding: 0 6px; }
+  /* Today needs only its word; the room goes to the other two. */
+  .daily-ops-page .ops-roster-controls .ops-roster-controls__filters .ops-roster-today:not(.ops-roster-today--pending) { flex: 0 1 auto; padding: 0 12px; }
+}
+@media (max-width: 360px) {
+  .daily-ops-page .ops-roster-controls .ops-roster-control--date .ops-datepicker__caret { display: none; }
+  .daily-ops-page .ops-roster-controls .ops-roster-controls__filters .ops-roster-today.ops-roster-today--pending { flex: 0 1 auto; }
 }
 
 /* ── Daily Ops on an iPhone: the owner's 24 Nov mockup ─────────────────────
@@ -3448,11 +3381,11 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls .ops-roster-control--date .ops-datepicker__trigger,
   .ops-roster-controls .ops-roster-controls__filters .ops-roster-today,
   .ops-roster-controls .ops-roster-controls__filters .ops-levels-trigger,
-  .ops-roster-controls .ops-roster-controls__filters .ops-filter-trigger {
+  .ops-roster-controls .ops-roster-controls__filters .ui-filter-button {
     height: 40px; min-height: 40px; padding: 0 6px; gap: 4px; font-size: 11.5px; border-radius: 9px;
   }
   .ops-roster-controls .ops-roster-controls__filters .ops-levels-trigger__label,
-  .ops-roster-controls .ops-roster-controls__filters .ops-filter-trigger__label,
+  .ops-roster-controls .ops-roster-controls__filters .ui-filter-button__label,
   .ops-roster-controls .ops-roster-control--date .ops-datepicker__value,
   .ops-roster-controls .ops-roster-controls__filters .ops-roster-today > span { font-size: 11.5px; }
   .ops-roster-controls .ops-roster-controls__filters svg { flex: 0 0 auto; }
@@ -3487,25 +3420,24 @@ tr.row-edit :is(button,a){cursor:pointer}
     grid-area: cand; flex-wrap: wrap; align-items: baseline; gap: 2px 10px;
   }
   .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity strong { font-size: 16px; font-weight: 700; color: #f8fafc; }
-  .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-phone { font-size: 14px; color: #94a3b8; }
   /* The booking source sits at the end of the date line, as in the mockup. */
   .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-source {
     position: absolute; top: 11px; right: 12px; height: 22px; padding: 0 8px;
   }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Company"] { grid-area: comp; align-items: center; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendee"] { grid-area: attd; }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Technology"] { grid-area: tech; }
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"] { grid-area: tech; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] { grid-area: round; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"]) {
     padding-right: 10px; border-right: 1px solid rgba(255, 255, 255, .12); min-height: 26px;
   }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Technology"], [data-label="Round"]) {
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Designation"], [data-label="Round"]) {
     padding: 0 8px 0 12px; align-items: flex-start; line-height: 1.3; overflow-wrap: anywhere; min-height: 26px;
   }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Technology"], [data-label="Round"]) {
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Designation"], [data-label="Round"]) {
     font-size: 14px; color: #e2e8f0;
   }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Technology"], [data-label="Round"]) .ops-card-icon { margin-top: 1px; }
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Designation"], [data-label="Round"]) .ops-card-icon { margin-top: 1px; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-company__name { font-weight: 500; color: inherit; }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"] {
     grid-area: shot; order: 0; padding: 0; justify-content: flex-end; align-items: center;
@@ -3527,17 +3459,12 @@ tr.row-edit :is(button,a){cursor:pointer}
   .ops-roster-controls .ops-roster-controls__filters .ops-roster-today { flex: 1 1 20%; }
   .ops-roster-controls .ops-roster-controls__filters .ops-profile-round-filter { flex: 1.7 1 36%; }
   .ops-roster-controls .ops-roster-controls__filters .ops-filter-dropdown-wrap { order: 4; flex: 1 1 100%; }
-  .ops-roster-controls .ops-roster-controls__filters .ops-filter-trigger:not(.ops-filter-trigger--active):not(.ops-filter-trigger--open) {
+  .ops-roster-controls .ops-roster-controls__filters .ui-filter-button:not(.ui-filter-button--active):not(.ui-filter-button--open) {
     border: 1px solid #3b82f6; background: rgba(59, 130, 246, .12); color: #dbeafe;
   }
 
-  /* 5. WhatsApp: the green outlined circle sits beside the number, centred on
-     the name line, with the same gap the name and number keep. */
+  /* 5. Call + WhatsApp sit beside the name, centred on the name line. */
   .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity { align-items: center; column-gap: 10px; }
-  .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-whatsapp {
-    width: 30px; height: 30px; margin-left: 0; align-self: center;
-    background: rgba(37, 211, 102, .08); border: 1.5px solid rgba(37, 211, 102, .6);
-  }
 
   /* 6. Phone card fixes (29 Nov, owner screenshot):
      - the cards run to the same edges as the filters above them;
@@ -3555,14 +3482,14 @@ tr.row-edit :is(button,a){cursor:pointer}
   }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-booking-source__text) > td[data-label="Time"] { padding-right: 64px; }
   /* Words break only when one word cannot fit its column on its own line
-     ("technologies", "Bhavana" stay whole). */
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Technology"], [data-label="Round"]),
+     ("technologies", "Assessment" stay whole). */
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Company"], [data-label="Attendee"], [data-label="Designation"], [data-label="Round"]),
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-company__name { overflow-wrap: break-word; word-break: normal; }
   /* 7. No attendee on the phone card (owner, 29 Nov 2026): the company takes
      both detail rows. A one-word technology ("GoogleCloudPlatform") breaks
      inside its column instead of running under the screenshot. */
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Attendee"] { grid-area: attd; display: none; }
-  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Technology"] { grid-area: tech; overflow-wrap: anywhere; min-width: 0; }
+  .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"] { grid-area: tech; overflow-wrap: anywhere; min-width: 0; }
   /* 8. Card alignment (owner screenshot, 30 Nov):
      - the time follows the date's divider instead of sitting at the far end
        of the line, so the date line reads as one; the source chip keeps the
@@ -3581,4 +3508,11 @@ tr.row-edit :is(button,a){cursor:pointer}
       "attn feed feed";
   }
   .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"]:has(.ops-slot-shot-empty) { display: none; }
+
+  /* 5. Pending Status (11 Dec 2026) is Today's twin, so it joins Date and
+     Today on the first row; Profile + Round and Status share the next. */
+  .ops-roster-controls .ops-roster-controls__filters .ops-roster-control--date { flex: 1.25 1 30%; }
+  .ops-roster-controls .ops-roster-controls__filters .ops-roster-today { flex: 0.8 1 18%; }
+  .ops-roster-controls .ops-roster-controls__filters .ops-roster-today--pending { flex: 1.4 1 34%; }
+  .ops-roster-controls .ops-roster-controls__filters .ops-profile-round-filter { flex: 1.7 1 50%; }
 }

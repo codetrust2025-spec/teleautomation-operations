@@ -7,7 +7,7 @@ const TEAMS = "https://teams.microsoft.com/l/meetup-join/19%3ameeting_U3ludGhldG
 
 // A recruiter mail shaped exactly as the pipeline stores it.
 const BODY = [
-  "<p>Dear Nitin,</p>",
+  "<p>Dear Nolvin,</p>",
   "<p>As discussed, your Virtual Interview is scheduled at <b>3.30 PM &#8211; 4.15 PM on 15<sup>th</sup> Sep 2026 (Tuesday)</b>.<br>Please join the link before 5 minutes.</p>",
   "<p><b>Interview Scheduled</b><br><b>15<sup>th</sup> Sep 2026 (Tuesday)</b> at 3.30 PM.</p>",
   "<p>Interview link<br>", `<a href="${TEAMS}">${TEAMS}</a></p>`,
@@ -19,7 +19,7 @@ const email = {
   subject: "Virtual Technical Interview Scheduled_TCS",
   sender_name: "anita.raghavan",
   sender_email: "anita.raghavan@example-staffing.test",
-  recipient_email: "nitin.deshmukh@example.com",
+  recipient_email: "nolvin.deshmukh@example.com",
   sent_at: "2026-09-11T07:22:00Z",
   body: BODY,
 };
@@ -59,7 +59,7 @@ describe("original email", () => {
       const { container } = view();
       const paragraphs = [...container.querySelectorAll(".gmail-view__body p")];
       expect(paragraphs.length).toBeGreaterThanOrEqual(4);
-      expect(paragraphs[0].textContent).toContain("Dear Nitin");
+      expect(paragraphs[0].textContent).toContain("Dear Nolvin");
     });
 
     it("keeps the bold the recruiter used", () => {

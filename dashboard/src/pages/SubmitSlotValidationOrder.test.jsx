@@ -154,7 +154,7 @@ describe('validation runs top to bottom', () => {
     for (const message of [
       'Enter the client name for this round.',
       'Enter the candidate phone number.',
-      'Choose the technology for this interview.',
+      'Choose the Technical Designation for this interview.',
       'Enter the company name.',
       'Choose the interview round.',
       'Attach a payment screenshot that covers the amount due.',
@@ -184,7 +184,7 @@ describe('the rules themselves are unchanged', () => {
   })
 
   it('the company is required, whatever the service type, and a blank one does not count', () => {
-    expect(page).toContain('ok: !!company.trim()')
+    expect(page).toContain('ok: companyOk')
   })
 
   it('payment still gates on the same needsPaymentProof flag', () => {
@@ -262,7 +262,7 @@ describe("an empty form reports the first field, not the browser's choice", () =
     await clickConfirm(confirm)
 
     await waitFor(() =>
-      expect(screen.getByText('Choose the technology for this interview.')).toBeInTheDocument(),
+      expect(screen.getByText('Choose the Technical Designation for this interview.')).toBeInTheDocument(),
     )
   })
 })

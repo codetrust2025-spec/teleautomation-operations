@@ -19,8 +19,8 @@ def isolated(monkeypatch, tmp_path):
     (tmp_path / "accounts.json").write_text('{"accounts":[]}', encoding="utf-8")
     monkeypatch.setenv("REFERRER_REGISTRY_FILE", str(tmp_path / "referrers.json"))
     monkeypatch.setenv("PAYMENT_VERIFICATION_LEDGER_FILE", str(tmp_path / "ledger.json"))
-    monkeypatch.setenv("COMPANY_PAYMENT_RECEIVER_NAMES", "J Ravinder,Jollu Ravinder")
-    monkeypatch.setenv("COMPANY_PAYMENT_UPI_IDS", "raviarvind1111@ybl")
+    monkeypatch.setenv("COMPANY_PAYMENT_RECEIVER_NAMES", "J Rumelo,Jemba Rumelo")
+    monkeypatch.setenv("COMPANY_PAYMENT_UPI_IDS", "companypayee1111@ybl")
     monkeypatch.setenv("COMPANY_PAYMENT_PHONE_NUMBERS", "8639074573")
     monkeypatch.setenv("COMPANY_PAYMENT_ACCOUNT_NUMBERS", "")
 
@@ -28,7 +28,7 @@ def isolated(monkeypatch, tmp_path):
 def receipt(**change):
     row = {
         "amount": 20000,
-        "receiver_name": "Jollu Ravinder",
+        "receiver_name": "Jemba Rumelo",
         "receiver_upi_id": "XXXXXX4573@yescred",
         "sender_account_identifier": "XXXXXXXX4871",
         "utr_number": "792481192171",
@@ -52,7 +52,7 @@ def verify(monkeypatch, row):
         source_module="test_company_banking_name_receipt",
         expected_amount=0,
         entity_name="Example Candidate",
-        referrer_hint="Ravinder",
+        referrer_hint="Rumelo",
         referrer_id="referrer-other",
         purpose="candidate_payment",
         payment_scope="ROUND",
@@ -79,7 +79,7 @@ def test_primary_missing_payee_is_recovered_only_on_same_transaction(monkeypatch
         "is_payment_screenshot": True,
     }
     second = {
-        **first, "receiver_name": "Jollu Ravinder",
+        **first, "receiver_name": "Jemba Rumelo",
         "receiver_upi_id": "XXXXXX4573@yescred",
     }
 
@@ -90,7 +90,7 @@ def test_primary_missing_payee_is_recovered_only_on_same_transaction(monkeypatch
     monkeypatch.setattr(extractor, "_call_vision_model", _vision)
     result = extractor.extract_payment_with_ollama(b"fake-image-data")
     assert calls == ["first-vision", "second-vision"]
-    assert result["receiver_name"] == "Jollu Ravinder"
+    assert result["receiver_name"] == "Jemba Rumelo"
     assert result["receiver_upi_id"] == "XXXXXX4573@yescred"
     assert result["utr_number"] == first["utr"]
     assert result["amount"] == 20000
@@ -108,7 +108,7 @@ def test_backup_with_different_reference_cannot_supply_company_payee(monkeypatch
     }
     second = {
         **first, "utr": "111111111111", "transaction_id": "T2601010101010101010101",
-        "receiver_name": "Jollu Ravinder", "receiver_upi_id": "XXXXXX4573@yescred",
+        "receiver_name": "Jemba Rumelo", "receiver_upi_id": "XXXXXX4573@yescred",
     }
     monkeypatch.setattr(
         extractor, "_call_vision_model",
@@ -133,7 +133,7 @@ def test_missing_payee_never_verifies_and_does_not_ask_to_map_company_to_referre
     assert result["booking_eligible"] is False
     reasons = " ".join(result["deterministic_reasons"])
     assert "Banking Name" in reasons
-    assert "registered to Ravinder" not in reasons
+    assert "registered to Rumelo" not in reasons
     assert "map this receiver to the referrer" not in reasons
 
 

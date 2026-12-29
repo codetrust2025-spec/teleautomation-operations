@@ -320,7 +320,7 @@ def test_message_and_booking_candidate_identity_mismatch_is_rejected(monkeypatch
 def test_name_alias_rows_reconcile_without_deciding_a_surviving_record(monkeypatch):
     """The incident shape: the mailbox row and the booking row differ by name.
 
-    "Reddy Charan M S" and "Ram Charan M S" are one person by the store's own
+    "Rao Kiranx M S" and "Ravi Kiranx M S" are one person by the store's own
     alias map, and one row carries the phone while the other does not — so a
     single candidate_identity_links hop puts them in two buckets and refuses.
 
@@ -330,8 +330,8 @@ def test_name_alias_rows_reconcile_without_deciding_a_surviving_record(monkeypat
     """
     state = _base_state()
     state["candidates"] = [
-        profile_row("mailbox-owner-row", "Ram Charan M S", phone=""),
-        profile_row("booking-clone-row", "Reddy Charan M S", phone="9000000102"),
+        profile_row("mailbox-owner-row", "Ravi Kiranx M S", phone=""),
+        profile_row("booking-clone-row", "Rao Kiranx M S", phone="9000000102"),
     ]
     # The stale snapshot that split them: each row is its own canonical.
     state["links"] = [
@@ -340,14 +340,14 @@ def test_name_alias_rows_reconcile_without_deciding_a_surviving_record(monkeypat
     ]
     state["message"]["candidate_id"] = "mailbox-owner-row"
     state["booking"]["id"] = "booking-clone-row"
-    state["booking"]["name"] = "Ram Charan M S"
+    state["booking"]["name"] = "Ravi Kiranx M S"
     before_booking = copy.deepcopy(state["booking"])
     _install_transaction_doubles(monkeypatch, state)
 
     result = reconciliation.reconcile_interview_message_to_booking(
         **_arguments(
             state,
-            expected_candidate_name="Reddy Charan M S",
+            expected_candidate_name="Rao Kiranx M S",
             expected_booking_hash=reconciliation.booking_protected_hash(
                 state["booking"]
             ),

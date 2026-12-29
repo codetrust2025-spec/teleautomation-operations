@@ -1,7 +1,7 @@
 /**
  * A closed candidate's mailbox is not active work.
  *
- * Ram Charan M S was `completed`, yet his Gmail still counted towards Reconnect
+ * Ram Chorvan M S was `completed`, yet his Gmail still counted towards Reconnect
  * Required — creating reconnect work for a candidate who had left the pipeline.
  * Both mailboxes showing Reconnect Required in production turned out to be
  * terminal: one `completed`, one `dropped`.

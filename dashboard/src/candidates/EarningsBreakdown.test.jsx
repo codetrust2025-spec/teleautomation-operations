@@ -53,7 +53,7 @@ describe("EarningsBreakdown payment-proof action", () => {
     const onView = renderBreakdown([
       {
         id: "candidate-ram",
-        name: "Ram Charan M S",
+        name: "Ram Chorvan M S",
         payment: 20000,
         payment_proofs: [
           { id: "proof-1", imageUrl: "/proofs/ram-1.jpg" },
@@ -63,7 +63,7 @@ describe("EarningsBreakdown payment-proof action", () => {
     ]);
 
     const button = await screen.findByRole("button", {
-      name: "View payment proofs for Ram Charan M S",
+      name: "View payment proofs for Ram Chorvan M S",
     });
     expect(button).toHaveAttribute("title", "View 2 payment proofs");
     fireEvent.click(button);
@@ -72,7 +72,7 @@ describe("EarningsBreakdown payment-proof action", () => {
     expect(onView).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "candidate-ram",
-        name: "Ram Charan M S",
+        name: "Ram Chorvan M S",
         payment_proofs: [
           expect.objectContaining({ id: "proof-1", url: "/proofs/ram-1.jpg" }),
           expect.objectContaining({
@@ -87,8 +87,8 @@ describe("EarningsBreakdown payment-proof action", () => {
   it("keeps a count-backed action usable so the shared modal can fetch details", async () => {
     const onView = renderBreakdown([
       {
-        id: "candidate-pavan",
-        name: "Pavan Ravi",
+        id: "candidate-pirun",
+        name: "Pirun Ravi",
         payment: 20000,
         proof_count: 2,
         payment_proofs: [],
@@ -96,14 +96,14 @@ describe("EarningsBreakdown payment-proof action", () => {
     ]);
 
     const button = await screen.findByRole("button", {
-      name: "View payment proofs for Pavan Ravi",
+      name: "View payment proofs for Pirun Ravi",
     });
     fireEvent.click(button);
 
     expect(onView).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: "candidate-pavan",
-        name: "Pavan Ravi",
+        id: "candidate-pirun",
+        name: "Pirun Ravi",
         payment_proofs: [],
       }),
     );

@@ -98,6 +98,10 @@ def test_pure_mode_preserves_proven_cancellation_and_reschedule(monkeypatch, sta
 def test_real_pipeline_respects_mode_and_persists_only_proven_interview(monkeypatch, pure, kind):
     monkeypatch.setattr(agent, 'pure_ollama_enabled', lambda: pure)
     monkeypatch.setenv('AI_INTERVIEW_AUTO_BOOKING_ENABLED', 'true')
+    # "at 3:30pm" names no zone: only a sender the operator has said writes
+    # India time books it as IST (tests/test_jd_invite_evidence.py).
+    monkeypatch.setenv('AI_INTERVIEW_DEFAULT_TIMEZONE', 'Asia/Kolkata')
+    monkeypatch.setenv('AI_INTERVIEW_DEFAULT_TIMEZONE_DOMAINS', agent._JOB_BOARD_DOMAINS[0])
     candidate, audits = install_store_fakes(monkeypatch)
     writes, states = [], []
     monkeypatch.setattr(booking.candidate_store, 'assign_interview_slot', slot_writer('pure-slot', capture=writes))

@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useChoicePreference } from '../hooks/useOperatorPreference.js'
+import { FilterBar, FilterSearch, FilterSelect } from "./ui/Filters.jsx";
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { useDialogA11y } from '../hooks/useDialogA11y.js'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -10,6 +12,11 @@ import { DataRoomOffersTab } from './DataRoomOffersTab.jsx'
 import { DataRoomDaybreakTab } from './DataRoomDaybreakTab.jsx'
 import { OPERATIONS_PUBLIC_URL } from '../config.js'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
+import { useFilterReset } from './ui/ResetFilters.jsx'
+import { ContactActions } from './ui/ContactActions.jsx'
+import { useMobilePage } from './mobile/MobilePage.jsx'
+import { AddAction } from './ui/AddAction.jsx'
+import { Tabs } from './ui/Tabs.jsx'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -53,42 +60,19 @@ const EMPTY_FORM = {
   inbox_ref: '',
 }
 
-function waHref(digits) {
-  const d = String(digits || '').replace(/\D/g, '')
-  if (d.length < 10) return null
-  const n = d.length > 10 && d.startsWith('91') ? d : d.length === 10 ? `91${d}` : d
-  return `https://wa.me/${n.replace(/\D/g, '')}`
-}
-
+/**
+ * How to reach a contact: Call, WhatsApp and Email, the shared ContactActions
+ * (15 Dec 2026). WhatsApp uses its own number when one is recorded.
+ */
 function ContactReach({ row }) {
-  const wa = row.whatsapp || (row.phone ? row.phone.replace(/\D/g, '').slice(-10) : '')
-  const waUrl = waHref(wa)
-  const lines = []
-  if (row.phone) {
-    lines.push(
-      <div key="phone" className="dr-reach-line">
-        <span className="dr-reach-label">Phone</span>
-        <a href={`tel:${String(row.phone).replace(/\s/g, '')}`}>{row.phone}</a>
-      </div>,
+  const hasContact = Boolean(String(row.phone || '').trim() || String(row.whatsapp || '').trim() || String(row.email || '').trim())
+  if (hasContact) {
+    return (
+      <div className="dr-contact">
+        <ContactActions phone={row.phone} whatsapp={row.whatsapp} email={row.email} name={row.name || row.username} />
+      </div>
     )
   }
-  if (waUrl) {
-    lines.push(
-      <div key="wa" className="dr-reach-line">
-        <span className="dr-reach-label">WhatsApp</span>
-        <a href={waUrl} target="_blank" rel="noopener noreferrer">{row.whatsapp || row.phone}</a>
-      </div>,
-    )
-  }
-  if (row.email) {
-    lines.push(
-      <div key="email" className="dr-reach-line">
-        <span className="dr-reach-label">Email</span>
-        <a href={`mailto:${row.email}`}>{row.email}</a>
-      </div>,
-    )
-  }
-  if (lines.length) return <div className="dr-contact">{lines}</div>
   return (
     <span className="dr-needs-contact" title="Capture WhatsApp, phone, or email — not Telegram">
       Add contact details
@@ -107,11 +91,11 @@ export { formatCredentialBlock } from './dataRoomCredentialBlock.js'
 // Logins and Accounts were two tabs of credentials; since 20 Oct they are one
 // tab and one table, narrowed by an Account type filter (DataRoomAccountsTab).
 const DATA_ROOM_TABS = [
-  { id: 'access', label: 'Credentials', adminOnly: false },
+  { id: 'access', label: 'Credentials', adminOnly: true },
   { id: 'partners', label: 'Opportunities', adminOnly: false },
-  { id: 'prompts', label: 'Prompts', adminOnly: false },
-  { id: 'links', label: 'Key Links', adminOnly: false },
-  { id: 'offers', label: 'Offers', adminOnly: false },
+  { id: 'prompts', label: 'Prompts', adminOnly: true },
+  { id: 'links', label: 'Key Links', adminOnly: true },
+  { id: 'offers', label: 'Offers', adminOnly: true },
   // Where the Naukri accounts stand in Daybreak (28 Oct). Only the admin moves logins to another computer.
   { id: 'daybreak', label: 'Daybreak', adminOnly: true, ownerOnly: true },
 ]
@@ -124,20 +108,37 @@ export function DataRoomPanel() {
   const [stats, setStats] = useState(null)
   const [credentials, setCredentials] = useState(null)
   const [credsLoading, setCredsLoading] = useState(false)
+  const [credsError, setCredsError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [typeFilter, setTypeFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useChoicePreference('data-room.opportunities.status', '', ['', ...Object.keys(STATUS_LABELS)])
+  const [typeFilter, setTypeFilter] = useChoicePreference('data-room.opportunities.type', '', ['', ...Object.keys(TYPE_LABELS)])
   const [search, setSearch] = useState('')
+  // Reset Filters (shared) on Opportunities: search, status and type back to all.
+  const partnerReset = useFilterReset([
+    { value: search, initial: '', set: setSearch },
+    { value: statusFilter, initial: '', set: setStatusFilter },
+    { value: typeFilter, initial: '', set: setTypeFilter },
+  ])
   const [editor, setEditor] = useState(null)
-  const closeEditor = useCallback(() => setEditor(null), [])
+  const [saving, setSaving] = useState(false)
+  const [mutationError, setMutationError] = useState('')
+  const closeEditor = useCallback(() => { setEditor(null); setMutationError('') }, [])
   const editorDialogRef = useDialogA11y(Boolean(editor), closeEditor)
-  const [activeTab, setActiveTab] = useState('access')
+  const [activeTab, setActiveTab] = useChoicePreference('data-room.tab', isAdmin ? 'access' : 'partners', DATA_ROOM_TABS.filter(tab => !tab.adminOnly || isAdmin).map(tab => tab.id))
 
   const visibleTabs = useMemo(
     () => DATA_ROOM_TABS.filter(tab => (isAdmin || !tab.adminOnly) && (!tab.ownerOnly || role === 'admin')),
     [isAdmin, role],
   )
+  // Phones: the header's search action (SearchAction) searches the tab on
+  // screen. Opportunities' search is this panel's; Access and Daybreak offer
+  // their own, and a tab with none (Links, Offers, Prompts) shows no icon.
+  useMobilePage({
+    search: activeTab === 'partners'
+      ? { value: search, onChange: setSearch, placeholder: 'Search opportunities', label: 'Search opportunities' }
+      : null,
+  })
 
   const tabCounts = useMemo(() => {
     const accounts = credentials?.service_accounts || []
@@ -167,30 +168,22 @@ export function DataRoomPanel() {
     }
   }, [isAdmin, activeTab, visibleTabs])
 
-  // On a phone the tabs are one row that scrolls sideways: keep the open one in view.
-  const tabsRef = useRef(null)
-  useEffect(() => {
-    tabsRef.current?.querySelector('.dr-tab--active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [activeTab])
-
   const loadCredentials = useCallback(async () => {
     if (!isAdmin) {
       setCredentials(null)
       return
     }
     setCredsLoading(true)
+    setCredsError('')
     try {
       const res = await fetch(`${API_BASE}/data-room/credentials`, { credentials: 'include' })
       const data = await res.json()
-      if (res.status === 403) {
-        setCredentials(null)
-        return
+      if (res.ok === false || data.status !== 'ok' || !data.credentials) {
+        throw new Error(data.detail || data.message || 'Could not load Data Room records.')
       }
-      if (data.status === 'ok') {
-        setCredentials(data.credentials || null)
-      }
-    } catch {
-      setCredentials(null)
+      setCredentials(data.credentials)
+    } catch (error) {
+      setCredsError(error.message || 'Could not load Data Room records.')
     } finally {
       setCredsLoading(false)
     }
@@ -205,10 +198,7 @@ export function DataRoomPanel() {
       if (typeFilter) q.set('opportunity_type', typeFilter)
       if (search.trim()) q.set('query', search.trim())
       const suffix = q.toString() ? `?${q}` : ''
-      const [partnersRes] = await Promise.all([
-        fetch(`${API_BASE}/data-room${suffix}`, { credentials: 'include' }),
-        loadCredentials(),
-      ])
+      const partnersRes = await fetch(`${API_BASE}/data-room${suffix}`, { credentials: 'include' })
       const data = await partnersRes.json()
       if (data.status !== 'ok') {
         throw new Error(data.message || 'Failed to load data room')
@@ -220,11 +210,10 @@ export function DataRoomPanel() {
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, typeFilter, search, loadCredentials])
+  }, [statusFilter, typeFilter, search])
 
-  useEffect(() => {
-    load()
-  }, [load])
+  useEffect(() => { load() }, [load])
+  useEffect(() => { loadCredentials() }, [loadCredentials])
 
   const openNew = () => setEditor({ mode: 'create', form: { ...EMPTY_FORM } })
 
@@ -253,31 +242,35 @@ export function DataRoomPanel() {
   }
 
   const saveEditor = async () => {
-    if (!editor) return
-    const body = { ...editor.form }
-    const url =
-      editor.mode === 'create'
-        ? `${API_BASE}/data-room`
-        : `${API_BASE}/data-room/${editor.id}`
-    const method = editor.mode === 'create' ? 'POST' : 'PATCH'
-    const res = await fetch(url, {
-      method,
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-    const data = await res.json()
-    if (data.status !== 'ok') {
-      setError(data.message || 'Save failed')
-      return
+    if (!editor || saving) return
+    setSaving(true)
+    setMutationError('')
+    try {
+      const creating = editor.mode === 'create'
+      const url = creating ? `${API_BASE}/data-room` : `${API_BASE}/data-room/${editor.id}`
+      const response = await fetch(url, {
+        method: creating ? 'POST' : 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editor.form),
+      })
+      const data = await response.json()
+      if (response.ok === false || data.status !== 'ok') {
+        throw new Error(data.detail || data.message || 'Save failed')
+      }
+      closeEditor()
+      load()
+    } catch (error) {
+      setMutationError(error.message || 'Save failed')
+    } finally {
+      setSaving(false)
     }
-    setEditor(null)
-    load()
   }
 
   const rowProps = useRowEdit(openEdit)
 
   const removeRow = async (row) => {
+    if (saving) return false
     const ok = await confirm({
       title: 'Remove opportunity?',
       message: `Delete "${row.name || row.summary || row.id}" from the data room?`,
@@ -285,12 +278,25 @@ export function DataRoomPanel() {
       variant: 'danger',
     })
     if (!ok) return false
-    await fetch(`${API_BASE}/data-room/${row.id}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    })
-    load()
-    return true
+    setSaving(true)
+    setMutationError('')
+    try {
+      const response = await fetch(`${API_BASE}/data-room/${row.id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      })
+      const data = await response.json()
+      if (response.ok === false || data.status !== 'ok') {
+        throw new Error(data.detail || data.message || 'Delete failed')
+      }
+      load()
+      return true
+    } catch (error) {
+      setMutationError(error.message || 'Delete failed')
+      return false
+    } finally {
+      setSaving(false)
+    }
   }
 
   const statCards = useMemo(() => {
@@ -309,26 +315,27 @@ export function DataRoomPanel() {
     <div className="cand-page dr-page">
       {/* No page header: the shell header already names the page. Each tab
           carries its own title and actions, Add opportunity included. */}
-      <nav className="dr-tabs" aria-label="Data room sections" ref={tabsRef}>
-        {visibleTabs.map(tab => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`dr-tab${activeTab === tab.id ? ' dr-tab--active' : ''}`}
-            aria-current={activeTab === tab.id ? 'page' : undefined}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            <span className="dr-tab-label">{tab.label}</span>
-            <span className="dr-tab-count">{tabCounts[tab.id] ?? 0}</span>
-          </button>
-        ))}
-      </nav>
+      {/* The common Tabs: the admin-only tabs are already left out of
+          visibleTabs for anyone else, so a handler sees Opportunities only. */}
+      <Tabs
+        label="Data room sections"
+        className="dr-tabs"
+        value={activeTab}
+        onChange={setActiveTab}
+        tabs={visibleTabs.map(tab => ({ id: tab.id, label: tab.label, count: tabCounts[tab.id] ?? 0 }))}
+      />
 
-      {error && <p className="dr-error dr-page-error" role="alert">{error}</p>}
+      {error && <div className="dr-error dr-page-error" role="alert">{error}{' '}<button type="button" className="cand-btn" onClick={load}>Retry</button></div>}
 
       {/* Every credential in one table, each row by its own kind: the
           dashboard's logins (hashed, nothing to reveal) and the service
           accounts (encrypted, revealed one at a time on request). */}
+      {activeTab !== 'partners' && activeTab !== 'daybreak' && credsError && (
+        <div role="alert" className="dr-error">
+          {credsError}{' '}
+          <button type="button" className="cand-btn" onClick={loadCredentials}>Retry</button>
+        </div>
+      )}
       {activeTab === 'access' && (credentials ? (
         <DataRoomAccountsTab
           accounts={credentials.service_accounts || []}
@@ -352,15 +359,17 @@ export function DataRoomPanel() {
         <DataRoomOffersTab offers={credentials.offer_letters || []} onReload={loadCredentials} />
       )}
 
-      {activeTab === 'daybreak' && <DataRoomDaybreakTab />}
+      {activeTab === 'daybreak' && <DataRoomDaybreakTab canOpenDaybreak={role === 'admin'} />}
 
       {activeTab === 'partners' && (
       <section className="dr-section dr-partners-section dr-section--active" aria-labelledby="dr-partners-title">
-        <div className="dr-tab-header">
+        {/* Named on screen by its tab; the heading stays for screen readers. */}
+        <div className="dr-tab-header dr-tab-header--tab-named">
           <div>
-            <h2 id="dr-partners-title" className="dr-section-title">Operations opportunities</h2>
+            <h2 id="dr-partners-title" className="dr-section-title sr-only">Operations opportunities</h2>
           </div>
-          <button type="button" className="cand-btn cand-btn--primary" onClick={openNew}>+ Add opportunity</button>
+          {/* In the page header, before Search and the bell. */}
+          <AddAction placement="header" label="Add opportunity" onClick={openNew} />
         </div>
 
       <div className="cand-stats">
@@ -372,42 +381,32 @@ export function DataRoomPanel() {
         ))}
       </div>
 
-      <div className="dr-filters cand-toolbar">
-        <input
-          type="search"
-          className="cand-input"
-          placeholder="Search name, tech, notes…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <select
-          className="cand-select"
+      <FilterBar
+        className="dr-filters"
+        label="Opportunity filters"
+        filters={partnerReset}
+        search={<FilterSearch label="Search opportunities" placeholder="Search name, tech, notes…" value={search} onChange={setSearch} />}
+      >
+        <FilterSelect
+          icon="list"
+          label="Filter by status"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Filter by status"
-        >
-          <option value="">All statuses</option>
-          {Object.entries(STATUS_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>{v}</option>
-          ))}
-        </select>
-        <select
-          className="cand-select"
+          onChange={setStatusFilter}
+          options={[{ value: '', label: 'All statuses' }, ...Object.entries(STATUS_LABELS).map(([k, v]) => ({ value: k, label: v }))]}
+        />
+        <FilterSelect
+          icon="layers"
+          label="Filter by type"
           value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          aria-label="Filter by type"
-        >
-          <option value="">All types</option>
-          {Object.entries(TYPE_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>{v}</option>
-          ))}
-        </select>
-      </div>
+          onChange={setTypeFilter}
+          options={[{ value: '', label: 'All types' }, ...Object.entries(TYPE_LABELS).map(([k, v]) => ({ value: k, label: v }))]}
+        />
+      </FilterBar>
 
       {loading && activeTab === 'partners' && <p className="dr-muted">Loading…</p>}
 
       <div className="cand-table-wrap">
-        <table className="cand-table dr-table">
+        <table className="cand-table dr-table m-record-table">
           <thead>
             <tr>
               <th>Type</th>
@@ -420,40 +419,41 @@ export function DataRoomPanel() {
             </tr>
           </thead>
           <tbody>
-            {!loading && rows.length === 0 && (
+            {!loading && !error && rows.length === 0 && (
               <tr>
                 <td colSpan={7} className="dr-empty">
-                  No opportunities yet. Partner DMs are captured automatically when Karthik detects vendor or support-provider threads.
+                  No opportunities yet
                 </td>
               </tr>
             )}
             {rows.map((row) => (
               <tr key={row.id} className={ROW_EDIT_CLASS} {...rowProps(row, row.name || row.summary || row.id)}>
-                <td>
+                <td data-label="Type">
                   <span className={`dr-badge dr-badge--${row.opportunity_type}`}>
                     {TYPE_LABELS[row.opportunity_type] || row.opportunity_type}
                   </span>
                 </td>
-                <td>
+                <td data-label="Name" data-card="title">
                   <strong>{row.name || '—'}</strong>
                   {row.username && <div className="dr-muted">@{row.username}</div>}
                 </td>
-                <td>
+                <td data-label="Reach">
                   <ContactReach row={row} />
                 </td>
-                <td>
+                <td data-label="Tech & offer">
                   <div>{row.tech_stack || '—'}</div>
                   {row.volume_hint && (
                     <div className="dr-muted dr-route">{row.volume_hint}</div>
                   )}
                 </td>
-                <td>
+                <td data-label="Status" data-card="status">
                   <span className={`dr-status dr-status--${row.status}`}>
                     {STATUS_LABELS[row.status] || row.status}
                   </span>
                 </td>
-                <td>{fmtWhen(row.last_contact_at)}</td>
+                <td data-label="Last contact" data-card="when">{fmtWhen(row.last_contact_at)}</td>
                 <td
+                  data-label="Summary"
                   className="dr-summary"
                   title={row.opportunity_type === 'dashboard_login' ? (row.notes || '') : (row.source_snippet || '')}
                 >
@@ -468,7 +468,7 @@ export function DataRoomPanel() {
       )}
 
       {editor && (
-        <div className="dr-modal-backdrop" role="presentation" onClick={() => setEditor(null)}>
+        <div className="dr-modal-backdrop" role="presentation" onClick={closeEditor}>
           <div
             className="dr-modal cand-card"
             ref={editorDialogRef}
@@ -589,7 +589,7 @@ export function DataRoomPanel() {
                 />
               </label>
               <label className="dr-form-full dr-form-internal">
-                Inbox reference (internal only — not for contacting partner)
+                Inbox reference (internal)
                 <input
                   className="cand-input"
                   value={editor.form.inbox_ref}
@@ -608,9 +608,10 @@ export function DataRoomPanel() {
               </label>
             </div>
             <div className="dr-modal-actions">
-              {editor.mode === 'edit' && editor.row && <button type="button" className="cand-btn cand-btn--ghost row-modal__delete" onClick={async () => { if (await removeRow(editor.row)) setEditor(null) }}>Delete</button>}
-              <button type="button" className="cand-btn" onClick={() => setEditor(null)}>Cancel</button>
-              <button type="button" className="cand-btn cand-btn--primary" onClick={saveEditor}>Save</button>
+              {editor.mode === 'edit' && editor.row && <button type="button" className="cand-btn cand-btn--ghost row-modal__delete" disabled={saving} onClick={async () => { if (await removeRow(editor.row)) closeEditor() }}>Delete</button>}
+              <button type="button" className="cand-btn" onClick={closeEditor}>Cancel</button>
+              {mutationError && <p className="dr-error" role="alert">{mutationError}</p>}
+              <button type="button" className="cand-btn cand-btn--primary" onClick={saveEditor} disabled={saving}>Save</button>
             </div>
           </div>
         </div>

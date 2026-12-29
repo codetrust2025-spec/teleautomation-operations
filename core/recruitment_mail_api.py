@@ -522,7 +522,7 @@ def install_recruitment_mail_routes(app):
         confidence_min:float|None=None, confidence_max:float|None=None,
         date_from:date|None=None, date_to:date|None=None, sort:str='newest',
         group_by:str|None=None, booking_result:str|None=None,
-        limit:int=50, offset:int=0,
+        limit:int=50, offset:int=0, include_tab_counts:bool=False,
     ):
         _guard();require_fleet_admin(request)
         filters={
@@ -541,22 +541,32 @@ def install_recruitment_mail_routes(app):
         # not empty the screen.
         grouped=str(group_by or '').strip().lower()=='candidate'
         rows,total=await asyncio.to_thread(store.list_notifications,filters=filters,limit=limit,offset=offset,group_by_candidate=grouped)
+        # Each alert's employment process, so the candidate view groups a
+        # payroll employer, its client and the mail around them as one job.
+        # The list never depends on it: without it the rows group by company.
+        try:
+            rows=await asyncio.to_thread(store.annotate_employment_processes,rows)
+        except Exception:
+            logging.getLogger(__name__).exception('Mail Alerts: employment processes unavailable')
         email_count = await asyncio.to_thread(store.count_notifications, filters) if grouped else total
         response.headers['Cache-Control']='no-store, max-age=0'
-        return {'status':'ok','notifications':rows,'total':total,'email_count':email_count,'grouped_by':'candidate' if grouped else None,'limit':min(max(limit,1),100),'offset':max(offset,0)}
+        result = {'status':'ok','notifications':rows,'total':total,'email_count':email_count,'grouped_by':'candidate' if grouped else None,'limit':min(max(limit,1),100),'offset':max(offset,0)}
+        if include_tab_counts:
+            result['tab_counts'] = await asyncio.to_thread(store.notification_tab_counts, filters)
+        return result
 
     @app.get('/api/mail-monitoring/groups')
     async def mail_notification_groups(
         request:Request, response:Response, search:str|None=None,
         classification:str|None=None, classification_group:str|None=None,
         company_key:str|None=None, priority:str|None=None, is_read:bool|None=None,
-        limit:int=20, offset:int=0, group_by:str|None=None,
+        limit:int=20, offset:int=0, sort:str='newest', group_by:str|None=None,
     ):
         """Candidate + Company groups for the Selection / Interview Related pages.
         `group_by=candidate` pages by candidate and returns all of their groups."""
         _guard();require_fleet_admin(request)
         filters={'search':search,'classification':classification,'classification_group':classification_group,
-                 'company_key':company_key,'priority':priority,'is_read':is_read}
+                 'company_key':company_key,'priority':priority,'is_read':is_read,'sort':sort}
         result=await asyncio.to_thread(store.list_notification_groups,filters=filters,limit=limit,offset=offset,
                                        by_candidate=(group_by or '').strip().lower()=='candidate')
         response.headers['Cache-Control']='no-store, max-age=0'
@@ -567,23 +577,115 @@ def install_recruitment_mail_routes(app):
         request:Request, response:Response, search:str|None=None,
         classification:str|None=None, classification_group:str|None=None,
         company_key:str|None=None, priority:str|None=None, is_read:bool|None=None,
-        limit:int=20, offset:int=0,
+        limit:int=20, offset:int=0, sort:str='newest',
     ):
         """One alert per row, with the groups endpoint's filters: the Interview Related email cards."""
         _guard();require_fleet_admin(request)
         filters={'search':search,'classification':classification,'classification_group':classification_group,
-                 'company_key':company_key,'priority':priority,'is_read':is_read}
+                 'company_key':company_key,'priority':priority,'is_read':is_read,'sort':sort}
         result=await asyncio.to_thread(store.list_category_emails,filters=filters,limit=limit,offset=offset)
         response.headers['Cache-Control']='no-store, max-age=0'
         return {'status':'ok',**result,'limit':min(max(limit,1),100),'offset':max(offset,0)}
 
-    @app.get('/api/mail-monitoring/groups/emails')
-    async def mail_notification_group_emails(request:Request, response:Response, candidate_id:str, company_key:str=''):
-        """One group's whole history, newest first, Selection and Interview alike."""
+    @app.get('/api/mail-monitoring/category-counts')
+    async def mail_category_counts(
+        request:Request, response:Response, classification_group:str, search:str|None=None,
+        classification:str|None=None, company_key:str|None=None,
+    ):
+        """Each Selection / Interview Related tile's count under the page's
+        category, search, status and company: the rows the list shows and the
+        download holds for that tile."""
         _guard();require_fleet_admin(request)
-        rows=await asyncio.to_thread(store.list_group_emails,candidate_id,company_key)
+        group=str(classification_group or '').strip().lower()
+        if group not in store.CLASSIFICATION_GROUPS:
+            raise HTTPException(400,'classification_group must be one of: '+', '.join(sorted(store.CLASSIFICATION_GROUPS)))
+        filters={'search':search,'classification':classification,'classification_group':group,'company_key':company_key}
+        counts=await asyncio.to_thread(store.category_counts,filters)
+        response.headers['Cache-Control']='no-store, max-age=0'
+        return {'status':'ok','counts':counts}
+
+    @app.get('/api/mail-monitoring/groups/emails')
+    async def mail_notification_group_emails(
+        request:Request, response:Response, candidate_id:str, classification_group:str, company_key:str='',
+        search:str|None=None, classification:str|None=None, priority:str|None=None, is_read:bool|None=None,
+    ):
+        """One group's history in the page's category, newest first: a Selection
+        card lists Selection mail only, an Interview card Interview mail only,
+        and under the page's tab, search and status only the mails the card
+        counts."""
+        _guard();require_fleet_admin(request)
+        group=str(classification_group or '').strip().lower()
+        if group not in store.CLASSIFICATION_GROUPS:
+            raise HTTPException(400,'classification_group must be one of: '+', '.join(sorted(store.CLASSIFICATION_GROUPS)))
+        filters={'search':search,'classification':classification,'priority':priority,'is_read':is_read}
+        rows=await asyncio.to_thread(store.list_group_emails,candidate_id,company_key,classification_group=group,filters=filters)
         response.headers['Cache-Control']='no-store, max-age=0'
         return {'status':'ok','notifications':rows,'total':len(rows)}
+
+    @app.get('/api/mail-monitoring/relationships')
+    async def mail_employment_relationships(request:Request, response:Response):
+        """AI Mail Review: companies whose tie to an employment process the mail
+        does not prove (an unverified association), with the evidence that
+        suggests it, and the answers given so far."""
+        _guard();require_fleet_admin(request)
+        result=await asyncio.to_thread(store.employment_relationships)
+        response.headers['Cache-Control']='no-store, max-age=0'
+        return {'status':'ok',**result}
+
+    @app.post('/api/mail-monitoring/relationships/decision')
+    async def mail_employment_relationship_decision(request:Request, body:dict|None=None):
+        """A person's answer: `member_key`'s company is part of `other_key`'s
+        process (`merge`) or not (`separate`). Recorded and audited; no alert,
+        company or classification is changed, and answering again replaces it."""
+        _guard();profile=require_fleet_admin(request);body=body or {}
+        actor=profile.get('username') or 'admin'
+        try:
+            result=await asyncio.to_thread(
+                store.decide_employment_relationship,
+                str(body.get('person_id') or ''),str(body.get('member_key') or ''),str(body.get('other_key') or ''),
+                str(body.get('decision') or ''),actor=actor,note=str(body.get('note') or ''))
+        except ValueError as exc:
+            raise HTTPException(400,str(exc))
+        except LookupError as exc:
+            raise HTTPException(404,str(exc))
+        except RuntimeError as exc:
+            raise HTTPException(503,str(exc))
+        return {'status':'ok','decision':result}
+
+    @app.get('/api/mail-monitoring/company-review')
+    async def interview_company_review(request:Request, response:Response):
+        """AI Mail Review: interview bookings whose mail does not prove a company,
+        with the email behind each and why it settles nothing. Read-only."""
+        _guard();require_fleet_admin(request)
+        from core import interview_company_review as companies
+        result=await asyncio.to_thread(companies.review)
+        response.headers['Cache-Control']='no-store, max-age=0'
+        return {'status':'ok',**result}
+
+    async def _company_answer(request:Request, answer):
+        """Record or undo one booking's company, for a signed-in operator."""
+        _guard();profile=require_fleet_admin(request)
+        try:
+            result=await asyncio.to_thread(answer,profile.get('username') or 'operator')
+        except LookupError as exc:
+            raise HTTPException(404,str(exc))
+        except ValueError as exc:
+            raise HTTPException(409,str(exc))
+        return {'status':'ok','booking':result}
+
+    @app.post('/api/mail-monitoring/company-review/{booking_id}')
+    async def interview_company_record(booking_id:str, request:Request, body:dict|None=None):
+        """A person names the hiring company. One field of one booking, never over a company; audited."""
+        from core import interview_company_review as companies
+        body=body or {}
+        return await _company_answer(request,lambda actor:companies.record_company(
+            booking_id,str(body.get('company') or ''),actor=actor,evidence=str(body.get('evidence') or '')))
+
+    @app.post('/api/mail-monitoring/company-review/{booking_id}/undo')
+    async def interview_company_undo(booking_id:str, request:Request):
+        """Take back the latest answer, when the booking still holds it; audited."""
+        from core import interview_company_review as companies
+        return await _company_answer(request,lambda actor:companies.undo_company(booking_id,actor=actor))
 
     @app.get('/api/mail-monitoring/notifications/{notification_id}/email')
     async def mail_notification_email(notification_id:str, request:Request, response:Response):
@@ -604,9 +706,15 @@ def install_recruitment_mail_routes(app):
         priority:str|None=None, is_read:bool|None=None, is_reviewed:bool|None=None,
         confidence_min:float|None=None, confidence_max:float|None=None,
         date_from:date|None=None, date_to:date|None=None, sort:str='newest',
-        booking_result:str|None=None,
+        booking_result:str|None=None, company_key:str|None=None, view:str|None=None,
     ):
+        """`view=category`: the rows Selection / Interview Related list under the
+        same filters (the company by `company_key`), so the download holds
+        exactly what the page counts."""
         _guard();require_fleet_admin(request)
+        category_view=str(view or '').strip().lower()=='category'
+        if company_key and not category_view:
+            raise HTTPException(400,'company_key filters the category pages\' download: pass view=category')
         filters={
             'search':search,'candidate_id':candidate_id,'company':company,
             'classification':classification,'classification_group':classification_group,
@@ -616,7 +724,9 @@ def install_recruitment_mail_routes(app):
             'date_from':date_from,'date_to':date_to,'sort':sort,
             'booking_result':booking_result,
         }
-        records = await asyncio.to_thread(store.export_notifications, filters=filters)
+        if category_view:
+            filters['company_key']=company_key
+        records = await asyncio.to_thread(store.export_notifications, filters=filters, category_view=category_view)
         from core.recruitment_mail_export import records_to_xlsx, records_to_json_payload
         fmt = str(format or 'xlsx').strip().lower()
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")

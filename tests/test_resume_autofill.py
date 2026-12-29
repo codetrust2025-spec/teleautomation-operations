@@ -153,7 +153,7 @@ def test_the_same_person_written_differently_is_accepted(on_resume):
 
 
 def test_a_spelling_variant_of_the_name_is_accepted():
-    result = plan({**GAPS, "name": "Vekateshwarlu Penugonda"}, reading(candidate_name="Venkateshwarlu Penugonda"))
+    result = plan({**GAPS, "name": "Voteshwarlu Paltugonda"}, reading(candidate_name="Vonteshwarlu Paltugonda"))
     assert result["fill"]
 
 

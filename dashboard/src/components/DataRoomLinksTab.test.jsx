@@ -180,7 +180,7 @@ describe('the Key Links table', () => {
     fireEvent.click(editRow(link.title))
     const del = within(screen.getByRole('dialog', { name: 'Edit link' })).getByRole('button', { name: 'Delete' })
     // The confirm dialog opens over the Edit dialog and comes after it in the
-    // document; its backdrop is aria-hidden, so its buttons are found with `hidden`.
+    // document. The Edit dialog is aria-modal, so its buttons are found with `hidden`.
     const confirmButton = async (name) => {
       const found = await waitFor(() => {
         const all = screen.getAllByRole('button', { name, hidden: true })
@@ -207,7 +207,7 @@ describe('the Key Links table', () => {
 
   it('adds a link with an id made from its title', async () => {
     const onReload = renderTab()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add link' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add link' }))
     const dialog = screen.getByRole('dialog', { name: 'Add link' })
     fireEvent.change(within(dialog).getByLabelText('Title / label'), { target: { value: 'Team handbook' } })
     fireEvent.change(within(dialog).getByLabelText('URL'), { target: { value: 'https://example.com/handbook' } })
@@ -252,8 +252,8 @@ describe('the Key Links table', () => {
 describe('the Key Links tab in the Data Room', () => {
   it('lists all nine links once the tab is opened', async () => {
     render(<ConfirmProvider><DataRoomPanel /></ConfirmProvider>)
-    const tab = await screen.findByRole('button', { name: /Key Links/ })
-    await waitFor(() => expect(tab.querySelector('.dr-tab-count').textContent).toBe('9'))
+    const tab = await screen.findByRole('tab', { name: /Key Links/ })
+    await waitFor(() => expect(tab.querySelector('.ui-tabs__count').textContent).toBe('9'))
     fireEvent.click(tab)
     await screen.findByText(LINKS[0].title, { selector: '.dr-kl-title' })
     expect(document.querySelectorAll('.dr-page .dr-kl-table tbody tr.dr-kl-row')).toHaveLength(9)

@@ -133,7 +133,7 @@ describe("RecruitmentMailPanel", () => {
   });
   it("centralizes AI management while retaining email controls and navigation", async () => {
     render(<ConfirmProvider><RecruitmentMailPanel /></ConfirmProvider>);
-    await screen.findByRole("button", { name: "+ Add Gmail" });
+    await screen.findByRole("button", { name: "Add Gmail" });
     const toolbar = document.querySelector(".sot-header-actions");
     expect(within(toolbar).getByRole("combobox", { name: "Global candidate filter" })).toBeInTheDocument();
     expect(within(toolbar).getByRole("button", { name: /refresh/i })).toBeInTheDocument();
@@ -160,7 +160,7 @@ describe("RecruitmentMailPanel", () => {
       screen.queryByRole("heading", { name: "Candidate Mailboxes" }),
     ).not.toBeInTheDocument();
     expect(
-      await screen.findByRole("button", { name: "+ Add Gmail" }),
+      await screen.findByRole("button", { name: "Add Gmail" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("combobox", { name: "Global candidate filter" }),
@@ -178,6 +178,31 @@ describe("RecruitmentMailPanel", () => {
       ).not.toBeInTheDocument();
     }
   });
+  it("offers one shared Reset Filters for the candidate, status and Gmail search, keeping the Gmail list", async () => {
+    render(
+      <ConfirmProvider>
+        <RecruitmentMailPanel />
+      </ConfirmProvider>,
+    );
+    await screen.findByRole("button", { name: "Add Gmail" });
+    const toolbar = document.querySelector(".sot-header-actions");
+    const reset = () => within(toolbar).getByRole("button", { name: "Reset Filters" });
+    expect(reset()).toBeDisabled();
+    // The former per-filter links are gone.
+    expect(screen.queryByRole("button", { name: "Show all candidates" })).toBeNull();
+    const candidate = screen.getByRole("combobox", { name: "Global candidate filter" });
+    fireEvent.change(candidate, { target: { value: "c1" } });
+    expect(reset()).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Show all candidates" })).toBeNull();
+    // The Mail Automation card offers the same reset while a filter is set.
+    expect(screen.getAllByRole("button", { name: "Reset Filters" }).length).toBeGreaterThanOrEqual(1);
+    const selected = document.querySelector('[aria-selected="true"]')?.textContent;
+    fireEvent.click(reset());
+    expect(candidate).toHaveValue("");
+    expect(reset()).toBeDisabled();
+    expect(document.querySelector('[aria-selected="true"]')?.textContent).toBe(selected);
+  });
+
   it("opens Gmail connection inline from the main review screen", async () => {
     render(
       <ConfirmProvider>
@@ -185,15 +210,17 @@ describe("RecruitmentMailPanel", () => {
       </ConfirmProvider>,
     );
     const addButton = await screen.findByRole("button", {
-      name: "+ Add Gmail",
+      name: "Add Gmail",
     });
     fireEvent.click(addButton);
     expect(
       screen.getByRole("heading", { name: "Connect Gmail" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Cancel" }),
-    ).toBeInTheDocument();
+    // The header's + Add only opens the form; the form closes itself.
+    expect(addButton).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("heading", { name: "Connect Gmail" })).toBeNull();
+    expect(addButton).toHaveAttribute("aria-expanded", "false");
   });
   it("refreshes monitoring data without reloading the page", async () => {
     render(
@@ -216,7 +243,9 @@ describe("RecruitmentMailPanel", () => {
         ).length,
       ).toBeGreaterThanOrEqual(2),
     );
-    expect(screen.getByText(/Last updated:/)).not.toHaveTextContent("Loading");
+    // When it last read is Refresh's tooltip, not a line on the page.
+    await waitFor(() => expect(screen.getByRole("button", { name: "↻ Refresh" }).title).toMatch(/^Refresh\. Updated /));
+    expect(screen.queryByText(/Last updated/)).toBeNull();
   });
   it("offers an add candidate Gmail form for candidates without a mailbox", async () => {
     render(
@@ -225,7 +254,7 @@ describe("RecruitmentMailPanel", () => {
       </ConfirmProvider>,
     );
     const addButton = await screen.findByRole("button", {
-      name: "+ Add Gmail",
+      name: "Add Gmail",
     });
     fireEvent.click(addButton);
     expect(
@@ -293,6 +322,10 @@ describe("RecruitmentMailPanel", () => {
 
     const pendingTable = screen.getByRole("table");
     expect(within(pendingTable).getByText("Pending Profile")).toBeInTheDocument();
+    // Its Phone column holds Call / WhatsApp, not the number.
+    expect(within(pendingTable).queryByText("9111111111")).toBeNull();
+    expect(within(pendingTable).getByRole("link", { name: "Call Pending Profile" })).toHaveAttribute("href", "tel:+919111111111");
+    expect(within(pendingTable).getByRole("link", { name: "WhatsApp Pending Profile" })).toHaveAttribute("href", "https://wa.me/919111111111");
     expect(
       within(pendingTable).getByText("Profile in progress"),
     ).toBeInTheDocument();
@@ -320,7 +353,7 @@ describe("RecruitmentMailPanel", () => {
       </ConfirmProvider>,
     );
     fireEvent.click(
-      await screen.findByRole("button", { name: "+ Add Gmail" }),
+      await screen.findByRole("button", { name: "Add Gmail" }),
     );
     fireEvent.change(screen.getByLabelText("Candidate Gmail owner"), {
       target: { value: "c1" },
@@ -436,7 +469,10 @@ describe("RecruitmentMailPanel", () => {
     // read as one during an identity investigation.  The label must match the
     // value it describes.
     expect(screen.queryByText(/Candidate ID: 9000000102/)).toBeNull();
-    expect(screen.getAllByText("Phone: 9000000102")).toHaveLength(2);
+    // The number is reached through Call / WhatsApp (15 Dec 2026), never printed.
+    expect(screen.queryByText(/9000000102/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Call Shared Phone One" })).toHaveAttribute("href", "tel:+919000000102");
+    expect(screen.getByRole("link", { name: "WhatsApp Shared Phone Two" })).toHaveAttribute("href", "https://wa.me/919000000102");
     // Two candidates sharing a phone stay distinguishable by their real ids.
     expect(
       screen.getByText("Candidate ID: candidate-alpha"),

@@ -473,3 +473,100 @@ def test_the_reordering_attempt_never_hands_back_the_headline_it_was_asked_to_ch
     assert integration._invented_terms(request, draft) == []
     # And it does not land on a wording the caller has already had refused.
     assert integration._render_rewrite_plan(flat_request(avoid=[draft]), flat) not in (draft, FLAT_HEADLINE)
+
+
+def test_degree_first_pair_can_lead_with_approved_role_and_keep_experience():
+    original = "B.Tech in Computer Science, Software Developer for 4 Years"
+    expected = "Software Developer for 4 Years, B.Tech in Computer Science"
+    facts = {"target_role": "", "experience": "4 Years", "skills": ["Python"],
+             "profile_facts": "Software Developer with B.Tech in Computer Science"}
+    plan = json.dumps({"groups": {"0": 0, "1": 0}})
+    request = flat_request(previous_headline=original, facts=facts)
+    draft = integration._render_rewrite_plan(request, plan)
+    assert draft == expected
+    assert integration._rewrite_candidate(request, draft)[0] == expected
+    # Once the swapped wording was refused there is nothing left to offer, and it says so.
+    spent = flat_request(previous_headline=original, facts=facts, avoid=[expected])
+    assert integration._render_rewrite_plan(spent, plan) == original
+    # The swap works from either side, so the next run is not stuck on the role-first wording.
+    back = flat_request(previous_headline=expected, facts=facts)
+    assert integration._render_rewrite_plan(back, plan) == original
+
+
+VEENA = "B.Tech in Computer Science and Engineering, 3 Years 1 Month as a Guidewire Developer"
+VEENA_FACTS = {"target_role": "", "experience": "3 Years 1 Month", "skills": ["Guidewire", "Gosu", "Agile"],
+               "profile_facts": "Guidewire Developer with B.Tech / B.E. in Computer Science and Engineering (CSE)"
+                                " currently living in Hyderabad"}
+DATA_FACTS = {"target_role": "", "experience": "5 Years", "profile_facts": "Data Analyst | 5 Years | Power BI",
+              "skills": ["Python", "R", "Power BI", "Tableau", "Google Data Studio", "Looker", "Excel", "SQL",
+                         "Big Data", "Hadoop", "Hive", "Snowflake / Redshift", "GIT", "AWS"]}
+DATA_WHOLE = ("Data Analyst with 5 Years in Tableau, Git, SQL, Excel, AWS, Looker, Python, R, Power BI, "
+              "Google Data Studio, Big Data (Hadoop, Hive), Snowflake")
+DATA_SPLIT = ("Data Analyst with 5 Years in Tableau, Excel, Looker, Hive), AWS, SQL, Google Data Studio, "
+              "Power BI, R, Python, Git, Big Data (Hadoop, Snowflake")
+
+
+def _run_endpoint(monkeypatch, previous, facts, echo):
+    """Drive the real route with a model that never helps: echoes a draft, then groups every phrase alike."""
+    from core import ai_gateway
+
+    def result(content):
+        return SimpleNamespace(content=content, node_id="rtx4060", node_label="RTX 4060",
+                               model="qwen2.5:7b", duration_ms=1)
+
+    def structured(messages, schema, **_kwargs):
+        ids = schema["properties"]["groups"]["required"]
+        return result(json.dumps({"groups": {i: 2 for i in ids}}))
+
+    monkeypatch.setattr(ai_gateway, "chat", lambda **_kwargs: result(echo))
+    monkeypatch.setattr(ai_gateway, "chat_structured", structured)
+    response = client(monkeypatch).post(
+        "/api/integrations/daybreak/headline", headers={"Authorization": "Bearer " + "d" * 48},
+        json={"candidate_ref": "c", "previous_headline": previous, "facts": facts, "max_length": 250, "rewrite": True})
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_a_degree_and_an_experience_led_role_no_longer_end_unchanged(monkeypatch):
+    body = _run_endpoint(monkeypatch, VEENA, VEENA_FACTS, VEENA)
+    assert body["rewrite_accepted"] is True
+    assert body["headline"] == "3 Years 1 Month as a Guidewire Developer, B.Tech in Computer Science and Engineering"
+    again = _run_endpoint(monkeypatch, body["headline"], VEENA_FACTS, body["headline"])
+    assert again["rewrite_accepted"] is True and again["headline"] == VEENA
+
+
+def test_a_bracketed_list_is_one_phrase_and_a_split_one_is_put_back(monkeypatch):
+    assert "Big Data (Hadoop, Hive)" in integration._rewrite_fragments(DATA_WHOLE)
+    for previous in (DATA_WHOLE, DATA_SPLIT):
+        # The model repeats the damaged wording; the route must still answer with whole brackets.
+        body = _run_endpoint(monkeypatch, previous, DATA_FACTS, DATA_SPLIT)
+        assert body["rewrite_accepted"] is True
+        assert "Big Data (Hadoop, Hive)" in body["headline"]
+        assert body["headline"].count("(") == body["headline"].count(")") == 1
+        assert sorted(integration._terms(body["headline"])) == sorted(integration._terms(previous))
+
+
+def test_a_draft_that_splits_or_refills_a_bracketed_list_is_refused():
+    request = flat_request(previous_headline=DATA_WHOLE, facts=DATA_FACTS)
+    judge = lambda draft: integration._rewrite_candidate(request, draft)[1]
+    assert judge(DATA_SPLIT) == "split_brackets"
+    assert judge(DATA_WHOLE.replace("(Hadoop, Hive), Snowflake", "(Hadoop, Snowflake), Hive")) == "split_brackets"
+    assert judge(DATA_WHOLE.replace("(Hadoop, Hive)", "(Hive, Hadoop)")) == "accepted"
+    refusal = integration._refusal(request, DATA_SPLIT, "split_brackets")
+    assert refusal["bracketed_lists_that_must_stay_whole"] == ["Big Data (Hadoop, Hive)"]
+
+
+def test_a_phrase_moved_inside_another_phrases_brackets_is_refused():
+    # Saved for a real ETL tester in December 2026: a bracketed phrase swallowed three others.
+    whole = "ETL Tester, ETL Testing (Informatica, AutoSys, UNIX), Database Testing (Oracle), Data Warehouse Testing (Hive), SQL"
+    nested = "ETL Tester, ETL Testing (Informatica, Data Warehouse Testing (Hive), AutoSys, SQL, UNIX), Database Testing (Oracle)"
+    request = flat_request(previous_headline=whole)
+    assert integration._breaks_brackets(request, nested)
+    assert not integration._breaks_brackets(request, "SQL, " + whole.replace(", SQL", ""))
+
+
+def test_brackets_that_cannot_be_repaired_safely_are_left_alone():
+    for text in ("A), B), C (D, E", "Tester, 4 Years :), SQL", "Lead (QA, 4 Years"):
+        request = flat_request(previous_headline=text)
+        assert integration._rewrite_source(request) == text
+        assert not integration._breaks_brackets(request, text)

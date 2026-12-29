@@ -51,7 +51,7 @@ describe('paid without a payment proof', () => {
     // revisiting the rule and this fails rather than passing vacuously.
     expect(module_).toContain('(l.payment ?? 0) > 0 && (l.proof_count ?? 0) === 0')
     expect(module_).toContain('cand-receipt-missing')
-    expect(module_).toContain('No payment proof on record.')
+    expect(module_).toContain('No payment proof on record')
   })
 
   it('stays quiet when a payment proof exists', () => {

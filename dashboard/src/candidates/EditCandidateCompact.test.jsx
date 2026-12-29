@@ -94,7 +94,7 @@ describe("the form", () => {
   it("keeps every field, in the mockup's order (Date beside % on CTC)", () => {
     renderModal();
     expect(labels()).toEqual([
-      "Candidate name *", "Stage", "Technology", "Phone", "Email", "Reference", "Date", "% on CTC *",
+      "Candidate name *", "Stage", "Technical Designation", "Phone", "Email", "Reference", "Date", "% on CTC *",
       "Service type", "Channel", "Additional services",
       "Expected ₹", "Received ₹", "Payment proofs",
     ]);

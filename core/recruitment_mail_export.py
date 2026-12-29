@@ -141,6 +141,28 @@ def build_xlsx_bytes(
     return buf.getvalue()
 
 
+def _process(r: dict[str, Any]) -> dict[str, Any]:
+    """The mail's employment process (core.recruitment_mail_store.annotate_employment_processes), or {}."""
+    return r.get("employment_process") or {}
+
+
+def _relationship(r: dict[str, Any]) -> str:
+    """How sure the grouping is: one process of several companies, an unverified association, or one company."""
+    process = _process(r)
+    if not process:
+        return ""
+    association = process.get("association") or {}
+    if association:
+        return f"Unverified association of {association.get('name') or association.get('process_key')}"
+    return "Confirmed process" if process.get("merged") else "Single company"
+
+
+def _evidence(r: dict[str, Any]) -> list[str]:
+    process = _process(r)
+    association = process.get("association") or {}
+    return list(association.get("evidence") or process.get("evidence") or [])
+
+
 EXCEL_EXPORT_COLUMNS = [
     ("Notification ID", lambda r: r.get("notification_id") or ""),
     ("Message ID", lambda r: r.get("gmail_message_id") or r.get("rfc_message_id") or ""),
@@ -152,6 +174,11 @@ EXCEL_EXPORT_COLUMNS = [
     ("Candidate Email", lambda r: r.get("candidate_email") or ""),
     ("Candidate ID", lambda r: r.get("candidate_id") or ""),
     ("Company", lambda r: r.get("company_name") or ""),
+    ("Employment Process", lambda r: _process(r).get("label") or _process(r).get("name") or ""),
+    ("Process Role", lambda r: _process(r).get("role") or ""),
+    ("Process Relationship", lambda r: _relationship(r)),
+    ("Process Joining Date", lambda r: _process(r).get("joining_date") or ""),
+    ("Relationship Evidence", lambda r: "; ".join(_evidence(r))),
     ("Job Role", lambda r: r.get("job_role") or ""),
     ("Classification", lambda r: r.get("classification") or ""),
     ("Detected Status", lambda r: r.get("candidate_status") or ""),
@@ -217,6 +244,15 @@ def records_to_json_payload(
                     "email": r.get("candidate_email") or "",
                 },
                 "company": r.get("company_name") or "",
+                "employment_process": {
+                    "key": _process(r).get("key") or "",
+                    "name": _process(r).get("name") or "",
+                    "label": _process(r).get("label") or "",
+                    "role": _process(r).get("role") or "",
+                    "relationship": _relationship(r),
+                    "joining_date": _process(r).get("joining_date") or "",
+                    "evidence": _evidence(r),
+                } if _process(r) else None,
                 "job_role": r.get("job_role") or "",
                 "classification": r.get("classification") or "",
                 "detected_status": r.get("candidate_status") or "",

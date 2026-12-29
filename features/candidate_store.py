@@ -23,14 +23,14 @@ Schema (one row):
         "slot_confirmed": false until owner + initial payment (handler workspace rule),
         "slot_confirmed_at": ISO timestamp when slot was confirmed (blank ok),
         "slots_group_posted": true after slot screenshot posted in Interview slots WA group,
-        "interview_attendee": "Nikhila | Bhavana | Tool — who supported the live interview (set when marking attendance)",
+        "interview_attendee": "registry staff | Tool — who supported the live interview (set when marking attendance)",
         "interview_attendance_status": "attended | not_attended | technical_issue | cancelled | rescheduled | released_for_reschedule | re_service | blank (pending)",
         "interview_attendance_remark": "optional note when logging attendance",
         "interview_attended": legacy bool — true when status is attended,
         "interview_attended_at": ISO timestamp when attendance was logged,
         "interview_attended_by": handler name who logged attendance,
         "purpose":       "interview_support | work_support | experience_docs | other (Excel PURPOSE column)",
-        "expenses":      "free text — e.g. '12000 GYM', '3000 fuel' (was 'Expenses PAVAN')",
+        "expenses":      "free text — e.g. '12000 GYM', '3000 fuel' (was 'Expenses <referrer>')",
         "notes":         "free text — any extra context",
         "created_at":    ISO timestamp (set on insert),
         "updated_at":    ISO timestamp (set on every patch),
@@ -41,6 +41,7 @@ the rest of the project (`crm/leads.json`, `ai_smart_reply.json`, etc.).
 """
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import logging
@@ -48,6 +49,7 @@ import os
 import re
 import time
 import uuid
+import shutil
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache, wraps
@@ -59,6 +61,7 @@ from core.config import DATA_DIR
 from features.candidate_attachments import (
     ATTACHMENT_FIELDS,
     AttachmentType,
+    classify_legacy_attachment,
     parse_attachment_type,
     partition_candidate_attachments,
 )
@@ -282,10 +285,11 @@ def booking_has_no_round(row: dict | None) -> bool:
 #: as "Needs Review" and Bookings analytics counts under that name. The old
 #: analytics label "Unspecified" still selects them.
 ROUND_FILTER_NEEDS_REVIEW = "needs_review"
-ROUND_NEEDS_REVIEW_LABEL = "Needs Review"
+ROUND_NEEDS_REVIEW_LABEL = "Round not specified"
 _ROUND_FILTER_ALIASES = {
     "other": ROUND_FILTER_OTHER, "others": ROUND_FILTER_OTHER,
     "needs review": ROUND_FILTER_NEEDS_REVIEW, "needs_review": ROUND_FILTER_NEEDS_REVIEW,
+    "round not specified": ROUND_FILTER_NEEDS_REVIEW,
     "unspecified": ROUND_FILTER_NEEDS_REVIEW,
 }
 #: The sitting is off and the hour is free, but no replacement has been booked
@@ -347,9 +351,21 @@ def baseline_for_service(
 # percentage; the agreed deal itself already limits the commissionable amount.
 HANDLER_COMMISSION_PCT = 50
 PROFILE_CLOSURE_COMPLIMENTARY_AMOUNT = 5_000
-PROFILE_CLOSURE_ADMIN_REFERENCE = "Thrilok"
-# The referrer of a candidate the booking form creates, when none is given.
-DEFAULT_SLOT_BOOKER_REFERENCE = "Ravinder"
+
+
+# Rules about particular people read their names from the private people
+# registry on the data volume (features/people_registry.py), never from code.
+from features import people_registry as _people
+
+
+def profile_closure_admin_reference() -> str:
+    """The referrer who receives the profile-closure complimentary amount."""
+    return _people.get().values["profile_closure_admin_reference"]
+
+
+def default_slot_booker_reference() -> str:
+    """The referrer of a candidate the booking form creates, when none is given."""
+    return _people.get().values["default_slot_booker_reference"]
 
 _log = logging.getLogger(__name__)
 
@@ -394,35 +410,23 @@ def unavailable_accounting_sources() -> list[str]:
     return missing
 
 # Owners / admins — not handler commission recipients (hidden from payout UI).
-HANDLER_PAYOUT_EXCLUDED_REF_KEYS = frozenset({"ravinder"})
+def handler_payout_excluded_reference_keys() -> frozenset[str]:
+    return frozenset(_people.get().values["handler_payout_excluded_reference_keys"])
+
 
 # Always offered in the Reference dropdown (even before their first lead).
-HANDLER_REFERENCE_PRESETS: tuple[str, ...] = (
-    "Charan",
-    "Ravinder",
-)
+def handler_reference_presets() -> tuple[str, ...]:
+    return tuple(_people.get().values["handler_reference_presets"])
+
 
 # WhatsApp interview-slots group — always offer in public submit-slot dropdown.
-PUBLIC_SLOT_BOOKER_NAMES: tuple[str, ...] = (
-    "Ravali",
-    "Gangadhar",
-    "Raja Gopal",
-    "Vaishnavi",
-    "Adivi Satyanarayana",
-    "Manu",
-    "Keerthana",
-    "Ram Charan M S",
-    "Abilash Perla",
-    "Gopichand",
-    "KALESHWAR",
-    "Thummala Karunakar",
-    "Shailaja",
-)
+def public_slot_booker_names() -> tuple[str, ...]:
+    return tuple(_people.get().values["public_slot_booker_names"])
+
 
 # No longer booking slots via /submit-slot (placed, dropped, etc.).
-PUBLIC_SLOT_BOOKING_EXCLUDED: tuple[str, ...] = (
-    "Farhana",
-)
+def public_slot_booking_excluded() -> tuple[str, ...]:
+    return tuple(_people.get().values["public_slot_booking_excluded"])
 
 
 def prescribed_baseline(row: dict) -> int:
@@ -547,7 +551,7 @@ def handler_earning_allocations(row: dict) -> dict[str, int]:
         )
     admin_bonus = admin_complimentary_amount(row)
     if admin_bonus:
-        admin_key = _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE)
+        admin_key = _reference_key(profile_closure_admin_reference())
         allocations[admin_key] = allocations.get(admin_key, 0) + admin_bonus
     return {key: amount for key, amount in allocations.items() if amount > 0}
 
@@ -565,32 +569,25 @@ def _today_iso_date() -> str:
 
 
 def canonical_technology(tech: str) -> str:
-    """Merge spelling variants (e.g. React Js vs React JS) for roster grouping."""
-    raw = (tech or "").strip()
-    if not raw:
-        return "Unspecified"
-    key = " ".join(raw.lower().replace("_", " ").replace("-", " ").replace(".", " ").split())
-    aliases = {
-        "react js": "React JS",
-        "reactjs": "React JS",
-        "node js": "Node JS",
-        "nodejs": "Node JS",
-        "angular": "Angular",
-        "angularjs": "Angular",
-        "mern stack": "MERN stack",
-        "aws devops": "AWS DevOps",
-        "automation testing": "Automation Testing",
-        "testing": "Testing",
-        "etl": "ETL",
-        "sap basis": "SAP BASIS",
-        "unspecified": "Unspecified",
-        "data analyst": "Data Analyst",
-    }
-    return aliases.get(key, raw)
+    """Merge spelling variants (e.g. React Js vs React JS) for roster grouping.
+
+    The variants live in features/designation_taxonomy.json with the
+    designations and stacks, so the dashboard reads the same list."""
+    from features import designation_taxonomy
+
+    return designation_taxonomy.canonical_technology(tech)
 
 
-# Who supported the interview (set when marking attendance).
-INTERVIEW_ATTENDEE_NAMES = ("Nikhila", "Bhavana", "Tool")
+# Who supported the interview (set when marking attendance): the staff in the
+# people registry, then "Tool" (an automated attendee, not a person).
+def interview_attendee_names() -> tuple[str, ...]:
+    return _people.interview_attendee_names()
+
+
+def default_interview_attendee() -> str:
+    return _people.get().values["default_interview_attendee"]
+
+
 TOOL_PROFILE_CANDIDATE_TECHNOLOGY = "Data Analyst"
 
 
@@ -608,16 +605,6 @@ def candidate_phone_identity(phone: str | None) -> str:
     return digits if len(digits) >= 8 else ""
 
 
-_CANDIDATE_NAME_ALIASES: dict[str, str] = {
-    "perla abhilash": "Abilash Perla",
-    "abhilash perla": "Abilash Perla",
-    "abilash perla": "Abilash Perla",
-    "ram charan m s": "Ram Charan M S",
-    "ram charan ms": "Ram Charan M S",
-    "reddy charan m s": "Ram Charan M S",
-    "ganguli1433": "Gangadhar",
-    "ganguli": "Gangadhar",
-}
 
 
 def _title_case_name(name: str) -> str:
@@ -633,17 +620,15 @@ def _title_case_name(name: str) -> str:
 
 
 def canonical_candidate_name(name: str) -> str:
-    """Single display name per person — e.g. PERLA ABHILASH → Abilash Perla."""
+    """Single display name per person: a registry alias or pattern (one person
+    written two ways, surname first or not), otherwise the name in Title Case."""
     raw = _clean_str(name)
     if not raw:
         return ""
     key = _normalise_candidate_name_key(raw)
-    if key in _CANDIDATE_NAME_ALIASES:
-        return _CANDIDATE_NAME_ALIASES[key]
-    if "perla" in key and ("abhilash" in key or "abilash" in key):
-        return "Abilash Perla"
-    if ("ram charan" in key or "reddy charan" in key) and ("m s" in key or key.endswith(" ms")):
-        return "Ram Charan M S"
+    override = _people.canonical_name_override(key)
+    if override is not None:
+        return override
     return _title_case_name(raw)
 
 
@@ -654,22 +639,19 @@ def candidate_filter_key(name: str) -> str:
     when its own name canonicalises to the same person. This is an equality
     test on purpose: `candidate_matches_search` is a free-text search that
     accepts any word of the query, which is right for a search box and wrong
-    for a selection -- "Ram Charan M S" matched "Rama Krishna" through "ram".
+    for a selection -- "Asha M S" matched "Ashok Kumar" through "ash".
     """
     return _normalise_candidate_name_key(canonical_candidate_name(name))
 
 
 def candidate_defaults_to_tool_attendee(name: str) -> bool:
-    """Keerthana / Satyanarayana — Tool attends and Data Analyst tech stack."""
+    """Complimentary profiles: Tool attends and the Data Analyst tech stack."""
     return is_free_service_candidate(name)
 
 
 def is_free_service_candidate(name: str) -> bool:
     """Complimentary Tool-attended profiles — no client payment expected."""
-    key = _normalise_candidate_name_key(name)
-    if not key:
-        return False
-    return "keerthana" in key or "satyanarayana" in key
+    return _people.is_free_service_name(name)
 
 
 # ── Re-Service ───────────────────────────────────────────────────────────────
@@ -825,39 +807,13 @@ def consume_re_service_grant(cid: str, *, booking_id: str = "") -> dict | None:
 
 def is_low_priority_slot_booker(name: str) -> bool:
     """Last-priority bookers via submit-slot — cannot take slots held by others."""
-    key = _normalise_candidate_name_key(canonical_candidate_name(name))
-    if not key:
-        return False
-    if "keerthana" in key:
-        return True
-    if "satyanarayana" in key:
-        return True
-    if "raja gopal" in key:
-        return True
-    return False
+    return _people.is_low_priority_name_key(_normalise_candidate_name_key(canonical_candidate_name(name)))
 
 
 # Nicknames / WhatsApp handles → substring expected in canonical store name
-_CANDIDATE_SEARCH_HINTS: dict[str, tuple[str, ...]] = {
-    "satya": ("satyanarayana", "adivi"),
-    "keerthana": ("keerthana",),
-    "keethana": ("keerthana",),
-    "farha": ("farhana",),
-    "farhana": ("farhana",),
-    "gangadhar": ("gangadhar", "gangadhara"),
-    "ganguli": ("gangadhar", "gangadhara"),
-    "ravali": ("ravali",),
-    "data": ("kaleshwar",),
-    "manu": ("manu",),
-    "charan": ("ram charan", "reddy charan"),
-    "abhilash": ("abilash", "perla"),
-    "perla": ("abilash", "perla"),
-    "gopi": ("gopichand",),
-    "gopichand": ("gopichand",),
-    "karunakar": ("karunakar", "thummala"),
-    "vaishnavi": ("vaishnavi",),
-    "raja": ("raja gopal",),
-}
+# (people registry: candidate_search_hints).
+def _candidate_search_hints():
+    return _people.get().values["candidate_search_hints"]
 
 
 def candidate_matches_search(name: str, query: str) -> bool:
@@ -870,7 +826,8 @@ def candidate_matches_search(name: str, query: str) -> bool:
         return False
     if q in n:
         return True
-    hints = _CANDIDATE_SEARCH_HINTS.get(q)
+    hint_table = _candidate_search_hints()
+    hints = hint_table.get(q)
     if hints:
         return any(h in n for h in hints)
     for part in q.split():
@@ -878,7 +835,7 @@ def candidate_matches_search(name: str, query: str) -> bool:
             continue
         if part in n:
             return True
-        part_hints = _CANDIDATE_SEARCH_HINTS.get(part)
+        part_hints = hint_table.get(part)
         if part_hints and any(h in n for h in part_hints):
             return True
     return False
@@ -895,7 +852,7 @@ def row_candidate_technology(row: dict) -> str:
 def infer_interview_attendee(technology: str = "", name: str = "") -> str:
     if candidate_defaults_to_tool_attendee(name):
         return "Tool"
-    return "Bhavana"
+    return default_interview_attendee()
 
 
 def normalise_interview_attendee_name(raw: str | None) -> str:
@@ -904,13 +861,13 @@ def normalise_interview_attendee_name(raw: str | None) -> str:
         return ""
     canon = _canonical_reference_name(key)
     lowered = canon.lower()
-    if lowered == "nikhila":
-        return "Nikhila"
-    if lowered == "bhavana":
-        return "Bhavana"
+    staff = tuple(_people.get().values["interview_attendee_staff"])
+    for person in staff:
+        if lowered == person.lower():
+            return person
     if lowered == "tool":
         return "Tool"
-    raise ValueError("Interview attendee must be Nikhila, Bhavana, or Tool")
+    raise ValueError(f"Interview attendee must be {', '.join(staff)}, or Tool")
 
 
 # The graded feedback scale the "Mark as Attended" modal now offers, best to
@@ -1062,7 +1019,7 @@ def slot_still_stands(row: dict) -> bool:
         return False
     if row_interview_attendance_status(row) in ENDED_INTERVIEW_STATUSES:
         return False
-    if _clean_str(row.get("superseded_by_booking_id")):
+    if _clean_str(row.get("superseded_by_booking_id")) or _clean_str(row.get("duplicate_of_booking_id")):
         return False
     if len(_clean_str(row.get("date"))[:10]) != 10:
         return False
@@ -1144,7 +1101,7 @@ def row_interview_attendee(row: dict) -> str:
             # Older imports accidentally copied the referrer into this field.
             # A referrer is never an interview attendee.
             pass
-    # Bhavana is the default support attendee for every non-Tool interview.
+    # The registry's default attendee supports for every non-Tool interview.
     return infer_interview_attendee(row.get("technology") or "", row.get("name") or "")
 
 
@@ -1177,7 +1134,7 @@ def repair_invalid_interview_attendees() -> int:
 
 def _is_interview_attender_reference(reference: str | None) -> bool:
     key = (reference or "").strip().lower()
-    return key in {"bhavana", "nikhila"}
+    return key in {person.lower() for person in _people.get().values["interview_attendee_staff"]}
 
 
 def _technology_key(tech: str) -> str:
@@ -1439,9 +1396,9 @@ _ALIAS_BUILDING = False
 def _reference_alias_map() -> dict[str, str]:
     """alias key -> canonical key, from the referrer registry.
 
-    The registry already records that "LUKKA PAVAN KALYAN" is an alias of
-    "Pavan Kalyan" and that the payment account under that holder name belongs
-    to referrer-pavan. Nothing consumed it: reference buckets were built from
+    The registry already records that "SURNAME REFERRER TWO" is an alias of
+    "Referrer Two" and that the payment account under that holder name belongs
+    to referrer-two. Nothing consumed it: reference buckets were built from
     the raw string, so a recovery recorded against the account-holder name
     became a second handler with its own opening balance.
 
@@ -1514,11 +1471,11 @@ def _reference_matches_scope(ref: str, scope_key: str | None) -> bool:
 
 def _payout_excluded_handler(ref: str) -> bool:
     """Owner/admin accounts — excluded from handler payout totals and recovery UI."""
-    return _reference_key(ref) in HANDLER_PAYOUT_EXCLUDED_REF_KEYS
+    return _reference_key(ref) in handler_payout_excluded_reference_keys()
 
 
 def _canonical_reference_name(ref: str) -> str:
-    """Normalize spelling for display — 'PAVAN KALYAN' → 'Pavan Kalyan'.
+    """Normalize spelling for display — 'REFERRER TWO' → 'Referrer Two'.
 
     An alias resolves to the registry's name for that referrer, so the merged
     row is labelled with the canonical handler rather than whichever spelling
@@ -1565,7 +1522,7 @@ def reference_dropdown_names(rows: list[dict] | None = None) -> list[str]:
     if rows is None:
         rows = list_candidates()
     by_key: dict[str, str] = {}
-    for preset in HANDLER_REFERENCE_PRESETS:
+    for preset in handler_reference_presets():
         name = _canonical_reference_name(preset)
         if name:
             by_key[_reference_key(name)] = name
@@ -1984,6 +1941,22 @@ def _normalise(record: dict, *, existing: dict | None = None) -> dict:
             record.get("superseded_by_booking_id", base.get("superseded_by_booking_id"))
         ),
         "superseded_at": _clean_str(record.get("superseded_at", base.get("superseded_at"))),
+        # One interview booked twice and reconciled (11 Dec 2026): the copy names
+        # the booking it duplicated and is no interview of its own; the kept
+        # booking lists what was merged into it. Written by
+        # `reconcile_duplicate_booking`.
+        "duplicate_of_booking_id": _clean_str(
+            record.get("duplicate_of_booking_id", base.get("duplicate_of_booking_id"))
+        ),
+        "duplicate_reconciled_at": _clean_str(
+            record.get("duplicate_reconciled_at", base.get("duplicate_reconciled_at"))
+        ),
+        "duplicate_reconciled_by": _clean_str(
+            record.get("duplicate_reconciled_by", base.get("duplicate_reconciled_by"))
+        ),
+        "merged_duplicate_bookings": list(
+            record.get("merged_duplicate_bookings", base.get("merged_duplicate_bookings")) or []
+        ),
         # What the row held before it was moved: one entry per previous
         # sitting, so moving a slot in place loses no history.
         "interview_previous_sittings": list(
@@ -2231,7 +2204,7 @@ def _compute_row(row: dict) -> dict:
     enriched["referrer_complimentary_amount"] = referrer_bonus
     enriched["admin_complimentary_amount"] = admin_bonus
     # Candidate rows are shown under their own referrer. The admin bonus is
-    # itemised separately in Thrilok's earnings breakdown to avoid double count.
+    # itemised separately in the closure admin's earnings breakdown to avoid double count.
     enriched["handler_commission"] = base_commission + referrer_bonus
     enriched["total_handler_earnings"] = sum(handler_earning_allocations(row).values())
     commissionable_expected = max(0, expected - (BGV_CERTIFICATES_PAYMENT if enriched["bgv_certificates"] else 0))
@@ -2305,13 +2278,21 @@ def _compute_row(row: dict) -> dict:
     enriched["interview_attendee_resolved"] = row_interview_attendee(enriched)
     enriched["interview_attendance_status_resolved"] = row_interview_attendance_status(enriched)
     enriched["technology_resolved"] = row_candidate_technology(enriched)
+    # Designation, technology stack and skills: computed from the separate
+    # classification store, never written to the row (the stored technology
+    # keeps exactly what was entered).
+    from features import candidate_classification
+
+    # A slot row of a profile candidate shows the person's classification:
+    # it is recorded on whichever of their rows the Candidates page listed.
+    enriched.update(candidate_classification.row_fields(enriched, classification_record(enriched)))
     # No round its evidence states: Daily Ops shows "Needs Review" (23 Nov).
     enriched["interview_round_needs_review"] = interview_round_needs_review(enriched)
     return enriched
 
 
 def backfill_tool_default_interview_attendees() -> int:
-    """Persist Tool on Keerthana / Satyanarayana slots that still have empty or Bhavana."""
+    """Persist Tool on complimentary-profile slots still empty or on the default attendee."""
     data = _load(force=True)
     rows = data.get("candidates") or []
     changed = 0
@@ -2323,7 +2304,7 @@ def backfill_tool_default_interview_attendees() -> int:
         explicit = (r.get("interview_attendee") or "").strip().lower()
         if explicit == "tool":
             continue
-        if explicit and explicit not in {"", "bhavana"}:
+        if explicit and explicit not in {"", default_interview_attendee().lower()}:
             continue
         r = dict(r)
         r["interview_attendee"] = "Tool"
@@ -2389,7 +2370,7 @@ def backfill_logged_dates() -> int:
 
 
 def backfill_tool_default_candidate_technology() -> int:
-    """Persist Data Analyst on Keerthana / Satyanarayana rows still marked Unspecified."""
+    """Persist Data Analyst on complimentary-profile rows still marked Unspecified."""
     data = _load(force=True)
     rows = data.get("candidates") or []
     changed = 0
@@ -2431,7 +2412,7 @@ def _normalise_keeping_stored(record: dict, *, existing: dict) -> dict:
 
 
 def backfill_canonical_candidate_names() -> int:
-    """Merge name variants (PERLA ABHILASH vs Abilash Perla) to one canonical label."""
+    """Merge name variants (surname first vs given name first) to one canonical label."""
     data = _load(force=True)
     rows = data.get("candidates") or []
     changed = 0
@@ -2464,6 +2445,8 @@ def _apply_list_filters(
     pending_only: bool = False,
     reference: str | None = None,
     service_type: str | None = None,
+    designation: str | list[str] | None = None,
+    classification_status: str | list[str] | None = None,
 ) -> list[dict]:
     if stage and stage != "all":
         # Two filters split the stored "completed" by outcome, as the page
@@ -2489,6 +2472,12 @@ def _apply_list_filters(
         rows = [r for r in rows if (r.get("reference") or "").strip().lower() == needle]
     if service_type and service_type != "all":
         rows = [r for r in rows if _normalise_service_type(r.get("service_type"), r) == service_type]
+    designations = _filter_id_values(designation)
+    if designations:
+        rows = [r for r in rows if (r.get("designation_id") or "") in designations]
+    statuses = _filter_id_values(classification_status)
+    if statuses:
+        rows = [r for r in rows if (r.get("classification_status") or "") in statuses]
     if search:
         q = search.strip().lower()
         if q:
@@ -2498,13 +2487,38 @@ def _apply_list_filters(
                 # The status a row is shown with is searchable by its word.
                 if q.lstrip("★ ").strip() == "selected" and candidate_is_selected(r):
                     return True
-                for k in ("name", "technology", "reference", "phone", "notes", "follow_up"):
+                for k in ("name", "technology", "reference", "phone", "notes", "follow_up",
+                          "designation", "technology_stack"):
                     if q in (r.get(k) or "").lower():
                         return True
+                # Secondary skills are searchable too ("terraform" finds the
+                # DevOps engineers whose classification lists it).
+                if any(q in str(skill).lower() for skill in (r.get("secondary_skills") or [])):
+                    return True
                 return False
             rows = [r for r in rows if _hit(r)]
     rows.sort(key=lambda r: (r.get("date") or "", r.get("updated_at") or ""), reverse=True)
     return rows
+
+
+def _filter_id_values(value: str | list[str] | None) -> set[str]:
+    """Designation / status filter values: repeated or comma-separated ids; "all" is none.
+
+    Anything that is not a string or a list of strings (a route called as a
+    plain function hands over its unfilled `Query(...)` default) is no choice."""
+    if isinstance(value, str):
+        items = [value]
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        items = [item for item in value if isinstance(item, str)]
+    else:
+        return set()
+    out: set[str] = set()
+    for item in items:
+        for part in item.split(","):
+            part = part.strip()
+            if part and part != "all":
+                out.add(part)
+    return out
 
 
 def _slim_list_row(row: dict) -> dict:
@@ -2523,7 +2537,7 @@ class _PhoneNames(dict):
 
 def _same_candidate_name(a: str, b: str) -> bool:
     """Do two names belong to one person? Aliases and spelling variants do
-    ("Perla Abhilash" / "Abilash Perla", "Vekateshwarlu" / "Venkateshwarlu")."""
+    (surname first or not, a dropped letter)."""
     from features.resume_autofill import same_person
 
     first, second = canonical_candidate_name(a), canonical_candidate_name(b)
@@ -2607,6 +2621,49 @@ def _recompute_group_payment(merged: dict, group: list[dict]) -> dict:
     return _with_computed(raw)
 
 
+_PROFILE_GROUPS: tuple = (None, {})
+
+
+def classification_record(row: dict) -> dict | None:
+    """The stored classification a row shows: its own, else its profile
+    candidate's latest (another slot row of the same person), else None."""
+    from features import candidate_classification
+
+    record = candidate_classification.stored(str(row.get("id") or ""))
+    if record is None:
+        record = candidate_classification.latest_of(_profile_group_members(row))
+    return record
+
+
+def _profile_group_members(row: dict) -> list[str]:
+    """Ids of every stored slot row of the same profile candidate as `row`.
+
+    The same grouping `_collapse_profile_candidates` shows as one Candidates
+    record (phone first, then name). Round-wise rows stay their own: [].
+    Nothing is merged; this only says which rows are one person's slots.
+    """
+    global _PROFILE_GROUPS
+    if _normalise_service_type(row.get("service_type"), row) == "round_wise":
+        return []
+    data = _load()
+    seen, groups = _PROFILE_GROUPS
+    if seen is not data:
+        profile_rows = [
+            r for r in data.get("candidates") or []
+            if isinstance(r, dict) and r.get("id")
+            and _normalise_service_type(r.get("service_type"), r) != "round_wise"
+        ]
+        phones_by_name = _phones_by_name_key(profile_rows)
+        by_key: dict[str, list[str]] = {}
+        for r in profile_rows:
+            key = _profile_group_key(r, phones_by_name)
+            if key:
+                by_key.setdefault(key, []).append(str(r["id"]))
+        groups = {member: ids for ids in by_key.values() for member in ids}
+        _PROFILE_GROUPS = (data, groups)
+    return groups.get(str(row.get("id") or ""), [])
+
+
 def _collapse_profile_candidates(rows: list[dict], *, month: str | None = None) -> list[dict]:
     """Show one Candidates-page record per profile candidate.
 
@@ -2644,16 +2701,19 @@ def _collapse_profile_candidates(rows: list[dict], *, month: str | None = None) 
         merged = dict(newest)
         merged["slot_count"] = len(group)
         # A profile may have old interview-slot duplicates.  Keep its explicit
-        # Ravinder referral instead of letting a newer duplicate (for example
-        # one imported with Thrilok) replace it in the consolidated row.
-        ravinder_row = next(
-            (r for r in group if _reference_key(r.get("reference") or "") == "ravinder"),
+        # referral to the registry's preferred referrer instead of letting a
+        # newer duplicate (imported with another referrer) replace it in the
+        # consolidated row.
+        people = _people.get().values
+        preferred = people["merge_preferred_reference"]
+        preferred_row = next(
+            (r for r in group if _reference_key(r.get("reference") or "") == preferred.lower()),
             None,
         )
-        if ravinder_row:
-            merged["reference"] = "Ravinder"
-        elif key in {"keerthana", "satyanarayana", "adivi satyanarayana"}:
-            merged["reference"] = "Ravinder"
+        if preferred_row:
+            merged["reference"] = preferred
+        elif key in set(people["merge_preferred_reference_name_keys"]):
+            merged["reference"] = preferred
         all_resumes = {item.get("id"): item for r in group for item in (r.get("resumes") or []) if item.get("id")}
         if all_resumes:
             merged["resumes"] = list(all_resumes.values())
@@ -2831,7 +2891,9 @@ def list_candidates(*, stage: str | None = None, task: str | None = None,
                     pending_only: bool = False,
                     reference: str | None = None,
                     service_type: str | None = None,
-                    include_test_records: bool = True) -> list[dict]:
+                    include_test_records: bool = True,
+                    designation: str | list[str] | None = None,
+                    classification_status: str | list[str] | None = None) -> list[dict]:
     """Return candidates sorted by most-recent first.
     Optional filters: by stage, by task, by free-text search across
     name / technology / reference / phone / notes / follow_up, by month
@@ -2855,7 +2917,7 @@ def list_candidates(*, stage: str | None = None, task: str | None = None,
         else:
             rows = [r for r in rows if _row_in_month(r, month)]
     # Consolidate after month filtering. Reference filter still needs to happen
-    # after collapse to respect the Ravinder fallback logic.
+    # after collapse to respect the preferred-referrer fallback logic.
     rows = _collapse_profile_candidates(rows, month=month)
     return _apply_list_filters(
         rows,
@@ -2866,6 +2928,8 @@ def list_candidates(*, stage: str | None = None, task: str | None = None,
         pending_only=pending_only,
         reference=reference,
         service_type=service_type,
+        designation=designation,
+        classification_status=classification_status,
     )
 
 
@@ -2928,6 +2992,8 @@ def _pending_work_item(*, kind: str, row: dict, detail: str = "", priority: int 
         "candidate_name": row.get("name") or "",
         "reference": row.get("reference") or "",
         "technology": row.get("technology") or "",
+        "designation": row.get("designation_display") or row.get("designation") or "",
+        "classification_status": row.get("classification_status") or "",
         "service_type": row.get("service_type") or "profile_service",
         "date": _clean_str(row.get("date"))[:10],
     }
@@ -3044,8 +3110,26 @@ _STAGE_RANK = {"completed": 4, "in_progress": 3, "fail": 2, "dropped": 1}
 
 
 def _merge_profile_rows_for_stats(rows: list[dict]) -> dict:
-    """Collapse slot clones for KPI aggregates — max payment once per profile."""
+    """Collapse slot clones for KPI aggregates — one profile's money, once.
+
+    The money is derived exactly as the month views derive it
+    (`_recompute_group_payment`): from the verified proofs of all the slots,
+    and from the typed amount only where no slot is under proof control. The
+    largest `payment` of any clone used to stand here, so a typed amount left
+    on one old slot outranked the verified total on the others, and the opening
+    balance carried commission no month had ever shown (14 Dec 2026: Rs 5,000
+    on a typed amount Rs 10,000 above the verified one).
+    """
     merged = _merge_profile_rows_for_pending(rows)
+    proofs: dict[str, dict] = {}
+    for r in rows:
+        for proof in partition_candidate_attachments(r)["payment_proofs"]:
+            pid = str(proof.get("id") or "")
+            if pid:
+                proofs.setdefault(pid, proof)
+    group = _recompute_group_payment({**merged, "payment_proofs": list(proofs.values())}, rows)
+    merged["payment"] = int(group.get("payment") or 0)
+    merged["balance_due"] = max(0, int(merged["expected_payment"] or 0) - merged["payment"])
     merged["stage"] = max(
         (r.get("stage") or "in_progress" for r in rows),
         key=lambda s: _STAGE_RANK.get(s, 0),
@@ -3327,6 +3411,22 @@ def _drop_inactive_referrer_rows(rows: list[dict], month: str | None) -> list[di
     return kept
 
 
+def _drop_rows_after_leaving(rows: list[dict]) -> list[dict]:
+    """Keep each row whose referrer was still active in the row's own month."""
+    index, current_month = _lifecycle_index()
+    if not index:
+        return rows
+    return [
+        row for row in rows
+        if _reference_active_now(
+            row.get("reference") or "",
+            _row_display_month(row) or None,
+            index=index,
+            current_month=current_month,
+        )
+    ]
+
+
 @reads_one_snapshot
 def active_roster(
     *,
@@ -3351,11 +3451,14 @@ def active_roster(
         by_technology.keys(),
         key=lambda t: (-len(by_technology[t]), t.lower()),
     )
+    from features import candidate_classification
+
     return {
         "candidates": rows,
         "count": len(rows),
         "by_technology": tech_counts,
         "groups": {tech: by_technology[tech] for tech in sorted_techs},
+        "designation_summary": candidate_classification.summary(rows),
     }
 
 
@@ -3462,12 +3565,13 @@ def daily_interview_roster(
     filter_channel: str | None = None,
     filter_round: str | list[str] | None = None,
     filter_technology: str | list[str] | None = None,
+    filter_designation: str | list[str] | None = None,
     include_unconfirmed: bool = False,
     filter_candidate: str | list[str] | None = None,
 ) -> dict:
     """Confirmed interview slots for one calendar day (YYYY-MM-DD).
 
-    Interview attenders (Nikhila, Bhavana) see slots assigned to them.
+    Interview attenders (the registry staff) see slots assigned to them.
     Other handlers see only their referred candidates. Admins see everything.
     """
     day = (day or "").strip()[:10]
@@ -3483,6 +3587,7 @@ def daily_interview_roster(
         filter_channel=filter_channel,
         filter_round=filter_round,
         filter_technology=filter_technology,
+        filter_designation=filter_designation,
         filter_candidate=filter_candidate,
     )
     counts = _interview_attendance_counts(rows)
@@ -3516,6 +3621,11 @@ def _interview_rows_for_range(
     rows: list[dict] = []
     for raw in _load().get("candidates") or []:
         if raw.get("stage") in {"dropped", "fail"}:
+            continue
+        # A reconciled duplicate is the record of a second booking of an
+        # interview held by another row: listing it would count one sitting
+        # twice (as Pending beside its Attended twin, 11 Dec 2026).
+        if _clean_str(raw.get("duplicate_of_booking_id")):
             continue
         slot_date = (raw.get("date") or "").strip()[:10]
         if not slot_date or slot_date < start or slot_date > end:
@@ -4084,6 +4194,32 @@ def _in_progress_balance_rows(_data: dict) -> list[dict]:
     return [_with_computed(r) for r in list_candidates(stage="in_progress", month="all")]
 
 
+def profile_phone_identities(name: str, candidate_id: str = "") -> set[str]:
+    """Every phone on file for this profile, normalised (`candidate_phone_identity`).
+
+    The rows are the ones its balance is read from (`merged_balance_due_for_name`):
+    every in-progress, non-round-wise row with this name, plus the chosen row.
+    The public booking page asks for one of these before it shows a signed-out
+    visitor the profile's balance (11 Dec 2026). Empty when none is recorded.
+    """
+    key = _normalise_candidate_name_key(canonical_candidate_name(_clean_str(name)))
+    phones: set[str] = set()
+    if key:
+        for row in list_candidates(stage="in_progress", month="all"):
+            if (
+                _normalise_candidate_name_key(row.get("name") or "") == key
+                and _normalise_service_type(row.get("service_type"), row) != "round_wise"
+            ):
+                phones.add(candidate_phone_identity(row.get("phone")))
+    cid = _clean_str(candidate_id)
+    if cid:
+        row = get_candidate(cid)
+        if row and _normalise_candidate_name_key(canonical_candidate_name(row.get("name") or "")) == key:
+            phones.add(candidate_phone_identity(row.get("phone")))
+    phones.discard("")
+    return phones
+
+
 def merged_balance_due_for_name(name: str, rows: list[dict] | None = None) -> int:
     """Outstanding balance once per profile — merged slot clones."""
     canon = canonical_candidate_name(_clean_str(name))
@@ -4584,6 +4720,7 @@ def _filter_interview_rows(
     filter_channel: str | None = None,
     filter_round: str | list[str] | None = None,
     filter_technology: str | list[str] | None = None,
+    filter_designation: str | list[str] | None = None,
     filter_candidate: str | list[str] | None = None,
 ) -> list[dict]:
     """Narrow interview rows by the Daily Ops filters.
@@ -4652,6 +4789,11 @@ def _filter_interview_rows(
             r for r in rows
             if row_candidate_technology(r).lower() in tech_keys
         ]
+    # Designation filter -- by taxonomy id (features/designation_taxonomy.json),
+    # matching the designation each row shows, provisional ones included.
+    designation_values = set(filter_values(filter_designation))
+    if designation_values:
+        rows = [r for r in rows if (r.get("designation_id") or "") in designation_values]
 
     rows.sort(key=_slot_chronological_sort_key)
     return rows
@@ -4713,10 +4855,12 @@ def interview_monitor(
     filter_channel: str | None = None,
     filter_round: str | list[str] | None = None,
     filter_technology: str | list[str] | None = None,
+    filter_designation: str | list[str] | None = None,
     include_unconfirmed: bool = False,
     upcoming_only: bool = False,
     unresolved_only: bool = False,
     filter_candidate: str | list[str] | None = None,
+    pending_status: bool = False,
 ) -> dict:
     """All confirmed interview slots in a date range — admin monitor view.
 
@@ -4724,43 +4868,61 @@ def interview_monitor(
     waiting for its outcome, whatever its date. The range is deliberately
     ignored, because an interview nobody closed in May is exactly what this
     view exists to surface and no date filter an operator would think to pick
-    contains it. It takes precedence over `upcoming_only`, which is a view of
-    the days around today.
+    contains it. It takes precedence over the two views below.
+
+    `pending_status` is Daily Ops' Pending Status quick filter (11 Dec 2026):
+    every sitting whose time has passed with no status recorded, at any age,
+    until someone records one. Until then nothing on the page listed them: the
+    opening Upcoming view drops a sitting the hour it ends, and the "All
+    unresolved" list meant to hold them was no longer reachable, so an
+    interview nobody closed simply vanished from Daily Ops.
+
+    `upcoming_only` is the opening view, and it reads every date too: the
+    pending sittings still to come at any distance (the 30-day window the page
+    asks for used to cut off the rest). Its `awaiting_count` says how many
+    ended sittings the Pending Status view holds under the same filters.
     """
-    rows = _interview_rows_for_range(
-        *(_ALL_TIME_SPAN if unresolved_only else (from_date, to_date)),
-        include_unconfirmed=include_unconfirmed,
-    )
-    rows = _filter_interview_rows(
-        rows,
-        viewer_reference=viewer_reference,
-        filter_attendee=filter_attendee,
-        filter_search=filter_search,
-        filter_channel=filter_channel,
-        filter_round=filter_round,
-        filter_technology=filter_technology,
-        filter_candidate=filter_candidate,
-    )
-    # No view splits its rows in two any more. The key stays, always empty, so
-    # a reader that has not been redeployed reads "nothing awaiting" rather
-    # than failing.
+    def _read(start: str, end: str) -> list[dict]:
+        return _filter_interview_rows(
+            _interview_rows_for_range(start, end, include_unconfirmed=include_unconfirmed),
+            viewer_reference=viewer_reference,
+            filter_attendee=filter_attendee,
+            filter_search=filter_search,
+            filter_channel=filter_channel,
+            filter_round=filter_round,
+            filter_technology=filter_technology,
+            filter_designation=filter_designation,
+            filter_candidate=filter_candidate,
+        )
+
+    reads_every_date = unresolved_only or pending_status or upcoming_only
+    rows = _read(*(_ALL_TIME_SPAN if reads_every_date else (from_date, to_date)))
+    # Always empty since 11 Dec 2026: ended sittings are their own view
+    # (`pending_status`), not a list beside Upcoming's. The key stays so an
+    # older reader sees "nothing awaiting", not a failure.
     awaiting_rows: list[dict] = []
+    awaiting_count = 0
     if unresolved_only:
         # The same unresolved rule Upcoming uses — no stored status and the
         # booking still stands — so a row leaves this list the moment an
         # operator sets its status, and a superseded or cancelled sitting was
         # never in it.
         rows = _filter_upcoming_only_rows(rows)
+    elif pending_status:
+        # The other half of the same split: ended, no status, any date. It
+        # leaves this list only when a status is recorded.
+        _still_to_come, rows = _split_pending_interviews_by_slot_phase(rows)
+        awaiting_count = len(rows)
     elif upcoming_only:
         # Upcoming is what is still to come: pending sittings whose time has
-        # not passed. It used to reach 30 days back as well and hand the
-        # overdue ones to an "Awaiting outcome" section below the table --
-        # a second place to chase an outcome, and one that could only ever
-        # show the last 30 days of them. All unresolved is that list now, at
-        # any age, so a sitting whose end time has passed simply leaves this
-        # one. `_split_pending_interviews_by_slot_phase` is still what decides
-        # (IST time-aware, so it happens on the hour, not at date rollover).
-        rows, _past_their_time = _split_pending_interviews_by_slot_phase(rows)
+        # not passed. A sitting whose end time has passed with no status moves
+        # to the Pending Status view (8 Dec 2026: an "Ended - awaiting status
+        # update" section under Upcoming; 11 Dec: its own quick filter, with
+        # its live count on the button), whatever its date, and stays there
+        # until a status is recorded. The split is IST time-aware, so it
+        # happens on the hour, not at date rollover.
+        rows, past_their_time = _split_pending_interviews_by_slot_phase(rows)
+        awaiting_count = len(past_their_time)
     counts = _interview_attendance_counts(rows)
     rows = _annotate_resume_missing(annotate_duplicate_bookings(_enrich_interview_rows_with_slot_screenshots(rows)))
     by_date: dict[str, list[dict]] = {}
@@ -4774,17 +4936,18 @@ def interview_monitor(
     end = (to_date or "").strip()[:10]
     if start > end:
         start, end = end, start
-    if unresolved_only:
+    if reads_every_date:
         # Say which span was read, not the one that was asked for and ignored.
         start, end = _ALL_TIME_SPAN
     return {
         "from": start,
         "to": end,
         "unresolved_only": bool(unresolved_only),
+        "pending_status": bool(pending_status and not unresolved_only),
         "interviews": rows,
         "awaiting_interviews": awaiting_rows,
         "count": len(rows),
-        "awaiting_count": len(awaiting_rows),
+        "awaiting_count": awaiting_count,
         **counts,
         "by_date": {day: by_date[day] for day in sorted(by_date.keys())},
         "by_attendee": dict(sorted(by_attendee.items(), key=lambda kv: kv[0].lower())),
@@ -4801,9 +4964,19 @@ def interview_upcoming(
     viewer_reference: str | None = None,
     include_today_pending: bool = True,
     phase: str | None = None,
-    lookback_days: int = 30,
+    lookback_days: int | None = None,
+    all_time: bool = False,
 ) -> dict:
     """Team-wide pending interviews — split by slot phase when requested.
+
+    `lookback_days=None` (the default) reads every unresolved sitting however
+    old, the same span Slot Booking and Daily Ops' Pending Status read, so the
+    sidebar's pending count reconciles with both. A 30-day lookback silently
+    dropped older interviews nobody had closed.
+
+    `all_time` reads every date ahead too: the sidebar's Daily Ops badge counts
+    every interview still waiting for a status, the same set Daily Ops lists
+    between Upcoming and Pending Status, however old or far off.
 
     phase:
       - scheduled: slot end still in the future (sidebar upcoming list)
@@ -4814,8 +4987,12 @@ def interview_upcoming(
 
     today = date.today()
     forward_end = (today + timedelta(days=max(int(days), 1))).isoformat()
-    lookback = max(int(lookback_days), 0)
-    range_start = (today - timedelta(days=lookback)).isoformat()
+    if lookback_days is None:
+        range_start = _ALL_TIME_SPAN[0]
+    else:
+        range_start = (today - timedelta(days=max(int(lookback_days), 0))).isoformat()
+    if all_time:
+        range_start, forward_end = _ALL_TIME_SPAN
     rows = _interview_rows_for_range(range_start, forward_end)
     rows = _filter_interview_rows(
         rows,
@@ -4969,16 +5146,23 @@ def interview_global_summary(
     filter_channel: str | None = None,
     filter_round: str | list[str] | None = None,
     filter_technology: str | list[str] | None = None,
+    filter_designation: str | list[str] | None = None,
     include_unconfirmed: bool = False,
     upcoming_only: bool = False,
     unresolved_only: bool = False,
     filter_candidate: str | list[str] | None = None,
+    pending_status: bool = False,
 ) -> dict:
     """Ops snapshot — interviews by attendee/referrer/tech + tasks (scoped per viewer).
 
     `unresolved_only` matches `interview_monitor`'s view of the same name, so
     the counters above the table describe the rows in it: every interview still
-    waiting for an outcome, from any date.
+    waiting for an outcome, from any date. `pending_status` and `upcoming_only`
+    match their `interview_monitor` views the same way, every date included.
+
+    `awaiting_status_count` is the Pending Status button's number, in every
+    view: ended sittings with no status, any date, under the same filters --
+    exactly the rows that view lists when the button is pressed.
     """
     start = (from_date or "").strip()[:10]
     end = (to_date or "").strip()[:10]
@@ -4992,8 +5176,9 @@ def interview_global_summary(
         include_unconfirmed=include_unconfirmed,
     )
     all_rows = _filter_interview_rows(all_rows, viewer_reference=viewer_reference)
+    reads_every_date = unresolved_only or pending_status or upcoming_only
     rows = _interview_rows_for_range(
-        *(_ALL_TIME_SPAN if unresolved_only else (start, end)),
+        *(_ALL_TIME_SPAN if reads_every_date else (start, end)),
         include_unconfirmed=include_unconfirmed,
     )
     rows = _filter_interview_rows(
@@ -5003,8 +5188,25 @@ def interview_global_summary(
         filter_search=filter_search,
         filter_channel=filter_channel,
     )
+    # The Pending Status button's count, read from every date whatever range
+    # this summary covers. `all_rows` is that read already, scoped to the
+    # viewer; the roster's filters narrow it as they narrow the view.
+    _unused_still_to_come, awaiting_status_rows = _split_pending_interviews_by_slot_phase(
+        _filter_interview_rows(
+            all_rows,
+            filter_attendee=filter_attendee,
+            filter_search=filter_search,
+            filter_channel=filter_channel,
+            filter_round=filter_round,
+            filter_technology=filter_technology,
+            filter_designation=filter_designation,
+            filter_candidate=filter_candidate,
+        )
+    )
     if unresolved_only:
         rows = _filter_upcoming_only_rows(rows)
+    elif pending_status:
+        _unused_still_to_come, rows = _split_pending_interviews_by_slot_phase(rows)
     elif upcoming_only:
         # The roster's own Upcoming rule (interview_monitor): pending sittings
         # whose time has not passed, IST-aware. Read by date alone, a sitting
@@ -5024,8 +5226,20 @@ def interview_global_summary(
         {row_candidate_technology(row) or "Unspecified" for row in profile_option_rows},
         key=lambda name: name.lower(),
     )
-    if filter_values(filter_round) or filter_values(filter_technology):
-        rows = _filter_interview_rows(rows, filter_round=filter_round, filter_technology=filter_technology)
+    designation_option_rows = rows
+    if filter_values(filter_candidate):
+        designation_option_rows = _filter_interview_rows(designation_option_rows, filter_candidate=filter_candidate)
+    from features import candidate_classification
+
+    designation_options = [
+        {"id": item["id"], "label": item["label"], "count": item["records"]}
+        for item in candidate_classification.summary(designation_option_rows)["by_designation"]
+    ]
+    if filter_values(filter_round) or filter_values(filter_technology) or filter_values(filter_designation):
+        rows = _filter_interview_rows(
+            rows, filter_round=filter_round, filter_technology=filter_technology,
+            filter_designation=filter_designation,
+        )
     # The Candidate dropdown is built from by_candidate, so that list is taken
     # before the candidate selection narrows the rows: choosing one person
     # must not remove everyone else from the list it was chosen from. Every
@@ -5047,6 +5261,8 @@ def interview_global_summary(
     overview_candidates: dict[str, dict] = {}
     overview_levels: dict[str, int] = {}
     overview_technologies: dict[str, int] = {}
+    # Designations by id, so a filter chosen from this list is exact.
+    overview_designations: dict[str, dict] = {}
     for overview_row in overview_rows:
         candidate_label = canonical_candidate_name((overview_row.get("name") or "").strip()) or "Unknown"
         level_label = normalise_interview_round(overview_row.get("interview_round")) or (
@@ -5060,6 +5276,11 @@ def interview_global_summary(
         candidate_bucket["technologies"][technology_label] = candidate_bucket["technologies"].get(technology_label, 0) + 1
         overview_levels[level_label] = overview_levels.get(level_label, 0) + 1
         overview_technologies[technology_label] = overview_technologies.get(technology_label, 0) + 1
+        designation_id = overview_row.get("designation_id") or "unclassified"
+        designation_bucket = overview_designations.setdefault(
+            designation_id, {"id": designation_id, "name": overview_row.get("designation") or designation_id, "count": 0},
+        )
+        designation_bucket["count"] += 1
 
     # Selected is the candidate's outcome, not the period's: read over every
     # stored interview (all_rows), so a name reads the same in any range.
@@ -5170,6 +5391,7 @@ def interview_global_summary(
     return {
         "from": start,
         "to": end,
+        "awaiting_status_count": len(awaiting_status_rows),
         "available_months": interview_months,
         "booking_overview": {
             "total": len(overview_rows),
@@ -5197,6 +5419,9 @@ def interview_global_summary(
                 {"name": name, "count": count}
                 for name, count in sorted(overview_technologies.items(), key=lambda item: (-item[1], item[0].lower()))
             ],
+            "by_designation": sorted(
+                overview_designations.values(), key=lambda item: (-item["count"], item["name"].lower()),
+            ),
         },
         "interviews": {
             "count": len(rows),
@@ -5211,6 +5436,8 @@ def interview_global_summary(
             # Every profile in the period under the other filters, whatever
             # profile or round is ticked: the Profile + Round control's list.
             "technology_options": technology_options,
+            # The same for designations (taxonomy ids and labels, with counts).
+            "designation_options": designation_options,
         },
         "tasks": {
             **task_totals,
@@ -5571,10 +5798,18 @@ def roster_csv_rows(rows: list[dict]) -> str:
     import csv
     import io
 
+    from core.spreadsheet_text import spreadsheet_text
+
+    from features import candidate_classification
+
+    def fields_of(row):
+        return row if "designation" in row else {**row, **candidate_classification.row_fields(row)}
+
+    # Grouped by Technical Designation, the one classification (14 Dec 2026).
     sorted_rows = sorted(
         rows,
         key=lambda r: (
-            canonical_technology(r.get("technology") or "").lower(),
+            str(fields_of(r).get("designation") or "").lower(),
             (r.get("name") or "").strip().lower(),
         ),
     )
@@ -5584,12 +5819,22 @@ def roster_csv_rows(rows: list[dict]) -> str:
         lineterminator="\r\n",
         quoting=csv.QUOTE_ALL,
     )
-    writer.writerow(["#", "Name", "Technology"])
+    # The columns keep their places, so a sheet built on the old layout still
+    # reads; the technology is the value entered, the designation the master's.
+    writer.writerow([
+        "#", "Name", "Technology (as entered)", "Technical Designation", "Technology stack",
+        "Secondary skills", "Classification status",
+    ])
     for idx, row in enumerate(sorted_rows, start=1):
+        fields = fields_of(row)
         writer.writerow([
             idx,
-            (row.get("name") or "").strip(),
-            canonical_technology(row.get("technology") or ""),
+            spreadsheet_text((row.get("name") or "").strip()),
+            spreadsheet_text(canonical_technology(row.get("technology") or "")),
+            spreadsheet_text(fields.get("designation_display") or fields.get("designation") or ""),
+            spreadsheet_text(fields.get("technology_stack") or ""),
+            spreadsheet_text(", ".join(fields.get("secondary_skills") or [])),
+            spreadsheet_text(fields.get("classification_status_label") or ""),
         ])
     return buf.getvalue()
 
@@ -6729,12 +6974,34 @@ def _company_key(name) -> str:
     return " ".join(words)
 
 
+def _spelt_alike(a: str, b: str) -> bool:
+    """One word typed two ways ("HEXWARE" for "Hexaware"): long enough to tell,
+    and at most a letter or two apart. Short names ("TCS", "HCL") never are."""
+    if a == b:
+        return True
+    if min(len(a), len(b)) < 5:
+        return False
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.85
+
+
 def _companies_differ(a, b) -> bool:
-    """Both named, and not the same company ("Evoke" and "Evoke Technologies Pvt Ltd" are one)."""
+    """Both named, and not the same company.
+
+    "Evoke" and "Evoke Technologies Pvt Ltd" are one; so are a name and its
+    misspelling ("HEXWARE" and "Hexaware Technologies", 11 Dec 2026: the hand
+    booking's spelling made one interview two). Two different names stay two.
+    """
     ka, kb = _company_key(a), _company_key(b)
     if not ka or not kb:
         return False
-    return not (ka == kb or ka.startswith(kb + " ") or kb.startswith(ka + " "))
+    if ka == kb or ka.startswith(kb + " ") or kb.startswith(ka + " "):
+        return False
+    wa, wb = ka.split(), kb.split()
+    shorter, longer = (wa, wb) if len(wa) <= len(wb) else (wb, wa)
+    # Every word of the shorter name spelt alike, in order, at the start of the longer.
+    if all(_spelt_alike(x, y) for x, y in zip(shorter, longer)):
+        return False
+    return True
 
 
 _invite_digests: dict[tuple, str] = {}
@@ -6820,6 +7087,44 @@ def _phone_key(value) -> str:
     return digits if len(digits) == 10 else ""
 
 
+def _shares_invite(a: dict, b: dict) -> bool:
+    def same_text(x, y) -> bool:
+        return bool(x) and bool(y) and x.casefold() == y.casefold()
+    return (same_text(a["calendar_uid"], b["calendar_uid"])
+            or same_text(a["source_message_id"], b["source_message_id"])
+            or bool(a["invites"] and b["invites"] and a["invites"] & b["invites"]))
+
+
+def _name_link_corroborated(a: dict, b: dict) -> bool:
+    """Two bookings tied only by a full name: is the interview itself the same?
+
+    A name alone never makes two bookings one person's (distinct people share
+    names), so something about the interview has to say so as well: one
+    invitation, or both naming the same company, or both stating the same end
+    time. `same_interview` must still hold on top of this.
+    """
+    if _shares_invite(a, b):
+        return True
+    if _company_key(a["company"]) and _company_key(b["company"]) and not _companies_differ(a["company"], b["company"]):
+        return True
+    return bool(a["end"]) and a["end"] == b["end"]
+
+
+def _full_name_key(name) -> str:
+    """A canonical full name, or "" for one word (too common to identify anyone)."""
+    key = _normalise_candidate_name_key(canonical_candidate_name(_clean_str(name)))
+    return key if len(key.split()) >= 2 else ""
+
+
+def _identities_conflict(a: dict, b: dict) -> bool:
+    """Both rows carry a phone, or an email, and they are not the same."""
+    pa, pb = _phone_key(a.get("phone")), _phone_key(b.get("phone"))
+    if pa and pb and pa != pb:
+        return True
+    ea, eb = _clean_str(a.get("email")).casefold(), _clean_str(b.get("email")).casefold()
+    return bool(ea and eb and ea != eb)
+
+
 def find_duplicate_booking(
     candidate_id: str = "",
     *,
@@ -6871,17 +7176,30 @@ def find_duplicate_booking(
         "round": normalise_interview_round(interview_round),
         "company": _clean_str(company),
     }
-    candidates = [
-        row for row in all_booking_rows()
-        if (str(row.get("id") or "") in family or (phone_key and _phone_key(row.get("phone")) == phone_key))
-        and str(row.get("id") or "") not in excluded
-        and slot_still_stands(row)
-        and _clean_str(row.get("date"))[:10] == day
-        and normalise_interview_clock(row.get("time") or "") == start
-    ]
-    candidates.sort(key=lambda row: _clean_str(row.get("created_at")))
-    for row in candidates:
-        if same_interview(wanted, _booking_descriptor(row)):
+    # Who is asking, for the rows linked to them by name alone (below).
+    asker = next((row for row in all_booking_rows() if cid and str(row.get("id") or "") == cid), None) or {}
+    asker = {"name": _clean_str(name) or asker.get("name"), "phone": _clean_str(phone) or asker.get("phone"),
+             "email": asker.get("email")}
+    asker_name = _full_name_key(asker["name"])
+    candidates = []
+    for row in all_booking_rows():
+        rid = str(row.get("id") or "")
+        if rid in excluded or not slot_still_stands(row):
+            continue
+        if _clean_str(row.get("date"))[:10] != day or normalise_interview_clock(row.get("time") or "") != start:
+            continue
+        if rid in family or (phone_key and _phone_key(row.get("phone")) == phone_key):
+            candidates.append((row, False))
+        elif asker_name and _full_name_key(row.get("name")) == asker_name and not _identities_conflict(asker, row):
+            # The same full name, nothing on either side saying it is someone
+            # else, at this very day and start (11 Dec 2026: a hand booking and
+            # the AI booking of one interview, held by two rows of one person
+            # that no phone or identity link joined).
+            candidates.append((row, True))
+    candidates.sort(key=lambda pair: _clean_str(pair[0].get("created_at")))
+    for row, by_name_only in candidates:
+        theirs = _booking_descriptor(row)
+        if same_interview(wanted, theirs) and (not by_name_only or _name_link_corroborated(wanted, theirs)):
             return row
     return None
 
@@ -6905,6 +7223,32 @@ def same_standing_booking(
     )
 
 
+def bookings_hold_one_interview(a: dict, b: dict, da: dict | None = None, db: dict | None = None) -> bool:
+    """Do two standing bookings at one day and start hold one person's one interview?
+
+    One person: the same phone; or, neither carrying a phone, the same name (the
+    screens' long-standing grouping); or the same full name with no phone or
+    email saying otherwise, when the interview itself corroborates it. Then
+    `same_interview` decides, so a genuinely different interview at the same
+    hour -- another company, round, end time or calendar event -- is never one.
+    """
+    da = da or _booking_descriptor(a)
+    db = db or _booking_descriptor(b)
+    if not same_interview(da, db):
+        return False
+    pa, pb = _phone_key(a.get("phone")), _phone_key(b.get("phone"))
+    if pa and pb:
+        return pa == pb
+    if _identities_conflict(a, b):
+        return False
+    name_a = _normalise_candidate_name_key(a.get("name") or "")
+    if not name_a or name_a != _normalise_candidate_name_key(b.get("name") or ""):
+        return False
+    if not pa and not pb:
+        return True
+    return bool(_full_name_key(a.get("name"))) and _name_link_corroborated(da, db)
+
+
 def annotate_duplicate_bookings(rows: list[dict]) -> list[dict]:
     """Mark the rows that hold one interview twice, for the screens to flag.
 
@@ -6919,11 +7263,10 @@ def annotate_duplicate_bookings(rows: list[dict]) -> list[dict]:
     for index, row in enumerate(rows):
         if not isinstance(row, dict) or not slot_still_stands(row):
             continue
-        person = _phone_key(row.get("phone")) or _normalise_candidate_name_key(row.get("name") or "")
         start = normalise_interview_clock(row.get("time") or "")
         day = _clean_str(row.get("date"))[:10]
-        if person and start and len(day) == 10:
-            groups.setdefault((person, day, start), []).append(index)
+        if start and len(day) == 10:
+            groups.setdefault((day, start), []).append(index)
     for members in groups.values():
         if len(members) < 2:
             continue
@@ -6939,7 +7282,7 @@ def annotate_duplicate_bookings(rows: list[dict]) -> list[dict]:
 
         for x, i in enumerate(members):
             for j in members[x + 1:]:
-                if same_interview(descriptors[i], descriptors[j]):
+                if bookings_hold_one_interview(rows[i], rows[j], descriptors[i], descriptors[j]):
                     parent[find(j)] = find(i)
         clusters: dict[int, list[int]] = {}
         for i in members:
@@ -6955,6 +7298,136 @@ def annotate_duplicate_bookings(rows: list[dict]) -> list[dict]:
                 if rank > 1:
                     rows[i]["duplicate_of"] = first_id
     return rows
+
+
+#: Outcomes an operator recorded for a sitting; a merge never invents one.
+_RECORDED_OUTCOMES = frozenset({"attended", "not_attended", TECHNICAL_ISSUE_STATUS, "re_service"})
+
+#: Filled on the kept booking from its duplicate only where the kept one is blank.
+_MERGE_FILL_FIELDS = (
+    "interview_round", "interview_company", "interview_role", "interview_attendee", "phone", "email",
+    "interview_calendar_uid", "interview_calendar_sequence", "interview_source_message_id",
+    "interview_source_thread_id", "interview_source_timezone", "assessment_key",
+)
+
+
+class DuplicateMergeRefused(ValueError):
+    """Reconciling these two bookings needs the owner's decision."""
+
+
+def _proof_key(proof: dict) -> str:
+    return _clean_str(proof.get("sha256") or proof.get("utr_number") or proof.get("id"))
+
+
+def duplicate_merge_refusal(keep: dict, duplicate: dict) -> str:
+    """Why these two bookings cannot be merged without the owner, or ""."""
+    if not keep or not duplicate or str(keep.get("id")) == str(duplicate.get("id")):
+        return "not two bookings"
+    if _clean_str(keep.get("duplicate_of_booking_id")):
+        return "the booking to keep is itself a reconciled duplicate"
+    if not bookings_hold_one_interview(keep, duplicate):
+        return "not one interview by the shared booking rule"
+    kept_outcome = row_interview_attendance_status(keep)
+    copy_outcome = row_interview_attendance_status(duplicate)
+    if copy_outcome in _RECORDED_OUTCOMES and copy_outcome != kept_outcome:
+        return f"the copy carries its own outcome ({copy_outcome}); keep that one or decide between them"
+    if copy_outcome and copy_outcome not in _RECORDED_OUTCOMES:
+        return f"the copy is marked {copy_outcome}"
+    kept_payments = {_proof_key(p) for p in keep.get("payment_proofs") or [] if isinstance(p, dict)}
+    own = {_proof_key(p) for p in duplicate.get("payment_proofs") or [] if isinstance(p, dict)} - {""}
+    if own - kept_payments:
+        return "the copy holds a payment the kept booking does not"
+    return ""
+
+
+def reconcile_duplicate_booking(keep_id: str, duplicate_id: str, *, by: str) -> dict:
+    """Make one canonical booking of an interview booked twice. Nothing is deleted.
+
+    The kept booking keeps its own attendance, feedback, payments, notes and
+    screenshots; from the copy it gains only what it lacks -- blank details,
+    the copy's notes (marked as such) and any invite screenshot it does not
+    already hold -- and a `merged_duplicate_bookings` entry naming the copy.
+    The copy keeps every field it had and gains `duplicate_of_booking_id` (and
+    the superseded pointer), so it stops holding the hour, leaves every roster
+    and counter, and still shows in the person's history. Refused, writing
+    nothing, when the two are not one interview by the shared rule or when the
+    copy holds an outcome or a payment of its own (`duplicate_merge_refusal`).
+    Re-running it is a no-op.
+    """
+    keep_id, duplicate_id, by = _clean_str(keep_id), _clean_str(duplicate_id), _clean_str(by) or "reconciliation"
+    with BOOKING_LOCK:
+        keep, duplicate = get_candidate(keep_id), get_candidate(duplicate_id)
+        if duplicate and _clean_str(duplicate.get("duplicate_of_booking_id")) == keep_id:
+            return keep
+        if keep and duplicate and _clean_str(duplicate.get("duplicate_of_booking_id")):
+            raise DuplicateMergeRefused("the copy is already reconciled into another booking")
+        reason = duplicate_merge_refusal(keep or {}, duplicate or {})
+        if reason:
+            raise DuplicateMergeRefused(reason)
+        at = _now_iso()
+
+        held = booking_invite_fingerprints(keep)
+        copied: list[dict] = []
+        for shot in duplicate.get("slot_screenshot_proofs") or []:
+            if not isinstance(shot, dict):
+                continue
+            digest = _clean_str(shot.get("sha256")).lower()
+            if digest and digest in held:
+                continue
+            entry = {**shot, "merged_from_booking_id": duplicate_id}
+            name = _clean_str(shot.get("filename"))
+            if name and not shot.get("storage_key"):
+                source = os.path.join(_attachment_dir(duplicate_id, AttachmentType.SLOT_SCREENSHOT_PROOF), name)
+                if os.path.isfile(source):
+                    target_dir = _attachment_dir(keep_id, AttachmentType.SLOT_SCREENSHOT_PROOF)
+                    os.makedirs(target_dir, exist_ok=True)
+                    target = os.path.join(target_dir, name)
+                    if not os.path.exists(target):
+                        shutil.copy2(source, target)
+                else:
+                    # The file stays where it is; the record says whose it is.
+                    entry["candidate_id"] = duplicate_id
+            copied.append(entry)
+            if digest:
+                held.add(digest)
+
+        def kept_patch(row: dict) -> dict:
+            patch: dict = {}
+            for key in _MERGE_FILL_FIELDS:
+                if not _clean_str(row.get(key)) and _clean_str(duplicate.get(key)):
+                    patch[key] = duplicate.get(key)
+            copy_notes = sanitize_candidate_notes(_clean_str(duplicate.get("notes")))
+            if copy_notes and copy_notes not in _clean_str(row.get("notes")):
+                label = (f"[From the duplicate booking {duplicate_id} "
+                         f"({interview_booking_source(duplicate) or 'booking'}, created "
+                         f"{_clean_str(duplicate.get('created_at'))[:16]})]")
+                patch["notes"] = f"{_clean_str(row.get('notes'))}\n{label} {copy_notes}".strip()
+            if copied:
+                patch["slot_screenshot_proofs"] = list(row.get("slot_screenshot_proofs") or []) + copied
+            merged = list(row.get("merged_duplicate_bookings") or [])
+            if not any(str(m.get("booking_id")) == duplicate_id for m in merged if isinstance(m, dict)):
+                merged.append({
+                    "booking_id": duplicate_id, "at": at, "by": by,
+                    "source": interview_booking_source(duplicate),
+                    "created_at": _clean_str(duplicate.get("created_at")),
+                    "attendance_status": row_interview_attendance_status(duplicate),
+                })
+            patch["merged_duplicate_bookings"] = merged
+            return patch
+
+        kept = _patch_row_fields(keep_id, kept_patch)
+        if not kept:
+            raise RuntimeError("the kept booking could not be updated; nothing was changed on the copy")
+        marked = _patch_row_fields(duplicate_id, {
+            "duplicate_of_booking_id": keep_id,
+            "duplicate_reconciled_at": at,
+            "duplicate_reconciled_by": by,
+            "superseded_by_booking_id": _clean_str(duplicate.get("superseded_by_booking_id")) or keep_id,
+            "superseded_at": _clean_str(duplicate.get("superseded_at")) or at,
+        })
+        if not marked:
+            raise RuntimeError("the copy could not be marked; the kept booking has the merge recorded")
+        return get_candidate(keep_id) or kept
 
 
 # What an interview invite knows that a booking made by hand does not.
@@ -7096,6 +7569,25 @@ def normalise_interview_company(value: str | None) -> str:
     return " ".join(str(value or "").split())[:120]
 
 
+def set_interview_company(candidate_id: str, company: str, *, expected: str) -> dict:
+    """Write one booking's company and nothing else, if it still holds `expected`.
+
+    AI Mail Review's write (`core.interview_company_review`). The check runs on
+    the row as freshly read, inside the write, so an answer never lands on a
+    company someone recorded in the meantime.
+    """
+    def change(row: dict) -> dict:
+        held = _clean_str(row.get("interview_company"))
+        if held != _clean_str(expected):
+            raise ValueError(f"This booking now records {held or 'no company'}. Nothing was changed.")
+        return {"interview_company": normalise_interview_company(company)}
+
+    row = _patch_row_fields(_clean_str(candidate_id), change)
+    if row is None:
+        raise LookupError("This interview booking was not found.")
+    return row
+
+
 def normalise_interview_detail(value: str | None, limit: int = 60) -> str:
     """A short booking detail (platform, time zone) as typed: one line, spaces collapsed."""
     return " ".join(str(value or "").split())[:limit]
@@ -7133,10 +7625,13 @@ def import_confirmed_interview_slot(**kwargs) -> tuple[dict, str]:
     invite (or typed) are stamped in the same write, on the same terms.
     """
     company = normalise_interview_company(kwargs.pop("interview_company", ""))
+    time_evidence = kwargs.pop("interview_time_evidence", None)
     details = {
         "interview_platform": normalise_interview_detail(kwargs.pop("interview_platform", "")),
         "interview_meeting_link": normalise_meeting_link(kwargs.pop("interview_meeting_link", ""))[0],
         "interview_timezone": normalise_interview_detail(kwargs.pop("interview_timezone", ""), 40),
+        # The invite's own time and zone beside the IST booking (P0, 7 Dec 2026).
+        "interview_time_evidence": dict(time_evidence) if isinstance(time_evidence, dict) and time_evidence else None,
     }
     grant = find_re_service_grant(
         name=_clean_str(kwargs.get("name") or ""),
@@ -7154,6 +7649,21 @@ def import_confirmed_interview_slot(**kwargs) -> tuple[dict, str]:
     if stamp and isinstance(row, dict) and row.get("id"):
         row = _patch_row_fields(str(row["id"]), stamp) or row
     return row, action
+
+
+def record_interview_time_evidence(cid: str, evidence: dict) -> dict | None:
+    """Keep the invite's own time and zone beside a booked slot.
+
+    `evidence` is `IstConversion.evidence()` from `services.interview_timezones`:
+    the source's date, clock, zone and words, and the IST values they became.
+    It is stored as `interview_time_evidence` so Daily Ops can show what the
+    invite said, and an audit can recompute the conversion. A targeted patch,
+    for the same reason the Re-Service stamp is one: a whole-store write here
+    would carry a pre-booking snapshot back over the slot just booked.
+    """
+    if not isinstance(evidence, dict) or not evidence:
+        return None
+    return _patch_row_fields(_clean_str(cid), {"interview_time_evidence": dict(evidence)})
 
 
 def _mark_re_service_booking(cid: str, *, grant_row_id: str) -> dict | None:
@@ -7486,13 +7996,13 @@ def _import_confirmed_interview_slot(
     # Never create a candidate or a confirmed Daily Ops slot from an unmatched
     # public/import name.  A real candidate must exist first; otherwise a
     # malformed upload can silently book someone who has no interview.
-    # EXCEPTIONS: preset slot bookers (PUBLIC_SLOT_BOOKER_NAMES) and round-wise
+    # EXCEPTIONS: preset slot bookers (public_slot_booker_names()) and round-wise
     # bookings — round-wise clients type the name themselves per round, so a
     # first-time name must not be blocked.
     canon_key = _normalise_candidate_name_key(canon)
     is_preset = any(
         _normalise_candidate_name_key(n) == canon_key
-        for n in PUBLIC_SLOT_BOOKER_NAMES
+        for n in public_slot_booker_names()
     )
     is_round_wise = _normalise_service_type(service_type, {}) == "round_wise"
     if is_preset or is_round_wise:
@@ -7500,9 +8010,9 @@ def _import_confirmed_interview_slot(
         # assign path so it lands as a confirmed slot (slot_confirmed, booking
         # source, attendee) exactly like a booking for an existing candidate.
         auto_tech = tech or row_candidate_technology({"name": canon})
-        # A booking made through the form names no referrer; it is Ravinder's
-        # until someone sets another (owner, 24 Nov; it was Thrilok).
-        auto_ref = DEFAULT_SLOT_BOOKER_REFERENCE
+        # A booking made through the form names no referrer; it belongs to the
+        # registry's default slot booker until someone sets another (owner, 24 Nov).
+        auto_ref = default_slot_booker_reference()
         new_candidate = create_candidate({
             "name": canon,
             "technology": auto_tech or "Unspecified",
@@ -7736,7 +8246,7 @@ def _slot_picker_row_score(row: dict, *, prefer_react_js: bool = False) -> tuple
 def _public_slot_booking_excluded_keys() -> frozenset[str]:
     return frozenset(
         _normalise_candidate_name_key(canonical_candidate_name(n))
-        for n in PUBLIC_SLOT_BOOKING_EXCLUDED
+        for n in public_slot_booking_excluded()
     )
 
 
@@ -7758,21 +8268,21 @@ def resolve_public_slot_candidate_from_hint(hint: str) -> tuple[str | None, str]
 
     direct = canonical_candidate_name(raw)
     if direct and not excluded_from_public_slot_booking(direct):
-        for preset in PUBLIC_SLOT_BOOKER_NAMES:
+        for preset in public_slot_booker_names():
             if _normalise_candidate_name_key(preset) == _normalise_candidate_name_key(direct):
                 return canonical_candidate_name(preset), ""
 
     matches: list[str] = []
     lower = raw.lower()
-    for hint_key, name_parts in _CANDIDATE_SEARCH_HINTS.items():
+    for hint_key, name_parts in _candidate_search_hints().items():
         if len(hint_key) >= 4 and hint_key in lower:
-            for preset in PUBLIC_SLOT_BOOKER_NAMES:
+            for preset in public_slot_booker_names():
                 if excluded_from_public_slot_booking(preset):
                     continue
                 pk = _normalise_candidate_name_key(preset)
                 if any(part in pk for part in name_parts):
                     matches.append(canonical_candidate_name(preset))
-    for preset in PUBLIC_SLOT_BOOKER_NAMES:
+    for preset in public_slot_booker_names():
         if excluded_from_public_slot_booking(preset):
             continue
         if candidate_matches_search(preset, raw):
@@ -7803,6 +8313,7 @@ def interview_slot_picker_rows(
     reference: str | None = None,
     attendee_reference: str | None = None,
     channel: str | None = None,
+    include_payment_state: bool = True,
 ) -> list[dict]:
     """In-progress candidates for the slot dropdown — one entry per profile name."""
     rows = list_candidates(stage="in_progress", month="all", reference=reference)
@@ -7840,9 +8351,7 @@ def interview_slot_picker_rows(
     out: list[dict] = []
     for r in rows:
         canon = canonical_candidate_name((r.get("name") or "").strip())
-        due = merged_balance_due_for_name(canon)
-        lock = booking_payment_lock(canon, due=due)
-        out.append({
+        entry = {
             "id": r.get("id"),
             "name": canon,
             "technology": row_candidate_technology(r) or r.get("technology") or "",
@@ -7850,17 +8359,25 @@ def interview_slot_picker_rows(
             "date": r.get("date") or "",
             "time": r.get("time") or "",
             "service_type": r.get("service_type") or "",
-            "balance_due": due,
-            # A proof is needed only where the lock applies: a later slot with a
-            # balance. The first slot shows the balance as a reminder.
-            "needs_payment_proof": bool(lock["blocked"]),
-            "payment_blocked": bool(lock["blocked"]),
-            "first_slot": bool(lock["first_slot"]),
-            "payment_message": lock["message"] or lock["reminder"],
-        })
+        }
+        if include_payment_state:
+            entry.update(_slot_picker_payment_state(canon))
+        out.append(entry)
     out.sort(key=lambda r: (r.get("name") or "").lower())
     return out
 
+
+
+def _slot_picker_payment_state(name: str) -> dict:
+    due = merged_balance_due_for_name(name)
+    lock = booking_payment_lock(name, due=due)
+    return {
+        "balance_due": due,
+        "needs_payment_proof": bool(lock["blocked"]),
+        "payment_blocked": bool(lock["blocked"]),
+        "first_slot": bool(lock["first_slot"]),
+        "payment_message": lock["message"] or lock["reminder"],
+    }
 
 def eligible_profile_slot_candidate(name: str, candidate_id: str = "") -> dict | None:
     """The subscribed Profile Service candidate a public booking is for, or None.
@@ -7878,7 +8395,7 @@ def eligible_profile_slot_candidate(name: str, candidate_id: str = "") -> dict |
         return None
     entry = next(
         (
-            option for option in interview_slot_picker_rows(channel="profile")
+            option for option in interview_slot_picker_rows(channel="profile", include_payment_state=False)
             if _normalise_candidate_name_key(option.get("name") or "") == key
         ),
         None,
@@ -7890,7 +8407,7 @@ def eligible_profile_slot_candidate(name: str, candidate_id: str = "") -> dict |
         row = get_candidate(cid)
         if not row or _normalise_candidate_name_key(canonical_candidate_name(row.get("name") or "")) != key:
             return None
-    return entry
+    return {**entry, **_slot_picker_payment_state(entry["name"])}
 
 
 def interview_candidate_filter_options(
@@ -8215,7 +8732,7 @@ def _handler_reference_options(
 
     display_names: dict[str, str] = {}
     total_counts: dict[str, int] = {}
-    for preset in HANDLER_REFERENCE_PRESETS:
+    for preset in handler_reference_presets():
         name = _canonical_reference_name(preset)
         if not name:
             continue
@@ -8298,6 +8815,29 @@ def available_months(rows: list[dict] | None = None) -> list[dict]:
     return out
 
 
+def _month_add(month: str, delta: int) -> str:
+    year, mon = (int(part) for part in month[:7].split("-"))
+    index = year * 12 + (mon - 1) + delta
+    return f"{index // 12:04d}-{index % 12 + 1:02d}"
+
+
+def _salary_months_before(records: list[dict], target_month: str) -> list[str]:
+    """Every calendar month from the earliest salary start up to ``target_month`` (exclusive)."""
+    starts = sorted(
+        str(r.get("active_from") or "")[:7]
+        for r in records
+        if re.fullmatch(r"\d{4}-\d{2}", str(r.get("active_from") or "")[:7])
+    )
+    if not starts or starts[0] >= target_month:
+        return []
+    months: list[str] = []
+    month = starts[0]
+    while month < target_month and len(months) < 600:
+        months.append(month)
+        month = _month_add(month, 1)
+    return months
+
+
 def _carry_forward_balances(
     target_month: str,
     scope_key: str | None = None,
@@ -8351,7 +8891,7 @@ def _carry_forward_balances(
             if handler_share:
                 _note_month(ref_key, _row_display_month(r))
 
-        closure_admin_key = _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE)
+        closure_admin_key = _reference_key(profile_closure_admin_reference())
         row_reference = _reference_key(r.get("reference") or "")
         for comp_key, comp_amount in (
             (closure_admin_key, admin_complimentary_amount(r)),
@@ -8384,12 +8924,11 @@ def _carry_forward_balances(
         from features import handler_salaries as _hs
         if not _hs.store_available():
             raise AccountingSourceUnavailable("handler_salaries")
-        # Compute salary for each prior month individually
-        # salary_owed_by_handler with month=None returns all-time; we need per-month
-        # We'll estimate: if a handler has a monthly salary, multiply by # of prior months
-        # Actually safer to call with each prior month, but that's expensive.
-        # Instead, gather the distinct prior months and sum salary for each.
-        prior_month_set = sorted(set(_row_display_month(r) for r in prior_rows if _row_display_month(r)))
+        # Salary is owed for every calendar month a record covers, whether or
+        # not anyone registered a candidate that month. Walking only the months
+        # that had candidates dropped a salaried month with none from every
+        # later opening balance, so the ledger stopped chaining.
+        prior_month_set = _salary_months_before(_hs.list_salaries(), target_month)
         for pm in prior_month_set:
             if pm >= target_month:
                 continue
@@ -8563,14 +9102,21 @@ def stats(
     # view (`reference` set) is left alone so a departed referrer can still open
     # their own historical earnings.
     if not scope_key:
-        _earn_month = month if month and month != "all" else None
-        rows = _drop_inactive_referrer_rows(rows, _earn_month)
+        if month and month != "all":
+            rows = _drop_inactive_referrer_rows(rows, month)
+        else:
+            # All-time is history, not a current view: a former member's
+            # months before they left stay in it, and only rows dated in or
+            # after their leaving month drop out. Judging every row against
+            # the current month removed their commission but kept their
+            # payouts, which turned settled history into a false recovery.
+            rows = _drop_rows_after_leaving(rows)
 
-    # Thrilok's admin complimentary amount is earned on every completed
+    # The closure admin's complimentary amount is earned on every completed
     # profile, including profiles referred by someone else. Keep those rows
     # out of scoped candidate/revenue data and import only the ₹5k allocation.
     admin_extra_rows: list[dict] = []
-    if scope_key == _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE):
+    if scope_key == _reference_key(profile_closure_admin_reference()):
         if month and month != "all":
             admin_source_rows = list_candidates(
                 month=month,
@@ -8624,7 +9170,7 @@ def stats(
         expected = effective_expected_payment(r)
         balance = max(0, expected - amt)
         # Base commission stays at 50% of eligible cash. Closed profile-service
-        # rows add ₹5k to the referrer and ₹5k to Thrilok as admin.
+        # rows add ₹5k to the referrer and ₹5k to the closure admin.
         base_commission = referrer_commission_amount(r)
         referrer_bonus = referrer_complimentary_amount(r)
         admin_bonus = admin_complimentary_amount(r)
@@ -8688,13 +9234,13 @@ def stats(
             bucket["company_revenue_completed"] += company_share
             bucket["auto_earnings_completed"] += referrer_earnings
 
-        if admin_bonus and (not scope_key or scope_key == _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE)):
-            admin_key = _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE)
+        if admin_bonus and (not scope_key or scope_key == _reference_key(profile_closure_admin_reference())):
+            admin_key = _reference_key(profile_closure_admin_reference())
             admin_bucket = perf.get(admin_key)
             if admin_bucket is None:
                 admin_bucket = {
                     "ref_key": admin_key,
-                    "name": PROFILE_CLOSURE_ADMIN_REFERENCE,
+                    "name": profile_closure_admin_reference(),
                     "count": 0, "completed": 0, "in_progress": 0,
                     "fail": 0, "dropped": 0,
                     "revenue_total": 0, "revenue_completed": 0,
@@ -8714,16 +9260,16 @@ def stats(
             admin_bucket["admin_complimentary_count"] += 1
             admin_bucket["auto_earnings_completed"] += admin_bonus
 
-    # A Thrilok-scoped request intentionally excludes other handlers' candidate
-    # rows. Import only Thrilok's admin allocation from those rows so private
+    # A closure-admin-scoped request intentionally excludes other handlers' candidate
+    # rows. Import only the closure admin's allocation from those rows so private
     # candidate/revenue details remain out of the scoped response.
     if admin_extra_rows:
-        admin_key = _reference_key(PROFILE_CLOSURE_ADMIN_REFERENCE)
+        admin_key = _reference_key(profile_closure_admin_reference())
         admin_bucket = perf.get(admin_key)
         if admin_bucket is None:
             admin_bucket = {
                 "ref_key": admin_key,
-                "name": PROFILE_CLOSURE_ADMIN_REFERENCE,
+                "name": profile_closure_admin_reference(),
                 "count": 0, "completed": 0, "in_progress": 0,
                 "fail": 0, "dropped": 0,
                 "revenue_total": 0, "revenue_completed": 0,
@@ -9056,6 +9602,61 @@ def stats(
     # Sum of all handlers' prior balances for the global net payout
     total_prior_balance = sum(int(p.get("prior_balance") or 0) for p in perf.values() if not p.get("payout_excluded"))
 
+    # ── All-time: the balance is the running ledger's, not a lifetime sum ──
+    # Lifetime earned minus lifetime paid also counts April and May 2026,
+    # which the ledger treats as settled outside it (no payouts were recorded
+    # for them). So the all-time balance is the ledger's closing balance at the
+    # end of the current month -- the same figure the current month shows --
+    # and the gap is reported, not hidden, as settled before the ledger.
+    total_settled_before_ledger = 0
+    if not month or month == "all":
+        try:
+            from features import referrer_registry as _rr
+            _closing_month = _month_add(_rr._current_month(), 1)
+        except Exception:
+            _closing_month = _month_add(datetime.now(timezone.utc).strftime("%Y-%m"), 1)
+        ledger = _carry_forward_balances(
+            target_month=_closing_month,
+            scope_key=scope_key,
+            service_type_filter=_service_type_param if _service_type_param and _service_type_param != "all" else None,
+        )
+        for key, cf_data in ledger.items():
+            if int(cf_data.get("prior_balance") or 0) and key not in perf and not _payout_excluded_handler(key):
+                # A balance is never dropped for want of a row in this view.
+                perf[key] = {
+                    "ref_key": key,
+                    "name": _canonical_reference_name(key) or key.title(),
+                    "count": 0, "completed": 0, "in_progress": 0,
+                    "fail": 0, "dropped": 0, "revenue_total": 0, "revenue_completed": 0,
+                    "pending_total": 0, "pending_count": 0,
+                    "auto_earnings_total": 0, "auto_earnings_completed": 0,
+                    "commission_total": 0, "base_commission_total": 0,
+                    "referrer_complimentary_total": 0, "admin_complimentary_total": 0,
+                    "referrer_complimentary_count": 0, "admin_complimentary_count": 0,
+                    "complimentary_total": 0, "salary_total": 0, "salary_monthly": 0,
+                    "salary_active": False, "paid_out_total": 0, "paid_out_count": 0,
+                    "recoveries_total": 0, "recoveries_count": 0, "prior_balance": 0,
+                    "company_revenue_total": 0, "company_revenue_completed": 0,
+                    "consultancy_count": 0, "conversion_pct": 0,
+                }
+        for p in perf.values():
+            if p.get("payout_excluded"):
+                continue
+            key = (p.get("ref_key") or _reference_key(p.get("name"))).strip().lower()
+            lifetime_net = (
+                int(p.get("auto_earnings_total") or 0)
+                - int(p.get("recoveries_total") or 0)
+                - int(p.get("paid_out_total") or 0)
+            )
+            closing = int((ledger.get(key) or {}).get("prior_balance") or 0)
+            settled = lifetime_net - closing
+            p["settled_before_ledger"] = settled
+            p["net_payable"] = closing
+            p["net_earning"] = closing
+            p["cash_payout"] = max(0, closing)
+            p["carry_forward_receivable"] = max(0, -closing)
+            total_settled_before_ledger += settled
+
     # ── April & May 2026: force global handler payout to settled ──
     if month in ("2026-04", "2026-05"):
         total_handler_auto_earnings = total_handler_paid_out
@@ -9071,6 +9672,19 @@ def stats(
             p for p in top_performers
             if (p.get("ref_key") or _reference_key(p.get("name") or "")) == scope_key
         ]
+
+    # Label, never filter: whether each person is on the team now. A member
+    # who has left still has history and may still be owed money, so their
+    # row stays exactly as computed; the page only says they are former.
+    # Judged against today, whatever month is being viewed.
+    _team_index, _team_month = _lifecycle_index()
+    for p in top_performers:
+        fields = _team_index.get(" ".join(str(p.get("name") or "").strip().lower().split())) or {}
+        former = not _reference_active_now(
+            p.get("name") or "", None, index=_team_index, current_month=_team_month,
+        )
+        p["team_status"] = "former" if former else "active"
+        p["team_inactive_from"] = (fields.get("inactive_effective_month") or None) if former else None
 
     result = {
         "total": total,
@@ -9114,19 +9728,22 @@ def stats(
         "recoverable_company_share_total": total_company_share_recoverable,
         "handler_approved_expenses_total": total_handler_paid_out,
         "month_end_commission_payout":   total_handler_commission - total_handler_recoveries - total_handler_paid_out,
-        "net_handler_payout":           (total_handler_auto_earnings - total_handler_recoveries - total_handler_paid_out) + total_prior_balance,
+        "net_handler_payout":           (total_handler_auto_earnings - total_handler_recoveries - total_handler_paid_out) + total_prior_balance - total_settled_before_ledger,
         "handler_cash_payout": max(
             0,
             (total_handler_auto_earnings - total_handler_recoveries - total_handler_paid_out)
-            + total_prior_balance,
+            + total_prior_balance - total_settled_before_ledger,
         ),
         "handler_carry_forward_receivable": max(
             0,
             -(
                 (total_handler_auto_earnings - total_handler_recoveries - total_handler_paid_out)
-                + total_prior_balance
+                + total_prior_balance - total_settled_before_ledger
             ),
         ),
+        # All-time only: earned minus paid for months the ledger counts as
+        # settled outside it (April and May 2026). Zero for a month view.
+        "handler_settled_before_ledger_total": total_settled_before_ledger,
         # When a required accounting store cannot be read, every payable figure
         # above is arithmetically sound and factually incomplete. Say so, so no
         # caller presents it as a settled amount owed.
@@ -9179,6 +9796,8 @@ def bootstrap_data(
     pending_only: bool = False,
     reference: str | None = None,
     include_global_stats: bool = False,
+    designation: str | list[str] | None = None,
+    classification_status: str | list[str] | None = None,
 ) -> dict:
     """Single-pass list + stats for the Candidates page (one DB read, one enrich pass)."""
     scope_key: str | None = None
@@ -9204,7 +9823,15 @@ def bootstrap_data(
         month=month,
         pending_only=pending_only,
         reference=reference,
+        designation=designation,
+        classification_status=classification_status,
     )
+    # Designation counts for the overview: every record in this month and
+    # scope, whatever the stage or designation filter, so a chip keeps showing
+    # what choosing it would give. Records and unique people (by phone).
+    from features import candidate_classification
+
+    designation_rows = _apply_list_filters(scoped_rows, month=month, reference=reference)
     stats_payload = stats(
         month=month,
         reference=reference,
@@ -9223,6 +9850,7 @@ def bootstrap_data(
         "candidates": [_slim_list_row(r) for r in list_rows],
         "count": len(list_rows),
         "stats": stats_payload,
+        "designation_summary": candidate_classification.summary(designation_rows),
     }
     if include_global_stats:
         global_stats = stats(
@@ -10092,24 +10720,47 @@ def _release_credit_for_deleted_proof(cid: str, removed: dict) -> None:
         logging.getLogger(__name__).exception("could not release the credit of a deleted proof")
 
 
-def _discard_proof_file(removed: dict, row_id: str, rows: list[dict]) -> None:
-    """Delete a proof's image only when no row still holds a record of it.
+#: Images of deleted proofs are moved here (inside the folder that held them),
+#: not erased: deleting a proof removes its record, never the evidence itself.
+DELETED_PROOF_DIR = "_deleted"
+
+
+def _set_aside_proof_file(path: str) -> str:
+    """Move one proof image into its folder's `_deleted`; returns where it went."""
+    folder, name = os.path.split(path)
+    target_dir = os.path.join(folder, DELETED_PROOF_DIR)
+    os.makedirs(target_dir, exist_ok=True)
+    target = os.path.join(target_dir, name)
+    if os.path.exists(target):
+        stem, ext = os.path.splitext(name)
+        target = os.path.join(
+            target_dir, f"{stem}.{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f')}{ext}"
+        )
+    os.replace(path, target)
+    return target
+
+
+def _discard_proof_file(removed: dict, row_id: str, rows: list[dict]) -> list[str]:
+    """Set a proof's image aside only when no row still holds a record of it.
 
     A profile's slot rows each carry a copy of the same proof, all pointing at
     the one file its owning row stored. Removing the proof from one row used to
     delete that file whatever the others held, leaving their copies with nothing
-    behind them. The file goes only with the last record.
+    behind them. The file goes only with the last record, and then into the
+    folder's `_deleted` rather than away: nothing reads it there, and nothing is
+    lost. Returns the paths it was moved to.
     """
     proof_id = str(removed.get("id") or "")
     if not proof_id:
-        return
+        return []
     for row in rows:
         for proof in partition_candidate_attachments(row)["payment_proofs"]:
             if str(proof.get("id")) == proof_id:
-                return
+                return []
     name = str(removed.get("filename") or "")
     if not name:
-        return
+        return []
+    moved: list[str] = []
     owners = {row_id, str(removed.get("candidate_id") or "")} - {""}
     for owner in owners:
         for folder in (
@@ -10119,64 +10770,326 @@ def _discard_proof_file(removed: dict, row_id: str, rows: list[dict]) -> None:
             path = os.path.join(folder, name)
             try:
                 if os.path.isfile(path):
-                    os.remove(path)
+                    moved.append(_set_aside_proof_file(path))
             except OSError:
                 pass
+    return moved
+
+
+def _without_payment_proof(row: dict, pid: str) -> tuple[dict, list[tuple[str, dict]]]:
+    """This row's proof lists without payment proof `pid`, and what was taken.
+
+    A payment proof is stored in `payment_proofs` or, for uploads made before
+    typed attachments, in the legacy `proofs` list, where
+    `partition_candidate_attachments` finds it and the editor shows it. Deleting
+    used to look in the first list only, so a legacy record -- the uploads whose
+    images were lost in the 25 Aug 2026 server move -- answered "Proof not
+    found" however often it was deleted. A legacy record is taken only when it
+    is a payment proof by the same test that lists it as one, or when it repeats
+    a typed payment proof's id and would resurface the moment that one went.
+    Returns ({field: remaining list}, [(field, removed record)]).
+    """
+    pid = str(pid or "")
+    patch: dict = {}
+    removed: list[tuple[str, dict]] = []
+    if not pid or not isinstance(row, dict):
+        return patch, removed
+    typed = [p for p in (row.get("payment_proofs") or [])]
+    kept = []
+    for proof in typed:
+        if isinstance(proof, dict) and str(proof.get("id")) == pid:
+            removed.append(("payment_proofs", dict(proof)))
+        else:
+            kept.append(proof)
+    typed_hit = bool(removed)
+    if typed_hit:
+        patch["payment_proofs"] = kept
+    legacy = [p for p in (row.get("proofs") or [])]
+    kept_legacy = []
+    for proof in legacy:
+        if (
+            isinstance(proof, dict)
+            and str(proof.get("id")) == pid
+            and (
+                typed_hit
+                or classify_legacy_attachment(proof, row) == AttachmentType.PAYMENT_PROOF
+            )
+        ):
+            removed.append(("proofs", dict(proof)))
+        else:
+            kept_legacy.append(proof)
+    if len(kept_legacy) != len(legacy):
+        patch["proofs"] = kept_legacy
+    return patch, removed
 
 
 def delete_proof(cid: str, pid: str) -> bool:
-    """Remove a proof from the candidate + delete its file from disk.
-    Also searches slot-clone rows with the same name in case proof was merged from another row."""
-    cdata = _load()
-    rows = cdata.get("candidates") or []
-    # First try the exact row
+    """Remove one row's record of a proof, set its file aside, recalculate.
+
+    Also searches slot-clone rows with the same name in case the proof was
+    merged from another row. The record may be typed or legacy (see
+    `_without_payment_proof`). The editor's delete goes through
+    `delete_payment_proof`, which removes every copy and guards the money.
+    """
+    rows = _load(force=True).get("candidates") or []
     target_row = next((r for r in rows if r.get("id") == cid), None)
-    if target_row:
-        proofs = list(target_row.get("payment_proofs") or [])
-        for i, p in enumerate(proofs):
-            if p.get("id") == pid:
-                removed = proofs.pop(i)
-                target_row["payment_proofs"] = proofs
-                target_row["updated_at"] = _now_iso()
-                cdata["candidates"] = rows
-                _save(cdata)
-                _discard_proof_file(removed, cid, rows)
-                _release_credit_for_deleted_proof(cid, removed)
-                recalculate_received_total(
-                    cid,
-                    trigger="proof_deleted",
-                    proof_change="deleted",
-                    proof_id=pid,
-                    reason=f"Payment proof {pid} deleted.",
-                )
-                return True
-    # If not found on the target row, search all rows with the same name (slot clones)
-    if target_row:
-        name_key = _normalise_candidate_name_key(target_row.get("name") or "")
-        for r in rows:
-            if r.get("id") == cid:
-                continue
-            if _normalise_candidate_name_key(r.get("name") or "") != name_key:
-                continue
-            proofs = list(r.get("payment_proofs") or [])
-            for i, p in enumerate(proofs):
-                if p.get("id") == pid:
-                    removed = proofs.pop(i)
-                    r["payment_proofs"] = proofs
-                    r["updated_at"] = _now_iso()
-                    cdata["candidates"] = rows
-                    _save(cdata)
-                    _discard_proof_file(removed, str(r["id"]), rows)
-                    _release_credit_for_deleted_proof(str(r["id"]), removed)
-                    recalculate_received_total(
-                        str(r["id"]),
-                        trigger="proof_deleted",
-                        proof_change="deleted",
-                        proof_id=pid,
-                        reason=f"Payment proof {pid} deleted from slot-clone row.",
-                    )
-                    return True
+    if not target_row:
+        return False
+    name_key = _normalise_candidate_name_key(target_row.get("name") or "")
+    # First the exact row, then rows with the same name (slot clones).
+    candidates = [target_row] + [
+        r for r in rows
+        if r.get("id") != cid
+        and _normalise_candidate_name_key(r.get("name") or "") == name_key
+    ]
+    for r in candidates:
+        _patch, removed = _without_payment_proof(r, pid)
+        if not removed:
+            continue
+        row_id = str(r["id"])
+        if _patch_row_fields(row_id, lambda current: _without_payment_proof(current, pid)[0]) is None:
+            return False
+        record = removed[0][1]
+        _discard_proof_file(record, row_id, _load(force=True).get("candidates") or [])
+        _release_credit_for_deleted_proof(row_id, record)
+        recalculate_received_total(
+            row_id,
+            trigger="proof_deleted",
+            proof_change="deleted",
+            proof_id=pid,
+            reason=(
+                f"Payment proof {pid} deleted."
+                if row_id == cid
+                else f"Payment proof {pid} deleted from slot-clone row."
+            ),
+        )
+        return True
     return False
+
+
+_PROOF_FILE_URL = re.compile(r"^/candidates/([^/]+)/(?:proofs|attachments/payment_proof)/")
+
+
+def proof_deletion_audit_file() -> str:
+    """Where `delete_payment_proof` keeps its append-only log: beside the store."""
+    return os.environ.get("PAYMENT_PROOF_DELETION_AUDIT_FILE") or os.path.join(
+        os.path.dirname(_FILE), "payment_proof_deletion_audit.json"
+    )
+
+
+def _proof_scope_rows(rows: list[dict], *row_ids: str) -> list[dict]:
+    """The rows the editor shows as one candidate, for the rows it names.
+
+    The named rows, every slot row of their profile (the grouping the editor's
+    detail view uses), and same-name rows (the slot-clone search `delete_proof`
+    has always made). Named rows come first.
+    """
+    wanted = [str(i) for i in row_ids if str(i or "")]
+    by_id = {str(r.get("id") or ""): r for r in rows if isinstance(r, dict)}
+    anchors = [by_id[i] for i in dict.fromkeys(wanted) if i in by_id]
+    if not anchors:
+        return []
+    is_profile = lambda r: _normalise_service_type(r.get("service_type"), r) != "round_wise"  # noqa: E731
+    profile_rows = [r for r in rows if isinstance(r, dict) and is_profile(r)]
+    phones_by_name = _phones_by_name_key(profile_rows)
+    group_keys = {
+        _profile_group_key(a, phones_by_name) for a in anchors if is_profile(a)
+    } - {""}
+    name_keys = {_normalise_candidate_name_key(a.get("name") or "") for a in anchors} - {""}
+    scope = list(anchors)
+    for r in rows:
+        if not isinstance(r, dict) or any(r is a for a in anchors):
+            continue
+        if group_keys and is_profile(r) and _profile_group_key(r, phones_by_name) in group_keys:
+            scope.append(r)
+        elif name_keys and _normalise_candidate_name_key(r.get("name") or "") in name_keys:
+            scope.append(r)
+    return scope
+
+
+def _proof_image_available(copies: list[dict]) -> bool:
+    """Can the editor show this proof's screenshot from any of its copies?
+
+    Asked exactly as the editor asks: through the URL the record carries, served
+    by `get_attachment`. A record whose state already says the file cannot be
+    re-read is unavailable however the disk looks.
+    """
+    for proof in copies:
+        if payment_receipts.file_availability(proof) in payment_receipts.FILE_STATES_BLOCKING_VERIFICATION:
+            continue
+        match = _PROOF_FILE_URL.match(str(proof.get("url") or ""))
+        if match and get_attachment(
+            match.group(1), str(proof.get("id") or ""), AttachmentType.PAYMENT_PROOF
+        ):
+            return True
+    return False
+
+
+def _verified_figures(proofs: list[dict]) -> dict:
+    unique = payment_receipts.unique_verified_proofs(proofs)
+    return {
+        "verified_total": sum(payment_receipts.proof_amount(p) for p in unique),
+        "verified_count": len(unique),
+    }
+
+
+def _proofs_by_id(rows: list[dict]) -> list[dict]:
+    """The union of these rows' payment proofs, one per id, as the editor merges them."""
+    seen: dict[str, dict] = {}
+    for row in rows:
+        for proof in partition_candidate_attachments(row)["payment_proofs"]:
+            key = str(proof.get("id") or "")
+            if key and key not in seen:
+                seen[key] = proof
+    return list(seen.values())
+
+
+def delete_payment_proof(
+    cid: str, pid: str, *, view: str = "", reviewer: str = "administrator"
+) -> dict:
+    """Delete one payment proof as the editor shows it.
+
+    The editor shows a candidate's proofs from all its rows merged by id, and a
+    profile's slot rows each carry a copy of a proof under the same id. Removing
+    the copy on one row left the others, so the proof came back on the next
+    read and the counts never moved. Every copy goes, typed or legacy.
+
+    Money: a proof whose screenshot is still shown is deleted as before -- the
+    received total is recalculated from the remaining verified proofs and the
+    ledger credit is released once no proof of that transaction remains. A
+    proof whose screenshot is gone is a record only: deleting it never
+    recalculates and never touches the ledger, and it is refused outright if
+    removing it would change a verified figure of the candidate or of any row
+    that holds it, because then it is the only evidence of a verified payment
+    (the amount, reference and receiver it recorded are that evidence).
+
+    Every outcome but "not found" is written to the deletion audit, the
+    original records whole, before anything is removed. Returns a dict whose
+    `status` is "deleted", "refused", "not_found" or "failed".
+    """
+    from features import payment_proof_deletion_audit
+
+    cid, pid, view = _clean_str(cid), _clean_str(pid), _clean_str(view)
+    rows = _load(force=True).get("candidates") or []
+    scope = _proof_scope_rows(rows, cid, view)
+    holders: list[tuple[str, str, dict]] = []
+    for row in scope:
+        for field, record in _without_payment_proof(row, pid)[1]:
+            holders.append((str(row.get("id") or ""), field, record))
+    if not pid or not holders:
+        return {"status": "not_found", "message": "Proof not found"}
+
+    holder_ids = list(dict.fromkeys(row_id for row_id, _, _ in holders))
+    record = next((rec for _, field, rec in holders if field == "payment_proofs"), holders[0][2])
+    image_available = _proof_image_available([rec for _, _, rec in holders])
+    orphaned = not image_available
+
+    union = _proofs_by_id(scope)
+    figures = {
+        "candidate": {
+            "before": _verified_figures(union),
+            "after": _verified_figures([p for p in union if str(p.get("id")) != pid]),
+        }
+    }
+    for row in scope:
+        row_id = str(row.get("id") or "")
+        if row_id not in holder_ids:
+            continue
+        own = partition_candidate_attachments(row)["payment_proofs"]
+        figures[row_id] = {
+            "before": _verified_figures(own),
+            "after": _verified_figures([p for p in own if str(p.get("id")) != pid]),
+        }
+    unchanged = all(f["before"] == f["after"] for f in figures.values())
+
+    audit_file = proof_deletion_audit_file()
+    entry = {
+        "proof_id": pid,
+        "requested_candidate_id": cid,
+        "view_candidate_id": view,
+        "reviewer": _clean_str(reviewer) or "administrator",
+        "screenshot_available": image_available,
+        "verified_figures": figures,
+        "copies": [
+            {"row_id": row_id, "field": field, "record": rec}
+            for row_id, field, rec in holders
+        ],
+    }
+    if orphaned and not unchanged:
+        stake = (
+            figures["candidate"]["before"]["verified_total"]
+            - figures["candidate"]["after"]["verified_total"]
+        ) or max(
+            (f["before"]["verified_total"] - f["after"]["verified_total"] for f in figures.values()),
+            default=0,
+        )
+        amount = f"verified ₹{stake:,} payment" if stake > 0 else "verified payment"
+        message = (
+            f"This record is the only evidence of a {amount}, so it was kept: "
+            "deleting it would change the received total. Its screenshot is "
+            "unavailable; re-upload the screenshot to restore it."
+        )
+        payment_proof_deletion_audit.record(
+            audit_file, {**entry, "outcome": "refused", "reason": message}
+        )
+        return {"status": "refused", "reason": "verified_payment_evidence", "message": message}
+
+    logged = payment_proof_deletion_audit.record(
+        audit_file,
+        {
+            **entry,
+            "outcome": "deleted",
+            "reason": (
+                "Screenshot unavailable; record deleted without changing any payment figure."
+                if orphaned
+                else "Payment proof deleted; received total recalculated from the remaining verified proofs."
+            ),
+        },
+    )
+    failed = [
+        row_id for row_id in holder_ids
+        if _patch_row_fields(row_id, lambda current: _without_payment_proof(current, pid)[0]) is None
+    ]
+    if failed:
+        payment_proof_deletion_audit.record(
+            audit_file,
+            {"proof_id": pid, "outcome": "incomplete", "failed_rows": failed,
+             "deleted_entry_id": logged["entry_id"]},
+        )
+        return {
+            "status": "failed",
+            "message": "The proof could not be removed from every record. Try again.",
+        }
+
+    after = _load(force=True).get("candidates") or []
+    set_aside: list[str] = []
+    for row_id, _, rec in holders:
+        set_aside.extend(_discard_proof_file(rec, row_id, after))
+    if set_aside:
+        payment_proof_deletion_audit.record(
+            audit_file,
+            {"proof_id": pid, "outcome": "file_set_aside", "paths": set_aside,
+             "deleted_entry_id": logged["entry_id"]},
+        )
+    if not orphaned:
+        _release_credit_for_deleted_proof(holder_ids[0], record)
+        for row_id in holder_ids:
+            recalculate_received_total(
+                row_id,
+                trigger="proof_deleted",
+                proof_change="deleted",
+                proof_id=pid,
+                reviewer=_clean_str(reviewer) or "administrator",
+                reason=f"Payment proof {pid} deleted.",
+            )
+    return {
+        "status": "deleted",
+        "proof_id": pid,
+        "rows": holder_ids,
+        "screenshot_available": image_available,
+        "financially_unchanged": unchanged,
+        "audit_entry_id": logged["entry_id"],
+    }
 
 
 def update_proof_note(cid: str, pid: str, note: str) -> dict | None:

@@ -36,15 +36,16 @@ function response(body) {
 let listRequests = [];
 let summaryRequests = [];
 
-function install(summaryOverride = {}) {
+function install(summaryOverride = {}, tabCounts = null) {
   listRequests = [];
   summaryRequests = [];
   vi.stubGlobal("WebSocket", FakeWebSocket);
   vi.stubGlobal("fetch", vi.fn((url) => {
     const path = String(url);
     if (path.includes("/notifications?")) {
-      listRequests.push(new URL(path, "http://test.invalid").searchParams);
-      return response({ notifications: [], total: 0 });
+      const params = new URL(path, "http://test.invalid").searchParams;
+      listRequests.push(params);
+      return response({ notifications: [], total: 0, tab_counts: params.has("include_tab_counts") ? tabCounts : null });
     }
     if (path.includes("/summary")) {
       summaryRequests.push(path);
@@ -79,6 +80,17 @@ describe("MAIL_TABS definition", () => {
     expect(MAIL_TABS.find((t) => t.id === "retry").filterValue).toBe("retry_pending");
     expect(MAIL_TABS.find((t) => t.id === "booking").filterValue).toBe("booking_failed");
   });
+});
+
+it("uses the counts from the filtered list without sending requests for each tab", async () => {
+  install({}, { unread: 2, retry: 3, booking: 4, all: 5 });
+  renderScreen();
+  await waitFor(() => expect(lastList()).toBeDefined());
+  fireEvent.change(screen.getByLabelText("Search notifications"), { target: { value: "example" } });
+  await waitFor(() => expect(screen.getByRole("tab", { name: /All Alerts/ })).toHaveTextContent("All Alerts 5"));
+  expect(lastList().get("search")).toBe("example");
+  expect(lastList().get("include_tab_counts")).toBe("true");
+  expect(listRequests.filter(params => params.get("limit") === "1")).toHaveLength(0);
 });
 
 // ── Default state ─────────────────────────────────────────────────────────────
@@ -136,8 +148,8 @@ describe("live count badges", () => {
     renderScreen();
     await waitFor(() => expect(summaryRequests.length).toBeGreaterThan(0));
     const tab = await screen.findByRole("tab", { name: /All Alerts/ });
-    // 109 > 99, so the badge caps at "99+"
-    expect(tab.textContent).toContain("99+");
+    // The whole count, as the mockup draws "All Alerts 232".
+    expect(tab.textContent).toContain("109");
   });
 });
 
@@ -327,7 +339,7 @@ describe("tab-aware empty state", () => {
 
   it("shows a friendly message when Unread Invitations is empty", async () => {
     renderScreen();
-    await screen.findByText("No unread invitations. All caught up!");
+    await screen.findByText("No unread invitations.");
   });
 
   it("shows an appropriate message when AI Retry Pending is empty", async () => {
@@ -392,15 +404,15 @@ describe("badges follow the filters the table applies", () => {
     fireEvent.change(screen.getByLabelText("Alert type filter"), { target: { value: "selection" } });
     await screen.findByText("None of the 7 in Unread Invitations match these filters.");
     const tab = screen.getByRole("tab", { name: /Unread Invitations/ });
-    await waitFor(() => expect(tab.querySelector(".mail-tab__count").textContent).toBe("0"));
+    await waitFor(() => expect(tab.querySelector(".ui-tabs__count").textContent).toBe("0"));
     expect(tab).toHaveAttribute("title", "0 of 7 match the filters");
-    // The count requests are the table's own, ungrouped so a badge counts mails.
+    // The count requests are the table's own, so a badge counts what the table holds.
     const counted = listRequests.filter((p) => p.get("limit") === "1");
     expect(counted.some((p) => p.get("is_read") === "false" && p.get("classification_group") === "selection" && !p.has("group_by"))).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(document.querySelector(".mail-empty-state .ui-reset-filters"));
     await screen.findByText("Invite 6");
-    await waitFor(() => expect(tab.querySelector(".mail-tab__count").textContent).toBe("7"));
+    await waitFor(() => expect(tab.querySelector(".ui-tabs__count").textContent).toBe("7"));
     expect(tab).not.toHaveAttribute("title");
   });
 
@@ -423,10 +435,10 @@ describe("a list that fails to load", () => {
     }));
   });
 
-  it("says it failed instead of 'All caught up' under a badge of 7", async () => {
+  it("says it failed instead of 'No unread invitations.' under a badge of 7", async () => {
     renderScreen();
     await screen.findByText("Mail alerts could not be loaded.");
-    expect(screen.queryByText("No unread invitations. All caught up!")).toBeNull();
+    expect(screen.queryByText("No unread invitations.")).toBeNull();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 });

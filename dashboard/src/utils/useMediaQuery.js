@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 
 /** Phones: the width at which Daily Ops switches to cards and bottom sheets (dailyOps.css). */
 export const PHONE_QUERY = '(max-width: 767px)'
+/** Desktop: from here a page's filters sit inline in one row (Daily Ops, 11 Dec 2026). */
+export const DESKTOP_QUERY = '(min-width: 1101px)'
 
 function matches(query) {
   try {

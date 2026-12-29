@@ -1,7 +1,7 @@
 /**
  * No specified round, no status update (owner, 14 Nov).
  *
- * Rows with no round (shown "Needs Review") could still be marked Attended, Not
+ * Rows with no round (shown "Round not specified") could still be marked Attended, Not
  * attended, Rescheduled or Cancelled. The owner's rule, held here on the real
  * Daily Ops panel at a desktop width and at a phone width:
  *   1. On a row with no round, Edit interview slot blocks the status: the
@@ -29,9 +29,11 @@ vi.mock('../context/ConfirmContext.jsx', () => ({
 
 import { DailyOpsPanel } from './DailyOpsPanel.jsx'
 import { captureLayout } from '../test/captureLayout.js'
-import { editDialog, openRowEdit, pick, rowOf, saveButton, setAttendance, setNote } from './rowEditTestHelpers.js'
+import { editDialog, openRowEdit, openSlotFields, pick, rowOf, saveButton, setAttendance, setNote } from './rowEditTestHelpers.js'
 
 const MESSAGE = 'Interview round is missing. Update the round before changing the status.'
+// A handler cannot set a round, so they are told who can (11 Dec 2026).
+const HANDLER_MESSAGE = 'Interview round is missing. Only an admin can set it: ask an admin to set the round, then record the status.'
 const NOW = '2026-09-28T06:00:00Z'
 let calls
 let sent
@@ -44,7 +46,7 @@ function jsonResponse(body) {
 function row(name, over = {}) {
   return {
     id: name, name, phone: '9000000001', date: '2026-09-28', time: '10:00', time_end: '11:00',
-    technology: 'React JS', interview_round: '', interview_attendee: 'Bhavana',
+    technology: 'React JS', interview_round: '', interview_attendee: 'Beluna',
     interview_attendance_status: '', interview_attendance_remark: '', ...over,
   }
 }
@@ -88,9 +90,13 @@ async function renderPanel(firstName) {
   render(<DailyOpsPanel />)
   await waitFor(() => expect(calls.length).toBeGreaterThan(0))
   await act(async () => { await Promise.resolve() })
-  fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+  // On a phone the date sits in the Filters and sort sheet (11 Dec 2026).
+  const sheetButton = screen.queryByRole('button', { name: /^Filters and sort/ })
+  if (sheetButton) fireEvent.click(sheetButton)
+  fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
   const todayBtn = document.querySelector('.ops-datepicker__day--today')
   if (todayBtn) fireEvent.click(todayBtn)
+  if (sheetButton) fireEvent.click(screen.getByRole('button', { name: /^Apply/ }))
   await waitFor(() => expect(screen.getByText(firstName)).toBeInTheDocument())
 }
 
@@ -133,11 +139,12 @@ describe.each([['desktop', 1440], ['mobile', 440]])('No round, no status update 
     auth.role = who
     mockFetch([row('Zara Testname', { interview_attendance_status: 'attended', interview_attendance_remark: 'went well' })])
     await renderPanel('Zara Testname')
-    expect(within(rowOf('Zara Testname')).getByText('Needs Review')).toBeInTheDocument()
+    expect(within(rowOf('Zara Testname')).getByText('Round not specified')).toBeInTheDocument()
     openRowEdit('Zara Testname')
 
+    const expected = who === 'admin' ? MESSAGE : HANDLER_MESSAGE
     expect(attendanceSelect()).toBeDisabled()
-    expect(within(editDialog()).getByRole('alert')).toHaveTextContent(MESSAGE)
+    expect(within(editDialog()).getByRole('alert')).toHaveTextContent(expected)
     expect(within(editDialog()).getByRole('textbox', { name: 'Notes' })).toBeDisabled()
     // Not a prompt: nothing calls the round required or asks to pick one now.
     expect(within(editDialog()).queryByText('Required')).toBeNull()
@@ -149,7 +156,7 @@ describe.each([['desktop', 1440], ['mobile', 440]])('No round, no status update 
     fireEvent.change(attendanceSelect(), { target: { value: 'cancelled' } })
     expect(saveButton()).toBeDisabled()
     await act(async () => { fireEvent.submit(editDialog()) })
-    expect(within(editDialog()).getAllByText(MESSAGE).length).toBeGreaterThan(0)
+    expect(within(editDialog()).getAllByText(expected).length).toBeGreaterThan(0)
     expect(attendanceCalls()).toEqual([])
   })
 
@@ -215,6 +222,7 @@ describe.each([['desktop', 1440], ['mobile', 440]])('No round, no status update 
     mockFetch([row('Kiran Testname', { interview_round: 'L1' })])
     await renderPanel('Kiran Testname')
     openRowEdit('Kiran Testname')
+    openSlotFields()
     expect(roundSelect()).toBeDisabled()
     expect(within(editDialog()).queryByText(/Only an admin can set/)).toBeNull()
   })

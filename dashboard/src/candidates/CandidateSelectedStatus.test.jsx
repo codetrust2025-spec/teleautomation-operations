@@ -167,17 +167,17 @@ describe("the Overview counts", () => {
 
 describe("Earnings", () => {
   it("counts a handler's Selected beside Done, and badges them in the breakdown", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ status: "ok", candidates: [{ ...PLACED, reference: "Thrilok" }, { ...ROUND, reference: "Thrilok" }] }) })));
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ status: "ok", candidates: [{ ...PLACED, reference: "Thomas" }, { ...ROUND, reference: "Thomas" }] }) })));
     render(
       <EarningsBreakdown
-        stats={{ top_performers: [{ name: "Thrilok", count: 2, completed: 2, selected: 1, revenue_total: 24000, commission_total: 12000, auto_earnings_total: 12000, paid_out_total: 0, net_payable: 12000 }] }}
+        stats={{ top_performers: [{ name: "Thomas", count: 2, completed: 2, selected: 1, revenue_total: 24000, commission_total: 12000, auto_earnings_total: 12000, paid_out_total: 0, net_payable: 12000 }] }}
         month="all"
         monthOptions={[]}
         formatCurrency={(v) => `₹${v}`}
         apiBase="/api"
       />,
     );
-    const row = screen.getByText("Thrilok").closest("tr");
+    const row = screen.getByText("Thomas").closest("tr");
     expect(row.querySelector(".earn-selected").textContent).toBe("★ 1 selected");
     fireEvent.click(row);
     await waitFor(() => expect(document.querySelector(".earn-breakdown-item")).toBeTruthy());

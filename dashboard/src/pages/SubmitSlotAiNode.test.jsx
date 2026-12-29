@@ -96,7 +96,7 @@ async function startPaymentUpload() {
   fireEvent.click(await screen.findByText('Round-wise'))
   fireEvent.change(screen.getByPlaceholderText(/type client name/i), { target: { value: 'venkat' } })
   fireEvent.change(screen.getByPlaceholderText(/10-digit phone number/i), { target: { value: '9000000101' } })
-  fireEvent.change(screen.getByPlaceholderText(/choose or type the technology/i), { target: { value: 'Java' } })
+  fireEvent.change(screen.getByPlaceholderText(/choose or type the designation/i), { target: { value: 'Java' } })
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'L1' } })
   await screen.findByText(/^Upload screenshots$/)
   // Attaching is the upload: the analysis starts at once, as the invite's does.

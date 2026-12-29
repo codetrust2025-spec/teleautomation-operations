@@ -156,7 +156,7 @@ def main() -> int:
     registry_path = engine._receiver_registry_file()
     registry, registry_counts = registry_backfill()
     referrers = referrer_registry.list_referrers(include_inactive=True)
-    pavan = referrer_registry.resolve_referrer("Referrer One")
+    referrer_one = referrer_registry.resolve_referrer("Referrer One")
     print(
         json.dumps(
             {
@@ -165,7 +165,7 @@ def main() -> int:
                 "referrer_registry_path": referrer_registry._referrers_file(),
                 "apply": args.apply,
                 "referrer_count": len(referrers),
-                "pavan_referrer_id": (pavan or {}).get("id", ""),
+                "referrer_one_id": (referrer_one or {}).get("id", ""),
                 **counts,
                 **registry_counts,
             },

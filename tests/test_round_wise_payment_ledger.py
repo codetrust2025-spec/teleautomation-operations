@@ -52,7 +52,7 @@ def test_first_time_round_wise_payment_creates_stable_owner(monkeypatch):
     monkeypatch.setattr(cs, "create_candidate", fake_create)
 
     row = cs.ensure_round_wise_payment_row(
-        "Pavan Ravi",
+        "Pirun Ravi",
         phone="9876543210",
         technology="ETL",
         interview_round="L1",
@@ -136,7 +136,7 @@ def test_legacy_round_payment_upload_can_create_provisional_owner(monkeypatch):
     monkeypatch.setattr(cs, "create_candidate", fake_create)
 
     row = cs.ensure_round_wise_payment_row(
-        "Pavan Ravi",
+        "Pirun Ravi",
         phone="",
         technology="",
         interview_round="",

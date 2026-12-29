@@ -84,8 +84,27 @@ def _labelled_datetime(text: str, label: str) -> datetime | None:
         if found:
             parsed = _to_datetime(found)
             if parsed:
-                return parsed
+                return _in_written_zone(parsed, text, found)
     return None
+
+
+def _in_written_zone(moment: datetime, text: str, match: re.Match[str]) -> datetime:
+    """A clock the mail writes in another zone, as the IST time it is.
+
+    "Start time 15-Sep-2026 01:35 PM (UTC)" opens at 7:05 PM IST. The zone
+    written beside the clock -- or declared once for the mail ("All times are
+    in UTC") -- is read by the shared `services.interview_timezones`. A clock
+    with no zone stays IST, as it always has here: assessment platforms write
+    for the candidate's own time, and the window rule decides the hour anyway.
+    """
+    if match.groupdict().get("hour") is None:
+        return moment
+    from services import interview_timezones as zones
+
+    reading = zones.find_zone(text, at=moment.hour * 60 + moment.minute, on=moment.date())
+    if not reading.resolved or reading.is_ist:
+        return moment
+    return moment.replace(tzinfo=reading.zone).astimezone(LOCAL_ZONE)
 
 
 def _to_datetime(match: re.Match[str]) -> datetime | None:
@@ -162,6 +181,8 @@ def parse_window(subject: str, body: str, *, attachments: list[dict[str, Any]] |
     if start is None and interview.get("date"):
         found = _DATETIME_RE.search(f"{interview.get('date')} {interview.get('time') or ''}".strip())
         start = _to_datetime(found) if found else None
+        if start is not None and found is not None:
+            start = _in_written_zone(start, text, found)
     if start and deadline and deadline <= start:
         deadline = None
     exact = bool(start) and (

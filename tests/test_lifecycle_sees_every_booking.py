@@ -1,6 +1,6 @@
 """The lifecycle sees every booking a person holds, not the one on the list.
 
-Lavanya Venkata Chundru's Persistent Systems interview was booked twice for
+Lavanya Venkata Chalvru's Persistent Systems interview was booked twice for
 2026-09-11 02:30-04:00, and clearing it took two separate releases.
 
 Neither symptom was identity resolution, which resolved all seven of her rows
@@ -9,8 +9,8 @@ runs `_collapse_profile_candidates` and returns one row per person -- "newest
 by updated_at". So every gate downstream judged a candidate on a single row:
 
     person            confirmed rows    lifecycle saw
-    yamini rohit                  21                1
-    nitin                     20                1
+    yelora rohit                  21                1
+    nolvin                     20                1
     aniket                     14                1
     lavanya                        4                1
 

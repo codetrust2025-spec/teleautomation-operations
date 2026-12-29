@@ -117,7 +117,7 @@ class TestWhatCountsAsACompany:
 
     def test_a_company_that_only_shares_a_word_with_the_name_is_kept(self):
         assert clean_company_name("Rao Technologies", people=("Asha Rao",)) == "Rao Technologies"
-        assert clean_company_name("Asha Infotech", people=("Asha Rao", "Bhavana")) == "Asha Infotech"
+        assert clean_company_name("Asha Infotech", people=("Asha Rao", "Beluna")) == "Asha Infotech"
 
     @pytest.mark.parametrize("given", ["Kiran", "MEHTA", "Mehta Kiran"])
     def test_a_word_of_the_attendees_name_is_not_a_company(self, given):
@@ -172,6 +172,10 @@ class TestWhatComesBackFromAReading:
     def test_a_reading_without_one_returns_an_empty_company_not_a_missing_key(self):
         assert self._read()["company"] == ""
 
+    def test_a_recruiting_agency_comes_back_empty_so_the_candidate_is_asked(self):
+        """Kforce writes the invite; the interview is with its client."""
+        assert self._read(company="Kforce India Pvt Ltd")["company"] == ""
+
     def test_a_placeholder_a_platform_or_the_candidate_comes_back_empty(self):
         assert self._read(company="Not visible")["company"] == ""
         assert self._read(company="HirePro")["company"] == ""
@@ -206,6 +210,7 @@ class TestThroughTheWholeReader:
         monkeypatch.setattr(invite_extract, "_is_ollama_available", lambda: True)
         reply = {
             "interview_date": UPCOMING, "start_time": "10:30 AM", "end_time": "11:15 AM",
+            "timezone_written": "IST",
             "interview_round": "L1", "confidence_score": 91, "missing_fields": [], "warnings": [],
             "looks_like_interview_invite": True, "is_payment_screenshot": False, **fields,
         }

@@ -22,7 +22,7 @@ vi.mock('../context/ConfirmContext.jsx', () => ({
 import { DailyOpsPanel } from './DailyOpsPanel.jsx'
 import { captureLayout } from '../test/captureLayout.js'
 
-const slot = { date: '2026-10-26', time: '15:00', time_end: '16:00', slot_confirmed: true, interview_round: 'L1', technology: 'React JS', interview_attendee: 'Bhavana' }
+const slot = { date: '2026-10-26', time: '15:00', time_end: '16:00', slot_confirmed: true, interview_round: 'L1', technology: 'React JS', interview_attendee: 'Beluna' }
 const ROWS = [
   { ...slot, id: 'r1', name: 'Asha Fakename', phone: '9000000001', stage: 'completed', service_type: 'profile_service', candidate_selected: true, interview_attendance_status: 'attended' },
   { ...slot, id: 'r2', name: 'Ravi Testcase', phone: '9000000002', stage: 'completed', service_type: 'round_wise', candidate_selected: false, time: '16:30', time_end: '17:00' },

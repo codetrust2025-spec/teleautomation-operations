@@ -60,7 +60,7 @@ function interviewRow(name, status) {
     time: '10:00',
     technology: 'Python',
     interview_round: 'L1',
-    interview_attendee: 'Bhavana',
+    interview_attendee: 'Beluna',
     interview_attendance_status: status,
   }
 }
@@ -125,7 +125,8 @@ async function renderPanel() {
   return view
 }
 
-const tab = (label) => screen.getByRole('button', { name: new RegExp(`^${label}`) })
+// The tab, not the Pending Status quick filter beside Today (11 Dec 2026).
+const tab = (label) => screen.getByRole('button', { name: new RegExp(`^${label}(?! Status)`) })
 const rowNames = () => [...document.querySelectorAll('.ops-interview-row')]
   .map(tr => tr.textContent)
 
@@ -218,7 +219,7 @@ describe('the counters come from the API', () => {
       interviews: [interviewRow('Cancelled Chandra', 'cancelled'), interviewRow('Also Cancelled', 'cancelled')],
     }
     fireEvent.click(tab('Scheduled'))
-    fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
     const calendar = screen.getByRole('dialog', { name: 'Choose a date' })
     fireEvent.click(within(calendar).getByRole(
       'button', { name: /Monday.*7 September.*2026/ }))
@@ -272,7 +273,7 @@ describe('filtering by a status', () => {
     await renderPanel()
     fireEvent.click(tab('Cancelled'))
     await waitFor(() => expect(rowNames()).toHaveLength(1))
-    fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
     const calendar = screen.getByRole('dialog', { name: 'Choose a date' })
     fireEvent.click(within(calendar).getByRole(
       'button', { name: /Monday.*7 September.*2026/ }))
@@ -350,7 +351,7 @@ describe('changing a row refreshes the counters', () => {
     // where a status change moves a counter rather than removing the row. The
     // Upcoming and All unresolved lists hold rows *because* they have no
     // outcome, and recording one takes the row off them — see below.
-    fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
     const todayBtn = document.querySelector('.ops-datepicker__day--today')
     if (todayBtn) fireEvent.click(todayBtn)
     await waitFor(() => expect(tab('Cancelled').textContent).toMatch(/Cancelled\s*1/))
@@ -390,7 +391,9 @@ describe('changing a row refreshes the counters', () => {
     // outcome is what the list was for, so the row goes and Pending drops at
     // once -- not when some later fetch happens to agree.
     await renderPanel()
-    expect(tab('Pending').textContent).toMatch(/Pending\s*1/)
+    // The list's own count: the counters above count today (Phase 2, F4).
+    const endedCount = () => document.querySelector('.ops-roster-section--ended .ops-roster-section-count')?.textContent
+    await waitFor(() => expect(endedCount()).toBe(String(EVERY_STATUS)))
     expect(rowNames().some(text => text.includes('Pending Priya'))).toBe(true)
 
     openRowEdit('Pending Priya')
@@ -404,11 +407,16 @@ describe('changing a row refreshes the counters', () => {
     await act(async () => { fireEvent.submit(form) })
 
     expect(rowNames().some(text => text.includes('Pending Priya'))).toBe(false)
-    expect(tab('Pending').textContent).toMatch(/Pending\s*0/)
+    expect(endedCount()).toBe(String(EVERY_STATUS - 1))
   })
 
   it('re-reads the counts when Refresh is pressed', async () => {
     await renderPanel()
+    // The counters count the list in every view but the opening one, whose
+    // counters count today (Phase 2, F4): this is about the list, so Today.
+    fireEvent.click(screen.getByRole('button', { name: /^Today$/ }))
+    await waitFor(() => expect(tab('Pending').textContent).toMatch(/Pending\s*1/))
+    await act(async () => { await Promise.resolve() })
     payload = {
       status: 'ok',
       interviews: Array.from({ length: 3 }, (_, i) => interviewRow(`Pending ${i}`, '')),

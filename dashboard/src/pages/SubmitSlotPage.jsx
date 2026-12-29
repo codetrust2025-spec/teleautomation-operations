@@ -1,11 +1,18 @@
+import { Tabs } from "../components/ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Spinner } from '../Loader.jsx'
 import { SubmitSlotFileDrop } from './SubmitSlotFileDrop.jsx'
+import { addDaysIso } from '../dailyOps/calendarDates.js'
+import { companyName } from '../dailyOps/companyName.js'
+import { formatIstCalendarDay, istDayIso } from '../utils/istTime.js'
+import { matchClientFromInvite } from '../utils/inviteCandidateMatch.js'
 import { bookingSourceMeta } from '../utils/bookingSource.js'
 import { interviewDayIso, sortInterviewsEarliestFirst } from '../utils/interviewChronology.js'
 import { Icon } from '../components/ui/Icon.jsx'
 import AiNodeProgress, { analysedByLine, analysisSeconds, useAiAnalysis } from '../components/AiNodeProgress.jsx'
 import './subscribedCandidatePicker.css'
+
+export { matchClientFromInvite }
 
 const API_BASE = typeof window !== 'undefined' && window.location.port === '3000'
   ? ''
@@ -91,7 +98,10 @@ function to24h(val) {
  * less is shown as read but left for the candidate to enter. The end time is
  * filled only alongside a confident date and start (the reader already drops
  * an end time it could not confirm). Every time here is IST: the reader
- * refuses an invite whose time zone it cannot confirm as IST.
+ * converts an invite written in another zone ("7am - 7:30am (UTC)" arrives as
+ * 12:30 PM - 1:00 PM, with `timezone_note` saying so), and an invite whose zone
+ * it cannot settle -- none written, or CST -- is not confident, so nothing is
+ * filled from it (services/interview_timezones.py).
  */
 export function inviteSlotConfident(ext) {
   if (!ext) return false
@@ -140,6 +150,10 @@ function uniqueNonEmptyTags(values) {
 
 const ROUND_OPTIONS = ['Screening', 'L1', 'L2', 'Final', 'HR']
 
+// Verified payments that fall short of what the booking needs. Names neither
+// the amount owed nor how it is set: round-wise pricing stays off this page.
+const PAYMENT_SHORT_TEXT = 'The verified payment does not cover this booking yet. Attach the screenshot of the remaining payment.'
+
 /**
  * The round option an invite clearly names ("L1 Technical", "Technical Round 1" -> L1), or '' when it names none
  * of them or more than one. Setting the reader's own words ("L1 Technical") left the select showing nothing while
@@ -160,8 +174,9 @@ export function roundFromInvite(text) {
   return found.size === 1 ? [...found][0] : ''
 }
 
-function candidateNameKey(value) {
-  return String(value || '').trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, '')
+function candidateOptionKey(candidate) {
+  if (!candidate) return ''
+  return candidate.id ? `id-${candidate.id}` : `name-${candidate.name.toLowerCase()}`
 }
 
 export function formatCandidateDisplayName(name) {
@@ -181,19 +196,13 @@ const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 
 export function formatDayHeader(iso) {
   if (!iso) return ''
-  try {
-    const d = new Date(`${iso}T12:00:00`)
-    const today = new Date()
-    const tomorrow = new Date(); tomorrow.setDate(today.getDate() + 1)
-    const weekday = SHORT_WEEKDAYS[d.getDay()]
-    const day = d.getDate()
-    const month = SHORT_MONTHS[d.getMonth()]
-    const year = d.getFullYear()
-    const dateStr = `${weekday}, ${day} ${month} ${year}`
-    if (d.toDateString() === today.toDateString()) return `Today · ${dateStr}`
-    if (d.toDateString() === tomorrow.toDateString()) return `Tomorrow · ${dateStr}`
-    return dateStr
-  } catch { return iso }
+  const date = new Date(`${iso}T12:00:00Z`)
+  if (Number.isNaN(date.getTime())) return iso
+  const dateStr = `${SHORT_WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()} ${SHORT_MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`
+  const today = istDayIso()
+  if (iso === today) return `Today · ${dateStr}`
+  if (iso === addDaysIso(today, 1)) return `Tomorrow · ${dateStr}`
+  return dateStr
 }
 
 /**
@@ -233,7 +242,8 @@ function ConfirmedSlotList({ slots, needsUpdate = false }) {
           <div className="sbs-date-group__cards">
             {items.map((slot, i) => {
                   const source = bookingSourceMeta(slot.interview_booking_source)
-                  const company = String(slot.company || '').trim()
+                  // The same rule Daily Ops shows a company by: never a platform, a placeholder or the candidate.
+                  const company = companyName(String(slot.company || ''), [slot.name])
                   const technology = String(slot.technology || '').trim()
                   return (
                   <div key={i} className={`sbs-confirmed-card${needsUpdate ? ' sbs-confirmed-card--awaiting' : ''}`}>
@@ -289,7 +299,9 @@ function ConfirmedSlotList({ slots, needsUpdate = false }) {
                         company, then technology, then the round. Two
                         bookings for one candidate tell apart here. */}
                     <div className="sbs-confirmed-card__right sbs-slot-card__data">
-                      {company && <span className="sbs-slot-card__company" title={company}>{company}</span>}
+                      {company
+                        ? <span className="sbs-slot-card__company" title={company}>{company}</span>
+                        : <span className="sbs-slot-card__company sbs-slot-card__company--none">Company not specified</span>}
                       <span className="sbs-slot-card__data-line">
                         {technology && <span className="sbs-slot-card__tech" title={technology}>{technology}</span>}
                         {/* An assessment has no interview round -- it is a
@@ -315,10 +327,10 @@ function ConfirmedSlotList({ slots, needsUpdate = false }) {
                           <span
                             className="sbs-slot-card__round sbs-slot-card__round--unspecified sbs-slot-card__round--needs-review"
                             title={slot.interview_round_evidence?.reason
-                              ? `Round needs review: ${slot.interview_round_evidence.reason}`
+                              ? `Round not specified: ${slot.interview_round_evidence.reason}`
                               : "No round is stated in this booking's evidence"}
                           >
-                            Needs Review
+                            Round not specified
                           </span>
                         )}
                       </span>
@@ -331,32 +343,6 @@ function ConfirmedSlotList({ slots, needsUpdate = false }) {
       ))}
     </div>
   )
-}
-
-/**
- * The existing client an invite names, or none. A client is only picked when the invite gives a full name (two
- * words or more, initials aside) that matches exactly one client on the list, case, spacing and word order aside.
- * One word, initials, two clients with those words, or no client at all: nothing is picked, and the candidate
- * confirms by hand. Picking the wrong client would put the booking (and its payment) on someone else.
- */
-export function matchClientFromInvite(readName, candidates) {
-  const words = value => String(value || '').toLocaleLowerCase().normalize('NFKD').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(w => w.length >= 2)
-  const read = words(readName)
-  if (read.length < 2) return { name: '', reason: read.length ? 'one_word' : 'none' }
-  const inOrder = read.join(' ')
-  const anyOrder = [...read].sort().join(' ')
-  const exact = []
-  const sameWords = []
-  for (const client of dedupeCandidates(candidates)) {
-    const own = words(client.name)
-    if (own.join(' ') === inOrder) exact.push(client)
-    else if ([...own].sort().join(' ') === anyOrder) sameWords.push(client)
-  }
-  if (exact.length === 1) return { name: exact[0].name, reason: 'exact' }
-  if (exact.length > 1) return { name: '', reason: 'ambiguous' }
-  if (sameWords.length === 1) return { name: sameWords[0].name, reason: 'same_words' }
-  if (sameWords.length > 1) return { name: '', reason: 'ambiguous' }
-  return { name: '', reason: 'no_match' }
 }
 
 /**
@@ -374,26 +360,27 @@ export function inviteNamesAnotherClient(readName, clientName) {
 }
 
 function dedupeCandidates(rows) {
-  const byName = new Map()
+  const byIdentity = new Map()
   for (const row of rows || []) {
     const rawName = String(row?.name || '').trim()
-    const key = candidateNameKey(rawName)
-    if (!rawName || !key) continue
+    if (!rawName) continue
     const name = formatCandidateDisplayName(rawName)
-    const current = byName.get(key)
+    const key = candidateOptionKey({ ...row, name })
+    const current = byIdentity.get(key)
     if (!current || (current.name === current.name.toUpperCase() && name !== name.toUpperCase())) {
-      byName.set(key, { ...row, name })
+      byIdentity.set(key, { ...row, name })
     }
   }
-  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
+  return [...byIdentity.values()].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
 }
 
-/** Technology for a round-wise booking.
+/** Technical Designation for a round-wise booking.
  *
  * /bookings/confirm refuses a round-wise booking without one, and the invite
- * only sometimes names it, so it has to be askable. The vocabulary is whatever
- * the roster already uses, but anything can be typed — a booking must never be
- * blocked because a technology is missing from a list.
+ * only sometimes names it, so it has to be askable. The suggestions are the
+ * standard designation names (`/public/slots/designations`, the designation
+ * master), but anything can be typed — a booking must never be blocked
+ * because a role is missing from a list.
  */
 function SlotTechnologyPicker({ options, value, onChange, disabled }) {
   const [open, setOpen] = useState(false)
@@ -417,9 +404,9 @@ function SlotTechnologyPicker({ options, value, onChange, disabled }) {
         <input className="sbs-input sbs-name-input" value={value}
           onChange={e => { onChange(e.target.value); setOpen(true) }}
           onFocus={() => setOpen(true)}
-          placeholder="Choose or type the technology" disabled={disabled}
+          placeholder="Choose or type the designation" disabled={disabled}
           aria-autocomplete="list" aria-expanded={open} aria-controls="sbs-technology-options" />
-        <button type="button" className="sbs-picker__toggle" onClick={() => setOpen(v => !v)} disabled={disabled} aria-label="Show technologies" aria-expanded={open}>
+        <button type="button" className="sbs-picker__toggle" onClick={() => setOpen(v => !v)} disabled={disabled} aria-label="Show designations" aria-expanded={open}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6"/></svg>
         </button>
       </div>
@@ -427,7 +414,7 @@ function SlotTechnologyPicker({ options, value, onChange, disabled }) {
         <div id="sbs-technology-options" className="sbs-picker__menu" role="listbox">
           {matches.length ? matches.map(t => (
             <button key={t} type="button" role="option"
-              aria-selected={t.toLocaleLowerCase() === query}
+              aria-selected={t.toLocaleLowerCase() === query} tabIndex={(t.toLocaleLowerCase() === query) ? 0 : -1}
               className="sbs-picker__option"
               onClick={() => { onChange(t); setOpen(false) }}>{t}</button>
           )) : <p className="sbs-picker__empty">No matches</p>}
@@ -452,7 +439,7 @@ export const NO_SUBSCRIBED_CANDIDATES =
  * shows who is chosen. The list is read again each time it opens, so a
  * candidate subscribed since the page loaded is there without a reload.
  */
-function SubscribedCandidatePicker({ candidates, value, onChoose, onOpen, disabled, loading }) {
+function SubscribedCandidatePicker({ candidates, selected, value, onChoose, onOpen, disabled, loading }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -472,7 +459,8 @@ function SubscribedCandidatePicker({ candidates, value, onChoose, onOpen, disabl
   }, [])
   // Reopened with nothing typed, the list starts at the chosen candidate,
   // highlighted and in view (24 Nov); a search starts at its first match.
-  const chosenIndex = matches.findIndex(c => c.name === value)
+  const selectedKey = candidateOptionKey(selected)
+  const chosenIndex = matches.findIndex(c => candidateOptionKey(c) === selectedKey)
   useEffect(() => { setActive(!needle && chosenIndex >= 0 ? chosenIndex : 0) }, [needle, open])
   useEffect(() => {
     if (!open) return
@@ -489,7 +477,7 @@ function SubscribedCandidatePicker({ candidates, value, onChoose, onOpen, disabl
   // Choosing closes the list and shows the name in the box. The box also lets
   // go of focus, so a phone's keyboard closes and the next tap on the box
   // opens the list again rather than finding it already focused.
-  const choose = c => { chosenAt.current = Date.now(); onChoose(c.name); setOpen(false); setQuery(''); inputRef.current?.blur() }
+  const choose = c => { chosenAt.current = Date.now(); onChoose(c); setOpen(false); setQuery(''); inputRef.current?.blur() }
   // The picker sits inside the field's <label>. Safari (every iPhone browser)
   // passes a tap on an option's text -- a span inside the option button -- on
   // to the label's input as a click, which reopened the list the tap had just
@@ -518,15 +506,15 @@ function SubscribedCandidatePicker({ candidates, value, onChoose, onOpen, disabl
             setQuery(typed); setOpen(true)
             // A listed candidate's whole name, typed out, is choosing them;
             // anything else only searches.
-            const exact = options.find(c => c.name.toLocaleLowerCase() === typed.trim().toLocaleLowerCase())
-            if (exact && exact.name !== value) onChoose(exact.name)
+            const exact = options.filter(c => c.name.toLocaleLowerCase() === typed.trim().toLocaleLowerCase())
+            if (exact.length === 1 && candidateOptionKey(exact[0]) !== selectedKey) onChoose(exact[0])
           }}
           onFocus={show} onClick={show} onKeyDown={onKeyDown}
           placeholder={loading ? 'Loading…' : empty ? 'None subscribed yet' : open && value ? value : 'Search candidates'}
           disabled={disabled} autoComplete="off"
           aria-label="Profile Service candidate" aria-autocomplete="list" aria-expanded={open}
           aria-controls="sbs-candidate-options"
-          aria-activedescendant={open && matches[active] ? `sbs-candidate-${candidateNameKey(matches[active].name)}` : undefined} />
+          aria-activedescendant={open && matches[active] ? `sbs-candidate-${encodeURIComponent(candidateOptionKey(matches[active]))}` : undefined} />
         <button type="button" className="sbs-picker__toggle" onMouseDown={keepFocus} onClick={() => (open ? (setOpen(false), setQuery('')) : show())} disabled={disabled} aria-label="Show subscribed candidates" aria-expanded={open}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6"/></svg>
         </button>
@@ -534,9 +522,9 @@ function SubscribedCandidatePicker({ candidates, value, onChoose, onOpen, disabl
       {open && (
         <div ref={menuRef} id="sbs-candidate-options" className="sbs-picker__menu" role="listbox" aria-label="Subscribed Profile Service candidates" onMouseDown={keepFocus}>
           {matches.map((c, index) => (
-            <button key={candidateNameKey(c.name)} id={`sbs-candidate-${candidateNameKey(c.name)}`} type="button" role="option"
-              aria-selected={c.name === value}
-              className={`sbs-picker__option sbs-profile-option${index === active ? ' is-active' : ''}${c.name === value ? ' is-selected' : ''}`}
+            <button key={encodeURIComponent(candidateOptionKey(c))} id={`sbs-candidate-${encodeURIComponent(candidateOptionKey(c))}`} type="button" role="option"
+              aria-selected={candidateOptionKey(c) === selectedKey} tabIndex={(candidateOptionKey(c) === selectedKey) ? 0 : -1}
+              className={`sbs-picker__option sbs-profile-option${index === active ? ' is-active' : ''}${candidateOptionKey(c) === selectedKey ? ' is-selected' : ''}`}
               onMouseEnter={() => setActive(index)}
               onClick={() => choose(c)}>
               <span className="sbs-profile-option__name">{c.name}</span>
@@ -555,14 +543,24 @@ function SubscribedCandidatePicker({ candidates, value, onChoose, onOpen, disabl
   )
 }
 
-/** The chosen candidate's profile, as Candidates holds it. */
-function ProfileCandidateDetails({ candidate }) {
+/**
+ * The chosen candidate's profile, as Candidates holds it.
+ *
+ * The payment line reads the same payment state as the payment card: the
+ * profile's own payment answer when the list says payment details come per
+ * selection (the list has carried no balance since 7 Dec). Reading the list
+ * entry there made every profile show "Paid up" above a card asking for the
+ * amount due. With no answer yet, or none this visitor may see, the line is
+ * left out rather than guessed.
+ */
+function ProfileCandidateDetails({ candidate, payment }) {
   if (!candidate) return null
-  const due = Number(candidate.balance_due) || 0
+  const known = payment && typeof payment.balance_due === 'number'
+  const due = known ? Number(payment.balance_due) || 0 : 0
   return (
     <dl className="sbs-profile-details" aria-label={`${candidate.name}'s profile`}>
       <div><dt>Technology</dt><dd>{candidate.technology || 'Not recorded'}</dd></div>
-      <div><dt>Payment</dt><dd className={due > 0 ? 'is-due' : 'is-clear'}>{due > 0 ? `₹${due.toLocaleString('en-IN')} due` : 'Paid up'}</dd></div>
+      {known && <div><dt>Payment</dt><dd className={due > 0 ? 'is-due' : 'is-clear'}>{due > 0 ? `₹${due.toLocaleString('en-IN')} due` : 'Paid up'}</dd></div>}
       {/* No payment message here: the payment card below says the same,
           with the amount due (owner, 24 Nov). */}
     </dl>
@@ -570,11 +568,7 @@ function ProfileCandidateDetails({ candidate }) {
 }
 
 function formatFriendlyShortDate(iso) {
-  if (!iso) return ''
-  try {
-    const d = new Date(`${iso}T12:00:00`)
-    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-  } catch { return iso }
+  return formatIstCalendarDay(iso, { year: undefined }) || iso || ''
 }
 
 /** Compact payment result row — single line: ✓ ₹2,000 | UTR xxxx | PhonePe | 18 Aug */
@@ -764,11 +758,22 @@ export function SubmitSlotPage() {
   const awaitingSlots = useMemo(() => sortInterviewsEarliestFirst(booked.filter(needsStatusUpdate)), [booked])
   const upcomingSlots = useMemo(() => sortInterviewsEarliestFirst(booked.filter(slot => !needsStatusUpdate(slot))), [booked])
   const [loading, setLoading] = useState(true)
+  const [readErrors, setReadErrors] = useState({})
+  const [hasBookedSnapshot, setHasBookedSnapshot] = useState(false)
+  const [perSelectionPayment, setPerSelectionPayment] = useState(false)
+  const [profilePayment, setProfilePayment] = useState(null)
+  const [profilePaymentRetry, retryProfilePayment] = useState(0)
+  // A signed-out visitor proves the profile is theirs with a phone number on
+  // it before its payment status is shown (11 Dec 2026). Sent as
+  // verify_phone, never as the booking's phone.
+  const [profilePhone, setProfilePhone] = useState('')
+  const [profilePhoneAsked, setProfilePhoneAsked] = useState('')
   const [busy, setBusy] = useState(false)
   const [parsing, setParsing] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [name, setName] = useState('')
+  const [profileKey, setProfileKey] = useState('')
   const [roundWisePhone, setRoundWisePhone] = useState('')
   const [parsedSlot, setParsedSlot] = useState(null)
   const [slotFile, setSlotFile] = useState(null)
@@ -784,10 +789,13 @@ export function SubmitSlotPage() {
   const [manualTime, setManualTime] = useState('')
   // End time (IST) -- optional, and booked only as filled in here.
   const [manualEnd, setManualEnd] = useState('')
+  // True once a person has said an invite time written with no zone is IST.
+  // Sent with the booking, so the record says who decided the zone.
+  const [timezoneConfirmedIst, setTimezoneConfirmedIst] = useState(false)
   // What the invite reader returned, shown back before confirmation: each
   // field's read value and whether the date and times were read confidently.
   const [interviewRound, setInterviewRound] = useState('')
-  // True while the round shown is the one the invite named, so it is labelled.
+  const roundChosenManually = useRef(false)
   const [technology, setTechnology] = useState('')
   // The company the interview is with. Required: it is read from the invite
   // when the invite names it, and typed when it does not. Saved with the
@@ -798,19 +806,10 @@ export function SubmitSlotPage() {
   // True once the candidate has typed one. What they typed is never replaced by
   // a reading; a ref, because a reading arrives after the render that started it.
   const companyTypedRef = useRef(false)
-  // The client the invite names. Picked only on a reliable match with an
-  // existing client (profile service), never over a name the candidate has
-  // typed or picked; otherwise the read name is offered for confirmation.
-  const [nameFromInvite, setNameFromInvite] = useState(false)
-  const [inviteNameHint, setInviteNameHint] = useState('')
-  // The name the invite is addressed to, kept whatever the box holds, and whether
-  // the person booking has confirmed the invite is for the client they chose.
+  // Keep the extracted name even when a candidate was selected by hand so
+  // the existing invite mismatch confirmation still applies.
   const [inviteReadName, setInviteReadName] = useState('')
   const [inviteNameChecked, setInviteNameChecked] = useState(false)
-  const nameTypedRef = useRef(false)
-  const nameValueRef = useRef('')
-  const candidatesRef = useRef([])
-  const serviceTypeRef = useRef('profile_service')
   const [serviceType, setServiceType] = useState('profile_service')
   const [showServiceDrop, setShowServiceDrop] = useState(false)
   // Which one field the form is currently asking for, not merely that a
@@ -830,6 +829,7 @@ export function SubmitSlotPage() {
   // is only for putting the cursor in the box when that box exists.
   const nameFieldRef = useRef(null)
   const phoneRef = useRef(null)
+  const profilePhoneRef = useRef(null)
   const technologyRef = useRef(null)
   const companyRef = useRef(null)
   const roundRef = useRef(null)
@@ -851,41 +851,37 @@ export function SubmitSlotPage() {
   const [paymentAnalysedBy, setPaymentAnalysedBy] = useState([])
 
   const effectiveName = name.trim()
-  useEffect(() => { nameValueRef.current = name }, [name])
-  useEffect(() => { candidatesRef.current = candidates }, [candidates])
-  // The name the invite was read as, for re-applying under a new service type.
-  const inviteReadNameRef = useRef('')
-  const applyInviteClientRef = useRef(() => {})
-  useEffect(() => { inviteReadNameRef.current = inviteReadName }, [inviteReadName])
-  useEffect(() => {
-    // A new service type starts with an empty name (its handlers clear it), so
-    // nothing typed or matched carries over. The invite now sits above Service
-    // type and is usually read first, so what it named is applied again under
-    // the new type: matched to a client for profile service, offered for
-    // round-wise.
-    serviceTypeRef.current = serviceType
-    nameTypedRef.current = false
-    setNameFromInvite(false)
-    setInviteNameHint('')
-    if (inviteReadNameRef.current) applyInviteClientRef.current(inviteReadNameRef.current)
-  }, [serviceType])
-  const selected = useMemo(() => {
-    if (!effectiveName) return null
-    const key = effectiveName.toLowerCase()
-    return dedupeCandidates(candidates).find(c => c.name.toLowerCase() === key) || null
-  }, [effectiveName, candidates])
+  const profileService = serviceType === 'profile_service'
+  const inviteMatch = useMemo(() => profileService
+    ? matchClientFromInvite(inviteReadName, candidates)
+    : null, [profileService, inviteReadName, candidates])
+  const selected = profileKey
+    ? candidates.find(candidate => candidateOptionKey(candidate) === profileKey)
+    : null
+  // A name Daily Ops can show: never a job type, a platform or the candidate's own.
+  const companyOk = !!companyName(company, [name, selected?.name])
+  const inviteMismatch = (selected && inviteMatch?.candidate
+    && candidateOptionKey(inviteMatch.candidate) !== profileKey)
+    || inviteNamesAnotherClient(inviteReadName, name)
 
-  // Suggestions only — the roster's existing technologies, offered so the common
-  // ones are one tap away. Anything else can still be typed.
-  const technologyOptions = useMemo(() => {
-    const seen = new Map()
-    for (const row of candidates || []) {
-      const value = String(row?.technology || '').trim()
-      if (!value || value.toLowerCase() === 'unspecified') continue
-      if (!seen.has(value.toLowerCase())) seen.set(value.toLowerCase(), value)
-    }
-    return [...seen.values()].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }))
-  }, [candidates])
+  useEffect(() => {
+    // The candidate list may finish loading after the image analysis.
+    if (name || loading || readErrors.book || !inviteMatch?.candidate) return
+    setName(inviteMatch.candidate.name)
+    setProfileKey(candidateOptionKey(inviteMatch.candidate))
+  }, [name, loading, readErrors.book, inviteMatch])
+
+  // Suggestions only — the standard designation names from the designation
+  // master, the same names every page offers. Anything else can still be typed.
+  const [technologyOptions, setTechnologyOptions] = useState([])
+  useEffect(() => {
+    let live = true
+    fetch(`${API_BASE}/public/slots/designations`)
+      .then(response => (response.ok ? response.json() : null))
+      .then(data => { if (live && Array.isArray(data?.designations)) setTechnologyOptions(data.designations) })
+      .catch(() => {})
+    return () => { live = false }
+  }, [])
 
   const effectiveTechnology = (technology || parsedSlot?.technology || '').trim()
 
@@ -915,6 +911,23 @@ export function SubmitSlotPage() {
   // Read confidently: the date and times were filled from the invite. The
   // fallback reader (no AI result) is never confident.
   const inviteConfident = Boolean(aiExtraction) && inviteSlotConfident(aiExtraction)
+  // The invite was in another zone and the fields hold its IST time: say what
+  // the invite itself showed ("7:00 AM – 7:30 AM UTC, which is 12:30 PM – ...").
+  const timezoneNote = aiExtraction?.timezone_status === 'converted' ? (aiExtraction.timezone_note || '') : ''
+  // The invite's time was read clearly but no zone is written. It is not
+  // assumed to be IST; a person who knows it is can say so in one tap.
+  const inviteSourceRange = aiExtraction?.source_start_time
+    ? [aiExtraction.source_start_time, aiExtraction.source_end_time].filter(Boolean).join(' – ')
+    : ''
+  const timezoneConfirmable = Boolean(
+    aiExtraction?.timezone_confirmable && aiExtraction?.source_interview_date && inviteSourceRange,
+  ) && !timezoneConfirmedIst
+  function confirmInviteTimeIsIst() {
+    setManualDate(fixPastYear(aiExtraction.source_interview_date))
+    setManualTime(normalizeTo12h(aiExtraction.source_start_time))
+    setManualEnd(normalizeTo12h(aiExtraction.source_end_time || ''))
+    setTimezoneConfirmedIst(true)
+  }
   const endBeforeStart = (() => {
     const start = to24h(normalizeTo12h(manualTime))
     const end = to24h(normalizeTo12h(manualEnd))
@@ -930,25 +943,85 @@ export function SubmitSlotPage() {
   // the payment step, because round-wise always owes the round tariff unless a
   // Re-Service grant waives it.
   const roundWise = serviceType === 'round_wise'
+  const profileId = roundWise || !perSelectionPayment ? '' : selected?.id || ''
+  const profileName = profileId ? selected.name : ''
+  const selectedPayment = profileId
+    ? (profilePayment?.id === profileId ? profilePayment : null)
+    : selected
+  const profilePaymentPending = Boolean(profileId && !selectedPayment?.data)
+  const paymentState = profileId ? selectedPayment?.data : selectedPayment
+
+  // Typing a number asks again only once it is a whole number, and only after
+  // a pause: every wrong one counts toward the server's limit.
+  useEffect(() => {
+    const digits = profilePhone.replace(/\D/g, '')
+    if (digits.length < 10) { setProfilePhoneAsked(''); return undefined }
+    const timer = setTimeout(() => setProfilePhoneAsked(profilePhone.trim()), 500)
+    return () => clearTimeout(timer)
+  }, [profilePhone])
+
+  useEffect(() => {
+    if (!profileId) { setProfilePayment(null); return undefined }
+    setProfilePayment(current => (current?.id === profileId && current?.verify ? { ...current, checking: true } : null))
+    const controller = new AbortController()
+    const params = new URLSearchParams({ candidate_id: profileId, name: profileName })
+    if (profilePhoneAsked) params.set('verify_phone', profilePhoneAsked)
+    async function readPayment() {
+      try {
+        const response = await fetch(`${API_BASE}/public/slots/profile-payment?${params}`, {
+          cache: 'no-store', signal: controller.signal,
+        })
+        const data = await response.json()
+        if (response.status === 429) {
+          if (!controller.signal.aborted) setProfilePayment({ id: profileId, verify: true, message: data.message || 'Too many attempts. Try again later.' })
+          return
+        }
+        if (response.ok && data.status === 'ok' && data.verification_required) {
+          if (!controller.signal.aborted) setProfilePayment({ id: profileId, verify: true, failed: Boolean(data.verification_failed) })
+          return
+        }
+        if (!response.ok || data.status !== 'ok' || typeof data.needs_payment_proof !== 'boolean') {
+          throw new Error('Could not check the booking payment status.')
+        }
+        if (!controller.signal.aborted) setProfilePayment({ id: profileId, data })
+      } catch {
+        if (!controller.signal.aborted) setProfilePayment({ id: profileId, error: true })
+      }
+    }
+    readPayment()
+    return () => controller.abort()
+  }, [profileId, profileName, profilePaymentRetry, profilePhoneAsked])
+  const profilePhoneNeeded = Boolean(profileId && selectedPayment?.verify)
+  const profilePhoneVerified = Boolean(profileId && selectedPayment?.data?.verified)
+  // Once asked for, the field stays while the visitor has a number in it: it
+  // does not vanish on a match, or blink out while a correction is re-checked.
+  const profilePhoneShown = profilePhoneNeeded || profilePhoneVerified || Boolean(profileId && profilePhone)
+
   const paymentRequired = roundWise
     ? (paymentRequirement?.payment_required ?? true)
-    : Boolean(selected?.needs_payment_proof)
-  // Profile service (11 Oct): the first interview may be booked with a balance
-  // pending, which is shown as a reminder; a later one only once the balance is
-  // cleared. The server decides which (payment_blocked / first_slot).
-  const profileBalance = roundWise ? 0 : Number(selected?.balance_due) || 0
-  const profileLocked = !roundWise && Boolean(selected?.payment_blocked ?? selected?.needs_payment_proof)
+    : Boolean(paymentState?.needs_payment_proof)
+  const profileBalance = roundWise ? 0 : Number(paymentState?.balance_due) || 0
+  const profileLocked = !roundWise && Boolean(paymentState?.payment_blocked ?? paymentState?.needs_payment_proof)
   const profileReminder = !roundWise && !profileLocked && profileBalance > 0
-  const pendingText = `\u20b9${profileBalance.toLocaleString('en-IN')} payment pending.`
+  // No phone on file to check against: the page is told whether a payment
+  // holds the booking, never how much (11 Dec 2026).
+  const balanceWithheld = !roundWise && Boolean(paymentState?.balance_withheld)
+  const pendingText = balanceWithheld ? 'A payment is pending on this profile.' : `\u20b9${profileBalance.toLocaleString('en-IN')} payment pending.`
   const lockedText = `${pendingText} Clear the balance to book another interview slot.`
   // Never computed here — every figure comes from the backend.
   const paymentAmountDue = roundWise
     ? (paymentRequirement?.amount_due ?? paymentTotals?.amount_due ?? null)
-    : (selected?.balance_due || 0)
+    : balanceWithheld ? null : profileBalance
   // Round-wise shows no price, minimum or pricing explanation: the amount is
   // agreed off this page. The backend still enforces its own floor through
   // payment_complete and /bookings/confirm; the page simply never repeats it.
   const needsPaymentProof = Boolean(paymentRequired && !paymentComplete)
+  // Verified screenshots that do not yet add up to what this booking needs.
+  // Those receipts are done: what is missing is the rest of the payment, never
+  // the screenshot. Telling a candidate whose receipt was verified to "Attach
+  // the payment screenshot" sent them to upload the same receipt again, which
+  // the duplicate check then refused.
+  const paymentShort = Boolean(paymentProofIds.length && !paymentComplete)
   // A proof is filed under the candidate it belongs to -- round-wise by phone --
   // and changing the name or phone afterwards discards it. Screenshots are
   // therefore taken only once those are known, which is also the moment their
@@ -1021,54 +1094,38 @@ export function SubmitSlotPage() {
     setCompany(read)
   }, [])
 
-  const applyInviteClient = useCallback(readName => {
-    const read = String(readName || '').trim()
-    setInviteReadName(read)
-    setInviteNameChecked(false)
-    if (!read || nameTypedRef.current || nameValueRef.current.trim()) {
-      setInviteNameHint('')
-      return
-    }
-    // Round-wise clients are typed, and the name with the phone is whose payment
-    // it is: the invite's name is offered, never entered.
-    const match = serviceTypeRef.current === 'profile_service'
-      ? matchClientFromInvite(read, candidatesRef.current)
-      : { name: '' }
-    if (match.name) {
-      setName(match.name)
-      setNameFromInvite(true)
-      setInviteNameHint('')
-    } else {
-      setInviteNameHint(read)
-    }
-  }, [])
-  applyInviteClientRef.current = applyInviteClient
-
   const typeClientName = value => {
-    nameTypedRef.current = Boolean(String(value || '').trim())
     setInviteNameChecked(false)
-    setNameFromInvite(false)
+    setProfileKey('')
     setName(value)
     resetPaymentProofs()
+  }
+
+  const chooseProfile = candidate => {
+    typeClientName(candidate.name)
+    setProfileKey(candidateOptionKey(candidate))
+    setProfilePhone('')
   }
 
   // Changing the service type clears the name, technology and any payment,
   // exactly as before; the technology the invite named is put back, because the
   // invite is read before the service type is chosen.
   const chooseServiceType = type => {
-    setServiceType(type); setShowServiceDrop(false); setName("")
+    setShowServiceDrop(false)
+    if (type === serviceType) return
+    setServiceType(type); setName(''); setProfileKey(''); setProfilePhone('')
     setTechnology(parsedSlot?.technology || "")
     setUserEditedFields(prev => ({ ...prev, technology: false }))
     resetPaymentProofs()
   }
 
   const resetBookForm = useCallback(() => {
-    setName(''); setRoundWisePhone(''); setServiceType('profile_service'); setShowServiceDrop(false)
+    setName(''); setProfileKey(''); setRoundWisePhone(''); setProfilePhone(''); setServiceType('profile_service'); setShowServiceDrop(false)
     setSlotFile(null); setSlotPreview(''); setParsedSlot(null)
-    setManualDate(''); setManualTime(''); setManualEnd('')
+    setManualDate(''); setManualTime(''); setManualEnd(''); setTimezoneConfirmedIst(false)
     setInterviewRound(''); setTechnology(''); setCompany('')
     companyTypedRef.current = false
-    setNameFromInvite(false); setInviteNameHint(''); nameTypedRef.current = false
+    roundChosenManually.current = false
     setInviteReadName(''); setInviteNameChecked(false)
     setSessionFile(null); setSessionPreview('')
     setAiExtraction(null); setAiBlocked(''); setUserEditedFields({})
@@ -1077,39 +1134,47 @@ export function SubmitSlotPage() {
     setMissingField(''); setError('')
   }, [resetPaymentProofs, resetInviteAnalysis])
 
-  // When the candidate list was last read (see refreshCandidates).
   const candidatesReadAt = useRef(0)
-  const refresh = useCallback(async () => {
-    setLoading(true)
-    try {
-      const [cRes, bRes] = await Promise.all([
-        fetch(`${API_BASE}/public/slots/candidates`, { cache: 'no-store' }),
-        fetch(`${API_BASE}/public/slots/booked`, { cache: 'no-store' }),
-      ])
-      const cData = await cRes.json()
-      const bData = await bRes.json()
-      if (cData.status === 'ok') { setCandidates(dedupeCandidates(cData.candidates || [])); candidatesReadAt.current = Date.now() }
-      if (bData.status === 'ok') {
-        setBooked(bData.slots || [])
-        setBookedDetailsWithheld(Boolean(bData.details_withheld))
-      }
-    } catch { setError('Could not load — check your connection.') }
-    finally { setLoading(false) }
-  }, [])
-
-  useEffect(() => { refresh() }, [refresh])
-
-  // Newly subscribed candidates appear without a reload: the list is read
-  // again whenever it is opened, at most every 20 seconds.
-  const refreshCandidates = useCallback(async () => {
-    if (Date.now() - candidatesReadAt.current < 20000) return
+  const refreshCandidates = useCallback(async ({ force = false } = {}) => {
+    if (!force && Date.now() - candidatesReadAt.current < 20000) return
     candidatesReadAt.current = Date.now()
     try {
-      const res = await fetch(`${API_BASE}/public/slots/candidates`, { cache: 'no-store' })
-      const data = await res.json()
-      if (data.status === 'ok') setCandidates(dedupeCandidates(data.candidates || []))
-    } catch { /* the list on screen stays; the booking is still checked */ }
+      const response = await fetch(`${API_BASE}/public/slots/candidates`, { cache: 'no-store' })
+      const data = await response.json()
+      if (response.ok === false || data.status !== 'ok' || !Array.isArray(data.candidates)) {
+        throw new Error('Could not load subscribed candidates.')
+      }
+      setCandidates(dedupeCandidates(data.candidates))
+      setPerSelectionPayment(data.payment_details === 'per_selection')
+      setReadErrors(errors => ({ ...errors, book: '' }))
+    } catch {
+      setReadErrors(errors => ({ ...errors, book: 'Could not load subscribed candidates.' }))
+    }
   }, [])
+
+  const refreshBooked = useCallback(async () => {
+    try {
+      const response = await fetch(`${API_BASE}/public/slots/booked`, { cache: 'no-store' })
+      const data = await response.json()
+      if (response.ok === false || data.status !== 'ok' || !Array.isArray(data.slots)) {
+        throw new Error('Could not load confirmed slots.')
+      }
+      setBooked(data.slots)
+      setBookedDetailsWithheld(Boolean(data.details_withheld))
+      setHasBookedSnapshot(true)
+      setReadErrors(errors => ({ ...errors, confirmed: '' }))
+    } catch {
+      setReadErrors(errors => ({ ...errors, confirmed: 'Could not load confirmed slots.' }))
+    }
+  }, [])
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    await Promise.all([refreshCandidates({ force: true }), refreshBooked()])
+    setLoading(false)
+  }, [refreshCandidates, refreshBooked])
+
+  useEffect(() => { refresh() }, [refresh])
   useEffect(() => () => {
     if (slotPreview) URL.revokeObjectURL(slotPreview)
     if (sessionPreview) URL.revokeObjectURL(sessionPreview)
@@ -1117,7 +1182,7 @@ export function SubmitSlotPage() {
 
   async function parseScreenshot(file) {
     if (!file) { setParsedSlot(null); setAiExtraction(null); setAiBlocked(''); return }
-    setParsing(true); setError(''); setSuccess(''); setAiExtraction(null); setAiBlocked('')
+    setParsing(true); setError(''); setSuccess(''); setAiExtraction(null); setAiBlocked(''); setTimezoneConfirmedIst(false)
     // Named before it is sent, so the node reading it can be followed while
     // the upload is still in flight.
     const run = beginInviteAnalysis()
@@ -1169,9 +1234,10 @@ export function SubmitSlotPage() {
         // names one. Empty clears an earlier reading; a typed company stays.
         const readCompany = (ext.company && ext.company.name) || (typeof ext.company === 'string' ? ext.company : '')
         applyInviteCompany(readCompany)
-        applyInviteClient(ext.candidate_name)
-        const readRound = roundFromInvite(ext.interview_round)
-        if (readRound && !interviewRound && !userEditedFields.round) {
+        setInviteReadName(String(ext.candidate_name || '').trim())
+        const roundMissing = Array.isArray(ext.missing_fields) && ext.missing_fields.includes('interview_round')
+        const readRound = roundMissing ? '' : roundFromInvite(ext.interview_round)
+        if (readRound && !roundChosenManually.current) {
           setInterviewRound(readRound)
           slot.interview_round = readRound
         }
@@ -1214,7 +1280,7 @@ export function SubmitSlotPage() {
       }
       setParsedSlot(slot)
       const fallbackRound = roundFromInvite(slot?.interview_round)
-      if (!interviewRound) {
+      if (!roundChosenManually.current) {
         setInterviewRound(fallbackRound)
       }
       // The fallback reader is not cross-checked, so nothing it found is
@@ -1230,8 +1296,8 @@ export function SubmitSlotPage() {
 
   async function onSlotFileChange(file) {
     if (slotPreview) URL.revokeObjectURL(slotPreview)
-    setSlotFile(file || null); setParsedSlot(null); setManualDate(''); setManualTime(''); setManualEnd(''); setSuccess(''); setAiExtraction(null); setAiBlocked(''); setUserEditedFields({})
-    setInviteNameHint('')   // a name already in the box stays: a payment may already be filed under it
+    setSlotFile(file || null); setParsedSlot(null); setManualDate(''); setManualTime(''); setManualEnd(''); setTimezoneConfirmedIst(false); setSuccess(''); setAiExtraction(null); setAiBlocked(''); setUserEditedFields({})
+    if (!roundChosenManually.current) setInterviewRound('')
     setInviteReadName(''); setInviteNameChecked(false)
     applyInviteCompany('')
     resetInviteAnalysis()
@@ -1270,6 +1336,7 @@ export function SubmitSlotPage() {
       fd.append('service_type', serviceType)
       fd.append('candidate_id', selected?.id || '')
       if (roundWise) fd.append('phone', roundWisePhone.trim())
+      else if (profilePhoneAsked) fd.append('verify_phone', profilePhoneAsked)
       if (effectiveTechnology) fd.append('technology', effectiveTechnology)
       if (interviewRound) fd.append('interview_round', interviewRound)
       // Every screenshot goes in one request; ids already saved are sent back
@@ -1336,14 +1403,14 @@ export function SubmitSlotPage() {
       name: serviceType === 'round_wise' ? !!effectiveName : !!selected,
       phone: serviceType !== 'round_wise' || !!roundWisePhone.trim(),
       technology: serviceType !== 'round_wise' || !!effectiveTechnology,
-      company: !!company.trim(),
+      company: companyOk,
       round: !!interviewRound,
       payment: !needsPaymentProof,
       invite: !!slotFile,
     }[missingField]
     if (satisfied) setMissingField('')
   }, [missingField, effectiveName, selected, serviceType, roundWisePhone, effectiveTechnology,
-      company, interviewRound, needsPaymentProof, slotFile])
+      companyOk, interviewRound, needsPaymentProof, slotFile])
 
   async function submitBook(ev) {
     ev.preventDefault()
@@ -1370,12 +1437,12 @@ export function SubmitSlotPage() {
       { key: 'name', ref: nameRef, fallbackRef: nameFieldRef,
         ok: serviceType === 'round_wise' ? !!effectiveName : !!selected },
       { key: 'invite_name', ref: nameRef, fallbackRef: nameFieldRef,
-        ok: !inviteNamesAnotherClient(inviteReadName, effectiveName) || inviteNameChecked },
+        ok: !inviteMismatch || inviteNameChecked },
       { key: 'phone', ref: phoneRef,
         ok: serviceType !== 'round_wise' || !!roundWisePhone.trim() },
       { key: 'technology', ref: technologyRef,
         ok: serviceType !== 'round_wise' || !!effectiveTechnology },
-      { key: 'company', ref: companyRef, ok: !!company.trim() },
+      { key: 'company', ref: companyRef, ok: companyOk },
       { key: 'round', ref: roundRef, ok: !!interviewRound },
       // Confirm is always enabled (owner, 24 Nov), so what used to keep it
       // disabled is checked here instead: a date and time to book, and a
@@ -1394,6 +1461,15 @@ export function SubmitSlotPage() {
       return
     }
     setMissingField('')
+    if (profilePaymentPending) {
+      if (profilePhoneNeeded) {
+        setError('Enter the phone number on this profile before confirming.')
+        profilePhoneRef.current?.querySelector('input')?.focus()
+        return
+      }
+      setError('Wait for the selected profile’s payment status to load before confirming.')
+      return
+    }
     if (isPastDate) {
       setError('Interview date is in the past. Please select today or a future date.')
       return
@@ -1415,6 +1491,17 @@ export function SubmitSlotPage() {
       if (serviceType === 'round_wise') fd.append('phone', roundWisePhone.trim())
       fd.append('candidate_id', selected?.id || '')
       if (paymentProofIds.length) fd.append('payment_proof_ids', paymentProofIds.join(','))
+      // The invite's own time and zone, before conversion, kept beside the
+      // booking; the server works the conversion out again itself.
+      if (aiExtraction?.source_interview_date && aiExtraction?.source_start_time) {
+        fd.append('source_date', aiExtraction.source_interview_date)
+        fd.append('source_time', aiExtraction.source_start_time)
+        if (aiExtraction.source_end_time) fd.append('source_time_end', aiExtraction.source_end_time)
+        if (aiExtraction.source_timezone) fd.append('source_timezone', aiExtraction.source_timezone)
+        if (aiExtraction.time_evidence?.source_text) fd.append('source_text', aiExtraction.time_evidence.source_text)
+        if (aiExtraction.timezone_status) fd.append('timezone_status', aiExtraction.timezone_status)
+        if (timezoneConfirmedIst) fd.append('timezone_confirmed_ist', 'true')
+      }
       // Confirmation must be idempotent: a retry or double submit has to resolve
       // to the same booking rather than creating a second one.
       fd.append(
@@ -1442,9 +1529,19 @@ export function SubmitSlotPage() {
       if (!res.ok) {
         // Every round-wise payment refusal but one names the fee, and the page
         // shows no pricing for round-wise, so it says what to do instead.
+        // Verified payments the server found short are not a missing
+        // screenshot: asking for one sent the payer to re-upload a receipt
+        // already verified. Say the rest of the payment is missing instead.
+        const short = data.payment_reason === 'verified_payment_short'
         const paymentMessage = roundWise
-          ? 'Upload and verify the payment screenshot to continue.'
+          ? (short ? PAYMENT_SHORT_TEXT : 'Upload and verify the payment screenshot to continue.')
           : (data.message || 'Payment required.')
+        // The server re-derives the total, and it decides. If it finds the
+        // payment short, the upload reopens so the remaining payment can be
+        // attached beside the receipts already verified.
+        if (data.payment_due && short) {
+          setPaymentTotals(current => ({ ...(current || {}), payment_complete: false }))
+        }
         setError(data.payment_due ? paymentMessage : (data.message || 'Could not book slot'))
         return
       }
@@ -1493,24 +1590,33 @@ export function SubmitSlotPage() {
           </div>
         </header>
 
-        <div className="sbs-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'book'}
-            className={`sbs-tab${tab === 'book' ? ' sbs-tab--active' : ''}`}
-            onClick={() => { setTab('book'); setError(''); setSuccess('') }}>
-            Book slot
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'confirmed'}
-            className={`sbs-tab${tab === 'confirmed' ? ' sbs-tab--active' : ''}`}
-            onClick={() => { setTab('confirmed'); setError(''); setSuccess('') }}>
-            Confirmed slots
-          </button>
-        </div>
+        {/* The common Tabs; ids slot-tab-book / slot-panel-book and
+            slot-tab-confirmed / slot-panel-confirmed, as before. */}
+        <Tabs
+          label="Slot booking"
+          className="sbs-tabs"
+          idPrefix="slot"
+          fill
+          value={tab}
+          onChange={id => { setTab(id); setError(''); setSuccess('') }}
+          tabs={[
+            { id: 'book', label: 'Book slot' },
+            { id: 'confirmed', label: 'Confirmed slots' },
+          ]}
+        />
+
+        {!loading && readErrors[tab] && (
+          <div className="sbs-body">
+            <p className="sbs-alert sbs-alert--error" role="alert">{readErrors[tab]}</p>
+            <button type="button" className="sbs-link-btn" onClick={refresh}>Retry loading</button>
+          </div>
+        )}
 
         {loading ? (
-          <div className="sbs-loading"><Spinner size={28} /></div>
-        ) : tab === 'confirmed' ? (
+          <div className="sbs-loading" role="status" aria-label="Loading booking data"><Spinner size={28} /></div>
+        ) : tab === 'confirmed' && !hasBookedSnapshot && readErrors.confirmed ? null : tab === 'confirmed' ? (
           /* ── Confirmed slots tab ─────────────────────────── */
-          <div className="sbs-body">
+          <div className="sbs-body" role="tabpanel" id="slot-panel-confirmed" aria-labelledby="slot-tab-confirmed">
             {/* An interview whose slot has ended with no outcome recorded in Daily
                 Ops is not "upcoming": it waits for a status, at the top, until
                 one is recorded. Nothing is removed here -- only Daily Ops
@@ -1556,7 +1662,7 @@ export function SubmitSlotPage() {
           </div>
         ) : (
           /* ── Book slot tab — direct booking form only ─────── */
-          <div className="sbs-body">
+          <div className="sbs-body" role="tabpanel" id="slot-panel-book" aria-labelledby="slot-tab-book">
             {/* noValidate: the browser validated only the one control that
                   carried `required` -- Interview round -- so it jumped
                   there past three empty fields above it and said
@@ -1605,17 +1711,30 @@ export function SubmitSlotPage() {
                 {serviceType === "round_wise" ? (
                   <input ref={nameRef} className="sbs-input" type="text" value={name} onChange={e => typeClientName(e.target.value)} placeholder="Type client name" disabled={busy || parsing} />
                 ) : (
-                  <SubscribedCandidatePicker candidates={candidates} value={name} onChoose={typeClientName} onOpen={refreshCandidates} loading={loading} disabled={busy || parsing} />
+                  <SubscribedCandidatePicker candidates={candidates} value={name} selected={selected} onChoose={chooseProfile} onOpen={refreshCandidates} loading={loading} disabled={busy || parsing} />
                 )}
-                {serviceType !== "round_wise" && <ProfileCandidateDetails candidate={selected} />}
+                {serviceType !== "round_wise" && <ProfileCandidateDetails candidate={selected} payment={paymentState} />}
                 {serviceType !== "round_wise" && !loading && !candidates.length && missingField !== 'name'
                   ? <span className="sbs-hint sbs-profile-empty" role="status">{NO_SUBSCRIBED_CANDIDATES}</span>
                   : missingField === 'name'
                   ? <span className="sbs-hint sbs-hint--warn" role="alert">{serviceType === "round_wise" ? "Enter the client name for this round." : "Choose the candidate from the list of subscribed Profile Service candidates."}</span>
-                  : serviceType === "round_wise" && inviteNameHint && !name.trim() && !nameFromInvite
-                    ? <span className="sbs-hint sbs-name-offer"><button type="button" className="sbs-link-btn" onClick={e => { e.preventDefault(); typeClientName(inviteNameHint) }} disabled={busy || parsing}>{`Use “${inviteNameHint}”`}</button></span>
+                  : serviceType === "round_wise" && inviteReadName && !name.trim()
+                    ? <span className="sbs-hint sbs-name-offer"><button type="button" className="sbs-link-btn" onClick={e => { e.preventDefault(); typeClientName(inviteReadName) }} disabled={busy || parsing}>{`Use “${inviteReadName}”`}</button></span>
                     : null}
-                {inviteNamesAnotherClient(inviteReadName, name) && (
+                {!name && inviteMatch?.suggestions.length > 0 && !loading && !readErrors.book && (
+                  <span className="sbs-hint sbs-name-offer">
+                    <span role="status">{inviteMatch.suggestions.length > 1 ? 'Multiple subscribed candidates match. Choose the candidate on the invite.' : 'Possible match. Check the name before selecting.'}</span>
+                    <span className="sbs-candidate-suggestions">
+                      {inviteMatch.suggestions.map(candidate => (
+                        <button key={candidateOptionKey(candidate)} type="button" className="sbs-link-btn"
+                          onClick={e => { e.preventDefault(); chooseProfile(candidate) }} disabled={busy || parsing}>
+                          {candidate.name}{candidate.technology ? ` · ${candidate.technology}` : ''}
+                        </button>
+                      ))}
+                    </span>
+                  </span>
+                )}
+                {inviteMismatch && (
                   <span className="sbs-hint sbs-hint--warn sbs-name-check" role={missingField === 'invite_name' ? 'alert' : undefined}>
                     <input
                       type="checkbox"
@@ -1627,6 +1746,32 @@ export function SubmitSlotPage() {
                   </span>
                 )}
               </label>
+
+              {profilePhoneShown && (
+                // Signed out, a profile's payment status is shown to whoever
+                // gives a phone number on that profile (11 Dec 2026).
+                <label ref={profilePhoneRef} className="sbs-field">
+                  <span className="sbs-label">Your phone number <span className="sbs-required" aria-hidden="true">*</span></span>
+                  <input
+                    className="sbs-input"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={profilePhone}
+                    onChange={e => setProfilePhone(e.target.value)}
+                    placeholder="Phone number on your profile"
+                    disabled={busy || parsing}
+                    aria-describedby="sbs-profile-phone-hint"
+                  />
+                  <span id="sbs-profile-phone-hint" className={`sbs-hint${selectedPayment?.failed || selectedPayment?.message ? ' sbs-hint--warn' : ''}`} role={selectedPayment?.failed || selectedPayment?.message ? 'alert' : 'status'}>
+                    {selectedPayment?.message
+                      || (selectedPayment?.failed ? 'This phone number does not match the selected profile.'
+                        : profilePhoneVerified ? '✓ This phone number matches the profile.'
+                          : selectedPayment?.checking || (profilePhone && !selectedPayment) ? 'Checking…'
+                            : 'Enter the phone number on this profile to see its payment status.')}
+                  </span>
+                </label>
+              )}
 
               {serviceType === "round_wise" && (
                 // /bookings/confirm rejects a round-wise booking without a valid
@@ -1654,14 +1799,14 @@ export function SubmitSlotPage() {
                 // has to be somewhere to select it. The invite fills it in when
                 // it names the technology; often it does not.
                 <label ref={technologyRef} className="sbs-field">
-                  <span className="sbs-label">Technology <span className="sbs-required" aria-hidden="true">*</span></span>
+                  <span className="sbs-label">Technical Designation <span className="sbs-required" aria-hidden="true">*</span></span>
                   <SlotTechnologyPicker
                     options={technologyOptions}
                     value={technology}
                     onChange={value => { setTechnology(value); setUserEditedFields(prev => ({ ...prev, technology: true })) }}
                     disabled={busy || parsing}
                   />
-                  {missingField === 'technology' && <span className="sbs-hint sbs-hint--warn" role="alert">Choose the technology for this interview.</span>}
+                  {missingField === 'technology' && <span className="sbs-hint sbs-hint--warn" role="alert">Choose the Technical Designation for this interview.</span>}
                 </label>
               )}
 
@@ -1690,14 +1835,15 @@ export function SubmitSlotPage() {
                 </span>
                 {/* Short, because this column is half a row: where the name came
                     from, or that the candidate has to supply it. */}
-                {missingField === 'company' && <span className="sbs-hint sbs-hint--warn" role="alert">Enter the company name.</span>}
+                {missingField === 'company' && <span className="sbs-hint sbs-hint--warn" role="alert">
+                  {company.trim() ? `“${company.trim()}” is not a company name.` : 'Enter the company name.'}</span>}
               </label>
               <label className="sbs-field">
                 <span className="sbs-label">Interview round <span className="sbs-required" aria-hidden="true">*</span></span>
                 <div className={`sbs-select-wrap sbs-icon-input${missingField === 'round' ? ' sbs-select-wrap--required' : ''}`}>
                   {LIST_ICON}
-                  <select ref={roundRef} className="sbs-select sbs-select--lead" value={interviewRound} onChange={e => { setInterviewRound(e.target.value); setUserEditedFields(f => ({ ...f, round: true })) }} disabled={busy || parsing}>
-                    <option value="">Select round</option>
+                  <select ref={roundRef} className="sbs-select sbs-select--lead" value={interviewRound} onChange={e => { roundChosenManually.current = true; setInterviewRound(e.target.value) }} disabled={busy || parsing}>
+                    <option value="">{slotFile && !parsing ? 'Round not specified' : 'Select round'}</option>
                     {ROUND_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
                   </select>
                 </div>
@@ -1722,8 +1868,9 @@ export function SubmitSlotPage() {
                 )}
                 {/* Only what needs doing: what the reader could not settle, and a
                     date or time that cannot be booked. */}
-                {showSlotFields && (aiExtraction?.warnings?.length > 0 || (!inviteConfident && !bookingSlot) || isPastDate || endBeforeStart) && (
+                {showSlotFields && (aiExtraction?.warnings?.length > 0 || (!inviteConfident && !bookingSlot) || isPastDate || endBeforeStart || timezoneNote || timezoneConfirmable) && (
                   <div className="sbs-slot-hints">
+                    {timezoneNote && <span className="sbs-hint sbs-hint--timezone">{timezoneNote}</span>}
                     {!inviteConfident && !bookingSlot && (
                       <span className="sbs-hint sbs-hint--warn">
                         {parsedSlot?.date || parsedSlot?.time
@@ -1732,6 +1879,13 @@ export function SubmitSlotPage() {
                       </span>
                     )}
                     {aiExtraction?.warnings?.map((w, i) => <span key={i} className="sbs-hint sbs-hint--warn">{w}</span>)}
+                    {timezoneConfirmable && (
+                      <span className="sbs-hint">
+                        <button type="button" className="sbs-link-btn" onClick={e => { e.preventDefault(); confirmInviteTimeIsIst() }} disabled={busy || parsing}>
+                          {`The invite is in IST: use ${inviteSourceRange}`}
+                        </button>
+                      </span>
+                    )}
                     {isPastDate && <span className="sbs-hint sbs-hint--warn">Interview date is in the past. Please select today or a future date.</span>}
                     {endBeforeStart && <span className="sbs-hint sbs-hint--warn">End time is before the start time. Check it.</span>}
                   </div>
@@ -1742,6 +1896,13 @@ export function SubmitSlotPage() {
                   refused, or the sequence is asking for one. Otherwise this is
                   an ordinary field, and a verified payment gets the same green
                   result the invite does. */}
+              {profilePaymentPending && !profilePhoneShown && (selectedPayment?.error ? (
+                <div className="sbs-alert sbs-alert--error" role="alert">
+                  Could not check the booking payment status.{' '}
+                  <button type="button" className="sbs-link-btn" onClick={() => retryProfilePayment(value => value + 1)}>Retry</button>
+                </div>
+              ) : <p className="sbs-hint" role="status">Checking payment status…</p>)}
+
               {(paymentRequired || profileReminder) && (
                 <div className={`sbs-pay-card${paymentRejected.length || missingField === 'payment' ? ' sbs-pay-card--warn' : ''}`}>
                   <div ref={paymentRef} className="sbs-pay-head">
@@ -1781,7 +1942,7 @@ export function SubmitSlotPage() {
                       {!paymentUploadReady && roundWise && (
                         <span className="sbs-hint">Enter the client name and phone number first.</span>
                       )}
-                      {missingField === 'payment' && <span className="sbs-hint sbs-hint--warn" role="alert">{paymentAnalysing ? 'Wait for the payment to finish verifying.' : roundWise ? 'Attach the payment screenshot.' : profileLocked ? lockedText : 'Attach a payment screenshot that covers the amount due.'}</span>}
+                      {missingField === 'payment' && <span className="sbs-hint sbs-hint--warn" role="alert">{paymentAnalysing ? 'Wait for the payment to finish verifying.' : profileLocked ? lockedText : paymentShort ? PAYMENT_SHORT_TEXT : roundWise ? 'Attach the payment screenshot.' : 'Attach a payment screenshot that covers the amount due.'}</span>}
                     </>
                   )}
                   {/* The node reading the screenshots, while they are read. */}

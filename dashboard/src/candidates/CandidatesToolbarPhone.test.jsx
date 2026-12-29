@@ -2,7 +2,8 @@
  * Candidates toolbar (owner, 24 Nov): three controls at most.
  *
  * Search, a Filters button whose popup holds type, referrer, month, stage and
- * pending only (Apply, Reset, and a count of the filters in use), and Sort.
+ * pending only (Apply, Reset Filters, and a count of the filters in use), Reset Filters
+ * (the shared button) beside Filters, and Sort.
  * The actions sit on their own line, short-labelled on a phone; the cards
  * drop their labels and empty space. jsdom performs no layout, so the CSS is
  * read as text; the fit was measured live at 390px and 1440px.
@@ -74,18 +75,20 @@ describe("what the toolbar holds", () => {
   it("gives an admin three controls, Active, More (CSV, Expenses) and Add; every filter is in the popup", async () => {
     const toolbar = await renderToolbar();
     const controls = [...toolbar.querySelectorAll(".cand-bar__controls > *")];
-    expect(controls.map((el) => el.className.split(" ")[0])).toEqual(["cand-bar__search", "cand-bar__filters", "cand-bar__sort"]);
+    expect(controls.map((el) => [...el.classList].find((c) => c.startsWith("cand-")))).toEqual(["cand-bar__search", "cand-bar__filters", "cand-reset", "cand-bar__sort"]);
+    expect(within(toolbar).getByRole("button", { name: "Reset Filters" })).toBeDisabled();
     expect(toolbar.querySelectorAll("select")).toHaveLength(1);
     // Outside the app shell there is no header slot, so Add stays on the toolbar.
     expect(actions(toolbar)).toEqual(["Active list", "Add candidate"]);
-    expect(moreItems(toolbar)).toEqual(["Download active CSV", "Total expenditure", "Career service conversions", "Placement fees"]);
+    expect(moreItems(toolbar)).toEqual(["Download active CSV", "Designations", "Total expenditure", "Career service conversions", "Placement fees"]);
     fireEvent.click(within(toolbar).getByRole("button", { name: "Filters" }));
     const popup = screen.getByRole("dialog", { name: "Filters" });
     expect([...popup.querySelectorAll("select")].map((s) => s.getAttribute("aria-label"))).toEqual(
-      ["Filter by service type", "Filter by handler / reference", "Filter by month", "Filter by stage"],
+      ["Filter by service type", "Filter by handler / reference", "Filter by month", "Filter by stage",
+        "Filter by Technical Designation"],
     );
     expect(within(popup).getByText("Pending payments only").closest("label").querySelector(".cand-toggle-badge").textContent).toBe("3");
-    expect(within(popup).getByRole("button", { name: "Reset" })).toBeTruthy();
+    expect(within(popup).getByRole("button", { name: "Reset" })).toBeDisabled();
     expect(within(popup).getByRole("button", { name: "Apply" })).toBeTruthy();
     captureLayout("candidates-toolbar-admin");
   });
@@ -94,12 +97,18 @@ describe("what the toolbar holds", () => {
     auth.current = { role: "handler", reference: "Karthik", enabled: true };
     const toolbar = await renderToolbar();
     expect(actions(toolbar)).toEqual(["Active list", "Add candidate"]);
+    // The Designations verification review is the administrator's audit.
     expect(moreItems(toolbar)).toEqual(["Download active CSV"]);
     fireEvent.click(within(toolbar).getByRole("button", { name: "Filters" }));
-    expect(screen.getByRole("dialog", { name: "Filters" }).querySelectorAll("select")).toHaveLength(3);
-    // Reset keeps the handler's own referrer.
-    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
-    await waitFor(() => expect(lastList().get("reference")).toBe("Karthik"));
+    // Type, month, stage and designation; no referrer, no verification status.
+    expect(screen.getByRole("dialog", { name: "Filters" }).querySelectorAll("select")).toHaveLength(4);
+    // Reset Filters keeps the handler's own referrer.
+    fireEvent.change(screen.getByLabelText("Filter by stage"), { target: { value: "dropped" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Apply/ }));
+    await waitFor(() => expect(lastList().get("stage")).toBe("dropped"));
+    fireEvent.click(screen.getByRole("button", { name: "Reset Filters" }));
+    await waitFor(() => expect(lastList().has("stage")).toBe(false));
+    expect(lastList().get("reference")).toBe("Karthik");
     captureLayout("candidates-toolbar-handler");
   });
 });
@@ -120,16 +129,20 @@ describe("the Filters popup", () => {
     expect(document.querySelector(".cand-bar__summary").textContent).toContain("Round-wise · Pending only");
   });
 
-  it("Reset clears every filter at once", async () => {
+  it("Reset Filters in the popup clears every filter and the search at once, and keeps Sort", async () => {
     await renderToolbar();
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByLabelText("Filter by stage"), { target: { value: "dropped" } });
     fireEvent.click(screen.getByRole("button", { name: /^Apply/ }));
     await waitFor(() => expect(lastList().get("stage")).toBe("dropped"));
+    fireEvent.change(screen.getByLabelText("Sort candidates"), { target: { value: "name" } });
+    fireEvent.change(screen.getByLabelText("Search candidates"), { target: { value: "zz" } });
     fireEvent.click(screen.getByRole("button", { name: "Filters, 1 in use" }));
-    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Filters" })).getByRole("button", { name: /^Reset/ }));
     await waitFor(() => expect(lastList().has("stage")).toBe(false));
     expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
+    expect(screen.getByLabelText("Search candidates")).toHaveValue("");
+    expect(screen.getByLabelText("Sort candidates")).toHaveValue("name");
   });
 
   it("closes on Escape without applying", async () => {
@@ -183,9 +196,12 @@ describe("CSS", () => {
     expect(block()).toMatch(/@media \(max-width: 599px\) \{[\s\S]*\.cand-bar__controls \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \}\n\s*\.cand-bar__search \{ grid-column: 1 \/ -1; \}/);
   });
 
-  it("raises the popup from the bottom of a phone, over a backdrop", () => {
-    expect(block()).toMatch(/\.cand-filter-pop \{\n\s*position: fixed; top: auto; left: 0; right: 0; bottom: 0;/);
-    expect(block()).toMatch(/\.cand-filter-backdrop \{ display: block; position: fixed; inset: 0;/);
+  it("on a phone gives Filters the row, Active and More after it: search, Reset and Sort are in the header and the sheet", () => {
+    expect(block()).toMatch(/@media \(max-width: 767px\) \{\n\s*\.cand-page\.cand-page--candidates > \.cand-bar\.cand-bar \{ grid-template-columns: minmax\(0, 1fr\) auto 44px;/);
+    expect(block()).toMatch(/\.cand-bar__filters \{ padding: 0 10px; gap: 4px; \}/);
+    expect(block()).toMatch(/\.cand-bar__actions > \.cand-btn \{ padding: 0 8px; gap: 4px;/);
+    // The popup is the shared panel above a phone; no rule pins it.
+    expect(block()).not.toMatch(/\.cand-filter-pop \{/);
   });
 
   it("lays a phone card out without labels: name and stage, technology and date, payment and resume", () => {

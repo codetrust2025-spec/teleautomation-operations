@@ -25,6 +25,7 @@ vi.mock("../dailyOps/PendingWorksProvider.jsx", () => ({
 }));
 
 import { CandidatesPanel } from "./candidatesModule.jsx";
+import { captureLayout } from "../test/captureLayout.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CSS = readFileSync(join(HERE, "..", "index.css"), "utf8").replace(/\r\n/g, "\n");
@@ -35,9 +36,9 @@ const base = {
   payment_proofs: [], proof_count: 0, resume_count: 0, slot_count: 1,
 };
 const ROWS = [
-  { ...base, id: "r1", name: "Ram Charan M S", phone: "9000000811", resume_count: 1, needs_followup: true,
-    active_resume: { id: "cv1", original_name: "Ram_Charan.pdf", uploaded_at: "2026-09-10T10:00:00+00:00" } },
-  { ...base, id: "r2", name: "ram charan m s", phone: "9000000812", reference: "Bhavana", service_type: "round_wise", technology: "React JS",
+  { ...base, id: "r1", name: "Ram Chorvan M S", phone: "9000000811", resume_count: 1, needs_followup: true,
+    active_resume: { id: "cv1", original_name: "Ram_Chorvan.pdf", uploaded_at: "2026-09-10T10:00:00+00:00" } },
+  { ...base, id: "r2", name: "ram chorvan m s", phone: "9000000812", reference: "Beluna", service_type: "round_wise", technology: "React JS",
     payment: 10000, payment_status: "partial", proof_count: 1, needs_followup: true,
     payment_proofs: [{ id: "p2", attachment_type: "payment_proof", url: "/p2", verification_state: "VERIFIED_COMPANY_PAYMENT", verified_amount: 10000 }] },
   { ...base, id: "r3", name: "Deepa Shetty", phone: "9000000804" },
@@ -74,13 +75,15 @@ describe("headings", () => {
 describe("phone and referrer under the name", () => {
   it("are in every row's name cell, for the widths where their columns fold away", async () => {
     await renderTable();
-    for (const [id, phone, ref] of [["r1", "9000000811", "Karthik"], ["r2", "9000000812", "Bhavana"], ["r3", "9000000804", "Karthik"]]) {
+    for (const [id, phone, ref] of [["r1", "9000000811", "Karthik"], ["r2", "9000000812", "Beluna"], ["r3", "9000000804", "Karthik"]]) {
       const meta = rowById(id).querySelector(".cand-cell-name .cand-name-meta");
-      // Shown grouped for reading (12 Oct); the WhatsApp link keeps the number.
-      expect(meta.querySelector(".cand-phone-num").textContent).toBe(`${phone.slice(0, 5)} ${phone.slice(5)}`);
-      expect(meta.querySelector("a.cand-phone-trigger").getAttribute("href")).toBe(`https://wa.me/91${phone}`);
+      // Call and WhatsApp (15 Dec 2026): the links carry the number, the row does not print it.
+      expect(meta.textContent).not.toContain(phone.slice(5));
+      expect(meta.querySelector("a.contact-actions__btn--call").getAttribute("href")).toBe(`tel:+91${phone}`);
+      expect(meta.querySelector("a.contact-actions__btn--whatsapp").getAttribute("href")).toBe(`https://wa.me/91${phone}`);
       expect(meta.querySelector(".cand-name-meta__ref").textContent).toBe(ref);
     }
+    captureLayout("candidates-contact-actions");
   });
 
   it("are hidden wherever the Phone and Reference columns show: no second copy, even for a repeated name", () => {
@@ -96,7 +99,7 @@ describe("the resume cell", () => {
     expect(none.textContent).toBe("No resume");
     const cell = rowById("r1").querySelector(".cand-cell-resume");
     expect(cell.textContent).toBe("Saved");
-    expect(cell.querySelector(".cand-resume-status--on").getAttribute("title")).toBe("Ram_Charan.pdf");
+    expect(cell.querySelector(".cand-resume-status--on").getAttribute("title")).toBe("Ram_Chorvan.pdf");
     for (const td of [none, cell]) {
       expect(within(td).queryByRole("button")).toBeNull();
       expect(within(td).queryByRole("link")).toBeNull();
@@ -149,8 +152,7 @@ describe("desktop CSS", () => {
     // The service tag stays inside its column; Technology and Reference start with clear space.
     expect(rules).toMatch(/td\.cand-cell-service \.cand-channel-tag \{\s*margin-left: 0;/);
     expect(rules).toMatch(/td\.cand-cell-tech,\n\s*\.cand-page--candidates \.cand-table td\.cand-cell-ref \{ padding-left: 12px; \}/);
-    // The phone chip fits its column; the resume chip and the actions do not crowd.
-    expect(rules).toMatch(/td\.cand-cell-phone \.cand-phone-trigger \{\s*max-width: 100%;/);
+    // The resume chip and the actions do not crowd.
     expect(rules).toMatch(/td\.cand-cell-resume \{ padding-right: 12px; overflow: hidden; \}/);
     expect(rules).toMatch(/td\.cand-cell-actions \{ padding-left: 10px; \}/);
     expect(rules).toMatch(/td\.cand-cell-actions \.cand-btn \+ \.cand-btn \{ margin-left: 6px; \}/);
@@ -178,7 +180,8 @@ describe("row marks and filters", () => {
     expect(rowById("r2").className).toContain("cand-row--due-partial");
     expect(rowById("r3").className).not.toMatch(/cand-row--due|cand-row--pending/);
     const legend = document.querySelector(".cand-page > .cand-table-legend");
-    expect(legend.textContent).toContain("Balance due (red: nothing paid, amber: part paid)");
+    expect(legend.textContent).toContain("Unpaid");
+    expect(legend.textContent).toContain("Part paid");
     expect(legend.textContent).toContain("All details entered");
     expect(legend.nextElementSibling.className).toBe("cand-table-wrap");
     const desktop = CSS.slice(CSS.indexOf("/* From 600px the balance-due bar"));
@@ -193,16 +196,16 @@ describe("row marks and filters", () => {
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     const service = screen.getByLabelText("Filter by service type");
     const stage = screen.getByLabelText("Filter by stage");
-    expect(service.className).not.toContain("cand-input--active");
-    expect(stage.className).not.toContain("cand-input--active");
+    expect(service.closest(".ui-filter-select").className).not.toContain("ui-filter-select--active");
+    expect(stage.closest(".ui-filter-select").className).not.toContain("ui-filter-select--active");
     fireEvent.change(service, { target: { value: "round_wise" } });
     fireEvent.change(stage, { target: { value: stage.options[1].value } });
-    expect(screen.getByLabelText("Filter by service type").className).toContain("cand-input--active");
-    expect(screen.getByLabelText("Filter by stage").className).toContain("cand-input--active");
+    expect(screen.getByLabelText("Filter by service type").closest(".ui-filter-select").className).toContain("ui-filter-select--active");
+    expect(screen.getByLabelText("Filter by stage").closest(".ui-filter-select").className).toContain("ui-filter-select--active");
     // Applied, the Filters button says how many filters are in use.
     fireEvent.click(screen.getByRole("button", { name: "Apply (2)" }));
     const button = screen.getByRole("button", { name: "Filters, 2 in use" });
-    expect(button.className).toContain("cand-bar__filters--active");
-    expect(button.querySelector(".cand-bar__count").textContent).toBe("2");
+    expect(button.className).toContain("ui-filter-button--active");
+    expect(button.querySelector(".ui-filter-button__badge").textContent).toBe("(2)");
   });
 });

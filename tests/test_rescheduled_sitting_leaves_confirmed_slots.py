@@ -30,7 +30,7 @@ LATER = (date.today() + timedelta(days=3)).isoformat()
 
 def row(**overrides):
     base = {"id": "sitting", "name": "Rahul", "date": TODAY, "time": "15:00", "time_end": "15:30",
-            "slot_confirmed": True, "interview_attendee": "Bhavana", "stage": "in_progress"}
+            "slot_confirmed": True, "interview_attendee": "Beluna", "stage": "in_progress"}
     base.update(overrides)
     return base
 

@@ -1,0 +1,1108 @@
+/* ── Phones: the approved mobile design (11 Dec 2026) ──────────────────────
+   Header search and bell, the bottom bar, pull-to-refresh, the list's title
+   bar, bottom sheets and the Daily Ops status tabs.
+
+   Every rule that lays something out sits inside (max-width: 767px), the
+   app's phone query (utils/useMediaQuery.js PHONE_QUERY). The components
+   these style are drawn only when that query matches, and nothing here
+   reaches a tablet, laptop or desktop: 768px and wider render exactly as
+   before. Loaded last (main.jsx), so it is the final word on a phone.
+
+   Colours are the shell's own: surface #0f1117 / #171c25, primary #3b82f6,
+   warning #f59e0b, success #22c55e, error #ef4444, AI #6366f1. */
+
+.m-visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+@media (max-width: 767px) {
+  /* ── Shell: header ─────────────────────────────────────────────────── */
+  .desktop-header.business-header {
+    gap: 6px;
+    padding-top: env(safe-area-inset-top);
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+    min-height: calc(64px + env(safe-area-inset-top));
+  }
+  .business-header .business-header__title-wrap { min-width: 0; overflow: hidden; }
+  .business-header .business-header__title { font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .business-header .business-header__eyebrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* A page's own header action (Candidates: Add) shows its icon alone, so
+     the title keeps its room; the button keeps its aria-label. */
+  .business-header .business-header__page-actions { flex: 0 0 auto; gap: 4px; }
+  .business-header .business-header__page-actions + .business-header__user-wrap { margin-left: 2px; }
+  .business-header .business-header__page-actions .ui-add-action--header {
+    width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 12px;
+  }
+  .business-header .business-header__page-actions .ui-add-action--header > span { display: none; }
+  .m-header-tools { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; }
+  .m-header-icon {
+    position: relative;
+    display: inline-grid; place-items: center;
+    width: 44px; height: 44px; padding: 0;
+    border: 0; border-radius: 12px;
+    background: transparent; color: #e7edf6;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .m-header-icon:active { background: rgba(148, 163, 184, 0.12); }
+  .m-header-icon:focus-visible,
+  .m-icon-button:focus-visible,
+  .m-bottom-nav__item:focus-visible,
+  .m-chip:focus-visible,
+  .m-menu__item:focus-visible,
+  .m-sheet__close:focus-visible,
+  .m-sheet__primary:focus-visible,
+  .m-sheet__secondary:focus-visible,
+  .m-search-bar__cancel:focus-visible,
+  .m-search-bar__clear:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+  .m-header-icon--active,
+  .m-header-icon--current { color: #93c5fd; }
+  .m-header-icon__dot {
+    position: absolute; top: 10px; right: 10px;
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #3b82f6; box-shadow: 0 0 0 2px #0f1117;
+  }
+  .m-header-icon__dot--alert { background: #ef4444; }
+
+  /* The search bar takes the whole header while it is open. */
+  .m-search-bar {
+    position: absolute; inset: 0; z-index: 3;
+    display: flex; align-items: center; gap: 6px;
+    padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+    background: #0f1117;
+  }
+  .m-search-bar__field {
+    display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0;
+    height: 42px; padding: 0 6px 0 12px;
+    border: 1px solid rgba(96, 165, 250, 0.55); border-radius: 12px;
+    background: #171c25; color: #8490a1;
+  }
+  .m-search-bar__field:focus-within { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2); }
+  .m-search-bar__field input {
+    flex: 1 1 auto; min-width: 0; height: 100%;
+    border: 0; outline: 0; background: transparent; color: #f8fafc;
+    font: inherit; font-size: 16px; /* 16px: iOS Safari does not zoom in on focus */
+  }
+  .m-search-bar__field input::-webkit-search-cancel-button { display: none; }
+  .m-search-bar__field input::placeholder { color: #64748b; }
+  .m-search-bar__clear {
+    display: inline-grid; place-items: center; flex: 0 0 auto;
+    width: 32px; height: 32px; padding: 0;
+    border: 0; border-radius: 50%;
+    background: transparent; color: #cbd5e1; cursor: pointer;
+  }
+  .m-search-bar__clear svg { width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: rgba(148, 163, 184, 0.28); }
+  .m-search-bar__cancel {
+    flex: 0 0 auto; height: 44px; padding: 0 6px;
+    border: 0; background: transparent; color: #60a5fa;
+    font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+
+  /* ── Shell: body and bottom bar ────────────────────────────────────── */
+  .desktop-body.business-body {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .m-bottom-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
+    padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(15, 17, 23, 0.96);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  }
+  .m-bottom-nav__item {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-width: 0; min-height: 54px; padding: 5px 2px;
+    border: 0; border-radius: 14px;
+    background: transparent; color: #94a3b8;
+    font: inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .m-bottom-nav__item--active { background: rgba(59, 130, 246, 0.16); color: #60a5fa; }
+  .m-bottom-nav__icon { position: relative; display: inline-grid; place-items: center; height: 24px; }
+  .m-bottom-nav__badge {
+    position: absolute; top: -6px; left: calc(100% - 7px);
+    min-width: 17px; height: 17px; padding: 0 4px;
+    border-radius: 999px; box-shadow: 0 0 0 2px #0f1117;
+    /* Red, as decided on 11 Dec, one shade deeper: white on #ef4444 was
+       3.76:1, on #dc2626 it is 4.83:1 (WCAG AA 4.5:1). */
+    background: #dc2626; color: #fff;
+    font-size: 10px; font-weight: 700; line-height: 17px; text-align: center;
+  }
+  /* Accounts that stopped collecting mail, not unread mail: amber, the
+     app's warning colour, so it cannot be read as an unread count. */
+  .m-bottom-nav__badge--warning { background: #f59e0b; color: #1c1300; }
+  .m-bottom-nav__label {
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 11.5px; font-weight: 600; line-height: 1.2;
+  }
+
+  /* ── Pull-to-refresh ───────────────────────────────────────────────── */
+  .m-ptr {
+    position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); z-index: 19;
+    display: grid; place-items: center;
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: #171c25; color: #94a3b8;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    transform: translate(-50%, calc(var(--m-ptr-pull, 0px) - 30px));
+    pointer-events: none;
+  }
+  .m-ptr--ready { color: #60a5fa; border-color: rgba(96, 165, 250, 0.6); }
+  .m-ptr--busy { color: #60a5fa; }
+  .m-ptr--busy svg { animation: m-spin 0.9s linear infinite; }
+
+  /* ── The list's title bar ──────────────────────────────────────────── */
+  .m-section-bar {
+    display: flex; align-items: center; gap: 10px;
+    margin: 4px 0 12px;
+  }
+  .m-section-bar__text { flex: 1 1 auto; min-width: 0; }
+  .m-section-bar__title {
+    display: flex; align-items: baseline; gap: 5px; min-width: 0; margin: 0;
+    color: #f1f5f9; font-size: 17px; font-weight: 700; line-height: 1.25;
+  }
+  .m-section-bar__title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-section-bar__count { flex: 0 0 auto; color: #cbd5e1; font-weight: 600; }
+  .m-section-bar__actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+  /* A view switch in the title's place (Selection: Mails / Candidates) fits
+     beside the three buttons down to 320px: its names alone, a little tighter. */
+  .m-section-bar__text > .ui-tabs .ui-tabs__tab { padding: 0 10px; }
+  .m-section-bar__text > .ui-tabs .ui-tabs__icon { display: none; }
+  .m-icon-button {
+    position: relative;
+    display: inline-grid; place-items: center;
+    width: 44px; height: 44px; padding: 0;
+    border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px;
+    background: #171c25; color: #e2e8f0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .m-icon-button:disabled { cursor: default; }
+  .m-icon-button--busy svg { animation: m-spin 0.9s linear infinite; }
+  .m-icon-button--active { border-color: rgba(96, 165, 250, 0.7); color: #93c5fd; background: rgba(59, 130, 246, 0.12); }
+  .m-icon-button--plain { width: 32px; border-color: transparent; background: transparent; }
+  .m-icon-button__badge {
+    position: absolute; top: -7px; right: -7px;
+    min-width: 20px; height: 20px; padding: 0 5px;
+    border-radius: 999px; box-shadow: 0 0 0 2px #0f1117;
+    background: #3b82f6; color: #fff;
+    font-size: 11px; font-weight: 700; line-height: 20px; text-align: center;
+  }
+
+  .m-menu-wrap { position: relative; }
+  .m-menu {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 40;
+    display: grid; min-width: 232px; padding: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 14px;
+    background: #171c25; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  }
+  .m-menu__item {
+    display: flex; align-items: center; gap: 8px;
+    min-height: 44px; padding: 0 12px 0 8px;
+    border: 0; border-radius: 10px;
+    background: transparent; color: #e2e8f0;
+    font: inherit; font-size: 14.5px; text-align: left; cursor: pointer;
+  }
+  .m-menu__item:active { background: rgba(148, 163, 184, 0.12); }
+  .m-menu__item:disabled { color: #64748b; cursor: default; }
+  .m-menu__item--checked { color: #93c5fd; }
+  .m-menu__check { display: inline-grid; place-items: center; width: 18px; flex: 0 0 18px; }
+
+  /* ── Bottom sheet ──────────────────────────────────────────────────── */
+  /* Under the filter popovers (backdrop 1049, panel 1050), which open from
+     controls inside the sheet; over everything else on the page. */
+  .m-sheet-root { position: fixed; inset: 0; z-index: 1040; }
+  .m-sheet-backdrop {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    border: 0; padding: 0; background: rgba(2, 6, 23, 0.62);
+  }
+  .m-sheet {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    display: flex; flex-direction: column;
+    max-height: 90vh; max-height: 90dvh;
+    border: 1px solid rgba(148, 163, 184, 0.16); border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    background: #131823; color: #e7edf6;
+    box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.4);
+    outline: none;
+    animation: m-sheet-in 180ms ease-out;
+  }
+  .m-sheet__handle { flex: 0 0 auto; width: 42px; height: 5px; margin: 8px auto 0; border-radius: 999px; background: rgba(148, 163, 184, 0.45); }
+  .m-sheet__head {
+    display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 6px 8px 10px max(18px, env(safe-area-inset-left));
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  }
+  .m-sheet__title { margin: 0; font-size: 18px; font-weight: 700; color: #f8fafc; }
+  .m-sheet__close {
+    display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0;
+    border: 0; border-radius: 12px; background: transparent; color: #e2e8f0; cursor: pointer;
+  }
+  .m-sheet__body {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding: 4px max(18px, env(safe-area-inset-right)) 16px max(18px, env(safe-area-inset-left));
+  }
+  .m-sheet__foot {
+    display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; flex: 0 0 auto;
+    padding: 12px max(18px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    border-top: 1px solid rgba(148, 163, 184, 0.14);
+  }
+  .m-sheet__primary,
+  .m-sheet__secondary {
+    height: 48px; border-radius: 12px; font: inherit; font-size: 15.5px; font-weight: 700; cursor: pointer;
+  }
+  .m-sheet__primary { border: 1px solid #3b82f6; background: #3b82f6; color: #fff; }
+  .m-sheet__secondary { border: 1px solid rgba(148, 163, 184, 0.3); background: transparent; color: #e2e8f0; }
+  .m-sheet__secondary:disabled { color: #64748b; border-color: rgba(148, 163, 184, 0.16); cursor: default; }
+
+  .m-sheet-section { padding: 14px 0 4px; }
+  .m-sheet-section + .m-sheet-section { border-top: 1px solid rgba(148, 163, 184, 0.12); margin-top: 10px; }
+  .m-sheet-section__title { margin: 0 0 10px; color: #cbd5e1; font-size: 13.5px; font-weight: 700; }
+
+  .m-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .m-chip {
+    display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0;
+    min-height: 44px; padding: 0 10px;
+    border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 12px;
+    background: transparent; color: #e2e8f0;
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .m-chip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-chip__count { color: #94a3b8; font-size: 12.5px; font-weight: 600; }
+  .m-chip--on { border-color: #3b82f6; background: rgba(59, 130, 246, 0.16); color: #dbeafe; }
+  .m-chip--on .m-chip__count { color: #bfdbfe; }
+
+  /* ── Daily Ops ─────────────────────────────────────────────────────── */
+  /* The status strip (14 Dec 2026): all nine status cards in one row that
+     scrolls sideways under the thumb, the count above its label. Four and a
+     bit fill the width, so the next card peeks in at the edge; a card is never
+     narrower than its label, so no status reads cut short. The strip scrolls
+     on its own -- the page never does -- and a sideways swipe stops at its
+     ends instead of turning into the browser's back gesture. */
+  .daily-ops-page .ops-topbar__kpis {
+    display: flex; flex-wrap: nowrap; gap: 8px;
+    width: 100%; max-width: 100%; min-width: 0;
+    overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    /* No snapping: an older phone rule's proximity snap pulled the strip
+       back after it brought the chosen card into view. */
+    scroll-snap-type: none; scroll-padding-inline: 8px;
+    /* Room for the focus ring and the chosen card's border inside the clip. */
+    padding: 3px 2px; margin: -3px 0;
+    -webkit-mask-image: none; mask-image: none;
+  }
+  .daily-ops-page .ops-topbar__kpis::-webkit-scrollbar { display: none; }
+  .daily-ops-page .ops-topbar__kpis .ops-dash-kpi {
+    position: relative;
+    flex: 0 0 auto; width: auto; min-width: calc((100% - 32px) / 4.35); max-width: none;
+    height: auto; min-height: 60px;
+    flex-direction: column; justify-content: center; align-items: center; gap: 3px;
+    padding: 7px 10px 8px; border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.2); background: #141924;
+    scroll-snap-align: none;
+  }
+  .daily-ops-page .ops-topbar__kpis .ops-dash-kpi:hover { transform: none; }
+  .daily-ops-page .ops-topbar__kpis .ops-dash-kpi:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
+  .daily-ops-page .ops-topbar__kpis .ops-dash-kpi__value { order: -1; font-size: 21px; font-weight: 800; line-height: 1.05; }
+  .daily-ops-page .ops-topbar__kpis .ops-dash-kpi__label {
+    max-width: none; overflow: visible; white-space: nowrap;
+    font-size: 11.5px; font-weight: 600; line-height: 1.2; color: #e2e8f0; text-transform: none; letter-spacing: -0.01em;
+  }
+  .daily-ops-page .ops-topbar__kpis .ops-dash-kpi--active {
+    border-color: #3b82f6; background: rgba(59, 130, 246, 0.16);
+    box-shadow: inset 0 -3px 0 #3b82f6;
+  }
+  .daily-ops-page .ops-topbar__kpis .ops-dash-kpi--active .ops-dash-kpi__label { color: #f8fafc; }
+  .daily-ops-page .ops-topbar { margin-bottom: 14px; }
+
+  /* The view, date, round and sort controls, inside the sheet: Pending
+     Status and Today side by side, then each control the full width. */
+  .m-sheet .ops-roster-controls--sheet { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .m-sheet .ops-roster-controls--sheet .ops-roster-controls__filters {
+    display: flex; flex-wrap: wrap; gap: 10px; padding: 0;
+  }
+  .m-sheet .ops-roster-controls--sheet .ops-roster-controls__filters > * { order: 3; flex: 1 1 100%; width: 100%; min-width: 0; }
+  .m-sheet .ops-roster-controls--sheet .ops-roster-controls__filters > .ops-roster-today { order: 1; flex: 1 1 calc(50% - 5px); width: auto; }
+  .m-sheet .ops-roster-controls--sheet .ops-roster-controls__filters > .ops-roster-today--pending { order: 0; }
+  .m-sheet .ops-roster-controls--sheet .ops-roster-controls__filters > .ops-roster-control--date { order: 2; }
+  .m-sheet .ops-roster-controls--sheet .ops-roster-controls__filters > .ops-filter-dropdown-wrap { order: 4; }
+  .m-sheet .ops-roster-controls--sheet .ops-roster-control--date .ops-datepicker,
+  .m-sheet .ops-roster-controls--sheet .ops-profile-round-filter,
+  .m-sheet .ops-roster-controls--sheet .ops-filter-dropdown-wrap { width: 100%; }
+  .m-sheet .ops-roster-controls--sheet .ops-roster-control--date .ops-datepicker__trigger,
+  .m-sheet .ops-roster-controls--sheet .ops-roster-today,
+  .m-sheet .ops-roster-controls--sheet .ops-levels-trigger,
+  .m-sheet .ops-roster-controls--sheet .ui-filter-button {
+    width: 100%; height: 48px; min-height: 48px; padding: 0 14px; gap: 8px;
+    justify-content: flex-start; border-radius: 12px; font-size: 14.5px;
+  }
+  .m-sheet .ops-roster-controls--sheet .ops-roster-today { justify-content: center; }
+  .m-sheet .ops-roster-controls--sheet :is(.ops-levels-trigger__label, .ui-filter-button__label, .ops-datepicker__value, .ops-roster-today > span) { font-size: 14.5px; }
+  .m-sheet .ops-roster-controls--sheet :is(.ops-levels-trigger__chevron, .ui-filter-button__chevron, .ops-datepicker__caret) { margin-left: auto; }
+  .m-sheet .ops-roster-controls--sheet .ops-roster-today > svg,
+  .m-sheet .ops-roster-controls--sheet .ops-datepicker__icon { display: inline-block; }
+}
+
+/* ── Other pages ───────────────────────────────────────────────────────
+   Every page with a search hands it to the header's search action
+   (components/ui/SearchAction.jsx, registered with useMobilePage) and leaves
+   its own box out on a phone, so no rule here hides one. */
+
+@media (max-width: 440px) {
+  .m-section-bar__title { font-size: 16px; }
+}
+
+/* The smallest phones (320-360px): tighter header and tabs. */
+@media (max-width: 360px) {
+  .m-header-icon { width: 40px; height: 40px; }
+  .business-header .business-menu-button { flex: 0 0 36px; width: 36px; height: 36px; }
+  .business-header .desktop-header__user { width: 36px; height: 36px; min-width: 36px; }
+  /* With a page's + Add in the header the bell gives its room to the
+     title; Mail Alerts stays one tap away under More. */
+  .business-header:has(.business-header__page-actions:not(:empty)) .m-header-tools > .m-header-icon:not(.m-header-search-toggle) { display: none; }
+  .desktop-header.business-header { gap: 4px; }
+  .daily-ops-page .ops-topbar__kpis { gap: 6px; }
+  .daily-ops-page .ops-topbar__kpis .ops-dash-kpi__label { font-size: 10.5px; }
+  .m-section-bar__actions { gap: 6px; }
+  .m-section-bar__title { font-size: 15.5px; }
+  .m-section-bar__text > .ui-tabs { gap: 3px; }
+  .m-section-bar__text > .ui-tabs .ui-tabs__tab { padding: 0 7px; }
+  .business-header .business-header__title { font-size: 16px; }
+}
+
+/* ── Daily Ops interview cards: four rows on one grid (24 Dec 2026) ────────
+   Every card, whatever it holds, is the same four columns:
+
+     name ............ | AI / Manual | Call  WhatsApp
+     company ......... | round       | image icon + View
+     briefcase + job profile .......................
+     date   | time     | attendance  | feedback
+
+   so badges, rounds and statuses line up down the list. The two right-hand
+   columns are fixed; the left ones share the rest. Long text wraps inside its
+   own column: nothing is cut short, and nothing runs under its neighbour.
+   While a status is awaited there is no feedback yet, so its column holds
+   Attended / Not attended. Phone only, after the earlier card rules in
+   dailyOps.css, which it replaces; 768px and wider is not touched. */
+@media (max-width: 767px) {
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row {
+    --ops-card-date: 90px;
+    --ops-card-badge: 130px;
+    --ops-card-action: 130px;
+    --ops-card-gap: 10px;
+    display: grid; align-items: center;
+    grid-template-columns: var(--ops-card-date) minmax(0, 1fr) var(--ops-card-badge) var(--ops-card-action);
+    grid-template-areas:
+      "cand cand cand cand"
+      "comp comp round shot"
+      "job  job  job  job"
+      "date time attn feed";
+    gap: 2px var(--ops-card-gap); margin-bottom: 5px; padding: 4px 8px; border-radius: 12px;
+  }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td { padding: 0; min-width: 0; min-height: 0; border: 0; font-size: 12.5px; line-height: 1.3; overflow-wrap: anywhere; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row .ops-card-icon { margin: 1px 5px 0 0; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row .ops-card-icon svg { width: 13px; height: 13px; }
+
+  /* Row 1: name, source, Call, WhatsApp. The name's width is what the two
+     fixed columns leave, so the badge starts where the round and the status
+     below it do. Selected, Duplicate and the booking type wrap to a line
+     under the name, on the few cards that have one. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Candidate"] { grid-area: cand; display: flex; flex-flow: row wrap; align-items: center; gap: 3px var(--ops-card-gap); }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity { display: contents; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-interview-identity strong {
+    order: 1; flex: 0 0 calc(100% - var(--ops-card-badge) - var(--ops-card-action) - 2 * var(--ops-card-gap));
+    min-width: 0; font-size: 14.5px; line-height: 1.2; white-space: normal; overflow: visible; overflow-wrap: anywhere;
+  }
+  /* No recorded source: the name takes that column too. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"]:not(:has(.ops-booking-source)) .ops-interview-identity strong { flex-basis: calc(100% - var(--ops-card-action) - var(--ops-card-gap)); }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-source {
+    position: static; order: 2; flex: 0 0 auto; box-sizing: border-box; height: 20px; margin: 0; padding: 0 7px; gap: 4px;
+  }
+  /* 44px targets on a 28px line. They reach 8px past the discs on every side,
+     so the Call disc itself starts where View and the feedback do. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .contact-actions { order: 3; flex: 0 0 var(--ops-card-action); margin: -8px 0 -8px auto; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .contact-actions .contact-actions__btn:first-child { margin-left: -8px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .contact-actions .contact-actions__disc { width: 28px; height: 28px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .contact-actions .contact-actions__disc svg { width: 15px; height: 15px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] :is(.ta-selected-badge, .ops-duplicate-booking, .ops-booking-type) { order: 4; margin: 0; }
+  /* The round column already reads "Assessment". */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] .ops-booking-type--named-by-round { display: none; }
+
+  /* Row 2: company, round, View. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Company"] { grid-area: comp; align-items: flex-start; color: #cbd5e1; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] {
+    grid-area: round; justify-self: start; box-sizing: border-box; max-width: 100%; min-height: 20px; padding: 2px 6px 1px; align-items: center;
+    border: 1px solid rgba(96, 165, 250, 0.4); border-radius: 10px; background: rgba(59, 130, 246, 0.12); color: #93c5fd;
+    font-size: 10.5px; font-weight: 600; line-height: 1.2; overflow-wrap: normal;
+  }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"]:has(.ops-round-missing) { border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.1); }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] .ops-round-missing { color: #fbbf24; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"]:has(.ops-round-not-interview) { border-color: rgba(148, 163, 184, 0.35); background: rgba(148, 163, 184, 0.1); }
+  /* The outlined badge names itself. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Round"] .ops-card-icon { display: none; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Screenshot"] { grid-area: shot; width: auto; justify-content: flex-start; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb {
+    position: relative; display: inline-flex; align-items: center; justify-content: flex-start; gap: 5px;
+    width: 100%; height: 20px; padding: 0; overflow: visible; border: 0; border-radius: 6px; background: none; color: #60a5fa;
+  }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb svg { flex: 0 0 auto; width: 15px; height: 15px; margin: 0; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb span { position: static; padding: 0; background: none; color: inherit; font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb img { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb--missing { color: #94a3b8; }
+  /* Its target grows down over the job profile, which holds no control. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb::after { content: ''; position: absolute; inset: -2px 0 -18px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-slot-shot-cell .ops-slot-shot-thumb:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
+
+  /* Row 3: job profile. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"] { grid-area: job; align-items: flex-start; color: #cbd5e1; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Designation"] > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Row 4: date, time, attendance, feedback. A time range too wide for its
+     column breaks after the dash, never inside a time. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Date"], [data-label="Time"]) { padding: 0; border: 0; font-size: 11.5px; line-height: 1.25; letter-spacing: -0.02em; white-space: normal; overflow-wrap: normal; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"] { grid-area: date; justify-self: stretch; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Date"] .ops-card-icon { display: none; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Time"] { grid-area: time; flex-wrap: wrap; justify-content: flex-start; gap: 0 4px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row .ops-interview-time__part { white-space: nowrap; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row .ops-invite-zone { margin-left: 0; }
+  /* The Status cell steps aside: its status, its feedback and, while a status
+     is awaited, Attended / Not attended each take their own column. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td[data-label="Status"] { display: contents; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-attendance-status,
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell > .ops-status-badge {
+    display: inline-flex; align-items: center; justify-self: start; align-self: center; box-sizing: border-box;
+    max-width: 100%; height: auto; min-height: 20px; margin: 0; padding: 2px 6px 1px; border-radius: 10px;
+    font-size: 10.5px; font-weight: 600; line-height: 1.2; text-align: left; white-space: normal; overflow: visible;
+  }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-attendance-status { grid-area: attn; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell > .ops-status-badge { grid-area: feed; position: relative; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell > button.ops-status-badge::after { content: ''; position: absolute; inset: -12px -6px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status { grid-area: feed; display: flex; gap: 6px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status__btn { position: relative; flex: 1 1 0; width: auto; min-width: 0; height: 26px; padding: 0; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-quick-status__btn::after { content: ''; position: absolute; inset: -9px -3px; }
+  /* A note left while the status is still awaited sits at the end of row 3. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row:has(.ops-quick-status):has(.ops-status-badge) { grid-template-areas: "cand cand cand cand" "comp comp round shot" "job job job note" "date time attn feed"; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell:has(.ops-quick-status) > .ops-status-badge { grid-area: note; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-status-cell:has(.ops-quick-status) > button.ops-status-badge::after { inset: 0 -6px; }
+
+  /* The list starts sooner, so more cards are on the first screen. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-topbar { margin-bottom: 8px; }
+  .daily-ops-page.daily-ops-page--dashboard .m-section-bar { margin-bottom: 8px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-roster { padding-top: 0; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-roster .ops-dash-table-wrap { margin-top: 0; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap .ops-roster-section-head { margin-bottom: 5px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap .ops-roster-section-head th { padding: 5px 10px; }
+
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap .ops-roster-section-empty td::before { display: none; }
+
+  /* View: the invitation fills the screen, and a long one scrolls. */
+  .ops-slot-shot-modal.ui-proof-viewer--phone-full { display: block; padding: 0; background: #05080d; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel {
+    box-sizing: border-box; width: 100%; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel header { align-items: center; gap: 12px; padding: 8px 8px 8px 14px; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel header > div { min-width: 0; overflow-wrap: anywhere; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel header p { font-size: 12px; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel header button { flex: 0 0 44px; width: 44px; height: 44px; font-size: 16px; color: #e2e8f0; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__image { flex: 1 1 auto; min-height: 0; padding: 0; place-items: safe center; -webkit-overflow-scrolling: touch; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__image img { width: 100%; max-height: none; border-radius: 0; box-shadow: none; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel footer { padding: 6px 14px; font-size: 11.5px; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel footer > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .ui-proof-viewer--phone-full .ops-slot-shot-modal__panel footer a { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; font-size: 12.5px; }
+}
+/* Phones held upright; wider than this (on their side) has room to spare. */
+@media (max-width: 539px) {
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row { --ops-card-date: 84px; --ops-card-badge: 76px; --ops-card-action: 80px; --ops-card-gap: 4px; }
+}
+/* Below this a date column wide enough for "Wed, 20 May" would push the time
+   onto a second line, so the longest dates wrap instead. */
+@media (max-width: 424px) {
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row { --ops-card-date: 70px; }
+}
+/* The smallest phones: the date takes two lines, to leave the time room. */
+@media (max-width: 349px) {
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row { --ops-card-date: 40px; }
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards .ops-interview-row > td:is([data-label="Date"], [data-label="Time"]) { font-size: 10.5px; }
+}
+@keyframes m-spin { to { transform: rotate(360deg); } }
+@keyframes m-sheet-in { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .m-sheet { animation: none; }
+  .m-ptr--busy svg, .m-icon-button--busy svg { animation-duration: 2.4s; }
+}
+
+/* ── The mobile trim (13 Dec 2026, owner-approved option B) ─────────────────
+   Phone only: every rule below sits inside (max-width: 767px) or narrower,
+   except two that hide phone-only labels on wider screens, so 768px and up
+   render exactly as before. Nothing here adds or removes a feature: controls
+   move, fold or shrink their labels; each keeps its behaviour and its name. */
+
+/* Phone-only short labels are not drawn on wider screens. */
+.submit-slot-drop-copy__touch { display: none; }
+
+@media (max-width: 767px) {
+  /* ── Shell ─────────────────────────────────────────────────────────── */
+  /* The account button leaves the phone header: Change password and Sign
+     out stay in the drawer's account menu (More), with the name and role. */
+  .desktop-header.business-header .business-header__user-wrap { display: none; }
+  /* The drawer's Mail Alerts pages toggle is a finger-sized target. */
+  .desktop-sidebar .desktop-sidebar__group-toggle { width: 44px; height: 44px; }
+  /* A list title wraps to a second line rather than losing its end. */
+  .m-section-bar__title {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; overflow-wrap: anywhere;
+  }
+  .m-section-bar__title-text { display: inline; white-space: normal; }
+  .m-section-bar__title-text + .m-section-bar__count { margin-left: 5px; }
+
+  /* ── Form fields: 16px, so iOS Safari never zooms into a field ──────── */
+  /* Many page styles set 12-14px on their selects and inputs, and they
+     outrank a plain element rule; this is the phone's last word. */
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]), select, textarea) {
+    font-size: 16px !important;
+  }
+
+  /* ── Candidates: four tabs share the width (short names: Tabs.jsx) ─── */
+  .cand-page.cand-page--candidates > .cand-tabs .ui-tabs__tab { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+
+  /* Overview: every counter card shows. index.css hid the 5th to 7th under
+     600px, which left Pending collections, Handler payouts (the only way in to
+     Everyone's earnings and the payout ledger) and Top technologies out of reach
+     on a phone. !important only to outrank that rule's own. */
+  .cand-page:not(.dr-page) .cand-stats .cand-stat-card:nth-child(n + 5) { display: flex !important; }
+  .cand-page:not(.dr-page) .cand-stats .cand-stat-card--list { grid-column: 1 / -1; height: auto !important; min-height: 148px !important; }
+
+  /* Overview: the breakdown's total is the first row of its list. */
+  .cand-page .cand-breakdown-inline { margin-top: 14px; padding: 14px 12px; border-radius: 14px; }
+  .cand-page .cand-breakdown-inline__title { flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; font-size: 15px; }
+  .cand-page .cand-breakdown-inline__content { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .cand-page .cand-breakdown-inline .cand-breakdown-total {
+    padding: 11px 14px; border-bottom: 0; border-radius: 12px 12px 0 0;
+    font-size: 14px; line-height: 1.4;
+  }
+  .cand-page .cand-breakdown-inline .cand-breakdown-total + .cand-breakdown-lines { border-radius: 0 0 12px 12px; }
+  .cand-page .cand-breakdown-inline .cand-breakdown-line { padding: 11px 14px; font-size: 13.5px; }
+  .cand-page .cand-breakdown-inline .cand-breakdown-line strong { font-size: 14px; }
+
+  /* Earnings: one card per handler, the three figures acted on first
+     (Current payable, Paid out, Closing balance), then the rest. Tapping a
+     card opens the same calculation and payment proofs as the row did. */
+  .earn-section .earn-table-wrap { overflow: visible; border: 0; border-radius: 0; }
+  .earn-section .earn-table { display: block; min-width: 0; table-layout: auto; font-size: 13px; }
+  .earn-section .earn-table thead { display: none; }
+  .earn-section .earn-table :is(tbody, tfoot) { display: block; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 10px;
+    margin: 0 0 10px; padding: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 12px; background: #141924;
+  }
+  .earn-section .earn-table tr.earn-row--open { margin-bottom: 0; border-color: rgba(99, 102, 241, 0.55); border-radius: 12px 12px 0 0; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td {
+    display: flex; flex-direction: column; gap: 2px; min-width: 0;
+    padding: 0; border: 0; text-align: left; white-space: normal; overflow: visible;
+  }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td::before {
+    content: attr(data-label); color: #8490a1; font-size: 11px; font-weight: 600; line-height: 1.3;
+  }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Current payable"],
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Paid out"],
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Closing balance"] { font-size: 15px; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td:is([data-label="Handler"], [data-label="Totals"]) {
+    order: 1; grid-column: 1 / 3; flex-direction: row; align-items: center; gap: 6px; font-size: 15px;
+  }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td:is([data-label="Handler"], [data-label="Totals"])::before { content: none; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Status"] { order: 2; align-items: flex-end; justify-content: center; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Status"]::before { content: none; }
+  .earn-section .earn-table tr.earn-foot > td[data-label="Status"]:empty { visibility: hidden; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Current payable"] { order: 3; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Paid out"] { order: 4; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Closing balance"] { order: 5; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Leads"] { order: 6; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Done"] { order: 7; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Revenue"] { order: 8; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Earnings"] { order: 9; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td[data-label="Salary"] { order: 10; }
+  .earn-section .earn-table :is(tr.earn-row, tr.earn-foot) > td :is(.earn-carry-fwd, .earn-selected) { display: block; margin: 0; white-space: normal; }
+  .earn-section .earn-table tr.earn-detail-row { display: block; margin: 0 0 10px; border: 1px solid rgba(99, 102, 241, 0.55); border-top: 0; border-radius: 0 0 12px 12px; overflow: hidden; }
+  .earn-section .earn-table tr.earn-detail-row > td { display: block; border: 0; }
+  .earn-section .earn-filter { flex: 1 1 auto; }
+
+  /* Pending Works: cards read left to right; actions are finger-sized. */
+  /* Each value sits right under its label, even beside a taller cell: the
+     column used space-between, which pushed a short designation to the bottom. */
+  .cand-page .cand-pending .cand-pending-table tbody td { align-items: flex-start; justify-content: flex-start; text-align: left; }
+  .cand-page .cand-pending .cand-pending-table tbody td .cand-pending__detail { max-width: none; }
+  .cand-page .cand-pending .cand-pending-action--row { min-height: 44px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
+  .cand-page .cand-pending .cand-pending-refresh { min-height: 44px; }
+  .cand-page .cand-pending .cand-pending__why { min-width: 44px; min-height: 44px; margin-left: 0; padding: 0 8px; font-size: 13px; }
+
+  /* The Columns control (which fields the cards show) stays, one compact
+     line under the list's controls. */
+  .ui-table-columns > summary { min-height: 44px; }
+  .ui-table-columns li > label { min-height: 44px; }
+
+  /* ── Selection / Interview Related ─────────────────────────────────── */
+  /* The five counters are the common Tabs (one scrolling row of chips). */
+  /* The company line may take two lines instead of cutting the name. */
+  section.mcp .mcp-email__company {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    white-space: normal; line-height: 1.35;
+  }
+  section.mcp .mcp-email__company .mcp-glyph { display: inline-block; margin-right: 6px; vertical-align: -2px; }
+  section.mcp .mcp-pages__size select { min-height: 44px; }
+  /* The filters sheet (shared): the alarm volume under company, status and sort. */
+  .mcp-filter-sheet .mcp-sound--sheet { display: flex; align-items: center; gap: 12px; color: #c7d0de; }
+  .mcp-filter-sheet .mcp-sound--sheet input[type="range"] { flex: 1 1 auto; min-width: 0; height: 44px; accent-color: #3b82f6; }
+  .mcp-filter-sheet .mcp-sound--sheet output { min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ── Data Room ─────────────────────────────────────────────────────── */
+  /* The tab strip is the common Tabs: 44px, its far edge fading while more
+     tabs wait beyond it. */
+  /* Opportunities: the four counts are one row of chips. */
+  /* !important only to outrank index.css's own !important phone rule for
+     every .cand-stats card (two columns, 148px tall). */
+  .cand-page.dr-page .dr-partners-section .cand-stats { display: flex !important; flex-wrap: wrap; gap: 8px !important; }
+  .cand-page.dr-page .dr-partners-section .cand-stats::after { content: none; }
+  .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-card {
+    display: inline-flex !important; flex: 0 0 auto !important; flex-direction: row-reverse; align-items: baseline; gap: 6px;
+    width: auto !important; height: auto !important; min-height: 0 !important; padding: 7px 12px; border-radius: 999px; cursor: default; transform: none;
+  }
+  .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-card::before,
+  .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-card::after { content: none; }
+  .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-value { margin: 0; font-size: 15px; line-height: 1.2; }
+  .cand-page.dr-page .dr-partners-section .cand-stats .cand-stat-label { margin: 0; font-size: 13px; line-height: 1.2; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+  .dr-page .dr-summary { max-width: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  /* Credentials, Prompts and Key Links: their counts read as one line. */
+  .dr-page .dr-section .dr-tab-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; }
+  .dr-page .dr-section .dr-tab-stat {
+    display: inline-flex; flex-direction: row-reverse; align-items: baseline; gap: 5px;
+    min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  }
+  .dr-page .dr-section .dr-tab-stat-value { font-size: 15px; }
+  .dr-page .dr-section .dr-tab-stat-title { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: #a8b3c4; }
+  .dr-page .dr-section .dr-tab-stat-sub,
+  .dr-page .dr-section .dr-tab-stat-icon { display: none; }
+  /* Prompts: one card per prompt, as Offers already are, instead of a
+     table that scrolled sideways. */
+  .dr-page .dr-prompts-tab .dr-tab-table-wrap { overflow-x: visible; border: 0; background: transparent; }
+  .dr-page .dr-prompts-tab .dr-tab-table,
+  .dr-page .dr-prompts-tab .dr-tab-table tbody,
+  .dr-page .dr-prompts-tab .dr-tab-table tr,
+  .dr-page .dr-prompts-tab .dr-tab-table td { display: block; width: 100%; }
+  .dr-page .dr-prompts-tab .dr-tab-table thead { display: none; }
+  .dr-page .dr-prompts-tab .dr-tab-table tbody tr {
+    margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface-card, rgba(255, 255, 255, 0.02));
+  }
+  .dr-page .dr-prompts-tab .dr-tab-table tbody td {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 4px 0; border: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; white-space: normal;
+  }
+  .dr-page .dr-prompts-tab .dr-tab-table tbody td[data-label]::before {
+    content: attr(data-label); flex: 0 0 auto; font-size: 0.72rem; color: #94a3b8; text-align: left;
+  }
+  .dr-page .dr-prompts-tab .dr-tab-table td.dr-prompt-title { text-align: left; font-size: 0.95rem; }
+  .dr-page .dr-prompts-tab .dr-tab-table td:is(.dr-prompt-title, [data-label="Actions"], .dr-empty)::before { display: none; }
+  .dr-page .dr-prompts-tab .dr-tab-table td[data-label="Preview"]:empty { display: none; }
+  .dr-page .dr-prompts-tab .dr-copy-btn { min-height: 44px; min-width: 64px; }
+  /* Its add / edit dialogs fill the phone, Save pinned above the home bar. */
+  .dr-modal-backdrop { align-items: stretch; padding: 0; }
+  .dr-modal-backdrop > .dr-modal {
+    width: 100%; max-height: none; height: 100%; height: 100dvh;
+    padding: max(16px, env(safe-area-inset-top)) 16px 0; border: 0; border-radius: 0;
+  }
+  .dr-modal-backdrop > .dr-modal .dr-modal-actions {
+    position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap;
+    margin: 12px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border); background: var(--surface-card);
+  }
+  .dr-modal-backdrop > .dr-modal .dr-modal-actions .cand-btn { min-height: 44px; }
+
+  /* ── AI Mail Review ────────────────────────────────────────────────── */
+  .sot-mailboxes-page .sot-action-menu summary { width: 44px; height: 44px; border-radius: 10px; }
+  .sot-mailboxes-page .sot-action-menu[open] button { min-height: 44px; }
+  .sot-mailboxes-page .sot-header-actions > :is(button, .sot-manage-ai-controls, .sot-reset) { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* ── AI Controls ───────────────────────────────────────────────────── */
+  .ai-controls details > summary { display: flex; align-items: center; min-height: 44px; }
+
+  /* ── Bookings Analytics ────────────────────────────────────────────── */
+  .ba-page .ba-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ba-kpis-more { margin-top: var(--space-2, 8px); border: 1px solid var(--ui-border, rgba(148, 163, 184, 0.2)); border-radius: 12px; }
+  .ba-kpis-more > summary {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px;
+    list-style: none; cursor: pointer; color: var(--ui-text, #e2e8f0); font-weight: 600;
+  }
+  .ba-kpis-more > summary::-webkit-details-marker { display: none; }
+  .ba-kpis-more > summary > b { color: var(--ui-text-subtle, #94a3b8); }
+  .ba-kpis-more > summary > svg { margin-left: auto; transition: transform 120ms ease; }
+  .ba-kpis-more[open] > summary > svg { transform: rotate(180deg); }
+  .ba-kpis-more > .ba-kpis--more { padding: 0 8px 8px; }
+  .ba-legend button { min-height: 44px; }
+  /* The candidate table fits the width: its rank number is dropped (the
+     order already says it), so nothing scrolls sideways. */
+  .ba-table :is(th, td).ba-table__rank { display: none; }
+  /* Its 44px touch button had a 34px column and pushed the table 10px wide. */
+  .ba-table :is(th, td).ba-table__act { width: 46px; }
+
+  /* ── Daily Ops cards ───────────────────────────────────────────────── */
+  /* The cell clips its overflow for the name's ellipsis; Call / WhatsApp's
+     44px targets reach past that clip without letting text spill. */
+  .daily-ops-page.daily-ops-page--dashboard .ops-dash-table-wrap.ta-table-responsive--cards td[data-label="Candidate"] {
+    overflow: clip; overflow-clip-margin: 12px;
+  }
+
+  /* ── Slot Booking: a phone chooses a file, it cannot drop one ──────── */
+  .submit-slot-drop-copy__desk { display: none; }
+  .submit-slot-drop-copy__touch { display: inline; }
+}
+
+/* The narrowest phones: the bottom bar's labels fit whole ("Candidates"). */
+@media (max-width: 340px) {
+  .m-bottom-nav__label { font-size: 10.5px; letter-spacing: -0.01em; }
+}
+
+/* ── Phone tap targets and the mail status dot (13 Dec 2026, second pass) ──
+   Every remaining control a phone user taps is at least 44px each way, from
+   the measured list of what was still short. Nothing here reaches above
+   767px. The sizes are floors, marked !important because each control's
+   own rule is more specific; they only ever make a target bigger. */
+@media (max-width: 767px) {
+  /* Header: the mail status shows as a dot beside the title, so "Selection
+     Related" fits whole. The word stays in the element for screen readers. */
+  .business-header .business-header__live { flex: none; gap: 0; width: 22px; height: 22px; padding: 0; justify-content: center; font-size: 0; }
+  .business-header .business-header__live::before { width: 8px; height: 8px; }
+  .business-header .business-header__live:not(.mail-live--live) { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+  .business-header .business-menu-button { width: 44px; height: 44px; min-width: 44px !important; }
+  .business-header .ui-add-action--header { min-width: 44px !important; }
+  .m-menu-wrap > .m-icon-button { width: 44px; min-width: 44px !important; }
+  /* Search and Mail Alerts stay 44px on the smallest phones too (the 360px block had made them 40). */
+  .m-header-tools > .m-header-icon { width: 44px; height: 44px; }
+
+  /* Shared controls. */
+  .ui-reset-filters,
+  .ui-filter-disclosure__fields select,
+  .ui-input { min-height: 44px !important; }
+  .ui-table-columns__actions .ui-btn { min-width: 44px !important; min-height: 44px !important; }
+
+  /* Bookings Analytics. */
+  .ba-page .ba-legend li > button,
+  .ba-page .ba-kpi__list li > button,
+  .ba-page .ba-bar { min-height: 44px !important; }
+  .ba-page .ba-table th > button { min-height: 44px !important; }
+  .ba-page .ba-table__name { min-height: 44px !important; min-width: 44px; display: inline-flex; align-items: center; }
+  .ba-page .ba-card .ui-btn--link { min-height: 44px !important; display: inline-flex; align-items: center; }
+
+  /* Mail Alerts. */
+  .mail-alerts__btn,
+  .selection-alarm__btn,
+  .mail-alerts__rows select { min-height: 44px !important; }
+  .mail-alerts__page { min-width: 44px !important; min-height: 44px !important; }
+  .selection-alarm__volume input[type="range"] { min-height: 44px !important; }
+
+  /* Selection / Interview Related. */
+  section.mcp .mcp-pages button { min-height: 44px !important; min-width: 44px !important; }
+  section.mcp .mcp-pages__size select { min-width: 64px !important; }
+
+  /* AI Mail Review and AI Controls. */
+  .sot-reset { min-width: 44px !important; }
+  .sot-reconnect-button,
+  .sot-ocr-toggle__switch { min-height: 44px !important; }
+  .sot-action-menu button,
+  .sot-mailbox-card button,
+  .sot-gmail-panel button { min-height: 44px !important; }
+
+  /* Candidates. */
+  .cand-page .earn-add-expense { min-height: 44px !important; }
+  /* "No candidates match these filters. Add one." (an empty month on live data). */
+  .cand-table-empty .cand-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; }
+
+  /* Data Room. */
+  .dr-page .dr-offers-tab :is(.dr-offer-icon-btn, .dr-offer-actions .cand-btn) { min-width: 44px !important; min-height: 44px !important; }
+  .dr-page .dr-copy-btn,
+  .dr-page .dr-kl-icon-btn { min-width: 44px !important; min-height: 44px !important; }
+  .dr-page .dr-tab-header .cand-btn,
+  .dr-page .dr-tab-header-actions .cand-btn,
+  .dr-page .dr-acct-actions .cand-btn,
+  .dr-page .dr-reset { min-height: 44px !important; }
+  .dr-page .dr-creds-site > a,
+  .dr-page .dr-kl-url,
+  .dr-page .dr-reach-line a { display: inline-flex; align-items: center; min-height: 44px !important; }
+
+  /* Slot Booking. */
+  .sbs-link-btn { min-height: 44px !important; }
+  .sbs-picker__toggle { min-width: 44px !important; min-height: 44px !important; }
+}
+
+/* ── Dialogs on a phone (13 Dec 2026, second pass) ──
+   The dialogs the first pass could not open, as the approved inventory
+   proposed: full-screen sheets, tables as cards, the shared confirm as a
+   bottom sheet, every control 44px. */
+@media (max-width: 767px) {
+  /* The confirm every page asks through (ConfirmContext → CommonModal) is
+     already a bottom sheet below 600px; its buttons and close were 28-35px. */
+  .cm-close { width: 44px !important; height: 44px !important; margin: -8px -12px -8px 0; }
+  .cm-footer .cm-btn { min-height: 44px !important; min-width: 44px; }
+  .cm-footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  /* Full-screen sheets: Mail Alerts detail, Everyone's earnings, Active
+     candidates, Total expenditure. */
+  .mail-detail-backdrop,
+  .cand-roster-backdrop,
+  .cand-modal-backdrop:has(> .cand-earn-modal),
+  .cand-modal-backdrop:has(> .compexp-modal) { padding: 0 !important; align-items: stretch; place-items: stretch; }
+  .mail-detail,
+  .cand-roster-modal,
+  .cand-modal.cand-earn-modal,
+  .compexp-modal {
+    width: 100% !important; max-width: none !important;
+    height: 100dvh !important; max-height: 100dvh !important; min-height: 0 !important;
+    border-radius: 0 !important; border-inline: 0 !important;
+  }
+  /* .cand-page spaces its children 12px apart, and that margin pushed these
+     fixed sheets 12px down and past the bottom edge. */
+  .cand-page > :is(.cand-modal-backdrop, .cand-roster-backdrop, .dr-modal-backdrop) { margin: 0 !important; }
+  .cand-earn-footer .cand-btn,
+  .compexp-footer .cand-btn { min-height: 44px; }
+  .cand-roster-header,
+  .compexp-header,
+  .cand-earn-modal > .cand-modal-header { position: relative; padding-right: 60px !important; padding-top: max(14px, env(safe-area-inset-top)) !important; }
+  .cand-roster-close,
+  .compexp-header > .cand-modal-close,
+  .cand-earn-modal > .cand-modal-header > .cand-modal-close {
+    position: absolute; top: max(8px, env(safe-area-inset-top)); right: 8px;
+    width: 44px; height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  /* Mail Alerts detail. */
+  .mail-detail { display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 16px 0; }
+  .mail-detail > header button { flex: none; width: 44px; height: 44px; min-width: 44px; }
+  .mail-detail summary { display: flex; align-items: center; min-height: 44px; }
+  .mail-detail > footer {
+    position: sticky; bottom: 0; margin: auto -16px 0; padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+    background: var(--panel-bg, #111827); border-top: 1px solid rgba(148, 163, 184, 0.18);
+    display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  .mail-detail > footer button { flex: 1 1 40%; min-height: 44px; }
+
+  /* Everyone's earnings: one card per handler. */
+  .cand-earn-modal .cand-earn-viewtoggle .ui-tabs__tab { min-height: 44px; }
+  .cand-earn-modal .cand-modal-footer .cand-btn { min-height: 44px; flex: 1 1 auto; }
+  .cand-earn-modal .cand-earn-tablewrap { overflow-x: visible; padding: 0 12px 12px; }
+  .cand-earn-modal .cand-earn-table,
+  .cand-earn-modal .cand-earn-table tbody,
+  .cand-earn-modal .cand-earn-table tfoot { display: block; width: 100%; min-width: 0 !important; }
+  .cand-earn-modal .cand-earn-table thead { display: none; }
+  .cand-earn-modal .cand-earn-table tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px;
+    margin-top: 10px; padding: 12px; border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 12px;
+  }
+  .cand-earn-modal .cand-earn-table td {
+    display: flex !important; flex-direction: column; align-items: flex-start; gap: 3px;
+    width: auto !important; min-width: 0; padding: 0 !important; border: 0 !important; text-align: left !important;
+  }
+  .cand-earn-modal .cand-earn-table td::before { content: attr(data-label); font-size: 11px; font-weight: 600; color: var(--text-dim, #94a3b8); }
+  .cand-earn-modal .cand-earn-table td[data-label="#"] { display: none !important; }
+  .cand-earn-modal .cand-earn-table td:is([data-label="Handler"], [data-label="Total"], [data-label="Status"]) { grid-column: 1 / -1; }
+  .cand-earn-modal .cand-earn-table td:is([data-label="Handler"], [data-label="Total"])::before { content: none; }
+  .cand-earn-modal .cand-earn-table td[data-label="Handler"] { font-size: 15px; }
+  .cand-earn-modal .cand-earn-table td [class*="cand-earn-rev"] { display: inline; }
+  .cand-earn-modal .cand-earn-table td[data-label="Leads"] .cand-earn-leads { display: inline; }
+
+  /* Active candidates. */
+  .cand-roster-header { flex-wrap: wrap; }
+  .cand-roster-header > div:first-child { flex: 1 1 100%; }
+  .cand-roster-header-actions { flex: 1 1 100%; display: flex; gap: 8px; }
+  .cand-roster-header-actions > .cand-btn { flex: 1 1 0; min-height: 44px; justify-content: center; }
+  .cand-roster-tech-chip { min-height: 44px; }
+  .cand-roster-toolbar { flex-wrap: wrap; }
+  .cand-roster-toolbar > select { flex: 1 1 40%; min-width: 0; }
+
+  /* Total expenditure. */
+  .compexp-header { flex-wrap: wrap; row-gap: 8px; }
+  .compexp-header > .compexp-header-left { flex: 1 1 100%; }
+  .compexp-header > select { flex: 1 1 auto; }
+  .compexp-header > .compexp-reset { min-width: 44px; }
+  .compexp-modal .compexp-list-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .compexp-modal .compexp-list-row > .compexp-list-name { grid-column: 1; grid-row: 1; overflow: visible; white-space: normal; }
+  .compexp-modal .compexp-list-row > :is(strong, .compexp-list-amount) { grid-column: 2; grid-row: 1; }
+  .compexp-modal .compexp-list-row > .compexp-list-meta { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+  .compexp-modal .cand-modal-footer .cand-btn,
+  .compexp-modal .compexp-form-actions .cand-btn { min-height: 44px; }
+
+  /* Referrer expense / payout ledger (PayoutModal). */
+  .cand-modal-backdrop:has(> .payout-modal) { padding: 0 !important; align-items: stretch; }
+  .payout-modal { width: 100% !important; max-width: none !important; height: 100dvh !important; max-height: 100dvh !important; border-radius: 0 !important; }
+  .payout-modal .cand-modal-close { width: 44px; height: 44px; min-width: 44px; }
+  .payout-modal .payout-modal__accounts-action,
+  .payout-modal .payout-modal__input,
+  .payout-modal .payout-modal__save,
+  .payout-modal .payout-modal__pagination .cand-btn,
+  .payout-modal .cand-payout-attach { min-height: 44px !important; }
+  .payout-modal .row-modal__delete,
+  .payout-modal .payout-modal__form-section .cand-btn { min-height: 44px !important; }
+  /* Its history reads as labelled cards instead of a 600px table. */
+  /* The sheet scrolls as one; the history list had been squeezed into a
+     31px inner scroller under the form. */
+  .payout-modal { overflow-y: auto !important; }
+  .payout-modal > * { flex-shrink: 0 !important; }
+  .payout-modal__history { flex: none !important; }
+  .payout-modal__header { position: sticky; top: 0; z-index: 2; background: var(--bg-panel, #1e2430); }
+  .payout-modal__history .payout-modal__table-area { overflow: visible !important; }
+  .payout-modal__history .payout-modal__table { min-width: 0 !important; width: 100%; }
+  .payout-modal__history .payout-modal__table thead { display: none; }
+  .payout-modal__history .payout-modal__table,
+  .payout-modal__history .payout-modal__table tbody { display: block; }
+  .payout-modal__history .payout-modal__table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 10px; }
+  .payout-modal__history .payout-modal__table td { display: flex; flex-direction: column; gap: 2px; width: auto !important; padding: 0 !important; border: 0 !important; min-width: 0; overflow-wrap: anywhere; }
+  .payout-modal__history .payout-modal__table td::before { content: attr(data-label); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(148, 163, 184, 0.8); }
+  .payout-modal__history .payout-modal__table td.payout-col--note { grid-column: 1 / -1; }
+  .payout-modal__history .payout-modal__table .cand-link { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* The shared confirm: a bottom sheet with both choices a thumb away. */
+  .confirm-backdrop { align-items: flex-end; padding: 0; }
+  .confirm-card {
+    max-width: none; border-radius: 18px 18px 0 0; border-bottom: 0;
+    padding: 20px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .confirm-card-actions { flex-wrap: nowrap; }
+  .confirm-card-actions > * { flex: 1 1 0; min-width: 0 !important; min-height: 44px; }
+
+  /* Shared dialog close, sign-in show / hide, Connect Gmail. */
+  .ui-dialog__close { min-width: 44px !important; min-height: 44px !important; }
+  .auth-input--password { padding-right: 56px; }
+  .auth-password-toggle { right: 2px; width: 44px; height: 44px; }
+  .sot-add-mailbox-form :is(.sot-primary-button, .cand-btn) { min-height: 44px; }
+
+  /* Daybreak sync. */
+  .dr-db-counts .dr-status { min-height: 44px; }
+  .dr-db .dr-add-btn {
+    min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(148, 163, 184, 0.12); color: inherit; font: inherit; font-weight: 600;
+  }
+  .dr-db .dr-add-btn:disabled { opacity: 0.55; }
+  .dr-db-pick input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none; flex: none; width: 44px; height: 44px; margin: 0; border-radius: 10px; cursor: pointer;
+    background: center / 22px 22px no-repeat linear-gradient(transparent, transparent);
+    box-shadow: inset 0 0 0 11px var(--panel-bg, #111827), inset 0 0 0 13px rgba(148, 163, 184, 0.7);
+  }
+  .dr-db-pick input[type="checkbox"]:checked { box-shadow: inset 0 0 0 11px var(--panel-bg, #111827), inset 0 0 0 22px #6366f1; }
+  .dr-db-pick input[type="checkbox"]:checked::after { content: "✓"; display: block; text-align: center; line-height: 44px; font-size: 15px; font-weight: 800; color: #fff; }
+  .dr-db-pick input[type="checkbox"]:disabled { opacity: 0.4; cursor: default; }
+  .dr-db-pick input[type="checkbox"]:focus-visible { outline: 2px solid #818cf8; outline-offset: 0; }
+}
+
+/* Tables that borrow .cand-table read as cards under 600px with the Candidates
+   list's labels by position ("Candidate", "Service" ...). Daybreak sync,
+   Active candidates and Data Room opportunities (whose Call / WhatsApp sat
+   under "Designation", 15 Dec 2026) name their own cells instead. */
+@media (max-width: 599px) {
+  .dr-db-table tbody td::before,
+  .dr-table tbody td[data-label]::before,
+  .cand-roster-table tbody td::before { content: attr(data-label) !important; display: block !important; }
+  .dr-db-table tbody td:is(:last-child, :first-child),
+  .dr-table tbody td[data-label]:is(:last-child, :first-child),
+  .cand-roster-table tbody td:is(:last-child, :first-child) { flex-direction: column; align-items: flex-start; }
+  .dr-db-table tbody td.dr-db-pick { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+  .dr-db-table tbody td.dr-db-actions:empty { display: none; }
+  .dr-db-table tbody td.dr-db-details:empty { display: none; }
+  .dr-db-table thead { display: block; }
+  .dr-db-table thead tr { display: flex; align-items: center; }
+  .dr-db-table thead th:not(.dr-db-pick) { display: none; }
+  .dr-db-table thead th.dr-db-pick { display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; padding: 0 0 4px; border: 0; }
+  .dr-db-table thead th.dr-db-pick::before { content: "Select all"; font-size: 13px; font-weight: 600; }
+
+  /* The roster dialog sits inside the Candidates page and its rows are
+     .cand-row, so the compact Candidates cards (index.css, "Compact cards")
+     reached it: their grid areas squeezed the name and their ::before rule
+     hid these labels. One more class (.cand-roster-modal) outranks them. */
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row {
+    grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: none !important; grid-auto-flow: row;
+  }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td {
+    display: flex !important; flex-direction: column; gap: 2px; grid-area: auto !important; grid-column: 1 / -1 !important; grid-row: auto !important;
+  }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td::before {
+    content: attr(data-label) !important; display: block !important;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-dim, #94a3b8);
+  }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td:is([data-label="Name"], [data-label="#"])::before { display: none !important; }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td[data-label="Name"] { grid-column: 1 !important; grid-row: 1 !important; }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table tbody tr.cand-row > td[data-label="#"] { grid-column: 2 !important; grid-row: 1 !important; align-items: flex-end; }
+  .cand-page.cand-page--candidates .cand-roster-modal .cand-table .cand-name { white-space: normal; overflow-wrap: break-word; }
+}
+
+/* ── Edit interview slot on a phone (14 Dec 2026) ───────────────────────────
+   The dialog opens on the outcome: Attendance and the fields that outcome
+   asks for. The slot itself reads as one line with a pencil that opens its
+   fields. Cancel and the save button share one row with the trash icon, above
+   the home bar. The phone markup only renders under 767px (useMediaQuery), and
+   these rules stay inside the same query. */
+@media (max-width: 767px) {
+  .ops-slot-modal--phone .cand-modal-close { width: 44px !important; height: 44px !important; margin: -8px -10px -8px 0; }
+  .ops-slot-modal--phone .dark-select__trigger { min-height: 44px; font-size: 16px; }
+  .ops-slot-modal--phone .desig-select__button { min-height: 44px; font-size: 16px; }
+  .ops-slot-modal--phone .ops-slot-summary__row { display: flex; align-items: center; gap: 12px; }
+  .ops-slot-modal--phone .ops-slot-summary__text {
+    flex: 1 1 auto; min-width: 0; margin: 0;
+    display: flex; flex-direction: column; gap: 2px;
+    color: #e2e8f0; font-size: 15px; line-height: 1.4;
+  }
+  .ops-slot-modal--phone .ops-slot-summary__edit {
+    flex: none; min-height: 44px; min-width: 44px; padding: 0 14px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    color: #93c5fd; border-color: rgba(96, 165, 250, .45);
+  }
+  .ops-slot-modal--phone .ops-slot-modal__footer {
+    display: flex; flex-wrap: nowrap !important; align-items: center; gap: 8px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  }
+  .ops-slot-modal--phone .ops-slot-modal__footer > .cand-btn { min-height: 44px; margin: 0; }
+  .ops-slot-modal--phone .ops-slot-modal__footer > .cand-btn:not(.ops-slot-modal__remove--icon) { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+  .ops-slot-modal--phone .ops-slot-modal__remove--icon {
+    flex: none; width: 44px; min-width: 44px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #f87171; border-color: rgba(248, 113, 113, .4);
+  }
+}
+
+/* ── Record status on a phone (25 Dec 2026) ─────────────────────────────────
+   Full edit, Cancel and Save status share one row above the home bar. They used
+   to wrap, which left Save status alone on a second line. */
+@media (max-width: 767px) {
+  .ops-record-sheet .cand-modal-close { flex: none; width: 44px; height: 44px; margin: -8px -10px -8px 0; }
+  .cand-modal.ops-record-sheet .cand-modal-footer {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.35fr); gap: 8px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .cand-modal.ops-record-sheet .cand-modal-footer .cand-btn { width: 100%; min-width: 0; min-height: 46px; margin: 0; padding-inline: 10px; white-space: nowrap; }
+}
+
+/* ── The calendar opened from the Filters sheet (25 Dec 2026) ───────────────
+   At its laptop size the arrow covered the last digit of the year and the days
+   were 30px tall. It sits at the bottom of the screen, as wide as the sheet,
+   with finger-sized controls. Calendars opened anywhere else are unchanged. */
+@media (max-width: 767px) {
+  body:has(.ops-filter-sheet) .ops-datepicker__popover {
+    top: auto !important; left: 8px !important; right: 8px; bottom: max(8px, env(safe-area-inset-bottom));
+    box-sizing: border-box; width: auto; max-width: 424px; max-height: calc(100dvh - 16px); margin-inline: auto; overflow-y: auto;
+  }
+  body:has(.ops-filter-sheet) .ops-datepicker__preset { height: 40px; font-size: 13px; }
+  body:has(.ops-filter-sheet) .ops-datepicker__step { width: 44px; height: 44px; }
+  body:has(.ops-filter-sheet) .ops-datepicker__select--year { flex: 0 0 88px; }
+  body:has(.ops-filter-sheet) .ops-datepicker__weekdays span { font-size: 11px; }
+  body:has(.ops-filter-sheet) .ops-datepicker__day { height: 40px; font-size: 14px; }
+}
+@media (max-width: 349px) {
+  body:has(.ops-filter-sheet) .ops-datepicker__step { width: 30px; }
+  body:has(.ops-filter-sheet) .ops-datepicker__select--year { flex-basis: 80px; }
+}

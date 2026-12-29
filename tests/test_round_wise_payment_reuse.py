@@ -38,7 +38,7 @@ def _verified_payment(*, utr: str = UTR) -> dict:
 def _previous_booking(*, status: str, phone: str = PHONE, stage: str = "in_progress") -> dict:
     return {
         "id": "previous-booking", "name": "Aniket", "phone": phone,
-        "technology": "Testing", "interview_round": "L1", "reference": "Thrilok",
+        "technology": "Testing", "interview_round": "L1", "reference": "Thomas",
         "service_type": "round_wise", "interview_scope": "external", "stage": stage,
         "task": "in_progress", "expected_payment": 5000, "payment": 5000,
         "slot_confirmed": True, "slots_group_posted": True, "date": "2026-07-29",

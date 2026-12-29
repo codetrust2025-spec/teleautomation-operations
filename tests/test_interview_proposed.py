@@ -21,10 +21,10 @@ class TestRoutingReachesOllama:
 
     def test_the_infoshare_reactjs_invite_is_recognised(self):
         assert agent.recruiting_invite_signal(
-            "Interview schedule for Charan - ReactJS", self.TEAMS,
+            "Interview schedule for Chorvan - ReactJS", self.TEAMS,
             "kavya.rao@infosharesystems.com") is True
 
-    def test_the_gopichand_invite_still_recognised(self):
+    def test_the_gorvichand_invite_still_recognised(self):
         assert agent.recruiting_invite_signal(
             "Discussion with Aniket for DevOps Engineer", self.TEAMS,
             "rmenon@innominds.com") is True
@@ -42,7 +42,7 @@ class TestRoutingReachesOllama:
 
     def test_a_role_word_without_invite_structure_is_rejected(self):
         assert agent.recruiting_invite_signal(
-            "Interview schedule for Charan - ReactJS",
+            "Interview schedule for Chorvan - ReactJS",
             "Let us catch up next week.", "x@y.com") is False
 
 
@@ -55,7 +55,7 @@ class TestProposedIsAVisibleStatus:
                 "is_selection_or_offer_related": True,
                 "interview": interview or {},
                 "evidence": [{"source": "EMAIL_SUBJECT", "meaning": "INTERVIEW_PROPOSED",
-                              "text": "Interview schedule for Charan - ReactJS"}],
+                              "text": "Interview schedule for Chorvan - ReactJS"}],
             },
         }
 

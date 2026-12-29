@@ -202,8 +202,8 @@ describe('the mailbox summary card', () => {
   it('sits with the other counts, after Pending Gmail', () => {
     const row = panel.slice(panel.indexOf('<div className="sot-mailbox-toolbar">'))
     const tabs = row.slice(0, row.indexOf('sot-list-toolbar-actions'))
-    expect(tabs).toContain('Reconnect <span>{reconnectWorklistTotal}</span>')
-    expect(tabs.indexOf('Pending Gmail')).toBeLessThan(tabs.indexOf('Reconnect <span>'))
+    expect(tabs).toContain('{ id: "reconnect", label: "Reconnect", icon: "refresh", count: reconnectWorklistTotal }')
+    expect(tabs.indexOf('Pending Gmail')).toBeLessThan(tabs.indexOf('label: "Reconnect"'))
   })
 
   it('shows its zero rather than disappearing', () => {

@@ -5,9 +5,11 @@ import { DailyOpsFilterMenu } from './DailyOpsFilterMenu.jsx'
 import { applyFilters, checkedFilterValues, filterGroup, openFilters, toggleFilterValue } from './filterMenuTestHelpers.js'
 
 /**
- * The Filters panel: Candidate and Attendee (multi-select, Apply to use) and
- * Sort by. Profiles and rounds are not here any more -- the Profile + Round
- * control beside it is the one place for them (15 Nov).
+ * The Filters panel: Candidate and Attendee (multi-select, Apply to use).
+ * Profiles and rounds are not here any more -- the Profile + Round control
+ * beside it is the one place for them (15 Nov) -- and neither are Designation
+ * nor Sort by (20 Dec 2026: no Designation filter; the sort is its own
+ * dropdown in the controls row).
  */
 describe('DailyOpsFilterMenu', () => {
   afterEach(() => {
@@ -17,7 +19,7 @@ describe('DailyOpsFilterMenu', () => {
     { name: 'John Doe', scheduled: 2 },
     { name: 'Jane Smith', scheduled: 1 },
   ]
-  const attendeeOptions = ['Nikhila', 'Bhavana', 'Tool']
+  const attendeeOptions = ['Nimora', 'Beluna', 'Tool']
 
   it('renders closed by default with no active count badge when filters are empty', () => {
     render(<DailyOpsFilterMenu candidateOptions={candidateOptions} attendeeOptions={attendeeOptions} />)
@@ -32,17 +34,17 @@ describe('DailyOpsFilterMenu', () => {
     render(
       <DailyOpsFilterMenu
         candidateFilter={['John Doe']}
-        attendeeFilter={['Nikhila']}
+        attendeeFilter={['Nimora']}
         candidateOptions={candidateOptions}
         attendeeOptions={attendeeOptions}
       />
     )
 
-    expect(screen.getByRole('button', { name: 'Filters (2 active)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filters, 2 in use' })).toBeInTheDocument()
     expect(screen.getByText('(2)')).toBeInTheDocument()
   })
 
-  it('opens a panel with Candidate, Attendee and Sort by only -- no Level or Profile', () => {
+  it('opens a panel with Candidate and Attendee only -- no Level, Profile, Designation or Sort by', () => {
     render(<DailyOpsFilterMenu candidateOptions={candidateOptions} attendeeOptions={attendeeOptions} />)
 
     openFilters()
@@ -51,13 +53,14 @@ describe('DailyOpsFilterMenu', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Filters' })).toBeInTheDocument()
     expect(screen.queryByText(/Tick several values/)).toBeNull()
 
-    const labels = Array.from(dialog.querySelectorAll('.ops-filter-field__label')).map(el => el.textContent.trim())
-    expect(labels).toEqual(['Candidate', 'Attendee', 'Sort by'])
+    const labels = Array.from(dialog.querySelectorAll('.ops-filter-field__label, .ui-filter-field__label')).map(el => el.textContent.trim())
+    expect(labels).toEqual(['Candidate', 'Attendee'])
     expect(filterGroup('Candidate filter')).toBeInTheDocument()
     expect(filterGroup('Attendee filter')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Candidate interview level filter' })).toBeNull()
     expect(screen.queryByRole('group', { name: 'Technology filter' })).toBeNull()
-    expect(screen.getByRole('combobox', { name: 'Sort by' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Designation filter' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Sort by' })).toBeNull()
   })
 
   it('lets several values be ticked in one field and applies them as lists', () => {
@@ -69,17 +72,15 @@ describe('DailyOpsFilterMenu', () => {
     openFilters()
     toggleFilterValue('Candidate filter', 'John Doe')
     toggleFilterValue('Candidate filter', 'Jane Smith')
-    toggleFilterValue('Attendee filter', 'Bhavana')
+    toggleFilterValue('Attendee filter', 'Beluna')
     toggleFilterValue('Attendee filter', 'Tool')
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value: 'date_desc' } })
 
-    // Four values plus a non-default sort.
-    fireEvent.click(screen.getByRole('button', { name: 'Apply (5)' }))
+    // Four values.
+    fireEvent.click(screen.getByRole('button', { name: 'Apply (4)' }))
 
     expect(onApply).toHaveBeenCalledWith({
       candidate: ['John Doe', 'Jane Smith'],
-      attendee: ['Bhavana', 'Tool'],
-      sort: 'date_desc',
+      attendee: ['Beluna', 'Tool'],
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -88,9 +89,9 @@ describe('DailyOpsFilterMenu', () => {
     const onApply = vi.fn()
     render(<DailyOpsFilterMenu attendeeOptions={attendeeOptions} onApply={onApply} />)
     openFilters()
-    toggleFilterValue('Attendee filter', 'Nikhila')
+    toggleFilterValue('Attendee filter', 'Nimora')
     toggleFilterValue('Attendee filter', 'Tool')
-    toggleFilterValue('Attendee filter', 'Nikhila')
+    toggleFilterValue('Attendee filter', 'Nimora')
     expect(checkedFilterValues('Attendee filter')).toEqual(['Tool'])
     applyFilters()
     expect(onApply.mock.calls[0][0].attendee).toEqual(['Tool'])
@@ -100,7 +101,7 @@ describe('DailyOpsFilterMenu', () => {
     const onApply = vi.fn()
     render(<DailyOpsFilterMenu attendeeFilter={['Tool']} attendeeOptions={attendeeOptions} onApply={onApply} />)
     openFilters()
-    toggleFilterValue('Attendee filter', 'Bhavana')
+    toggleFilterValue('Attendee filter', 'Beluna')
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onApply).not.toHaveBeenCalled()
     openFilters()
@@ -108,17 +109,17 @@ describe('DailyOpsFilterMenu', () => {
   })
 
   it('shows the applied choices on the button as a count and a summary', () => {
-    render(<DailyOpsFilterMenu candidateFilter={['John Doe']} attendeeFilter={['Bhavana', 'Tool']} />)
-    const trigger = screen.getByRole('button', { name: 'Filters (3 active)' })
+    render(<DailyOpsFilterMenu candidateFilter={['John Doe']} attendeeFilter={['Beluna', 'Tool']} />)
+    const trigger = screen.getByRole('button', { name: 'Filters, 3 in use' })
     expect(trigger).toHaveTextContent('(3)')
-    expect(trigger.querySelector('.ops-filter-trigger__summary')).toHaveTextContent('John Doe · Bhavana, Tool')
-    expect(trigger.getAttribute('title')).toBe('Candidate: John Doe\nAttendee: Bhavana, Tool')
+    expect(trigger.querySelector('.ui-filter-button__summary')).toHaveTextContent('John Doe · Beluna, Tool')
+    expect(trigger.getAttribute('title')).toBe('Candidate: John Doe\nAttendee: Beluna, Tool')
   })
 
   it('shortens a long summary but keeps the whole of it in the tooltip', () => {
     render(<DailyOpsFilterMenu candidateFilter={['John Doe', 'Jane Smith', 'Asha Rao']} />)
-    const trigger = screen.getByRole('button', { name: 'Filters (3 active)' })
-    expect(trigger.querySelector('.ops-filter-trigger__summary')).toHaveTextContent('John Doe +2')
+    const trigger = screen.getByRole('button', { name: 'Filters, 3 in use' })
+    expect(trigger.querySelector('.ui-filter-button__summary')).toHaveTextContent('John Doe +2')
     expect(trigger.getAttribute('title')).toBe('Candidate: John Doe, Jane Smith, Asha Rao')
   })
 
@@ -156,7 +157,6 @@ describe('DailyOpsFilterMenu', () => {
       <DailyOpsFilterMenu
         candidateFilter={['John Doe']}
         attendeeFilter={['Tool']}
-        sortOrder="date_desc"
         candidateOptions={candidateOptions}
         attendeeOptions={attendeeOptions}
       />
@@ -165,15 +165,15 @@ describe('DailyOpsFilterMenu', () => {
     const dialog = screen.getByRole('dialog', { name: 'Filter interviews' })
     const buttons = [...dialog.querySelectorAll('button')].map(b => b.textContent.trim())
     expect(buttons.filter(t => /clear|reset/i.test(t))).toEqual([])
-    expect(buttons).toContain('Apply (3)')
+    expect(buttons).toContain('Apply (2)')
   })
 
   it('still accepts a single string per field from older callers', () => {
-    render(<DailyOpsFilterMenu candidateFilter="John Doe" attendeeFilter="Nikhila" candidateOptions={candidateOptions} />)
-    expect(screen.getByRole('button', { name: 'Filters (2 active)' })).toBeInTheDocument()
+    render(<DailyOpsFilterMenu candidateFilter="John Doe" attendeeFilter="Nimora" candidateOptions={candidateOptions} />)
+    expect(screen.getByRole('button', { name: 'Filters, 2 in use' })).toBeInTheDocument()
     openFilters()
     expect(checkedFilterValues('Candidate filter')).toEqual(['John Doe'])
-    expect(checkedFilterValues('Attendee filter')).toEqual(['Nikhila'])
+    expect(checkedFilterValues('Attendee filter')).toEqual(['Nimora'])
   })
 
   it('unticking every value and applying empties the fields', () => {
@@ -181,42 +181,49 @@ describe('DailyOpsFilterMenu', () => {
     render(
       <DailyOpsFilterMenu
         candidateFilter={['John Doe']}
-        attendeeFilter={['Nikhila']}
+        attendeeFilter={['Nimora']}
         candidateOptions={candidateOptions}
         attendeeOptions={attendeeOptions}
         onApply={onApply}
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filters (2 active)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Filters, 2 in use' }))
     toggleFilterValue('Candidate filter', 'John Doe')
-    toggleFilterValue('Attendee filter', 'Nikhila')
+    toggleFilterValue('Attendee filter', 'Nimora')
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
 
-    expect(onApply).toHaveBeenCalledWith({ candidate: [], attendee: [], sort: 'date_asc' })
+    expect(onApply).toHaveBeenCalledWith({ candidate: [], attendee: [] })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('keeps the floating panel inside the viewport and Apply above the fold', () => {
+  it('keeps the floating panel under its button, inside the viewport and Apply above the fold', () => {
     const original = HTMLElement.prototype.getBoundingClientRect
+    const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top })
     HTMLElement.prototype.getBoundingClientRect = function rect() {
-      if (this.classList?.contains('ops-filter-panel')) {
-        // Right-aligned to a button near the left edge: 29px off-screen.
-        return { left: -29, right: 411, top: 228, bottom: 908, width: 440, height: 680, x: -29, y: 228 }
-      }
+      // Filters near the left edge (it starts its row below 1100px): right-
+      // aligned, the 440px panel ran 29px off-screen at 900px.
+      if (this.classList?.contains('ui-filter-button')) return box(20, 200, 100, 34)
+      if (this.classList?.contains('ui-filter-panel')) return box(0, 0, 440, 680)
       return original.call(this)
     }
-    const height = window.innerHeight
+    const { innerWidth: width, innerHeight: height } = window
+    window.innerWidth = 900
     window.innerHeight = 900
     try {
       render(<DailyOpsFilterMenu />)
       openFilters()
       const panel = screen.getByRole('dialog')
-      expect(panel.style.left).toBe('8px')
+      expect(panel.style.position).toBe('fixed')
+      // Its left edge on the button's, since right-aligned does not fit.
+      expect(panel.style.left).toBe('20px')
       expect(panel.style.right).toBe('auto')
-      expect(panel.style.maxHeight).toBe('660px')
+      expect(panel.style.top).toBe('242px')
+      // The room below the button: 900 - 8 - 242.
+      expect(panel.style.maxHeight).toBe('650px')
     } finally {
       HTMLElement.prototype.getBoundingClientRect = original
+      window.innerWidth = width
       window.innerHeight = height
     }
   })

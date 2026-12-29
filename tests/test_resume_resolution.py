@@ -46,7 +46,7 @@ def write_file(store, owner_id, rid, body=b"%PDF-1.4 resume"):
     return path
 
 
-def entry(rid, owner_id, name="Ravi_Pavankumar_Resume.pdf"):
+def entry(rid, owner_id, name="Ravi_Pirunkumar_Resume.pdf"):
     return {
         "id": rid, "filename": f"{rid}.pdf", "original_name": name,
         "mime_type": "application/pdf", "size": 15, "note": "",
@@ -55,43 +55,43 @@ def entry(rid, owner_id, name="Ravi_Pavankumar_Resume.pdf"):
     }
 
 
-# Pavan Ravi: four rows, resume uploaded against the third, preview opened
+# Pirun Ravi: four rows, resume uploaded against the third, preview opened
 # from the fourth. This is the reported production failure.
-def pavan(store):
+def pirun(store):
     seed(store, [
-        {"id": "11df13b0dd", "name": "Pavan Ravi", "phone": "9876543210"},
-        {"id": "6d60fe0381", "name": "Pavan Ravi", "phone": "9876543210"},
-        {"id": "88ef89debf", "name": "Pavan Ravi", "phone": "9876543210",
+        {"id": "11df13b0dd", "name": "Pirun Ravi", "phone": "9876543210"},
+        {"id": "6d60fe0381", "name": "Pirun Ravi", "phone": "9876543210"},
+        {"id": "88ef89debf", "name": "Pirun Ravi", "phone": "9876543210",
          "resumes": [entry("5e5361fb6c9a", "88ef89debf")]},
-        {"id": "e48e99a065", "name": "Pavan Ravi", "phone": "9876543210"},
+        {"id": "e48e99a065", "name": "Pirun Ravi", "phone": "9876543210"},
     ])
     write_file(store, "88ef89debf", "5e5361fb6c9a")
 
 
 def test_a_resume_opens_from_any_row_of_the_same_person(store):
-    pavan(store)
+    pirun(store)
     found = store.get_resume("e48e99a065", "5e5361fb6c9a")
     assert found is not None, "the reported failure: present file reported missing"
     path, item = found
-    assert item["original_name"] == "Ravi_Pavankumar_Resume.pdf"
+    assert item["original_name"] == "Ravi_Pirunkumar_Resume.pdf"
     assert open(path, "rb").read() == b"%PDF-1.4 resume"
 
 
 def test_it_still_opens_from_the_row_that_owns_it(store):
-    pavan(store)
+    pirun(store)
     assert store.get_resume("88ef89debf", "5e5361fb6c9a") is not None
 
 
 def test_the_owning_row_is_reported_so_callers_can_repair_links(store):
-    pavan(store)
+    pirun(store)
     _path, _item, owner = store.find_resume("e48e99a065", "5e5361fb6c9a")
     assert owner == "88ef89debf"
 
 
 def test_another_person_cannot_reach_it(store):
-    pavan(store)
+    pirun(store)
     seed(store, [
-        {"id": "88ef89debf", "name": "Pavan Ravi", "phone": "9876543210",
+        {"id": "88ef89debf", "name": "Pirun Ravi", "phone": "9876543210",
          "resumes": [entry("5e5361fb6c9a", "88ef89debf")]},
         {"id": "stranger01", "name": "Someone Else", "phone": "9000000000"},
     ])
@@ -100,12 +100,12 @@ def test_another_person_cannot_reach_it(store):
 
 
 def test_an_unknown_resume_id_is_not_found(store):
-    pavan(store)
+    pirun(store)
     assert store.get_resume("e48e99a065", "no-such-resume") is None
 
 
 def test_an_unknown_candidate_is_not_found(store):
-    pavan(store)
+    pirun(store)
     assert store.get_resume("no-such-candidate", "5e5361fb6c9a") is None
 
 
@@ -128,7 +128,7 @@ def test_a_legacy_folder_named_in_the_url_is_still_honoured(store):
 
 
 def test_renaming_changes_the_note_and_never_the_stored_file(store):
-    pavan(store)
+    pirun(store)
     before = store.get_resume("e48e99a065", "5e5361fb6c9a")
     updated = store.update_resume_note("e48e99a065", "5e5361fb6c9a", "Latest CV")
     assert updated is not None and updated["note"] == "Latest CV"
@@ -139,7 +139,7 @@ def test_renaming_changes_the_note_and_never_the_stored_file(store):
 
 
 def test_deleting_works_from_any_row_of_the_same_person(store):
-    pavan(store)
+    pirun(store)
     path = store.get_resume("e48e99a065", "5e5361fb6c9a")[0]
     assert store.delete_resume("e48e99a065", "5e5361fb6c9a") is True
     assert not os.path.exists(path)

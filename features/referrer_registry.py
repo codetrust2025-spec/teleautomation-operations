@@ -339,8 +339,13 @@ def set_referrer_lifecycle(
     effective_month: str | None = None,
     actor: str,
     note: str = "",
+    last_working_date: str | None = None,
 ) -> dict[str, Any]:
     """Mark a referrer Active or Inactive with a month-granular effective date.
+
+    ``last_working_date`` (YYYY-MM-DD) is the confirmed day the person last
+    worked, recorded alongside an INACTIVE change for the record only: every
+    filter still runs on the month, so the day cannot move a figure.
 
     Reversible: calling again with a new status/effective month records another
     audit-trail entry and supersedes the prior state. A referrer that exists
@@ -356,6 +361,7 @@ def set_referrer_lifecycle(
         raise ValueError("An effective month (YYYY-MM) is required to mark a referrer inactive.")
     if status_key == LIFECYCLE_ACTIVE:
         effective = ""
+    working_day = str(last_working_date or "").strip()[:10] if status_key == LIFECYCLE_INACTIVE else ""
 
     with _LOCK:
         target = resolve_referrer(referrer)
@@ -396,17 +402,23 @@ def set_referrer_lifecycle(
         row["inactive_effective_month"] = effective
         row["is_active"] = status_key == LIFECYCLE_ACTIVE
         row["updated_at"] = now
+        if working_day:
+            row["last_working_date"] = working_day
+        elif status_key == LIFECYCLE_ACTIVE:
+            # The history entry below keeps the earlier date.
+            row.pop("last_working_date", None)
         history = list(row.get("lifecycle_history") or [])
-        history.append(
-            {
-                "at": now,
-                "by": actor,
-                "from_status": prior["lifecycle_status"],
-                "to_status": status_key,
-                "effective_month": effective,
-                "note": str(note or "").strip(),
-            }
-        )
+        entry = {
+            "at": now,
+            "by": actor,
+            "from_status": prior["lifecycle_status"],
+            "to_status": status_key,
+            "effective_month": effective,
+            "note": str(note or "").strip(),
+        }
+        if working_day:
+            entry["last_working_date"] = working_day
+        history.append(entry)
         row["lifecycle_history"] = history
         rows[index] = row
 
@@ -423,6 +435,58 @@ def set_referrer_lifecycle(
 
     refreshed = resolve_referrer(target_id)
     return refreshed or row
+
+
+def add_referrer(name: str, *, actor: str) -> dict[str, Any]:
+    """Record a new team member in the registry, refusing any duplicate.
+
+    A name, or any alias, that already resolves to a referrer -- active or
+    not -- is refused rather than added again: earnings bucket by this name,
+    so a second row would split one person's balance in two. A departed
+    member is reactivated, not re-added.
+    """
+    clean = " ".join(str(name or "").split())
+    if not clean or len(clean) > 120:
+        raise ValueError("A name of 1 to 120 characters is required.")
+    with _LOCK:
+        existing = resolve_referrer(clean)
+        if existing is not None:
+            state = "a former member" if existing.get("lifecycle_status") == LIFECYCLE_INACTIVE else "already on the team"
+            raise ValueError(
+                f"'{clean}' matches {existing.get('name')}, who is {state}. "
+                "Reactivate or edit that member instead of adding a duplicate."
+            )
+        payload = _read_json(_referrers_file(), None)
+        if isinstance(payload, dict) and isinstance(payload.get("referrers"), list):
+            rows = [dict(r) for r in payload["referrers"] if isinstance(r, dict)]
+        else:
+            rows = [dict(r) for r in list_referrers(include_inactive=True)]
+        new_id = referrer_id_for_name(clean)
+        if any(str(r.get("id") or "") == new_id for r in rows):
+            raise ValueError(f"A team member with the id {new_id} already exists.")
+        now = _now()
+        row = {
+            "id": new_id,
+            "name": clean,
+            "aliases": [],
+            "source": "team_management",
+            "is_active": True,
+            "lifecycle_status": LIFECYCLE_ACTIVE,
+            "inactive_effective_month": "",
+            "created_at": now,
+            "created_by": actor,
+            "updated_at": now,
+            "lifecycle_history": [],
+        }
+        rows.append(row)
+        _atomic_write(_referrers_file(), {"version": 1, "referrers": rows})
+    try:
+        from features import candidate_store
+
+        candidate_store.reload_reference_aliases()
+    except Exception:
+        pass
+    return resolve_referrer(new_id) or row
 
 
 def resolve_referrer(value: Any) -> dict[str, Any] | None:

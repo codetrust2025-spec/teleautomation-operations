@@ -29,7 +29,7 @@ MASKED_PROOF = {
     "attachment_type": "payment_proof",
     "verified_amount": 10000,
     "utr_number": "T2608201546305273525731",
-    "receiver_name": "JOLLU RAVINDER",
+    "receiver_name": "JEMBA RUMELO",
     "receiver_upi_id": "XXXXXX4573@ybl",
     "payment_status": "success",
     "fraud_decision": "verified",

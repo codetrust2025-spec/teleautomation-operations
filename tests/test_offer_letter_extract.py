@@ -18,10 +18,10 @@ def test_extract_offer_letter_fields_from_embedded_text(monkeypatch):
     monkeypatch.setattr(offer_letter_extract, "_extract_text_from_pdf", lambda _: text)
 
     result = offer_letter_extract.extract_offer_letter_fields(
-        b"%PDF-sample", "Sakthivel_ACME_Offer.pdf"
+        b"%PDF-sample", "Sorbivel_ACME_Offer.pdf"
     )
 
-    assert result["filename"] == "Sakthivel_ACME_Offer.pdf"
+    assert result["filename"] == "Sorbivel_ACME_Offer.pdf"
     assert result["candidate"] == "Dinesh Kulkarni"
     assert result["company_name"] == "ACME Technologies Private Limited"
     assert result["size_kb"] == 1

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -123,6 +124,7 @@ def _log_invite_extraction_trace(
         "Invite booking trace phase=extract outcome=%s trace_id=%s image_sha256=%s "
         "raw_date=%r raw_start=%r raw_end=%r normalized_date=%r "
         "normalized_start=%r normalized_end=%r normalized_time_24h=%r "
+        "source_start=%r source_end=%r source_tz=%r tz_written=%r tz_status=%r tz_problem=%r "
         "model=%s node=%s safe=%s method=%s",
         outcome,
         trace_id,
@@ -134,6 +136,12 @@ def _log_invite_extraction_trace(
         _invite_trace_value(result.get("start_time")),
         _invite_trace_value(result.get("end_time")),
         _invite_trace_value(result.get("time")),
+        _invite_trace_value(result.get("source_start_time")),
+        _invite_trace_value(result.get("source_end_time")),
+        _invite_trace_value(result.get("source_timezone")),
+        _invite_trace_value(result.get("timezone_written")),
+        _invite_trace_value(result.get("timezone_status")),
+        _invite_trace_value(result.get("timezone_problem")),
         _invite_trace_value(result.get("primary_model")),
         _invite_trace_value(
             result.get("inference_node_id") or result.get("inference_node_label")
@@ -143,6 +151,68 @@ def _log_invite_extraction_trace(
             result.get("extraction_method") or result.get("extraction_source")
         ),
     )
+
+
+def _booking_time_evidence(
+    *,
+    day: str,
+    start: str,
+    end: str,
+    source_date: str,
+    source_time: str,
+    source_time_end: str,
+    source_timezone: str,
+    source_text: str,
+    reader_status: str,
+    confirmed_ist: bool,
+) -> dict[str, Any] | None:
+    """What the invite said about the time, kept beside the booked IST slot.
+
+    The form sends the invite's own date, clock and zone as the reader found
+    them (`apply_ist_conversion`). The conversion is worked out again here with
+    the shared `services.interview_timezones`, never taken from the page, and
+    compared with what was actually booked: a booking whose IST time is not the
+    invite's time converted -- the clock typed over, or a bare time confirmed as
+    IST by a person -- says so, so Daily Ops and an audit can see it.
+
+    None when the reader found no time: a slot typed by hand has no invite
+    clock to keep.
+    """
+    from services import interview_timezones as zones
+
+    if not (str(source_date or "").strip() and str(source_time or "").strip()):
+        return None
+    zone_text = str(source_timezone or "").strip()[:60]
+    reading = zones.read_zone(zone_text, context=str(source_text or ""))
+    conversion = zones.convert_to_ist(
+        source_date.strip(), source_time.strip(), source_time_end.strip() or None, zone=reading,
+    )
+    evidence = conversion.evidence(source_text=source_text, origin="booking_form")
+    booked_start = zones.parse_clock_minutes(start)
+    booked_end = zones.parse_clock_minutes(end) if str(end or "").strip() else None
+    booked = {
+        "booked_date": str(day or "").strip(),
+        "booked_start": f"{booked_start // 60:02d}:{booked_start % 60:02d}" if booked_start is not None else "",
+        "booked_end": f"{booked_end // 60:02d}:{booked_end % 60:02d}" if booked_end is not None else "",
+    }
+    if conversion.ok:
+        expected = (conversion.ist_date, conversion.ist_start)
+        matches = (booked["booked_date"], booked["booked_start"]) == expected and (
+            not booked["booked_end"] or not conversion.ist_end or booked["booked_end"] == conversion.ist_end
+        )
+    elif confirmed_ist:
+        # A bare time a person confirmed is IST: booked as the invite's clock.
+        evidence["status"] = "confirmed_ist"
+        matches = (booked["booked_date"], booked["booked_start"]) == (conversion.source_date, conversion.source_start)
+    else:
+        matches = None
+    evidence.update(
+        booked,
+        booked_matches_conversion=matches,
+        confirmed_ist=bool(confirmed_ist),
+        reader_status=" ".join(str(reader_status or "").split())[:20],
+    )
+    return evidence
 
 
 def _json_error(message: str, status: int = 400, **extra: Any) -> JSONResponse:
@@ -179,23 +249,150 @@ def _pending_proof_ids(*values: str) -> list[str]:
     return ordered
 
 
-#: Fields of a slot-picker row that never leave the building on a public route.
-_PUBLIC_PICKER_WITHHELD = frozenset({"phone", "email"})
+_PUBLIC_PICKER_FIELDS = ("id", "name", "technology", "service_type")
+_PUBLIC_PROFILE_PAYMENT_FIELDS = ("balance_due", "needs_payment_proof", "payment_blocked")
 
 # Confirmed slots as an anonymous visitor sees them: who, when, which round and
 # how it was booked -- not for which client or technology. Names were cut to
 # initials on 11 Oct; on 12 Oct the owner asked for full names for everyone,
 # signed in or not. A signed-in operator (the dashboard's badge, a handler on
 # the booking page) still gets the full list, client and technology included.
-_ANONYMOUS_BOOKED_WITHHELD = frozenset({"company", "technology"})
+_ANONYMOUS_BOOKED_FIELDS = (
+    "name", "date", "time", "time_end", "interview_round",
+    "interview_booking_source", "booking_type", "slot_phase",
+)
 
 
 def _anonymous_booked_view(snapshot: dict) -> dict:
     slots = [
-        {k: v for k, v in slot.items() if k not in _ANONYMOUS_BOOKED_WITHHELD}
+        {key: slot[key] for key in _ANONYMOUS_BOOKED_FIELDS if key in slot}
         for slot in snapshot.get("slots") or []
     ]
     return {**snapshot, "slots": slots, "details_withheld": True}
+
+
+# A profile's balance is that candidate's financial record. Until 11 Dec 2026
+# anyone could read it: the public list hands out every subscribed candidate's
+# id and name, and those two were all /public/slots/profile-payment asked for.
+# A signed-in operator still sees everything. A signed-out visitor -- the
+# candidate booking their own interview -- sees it once they give a phone
+# number on file for that profile; failed tries are counted per address and
+# per candidate (core.attempt_limiter). A profile with no phone on file cannot
+# be verified, so the page gets only the yes/no flags booking needs, never an
+# amount.
+VISITOR_OPERATOR = "operator"
+VISITOR_VERIFIED = "verified"
+VISITOR_UNVERIFIED = "unverified"
+VISITOR_FAILED = "failed"
+VISITOR_NO_PHONE = "no_phone"
+VISITOR_THROTTLED = "throttled"
+_SEES_AMOUNTS = {VISITOR_OPERATOR, VISITOR_VERIFIED}
+PHONE_CHECK_PROMPT = "Enter the phone number on this profile to see its payment status."
+PHONE_CHECK_FAILED = "This phone number does not match the selected profile."
+_PROFILE_FLAG_FIELDS = ("needs_payment_proof", "payment_blocked")
+_AMOUNT_FIELDS = ("amount_due", "remaining_due", "balance_due", "verified_total", "message", "payment_message")
+_AMOUNT_TEXT = re.compile(r"(?:₹|\bRs\.?)\s*[\d,]+(?:\.\d+)?", re.I)
+
+
+def _signed_in(request: Request) -> bool:
+    from core.dashboard_auth_vps import username_from_request_cookies
+
+    return bool(username_from_request_cookies(request.cookies))
+
+
+def _profile_visitor(request: Request, name: str, candidate_id: str, verify_phone: str) -> tuple[str, int]:
+    """Who is asking about this profile's payments: (VISITOR_*, retry_after)."""
+    from features import candidate_store as cs
+    from core.attempt_limiter import AUTH_LIMITER, client_ip
+
+    if _signed_in(request):
+        return VISITOR_OPERATOR, 0
+    phones = cs.profile_phone_identities(name, candidate_id)
+    if not phones:
+        return VISITOR_NO_PHONE, 0
+    given = cs.candidate_phone_identity(verify_phone)
+    if not given:
+        return VISITOR_UNVERIFIED, 0
+    ip = client_ip(request)
+    person = cs.canonical_candidate_name(str(name or "").strip()).lower()
+    keys = [("phone-ip", ip) if ip else None, ("phone-candidate", person)]
+    wait = AUTH_LIMITER.retry_after(keys)
+    if wait:
+        return VISITOR_THROTTLED, wait
+    if any(hmac.compare_digest(given, phone) for phone in phones):
+        return VISITOR_VERIFIED, 0
+    AUTH_LIMITER.record(keys)
+    logger.info("Public profile phone check did not match (candidate withheld)")
+    return VISITOR_FAILED, 0
+
+
+def _visitor_refusal(visitor: str, wait: int, **extra: Any) -> JSONResponse | None:
+    """The answer for a visitor who may not see amounts yet, or None."""
+    from core.attempt_limiter import minutes_text
+
+    if visitor == VISITOR_THROTTLED:
+        return JSONResponse(
+            {"status": "error", "message": f"Too many attempts. Try again in {minutes_text(wait)}.",
+             "retry_after": wait, **extra},
+            status_code=429,
+            headers={"Retry-After": str(wait), "Cache-Control": "no-store, max-age=0"},
+        )
+    if visitor in {VISITOR_UNVERIFIED, VISITOR_FAILED}:
+        body = {"status": "ok", "verification_required": True, "message": PHONE_CHECK_PROMPT, **extra}
+        if visitor == VISITOR_FAILED:
+            body.update(verification_failed=True, message=PHONE_CHECK_FAILED)
+        return JSONResponse(body, headers={"Cache-Control": "no-store, max-age=0"})
+    return None
+
+
+def _mask_amounts(text: str) -> str:
+    return _AMOUNT_TEXT.sub("the amount due", text)
+
+
+_NESTED_AMOUNT_FIELDS = frozenset({
+    "expected_amount", "required_amount", "amount_due", "remaining_due", "balance_due",
+    "narrative", "shortfall", "payment_message",
+})
+
+
+def _scrub(value):
+    """Nested AI results carry the expected amount and a narrative quoting it."""
+    if isinstance(value, dict):
+        return {k: _scrub(v) for k, v in value.items() if k not in _NESTED_AMOUNT_FIELDS}
+    if isinstance(value, list):
+        return [_scrub(item) for item in value]
+    if isinstance(value, str):
+        return _mask_amounts(value)
+    return value
+
+
+def _withhold_amounts(payload: dict) -> dict:
+    """The payload with every amount removed, for a profile nobody verified.
+
+    Amount fields are dropped at every depth and any figure left in text is
+    masked. An error keeps its message -- the visitor needs to know why a
+    receipt was refused -- with the figure masked.
+    """
+    out = _scrub({key: value for key, value in payload.items() if key not in _AMOUNT_FIELDS})
+    if payload.get("status") == "error" and isinstance(payload.get("message"), str):
+        out["message"] = _mask_amounts(payload["message"])
+    out["balance_withheld"] = True
+    return out
+
+
+def _withhold_response_amounts(response):
+    """`_withhold_amounts` for a dict or a JSONResponse, status kept."""
+    if isinstance(response, dict):
+        return _withhold_amounts(response)
+    if isinstance(response, JSONResponse):
+        try:
+            payload = json.loads(bytes(response.body))
+        except ValueError:
+            return response
+        if isinstance(payload, dict):
+            headers = {k: v for k, v in response.headers.items() if k.lower() not in {"content-length", "content-type"}}
+            return JSONResponse(_withhold_amounts(payload), status_code=response.status_code, headers=headers)
+    return response
 
 
 def _standing_booking_for(
@@ -254,20 +451,49 @@ def install_public_slot_routes(app) -> None:
 
     @app.get("/public/slots/candidates")
     async def public_slot_candidates(channel: str | None = None):
-        # No contact details on an anonymous endpoint. This list used to carry
-        # every candidate's full phone number to anyone who asked; the page never
-        # reads it (a round-wise client types their own number, and a booking is
-        # made by candidate id).
         rows = [
-            {k: v for k, v in row.items() if k not in _PUBLIC_PICKER_WITHHELD}
+            {key: row[key] for key in _PUBLIC_PICKER_FIELDS if key in row}
             for row in await asyncio.to_thread(
-                cs.interview_slot_picker_rows, channel=channel or "profile"
+                cs.interview_slot_picker_rows, channel=channel or "profile",
+                include_payment_state=False,
             )
         ]
         return JSONResponse(
-            {"status": "ok", "candidates": rows, "count": len(rows)},
+            {"status": "ok", "candidates": rows, "count": len(rows), "payment_details": "per_selection"},
             headers={"Cache-Control": "no-store, max-age=0"},
         )
+
+    @app.get("/public/slots/designations")
+    async def public_slot_designations():
+        """The standard Technical Designation names the booking form suggests.
+        Names only: nothing about any candidate."""
+        from features import designation_taxonomy
+
+        return JSONResponse(
+            {"status": "ok", "designations": designation_taxonomy.standard_designation_names()},
+            headers={"Cache-Control": "public, max-age=300"},
+        )
+
+    @app.get("/public/slots/profile-payment")
+    async def public_profile_payment(request: Request, candidate_id: str, name: str, verify_phone: str = ""):
+        row = await asyncio.to_thread(cs.eligible_profile_slot_candidate, name, candidate_id)
+        if not row:
+            return JSONResponse(
+                {"status": "error", "message": "The selected profile is unavailable."},
+                status_code=404,
+                headers={"Cache-Control": "no-store, max-age=0"},
+            )
+        visitor, wait = await asyncio.to_thread(_profile_visitor, request, name, candidate_id, verify_phone)
+        refusal = _visitor_refusal(visitor, wait)
+        if refusal is not None:
+            return refusal
+        fields = _PUBLIC_PROFILE_PAYMENT_FIELDS if visitor in _SEES_AMOUNTS else _PROFILE_FLAG_FIELDS
+        body = {"status": "ok", **{key: row[key] for key in fields}}
+        if visitor == VISITOR_VERIFIED:
+            body["verified"] = True
+        elif visitor == VISITOR_NO_PHONE:
+            body["balance_withheld"] = True
+        return JSONResponse(body, headers={"Cache-Control": "no-store, max-age=0"})
 
     @app.get("/public/slots/booked")
     async def public_slot_booked(request: Request, days: int = 60):
@@ -281,13 +507,23 @@ def install_public_slot_routes(app) -> None:
             headers={"Cache-Control": "no-store, max-age=0"},
         )
 
+    async def _profile_requirement_gate(request: Request, service_type: str, name: str, candidate_id: str, verify_phone: str):
+        """(refusal, visitor) for a profile-service requirement; round-wise is a
+        published tariff and needs no check."""
+        if service_type.strip() == "round_wise" or not name.strip():
+            return None, VISITOR_OPERATOR
+        visitor, wait = await asyncio.to_thread(_profile_visitor, request, name, candidate_id, verify_phone)
+        return _visitor_refusal(visitor, wait, service_type="profile_service"), visitor
+
     @app.get("/public/slots/payment-requirement")
     async def public_slot_payment_requirement(
+        request: Request,
         service_type: str = "",
         name: str = "",
         phone: str = "",
         candidate_id: str = "",
         interview_round: str = "",
+        verify_phone: str = "",
     ):
         """What this booking owes, straight from the rule the booking enforces.
 
@@ -296,6 +532,9 @@ def install_public_slot_routes(app) -> None:
         the way profile service does. Asking here keeps one answer at the upload
         boundary, the booking boundary and the screen.
         """
+        refusal, visitor = await _profile_requirement_gate(request, service_type, name, candidate_id, verify_phone)
+        if refusal is not None:
+            return refusal
         requirement = cs.public_booking_payment_requirement(
             service_type=service_type,
             name=name,
@@ -303,20 +542,25 @@ def install_public_slot_routes(app) -> None:
             candidate_id=candidate_id,
             interview_round=interview_round,
         )
-        return JSONResponse(
-            {"status": "ok", **requirement},
-            headers={"Cache-Control": "no-store, max-age=0"},
-        )
+        body = {"status": "ok", **requirement}
+        if visitor not in _SEES_AMOUNTS:
+            body = _withhold_amounts(body)
+        return JSONResponse(body, headers={"Cache-Control": "no-store, max-age=0"})
 
     @app.get("/public/slots/payment-info")
     async def public_slot_payment_info(
+        request: Request,
         service_type: str = "round_wise",
         name: str = "",
         phone: str = "",
         candidate_id: str = "",
         interview_round: str = "",
+        verify_phone: str = "",
     ):
         """Backward-compatible view of the authoritative payment requirement."""
+        refusal, visitor = await _profile_requirement_gate(request, service_type, name, candidate_id, verify_phone)
+        if refusal is not None:
+            return refusal
         requirement = cs.public_booking_payment_requirement(
             service_type=service_type,
             name=name,
@@ -324,15 +568,15 @@ def install_public_slot_routes(app) -> None:
             candidate_id=candidate_id,
             interview_round=interview_round,
         )
-        return JSONResponse(
-            {
-                "status": "ok",
-                **requirement,
-                "needs_payment": requirement["payment_required"],
-                "waived": requirement["re_service"],
-            },
-            headers={"Cache-Control": "no-store, max-age=0"},
-        )
+        body = {
+            "status": "ok",
+            **requirement,
+            "needs_payment": requirement["payment_required"],
+            "waived": requirement["re_service"],
+        }
+        if visitor not in _SEES_AMOUNTS:
+            body = _withhold_amounts(body)
+        return JSONResponse(body, headers={"Cache-Control": "no-store, max-age=0"})
 
     @app.get("/public/slots/analysis/{analysis_id}")
     async def public_slot_analysis_status(analysis_id: str):
@@ -398,6 +642,7 @@ def install_public_slot_routes(app) -> None:
 
     @app.post("/public/slots/payment-proof")
     async def public_slot_payment_proof(
+        request: Request,
         name: str = Form(...),
         file: UploadFile | None = File(default=None),
         files: list[UploadFile] = File(default=[]),
@@ -409,7 +654,23 @@ def install_public_slot_routes(app) -> None:
         interview_round: str = Form(default=""),
         existing_proof_ids: str = Form(default=""),
         analysis_id: str = Form(default=""),
+        verify_phone: str = Form(default=""),
     ):
+        # A profile receipt is checked against the profile's balance, and the
+        # answer quotes it, so a signed-out visitor must have passed the same
+        # phone check the payment status asks for -- before anything is read.
+        visitor = VISITOR_OPERATOR
+        if service_type.strip() != "round_wise":
+            visitor, wait = await asyncio.to_thread(_profile_visitor, request, name, candidate_id, verify_phone)
+            refusal = _visitor_refusal(visitor, wait)
+            if refusal is not None:
+                if visitor == VISITOR_THROTTLED:
+                    return refusal
+                return _json_error(
+                    PHONE_CHECK_FAILED if visitor == VISITOR_FAILED else PHONE_CHECK_PROMPT,
+                    verification_required=True,
+                    verification_failed=visitor == VISITOR_FAILED,
+                )
         # Every model call made while verifying these screenshots is attributed
         # to this upload, so the page can name the node reading them and the AI
         # nodes panel can show that node busy with a booking analysis.
@@ -420,7 +681,10 @@ def install_public_slot_routes(app) -> None:
                 technology=technology, interview_round=interview_round,
                 existing_proof_ids=existing_proof_ids,
             )
-        return ai_activity.with_analysis(response, analysis)
+        response = ai_activity.with_analysis(response, analysis)
+        if visitor not in _SEES_AMOUNTS:
+            response = _withhold_response_amounts(response)
+        return response
 
     async def _payment_proof(
         *,
@@ -809,6 +1073,7 @@ def install_public_slot_routes(app) -> None:
 
     @app.post("/public/slots/extract-payment-ai")
     async def public_slot_extract_payment_ai(
+        request: Request,
         file: UploadFile = File(...),
         candidate_name: str = Form(default=""),
     ):
@@ -816,7 +1081,17 @@ def install_public_slot_routes(app) -> None:
 
         Reads UPI/bank screenshots and extracts: amount, sender, UTR, date, status.
         If candidate_name is provided, auto-verifies against their balance due.
+
+        Signed-in operators only (11 Dec 2026). Nothing on the booking page
+        calls it; open, it quoted any named candidate's balance and stored the
+        upload against them.
         """
+        if not _signed_in(request):
+            return JSONResponse(
+                {"status": "error", "message": "Sign in to use payment extraction."},
+                status_code=401,
+                headers={"Cache-Control": "no-store, max-age=0"},
+            )
         raw = await file.read()
         mime = file.content_type or "image/jpeg"
         # Persist the bytes before anything else looks at them. This path used
@@ -1017,6 +1292,15 @@ def install_public_slot_routes(app) -> None:
         invite_display_date: str = Form(default=""),
         invite_display_time: str = Form(default=""),
         invite_extracted_start_time: str = Form(default=""),
+        # The invite's own time, as the reader found it, before conversion to
+        # IST -- kept beside the booking (`_booking_time_evidence`).
+        source_date: str = Form(default=""),
+        source_time: str = Form(default=""),
+        source_time_end: str = Form(default=""),
+        source_timezone: str = Form(default=""),
+        source_text: str = Form(default=""),
+        timezone_status: str = Form(default=""),
+        timezone_confirmed_ist: str = Form(default=""),
         file: UploadFile | None = File(default=None),
     ):
         trace_id = _invite_trace_id(invite_trace_id)
@@ -1035,6 +1319,17 @@ def install_public_slot_routes(app) -> None:
             return _json_error(
                 "Company is required. Enter the company this interview is with."
             )
+        # The rule Daily Ops shows a company by. A job type ("Contract"), a
+        # platform or the candidate's own name used to be stored and then shown
+        # as "Company not specified", with nobody asked again.
+        from features.ollama_invite_extract import clean_company_name
+
+        company_name = clean_company_name(normalized_company, people=(name.strip(),))
+        if not company_name:
+            return _json_error(
+                f"\u201c{normalized_company}\u201d is not a company name. Enter the company this interview is with."
+            )
+        normalized_company = company_name
         normalized_link, link_ok = cs.normalise_meeting_link(meeting_link if isinstance(meeting_link, str) else "")
         if not link_ok:
             return _json_error(
@@ -1098,6 +1393,7 @@ def install_public_slot_routes(app) -> None:
             return _json_error(
                 "Upload and verify the payment screenshot to continue.",
                 payment_due=True,
+                payment_reason="payment_proof_missing",
                 balance_due=cs.baseline_for_service("round_wise"),
                 name=name.strip(),
             )
@@ -1138,6 +1434,9 @@ def install_public_slot_routes(app) -> None:
                 return _json_error(
                     shortfall,
                     payment_due=True,
+                    # The receipts are verified; the rest of the payment is
+                    # what is missing. The form says that, without the figures.
+                    payment_reason="verified_payment_short",
                     balance_due=required_amount - paid_total,
                     verified_total=paid_total,
                     amount_due=required_amount,
@@ -1181,7 +1480,8 @@ def install_public_slot_routes(app) -> None:
         logger.warning(
             "Invite booking trace phase=confirm_received trace_id=%s image_sha256=%s "
             "extracted_start=%r displayed_date=%r displayed_time=%r "
-            "submitted_date=%r submitted_time=%r submitted_end=%r",
+            "submitted_date=%r submitted_time=%r submitted_end=%r "
+            "source_date=%r source_time=%r source_end=%r source_tz=%r tz_status=%r tz_confirmed_ist=%r",
             trace_id,
             image_sha256,
             _invite_trace_value(invite_extracted_start_time),
@@ -1190,6 +1490,22 @@ def install_public_slot_routes(app) -> None:
             _invite_trace_value(day),
             _invite_trace_value(slot_time),
             _invite_trace_value(slot_end),
+            _invite_trace_value(source_date),
+            _invite_trace_value(source_time),
+            _invite_trace_value(source_time_end),
+            _invite_trace_value(source_timezone),
+            _invite_trace_value(timezone_status),
+            _invite_trace_value(timezone_confirmed_ist),
+        )
+        time_evidence = _booking_time_evidence(
+            day=day, start=slot_time, end=slot_end,
+            source_date=source_date if isinstance(source_date, str) else "",
+            source_time=source_time if isinstance(source_time, str) else "",
+            source_time_end=source_time_end if isinstance(source_time_end, str) else "",
+            source_timezone=source_timezone if isinstance(source_timezone, str) else "",
+            source_text=source_text if isinstance(source_text, str) else "",
+            reader_status=timezone_status if isinstance(timezone_status, str) else "",
+            confirmed_ist=str(timezone_confirmed_ist or "").strip().lower() in {"1", "true", "yes"},
         )
         booking_key = hashlib.sha256(
             "|".join(
@@ -1321,6 +1637,7 @@ def install_public_slot_routes(app) -> None:
                         interview_platform=normalized_platform,
                         interview_meeting_link=normalized_link,
                         interview_timezone=normalized_timezone,
+                        interview_time_evidence=time_evidence,
                         phone=normalized_phone, service_type=normalized_service_type,
                         notes=notes, source="submit-slot form",
                         payment_proof_id=normalized_proof_id or None,

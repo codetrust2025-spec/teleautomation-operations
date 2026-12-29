@@ -9,6 +9,7 @@ answer is now the candidate as the editor shows it, every remaining proof with
 its verification, and the totals recalculated from what is left.
 """
 import asyncio
+import os
 
 import pytest
 from starlette.requests import Request
@@ -24,6 +25,8 @@ def store(tmp_path, monkeypatch):
     monkeypatch.setattr(candidate_store, "_FILE", str(tmp_path / "candidates.json"))
     monkeypatch.setattr(candidate_store, "PROOFS_DIR", str(tmp_path / "proofs"))
     monkeypatch.setenv("PAYMENT_RECALCULATION_AUDIT_FILE", str(tmp_path / "recalc.json"))
+    monkeypatch.setenv("PAYMENT_PROOF_DELETION_AUDIT_FILE", str(tmp_path / "deletions.json"))
+    monkeypatch.setenv("PAYMENT_VERIFICATION_LEDGER_FILE", str(tmp_path / "ledger.json"))
     monkeypatch.setattr(candidate_store, "_load_cache", None)
     monkeypatch.setattr(candidate_store, "_load_cache_at", 0.0)
     return candidate_store
@@ -33,12 +36,23 @@ def proof(pid, owner, amount, utr):
     return {
         "id": pid, "candidate_id": owner, "attachment_type": "payment_proof",
         "filename": f"{pid}.jpg", "uploaded_at": "2026-11-13T10:16:00+00:00",
+        "url": f"/candidates/{owner}/attachments/payment_proof/{pid}",
         "verification_state": "VERIFIED_COMPANY_PAYMENT", "verified_amount": amount,
         "amount": amount, "utr_number": utr, "status": "verified",
     }
 
 
 def add_row(store, row_id, proofs, *, date):
+    # These are screenshots the operator can see: each one's file is stored.
+    # (A proof whose screenshot is gone is deleted without touching the money;
+    # see test_payment_proof_delete_orphans.py.)
+    from features.candidate_attachments import AttachmentType
+
+    for item in proofs:
+        folder = store._attachment_dir(item["candidate_id"], AttachmentType.PAYMENT_PROOF)
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, item["filename"]), "wb") as handle:
+            handle.write(b"screenshot")
     data = store._load()
     data.setdefault("candidates", []).append({
         "id": row_id, "name": NAME, "phone": PHONE, "stage": "in_progress",

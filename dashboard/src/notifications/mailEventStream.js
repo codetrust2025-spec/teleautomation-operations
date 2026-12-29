@@ -12,7 +12,7 @@
  * `last_event_id` replay cursor and the cross-tab BroadcastChannel mirror.
  */
 
-import { API } from '../config.js'
+import { readAiRecruitmentConfig } from './aiRecruitmentConfig.js'
 
 const CHANNEL_NAME = 'teleautomation-mail-monitoring'
 const LAST_EVENT_KEY = 'teleautomation-mail-last-event-id'
@@ -89,9 +89,13 @@ function setStatus(next) {
  * rule the old per-component socket followed.
  */
 function emit(payload, fromSocket) {
+  // One arrival time for every subscriber: a read any of them starts after
+  // this moment already shows the event, so they can share it (see
+  // fetchMailSummary's `since`).
+  const at = Date.now()
   for (const fn of subscribers) {
     try {
-      fn(payload, { fromSocket })
+      fn(payload, { fromSocket, at })
     } catch {
       /* one bad subscriber must not stop the others */
     }
@@ -185,8 +189,7 @@ function start() {
   // refetch the table for the same event and later process its own socket copy.
   if (channel) channel.onmessage = (event) => receive(event.data, false)
 
-  fetch(`${API}/api/ai-recruitment/config`, { credentials: 'include' })
-    .then((response) => (response.ok ? response.json() : null))
+  readAiRecruitmentConfig()
     .then((data) => {
       if (data?.enabled) connect()
       else setStatus('Offline')

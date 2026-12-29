@@ -111,7 +111,7 @@ describe('offer letter dialog', () => {
     })
 
     renderTab([])
-    fireEvent.click(screen.getByRole('button', { name: '+ Add offer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add offer' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('Choose the offer letter file first.')).toBeInTheDocument()
@@ -120,7 +120,7 @@ describe('offer letter dialog', () => {
 
   it('offers the file chooser (PDF or image) when adding, and not when editing', () => {
     renderTab()
-    fireEvent.click(screen.getByRole('button', { name: '+ Add offer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add offer' }))
     expect(screen.getByRole('dialog').textContent).toContain('Choose file')
 
     fireEvent.keyDown(document, { key: 'Escape' })

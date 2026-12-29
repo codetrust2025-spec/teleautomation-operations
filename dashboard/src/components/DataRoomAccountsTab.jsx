@@ -5,8 +5,14 @@ import { useDialogA11y } from '../hooks/useDialogA11y.js'
 import { copyToClipboard } from '../utils/copyToClipboard.js'
 import { formatCredentialBlock } from './dataRoomCredentialBlock.js'
 import { LOGINS_TYPE, credentialType, standardCredentialName } from '../utils/credentialNames.js'
-import { Icon } from './ui/Icon.jsx'
+import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
+import { FilterSearch, FilterSelect } from './ui/Filters.jsx'
+import { useMobilePage } from './mobile/MobilePage.jsx'
+import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
 import { useRowEdit, ROW_EDIT_CLASS } from '../utils/rowEdit.js'
+import { AddAction } from './ui/AddAction.jsx'
+import { CopyAction } from './ui/CopyAction.jsx'
+import { ExportActions } from './ui/ExportActions.jsx'
 
 const API_BASE =
   typeof window !== 'undefined' && window.location.port === '3000'
@@ -23,18 +29,40 @@ function slugId(text) {
     .slice(0, 40) || `item_${Date.now()}`
 }
 
-function CopyChip({ label, text, copyKey, activeKey, onCopy }) {
-  const copied = activeKey === copyKey
+/** An icon that copies one value (CopyAction); `copy` overrides how, for a value fetched when asked for. */
+function CopyChip({ label, text, copy, onStart, onError }) {
   return (
-    <button
-      type="button"
-      className={`dr-copy-btn dr-copy-btn--icon${copied ? ' dr-copy-btn--copied' : ''}`}
-      title={copied ? `Copied ${label}` : `Copy ${label}`}
-      aria-label={copied ? `Copied ${label}` : `Copy ${label}`}
-      onClick={() => onCopy(copyKey, text)}
-    >
-      <Icon name={copied ? 'check' : 'copy'} size={13} />
-    </button>
+    <CopyAction
+      text={text}
+      copy={copy}
+      onStart={onStart}
+      onError={onError}
+      subject={label}
+      iconOnly
+      iconSize={13}
+      className="dr-copy-btn dr-copy-btn--icon"
+      copiedClassName="dr-copy-btn--copied"
+      title={`Copy ${label}`}
+      copiedTitle={`Copied ${label}`}
+    />
+  )
+}
+
+/** Copy all: the visible-label copy of a whole row. */
+function CopyAllAction({ title, text, copy, onStart, onError }) {
+  return (
+    <CopyAction
+      text={text}
+      copy={copy}
+      onStart={onStart}
+      onError={onError}
+      label="Copy all"
+      iconSize={13}
+      className="dr-copy-btn dr-copy-btn--all"
+      copiedClassName="dr-copy-btn--copied"
+      title={title}
+      copiedTitle={title}
+    />
   )
 }
 
@@ -130,9 +158,8 @@ async function copyFetched(getText) {
   return copyToClipboard(await getText())
 }
 
-const SERVICE_HINT = 'A Naukri login is Naukri even when its username is a Gmail address.'
-const LOGIN_HINT = 'Signs in to this dashboard as a handler. The password is stored hashed: it cannot be shown again.'
-const TOOL_HINT = 'A login to another tool or site, kept here with its password.'
+// The one thing the form cannot show later: a dashboard login's password.
+const LOGIN_HINT = 'Stored hashed: it cannot be shown again.'
 
 /**
  * The fields of the Add / Edit dialog. A service account: name, Account type,
@@ -157,7 +184,7 @@ function accountFields({ kind, mode, service }) {
   const typeField = {
     key: 'service', label: 'Credential type', type: 'select', placeholder: 'Choose a credential type',
     options: [...SEPARATE_SERVICES, loginGroup],
-    hint: kind === 'login' ? LOGIN_HINT : service === 'Tool' ? TOOL_HINT : SERVICE_HINT,
+    hint: kind === 'login' ? LOGIN_HINT : undefined,
   }
   if (kind === 'login') {
     return [
@@ -182,7 +209,7 @@ function accountFields({ kind, mode, service }) {
   ]
 }
 
-function VaultModal({ onDelete = null, title, fields, form, onChange, onSave, onClose, error, imagePanel }) {
+function VaultModal({ onDelete = null, deleteLabel = '', title, fields, form, onChange, onSave, onClose, error, imagePanel }) {
   // Mounted only while open, so the dialog is open for its whole life.
   const dialogRef = useDialogA11y(true, onClose)
   useEffect(() => {
@@ -261,7 +288,7 @@ function VaultModal({ onDelete = null, title, fields, form, onChange, onSave, on
           ))}
         </div>
         <div className="dr-modal-actions">
-          {onDelete && <button type="button" className="cand-btn cand-btn--ghost row-modal__delete" onClick={onDelete}>Delete</button>}
+          {onDelete && <button type="button" className="cand-btn cand-btn--ghost row-modal__delete" onClick={onDelete}>{deleteLabel || 'Delete'}</button>}
           <button type="button" className="cand-btn" onClick={onClose}>Cancel</button>
           <button type="button" className="cand-btn cand-btn--primary" onClick={onSave}>Save</button>
         </div>
@@ -332,8 +359,8 @@ function AccountsExportModal({ items, typeFilter = 'all', query = '', onClose })
       ? `The ${count} credential${plural} shown for \u201c${query}\u201d${typeFilter === 'all' ? '' : ` under ${typeNoun(typeFilter)}`}`
       : `The ${count} ${typeNoun(typeFilter)} credential${plural}`
   const nothing = query
-    ? `Nothing shown matches \u201c${query}\u201d${typeFilter === 'all' ? '' : ` under ${typeNoun(typeFilter)}`}. Clear the search or choose another type.`
-    : `There are no ${typeNoun(typeFilter)} credentials. Choose another type.`
+    ? `No credentials match \u201c${query}\u201d${typeFilter === 'all' ? '' : ` under ${typeNoun(typeFilter)}`}`
+    : `No ${typeNoun(typeFilter)} credentials`
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -385,7 +412,7 @@ function AccountsExportModal({ items, typeFilter = 'all', query = '', onClose })
         <h2 id="dr-export-modal-title" className="cand-title">{title}</h2>
         {count === 0 ? (
           <>
-            <p className="dr-export-lead dr-export-empty" role="status">No credentials to download. {nothing}</p>
+            <p className="dr-export-lead dr-export-empty" role="status">{nothing}</p>
             <div className="dr-modal-actions">
               <button type="button" className="cand-btn" onClick={onClose}>Close</button>
             </div>
@@ -397,13 +424,12 @@ function AccountsExportModal({ items, typeFilter = 'all', query = '', onClose })
             </h3>
             {passwordCount ? (
               <p id="dr-export-confirm-text" className="dr-export-confirm__text">
-                This {formatLabel} file will contain {passwordCount} password{passwordCount === 1 ? '' : 's'} in plain text. Anyone who has the file can
-                sign in to these accounts. Save it only on a device you trust, never share it, and delete it when you are done.
+                This {formatLabel} file will contain {passwordCount} password{passwordCount === 1 ? '' : 's'} in plain text. Anyone with the file can
+                sign in to these accounts.
               </p>
             ) : (
               <p id="dr-export-confirm-text" className="dr-export-confirm__text">
-                This {formatLabel} file holds no passwords in plain text: a dashboard login&rsquo;s reads Not available (hashed),
-                and one with none stored reads Not stored. It still names every account and username, so keep it safe.
+                This {formatLabel} file holds no passwords in plain text, but it names every account and username.
               </p>
             )}
             <div className="dr-modal-actions">
@@ -417,11 +443,9 @@ function AccountsExportModal({ items, typeFilter = 'all', query = '', onClose })
           <>
             <p className="dr-export-lead">
               {which}: credential name, type, username and password.
-              A dashboard login&rsquo;s password is stored hashed, so it reads Not available (hashed).
-              One with no password stored reads Not stored.
             </p>
             <p className="dr-export-warning" role="note">
-              The file holds every password in plain text. It is made for you when you download it and is not kept on the server.
+              The file holds every password in plain text.
             </p>
             <fieldset className="dr-export-formats">
               <legend>Format</legend>
@@ -456,7 +480,6 @@ function AccountsExportModal({ items, typeFilter = 'all', query = '', onClose })
  */
 export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', vpsHost = '', onReload, canExport = false }) {
   const { confirm } = useConfirm()
-  const [activeKey, setActiveKey] = useState(null)
   const [modal, setModal] = useState(null)
   const [modalError, setModalError] = useState('')
   const [search, setSearch] = useState('')
@@ -534,23 +557,6 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
     })
   }
 
-  // "Copied" shows for a moment; the timer goes with the tab, so it never fires after.
-  const copiedTimer = useRef(null)
-  useEffect(() => () => window.clearTimeout(copiedTimer.current), [])
-  const showCopied = useCallback((key, ok) => {
-    setActiveKey(ok ? key : null)
-    window.clearTimeout(copiedTimer.current)
-    if (ok) copiedTimer.current = window.setTimeout(() => setActiveKey(k => (k === key ? null : k)), 1600)
-  }, [])
-  const onCopy = useCallback(async (key, text) => {
-    showCopied(key, await copyToClipboard(text))
-  }, [showCopied])
-  const onCopyFetched = useCallback(async (key, getText) => {
-    setRowError('')
-    let ok = false
-    try { ok = await copyFetched(getText) } catch (err) { setRowError(err.message) }
-    showCopied(key, ok)
-  }, [showCopied])
 
   const openAdd = () => {
     setModalError('')
@@ -567,10 +573,16 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
     setModal({ mode: 'edit', kind: 'login', username: login.username, login, form: { username: login.username, reference: login.reference || '', password: '', notes: login.notes || '' } })
   }
 
+  // A handler's login is never deleted (15 Dec 2026): its sign-in is switched
+  // off, audited, and the row and its history stay. Attendance -> Team
+  // management switches it back on.
   const deleteLogin = async (login) => {
-    const ok = await confirm({ title: 'Remove handler?', message: `Delete handler "${login.reference || login.username}"?`, confirmLabel: 'Delete', variant: 'danger' })
+    const name = login.reference || login.username
+    const ok = await confirm({ title: 'Switch off sign-in?', message: `${name} can no longer sign in. The login and its history are kept.`, confirmLabel: 'Switch off', variant: 'danger' })
     if (!ok) return false
-    await fetch(`${API_BASE}/data-room/credentials/handlers/${login.username}`, { method: 'DELETE', credentials: 'include' })
+    const res = await fetch(`${API_BASE}/data-room/credentials/handlers/${encodeURIComponent(login.username)}`, { method: 'DELETE', credentials: 'include' })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || data.status !== 'ok') { setModalError(data.message || data.detail || 'The sign-in could not be switched off.'); return false }
     onReload()
     return true
   }
@@ -698,6 +710,16 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
   // Not set is offered only while some account has no service; once none is
   // left, a remembered Not set falls back to All Accounts.
   const activeFilter = serviceFilter === UNSET_SERVICE && !unsetCount ? 'all' : serviceFilter
+  // Reset Filters (shared): the search and the credential type back to All.
+  // Nothing stored changes; the list, its count and Download follow at once.
+  const filterReset = useFilterReset([
+    { value: search, initial: '', set: setSearch },
+    { value: activeFilter, initial: 'all', set: chooseServiceFilter },
+  ])
+  // Phones: the header's search action (SearchAction) is this tab's search,
+  // so the tab draws no box of its own there.
+  useMobilePage({ search: { value: search, onChange: setSearch, placeholder: 'Search credentials...', label: 'Search credentials' } })
+  const phone = useMediaQuery(PHONE_QUERY)
 
   // The Account type filter and the search narrow the same list.
   const query = search.trim().toLowerCase()
@@ -716,7 +738,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
     ? (query ? 'No dashboard or tool logins match your search.' : 'No dashboard or tool logins.')
     : activeFilter !== 'all'
       ? (query ? `No ${filterName} accounts match your search.`
-        : activeFilter === 'Gmail' ? 'No Gmail accounts. Naukri logins that use a Gmail address are under Naukri.'
+        : activeFilter === 'Gmail' ? 'No Gmail accounts'
           : `No ${filterName} accounts.`)
       : (query ? 'No accounts match your search.' : 'No accounts found.')
 
@@ -739,52 +761,44 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                 <span className="dr-creds-site dr-acct-vps">
                   <span className="dr-creds-site-label">VPS SSH</span>
                   <code>root@{vpsHost}</code>
-                  <CopyChip label="SSH host" text={`root@${vpsHost}`} copyKey="vps-host" activeKey={activeKey} onCopy={onCopy} />
+                  <CopyChip label="SSH host" text={`root@${vpsHost}`} />
                 </span>
               )}
             </p>
           )}
         </div>
         <div className="dr-tab-header-actions">
-          <div className="dr-search-wrap">
-            <span className="dr-search-icon"><Icon name="search" size={14} /></span>
-            <input
-              type="search"
-              className="cand-input dr-search-input"
-              placeholder="Search credentials..."
-              aria-label="Search credentials"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          <select
-            className="cand-input dr-service-select"
-            aria-label="Credential type"
+          {!phone && (
+            <FilterSearch className="dr-search-wrap" label="Search credentials" placeholder="Search credentials..." value={search} onChange={setSearch} />
+          )}
+          <FilterSelect
+            className="dr-service-select"
+            icon="layers"
+            label="Credential type"
             value={activeFilter}
-            onChange={(e) => chooseServiceFilter(e.target.value)}
-          >
-            <option value="all">All Credentials ({items.length})</option>
-            <option value={LOGIN_TYPE}>{LOGINS_LABEL} ({serviceCounts[LOGIN_TYPE]})</option>
-            {SEPARATE_SERVICES.map(name => <option key={name} value={name}>{name} ({serviceCounts[name]})</option>)}
-            {unsetCount > 0 && <option value={UNSET_SERVICE}>Not set ({unsetCount})</option>}
-          </select>
+            onChange={chooseServiceFilter}
+            options={[
+              { value: 'all', label: `All Credentials (${items.length})` },
+              { value: LOGIN_TYPE, label: `${LOGINS_LABEL} (${serviceCounts[LOGIN_TYPE]})` },
+              ...SEPARATE_SERVICES.map(name => ({ value: name, label: `${name} (${serviceCounts[name]})` })),
+              ...(unsetCount > 0 ? [{ value: UNSET_SERVICE, label: `Not set (${unsetCount})` }] : []),
+            ]}
+          />
+          <ResetFilters filters={filterReset} className="ui-filter-bar__reset dr-reset" iconSize={14} />
           {/* The admin's, by role: the server refuses everyone else too. */}
           {canExport && (
             // What is shown is what is downloaded: the count follows the type filter and the search.
-            <button
-              type="button"
-              className="cand-btn dr-add-btn dr-export-btn"
-              onClick={() => setExporting(true)}
+            <ExportActions
+              formats={[{ format: 'file', label: 'Download' }]}
+              count={filtered.length}
+              disableWhenEmpty={false}
+              buttonClassName="cand-btn dr-add-btn dr-export-btn"
               title={`Download the ${filtered.length} credential${filtered.length === 1 ? '' : 's'} shown`}
-            >
-              <Icon name="download" size={14} strokeWidth={2.2} />
-              Download ({filtered.length})
-            </button>
+              onExport={() => setExporting(true)}
+            />
           )}
-          <button type="button" className="cand-btn cand-btn--primary dr-add-btn" onClick={openAdd}>
-            <Icon name="plus" size={14} strokeWidth={2.2} />
-            Add credential
-          </button>
+          {/* In the page header, before Search and the bell. */}
+          <AddAction placement="header" label="Add credential" onClick={openAdd} />
         </div>
       </div>
       {exporting && <AccountsExportModal items={filtered} typeFilter={activeFilter} query={search.trim()} onClose={closeExport} />}
@@ -834,7 +848,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
       </div>
 
       {/* Table */}
-      <div className="dr-tab-table-wrap">
+      <div className="dr-tab-table-wrap" tabIndex={0} role="region" aria-label="Accounts table">
         <table className="dr-tab-table dr-acct-table">
           <thead>
             <tr>
@@ -874,7 +888,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                     <td data-label="Username">
                       <div className="dr-acct-cred-cell">
                         <code title={login.username || undefined}>{login.username || '—'}</code>
-                        {login.username && <CopyChip label="username" text={login.username} copyKey={`${item.key}-user`} activeKey={activeKey} onCopy={onCopy} />}
+                        {login.username && <CopyChip label="username" text={login.username} />}
                       </div>
                     </td>
                     <td data-label="Password">
@@ -891,15 +905,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                     <td className="dr-muted dr-acct-cell--empty" data-label="Last used">—</td>
                     <td data-label="Actions">
                       <div className="dr-acct-actions">
-                        <button
-                          type="button"
-                          className={`dr-copy-btn dr-copy-btn--all${activeKey === `${item.key}-all` ? ' dr-copy-btn--copied' : ''}`}
-                          title="Copy the site, username and role"
-                          onClick={() => onCopy(`${item.key}-all`, formatCredentialBlock(site, login, { isAdmin: item.isAdmin }))}
-                        >
-                          <Icon name={activeKey === `${item.key}-all` ? 'check' : 'copy'} size={13} />
-                          {activeKey === `${item.key}-all` ? 'Copied' : 'Copy all'}
-                        </button>
+                        <CopyAllAction title="Copy the site, username and role" text={formatCredentialBlock(site, login, { isAdmin: item.isAdmin })} />
                         {item.isAdmin ? (
                           <button type="button" className="cand-btn cand-btn--sm cand-btn--ghost dr-acct-nowrap" title="The admin password is changed from the top-bar account menu, not here">
                             Account menu
@@ -936,7 +942,7 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                   <td data-label="Username">
                     <div className="dr-acct-cred-cell">
                       <code title={row.username || undefined}>{row.username || '—'}</code>
-                      {row.username && <CopyChip label="username" text={row.username} copyKey={`${row.id}-user`} activeKey={activeKey} onCopy={onCopy} />}
+                      {row.username && <CopyChip label="username" text={row.username} />}
                     </div>
                   </td>
                   <td data-label="Password">
@@ -952,8 +958,8 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                           >
                             {shown[row.id] !== undefined ? 'Hide' : 'Show'}
                           </button>
-                          <CopyChip label="password" text="" copyKey={`${row.id}-pass`} activeKey={activeKey}
-                            onCopy={(key) => onCopyFetched(key, () => fetchPassword(row.id))} />
+                          <CopyChip label="password" copy={() => copyFetched(() => fetchPassword(row.id))}
+                            onStart={() => setRowError('')} onError={err => setRowError(err.message)} />
                         </>
                       ) : <code className="dr-creds-pass dr-creds-pass--none">{NOT_STORED_TEXT}</code>}
                     </div>
@@ -966,19 +972,16 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
                   <td className={`dr-muted${row.last_used ? '' : ' dr-acct-cell--empty'}`} data-label="Last used">{row.last_used || '—'}</td>
                   <td data-label="Actions">
                     <div className="dr-acct-actions">
-                      <button
-                        type="button"
-                        className={`dr-copy-btn dr-copy-btn--all${activeKey === `${row.id}-all` ? ' dr-copy-btn--copied' : ''}`}
+                      <CopyAllAction
                         title="Copy the account name, username, password and notes"
-                        onClick={() => onCopyFetched(`${row.id}-all`, async () => {
+                        onStart={() => setRowError('')}
+                        onError={err => setRowError(err.message)}
+                        copy={() => copyFetched(async () => {
                           const password = row.has_password ? await fetchPassword(row.id) : ''
                           // As the export writes a credential: name, type, username, password.
                           return [`Credential Name: ${name}`, `Type: ${credentialType(serviceOf(row))}`, `Username: ${row.username || ''}`.trimEnd(), `Password: ${password || NOT_STORED_TEXT}`, row.notes || ''].filter(Boolean).join('\n')
                         })}
-                      >
-                        <Icon name={activeKey === `${row.id}-all` ? 'check' : 'copy'} size={13} />
-                        {activeKey === `${row.id}-all` ? 'Copied' : 'Copy all'}
-                      </button>
+                      />
                     </div>
                   </td>
                 </tr>
@@ -993,7 +996,8 @@ export function DataRoomAccountsTab({ accounts = [], logins = null, site = '', v
 
       {modal && (
         <VaultModal
-          onDelete={modal.mode === 'edit' ? deleteFromModal : null}
+          onDelete={modal.mode === 'edit' && !(modalKind(modal) === 'login' && modal.login?.disabled_at) ? deleteFromModal : null}
+          deleteLabel={modalKind(modal) === 'login' ? 'Switch off sign-in' : ''}
           title={modalKind(modal) === 'login'
             ? (modal.mode === 'create' ? 'Add dashboard login' : 'Edit dashboard login')
             : (modal.mode === 'create' ? 'Add credential' : 'Edit credential')}

@@ -13,11 +13,16 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'admin' }
 
 import { DataRoomPanel } from './DataRoomPanel.jsx'
 import { captureLayout } from '../test/captureLayout.js'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const MOBILE_CSS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'styles', 'mobile.css'), 'utf8').replace(/\r\n/g, '\n')
 
 const CREDENTIALS = { admin: null, handlers: [], service_accounts: [], prompts: [], resources: [], offer_letters: [] }
 const LEAD = {
   id: 'opp-0', opportunity_type: 'vendor', status: 'reviewing', name: 'Northwind Telecom',
-  whatsapp: '9876500000', tech_stack: 'SIP trunks', summary: 'Bulk minutes for the outbound team',
+  whatsapp: '9876500000', email: 'leads@northwind.example', tech_stack: 'SIP trunks', summary: 'Bulk minutes for the outbound team',
   contact_complete: true,
 }
 
@@ -41,7 +46,7 @@ afterEach(() => {
 
 async function openOpportunities() {
   render(<DataRoomPanel />)
-  const tab = await screen.findByRole('button', { name: /Opportunities/ })
+  const tab = await screen.findByRole('tab', { name: /Opportunities/ })
   fireEvent.click(tab)
   return screen.getByRole('region', { name: 'Operations opportunities' })
 }
@@ -52,7 +57,7 @@ describe('the Opportunities tab', () => {
     const header = section.querySelector('.dr-tab-header')
     expect(header).not.toBeNull()
     expect(within(header).getByRole('heading', { name: 'Operations opportunities' })).toBeInTheDocument()
-    const add = within(header).getByRole('button', { name: '+ Add opportunity' })
+    const add = within(header).getByRole('button', { name: 'Add opportunity' })
     expect(add.className).toContain('cand-btn--primary')
     await screen.findByText('Northwind Telecom')
     captureLayout('data-room-opportunities-add')
@@ -60,7 +65,7 @@ describe('the Opportunities tab', () => {
 
   it('opens an empty Add opportunity form and saves it as a new lead', async () => {
     const section = await openOpportunities()
-    fireEvent.click(within(section).getByRole('button', { name: '+ Add opportunity' }))
+    fireEvent.click(within(section).getByRole('button', { name: 'Add opportunity' }))
 
     const dialog = screen.getByRole('dialog', { name: 'Add opportunity' })
     const name = within(dialog).getByLabelText('Name')
@@ -86,7 +91,24 @@ describe('the Opportunities tab', () => {
 
   it('is not offered on the other tabs', async () => {
     render(<DataRoomPanel />)
-    await screen.findByRole('button', { name: /Opportunities/ })
-    expect(screen.queryByRole('button', { name: '+ Add opportunity' })).toBeNull()
+    await screen.findByRole('tab', { name: /Opportunities/ })
+    expect(screen.queryByRole('button', { name: 'Add opportunity' })).toBeNull()
+  })
+})
+
+describe('a lead on a phone card', () => {
+  it('names its own cells, so Call / WhatsApp sit under "Reach", not a Candidates label', async () => {
+    const section = await openOpportunities()
+    await screen.findByText('Northwind Telecom')
+    const cells = [...section.querySelectorAll('.dr-table tbody tr td:not(.dr-empty)')]
+    expect(cells.map((td) => td.getAttribute('data-label')))
+      .toEqual(['Type', 'Name', 'Reach', 'Tech & offer', 'Status', 'Last contact', 'Summary'])
+    const reach = cells[2]
+    expect(within(reach).getByRole('link', { name: 'WhatsApp Northwind Telecom' })).toHaveAttribute('href', 'https://wa.me/919876500000')
+    expect(reach.textContent).not.toContain('9876500000')
+    // Email is the third icon (15 Dec 2026), not the address in text.
+    expect(within(reach).getByRole('link', { name: 'Email Northwind Telecom' })).toHaveAttribute('href', 'mailto:leads@northwind.example')
+    expect(reach.textContent).not.toContain('leads@northwind.example')
+    expect(MOBILE_CSS).toMatch(/\.dr-table tbody td\[data-label\]::before,\n\s*\.cand-roster-table tbody td::before \{ content: attr\(data-label\) !important;/)
   })
 })

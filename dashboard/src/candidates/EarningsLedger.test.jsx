@@ -21,8 +21,8 @@ const MONTHS = [{ value: "2026-07", label: "Jul 2026" }];
  * These figures are the real Jul 2026 Production values, checked against
  * `stats()` before this screen was changed.
  */
-const THRILOK = {
-  name: "Thrilok",
+const THOMAS = {
+  name: "Thomas",
   count: 4,
   completed: 0,
   revenue_total: 54000,
@@ -38,8 +38,8 @@ const THRILOK = {
   net_payable: 5000,
 };
 
-const PAVAN = {
-  name: "Pavan Kalyan",
+const PIRUN = {
+  name: "Pirun Kelvar",
   count: 2,
   completed: 0,
   revenue_total: 10000,
@@ -105,8 +105,8 @@ function assertLedgerAddsUp(ledger) {
 
 describe("handler payment calculation", () => {
   it("shows the full sum for a handler with salary and an opening balance", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
 
     expect(line(ledger, "Opening balance")).toBe("+₹5,000");
     expect(line(ledger, "Referral earnings")).toBe("₹27,000");
@@ -116,17 +116,17 @@ describe("handler payment calculation", () => {
   });
 
   it("states plainly who has to pay whom", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
 
     expect(ledger.querySelector(".earn-ledger-outcome").textContent).toBe(
-      "Company needs to pay Thrilok ₹5,000.",
+      "Company needs to pay Thomas ₹5,000.",
     );
   });
 
   it("shows a zero salary rather than omitting the line", async () => {
-    renderRows([PAVAN]);
-    const ledger = await expand("Pavan Kalyan");
+    renderRows([PIRUN]);
+    const ledger = await expand("Pirun Kelvar");
 
     expect(line(ledger, "Opening balance")).toBe("+₹12,000");
     expect(line(ledger, "Referral earnings")).toBe("₹5,000");
@@ -136,7 +136,7 @@ describe("handler payment calculation", () => {
   });
 
   it("adds up for a settled handler", async () => {
-    renderRows([{ ...PAVAN, name: "Settled One", paid_out_total: 17000, net_payable: 0 }]);
+    renderRows([{ ...PIRUN, name: "Settled One", paid_out_total: 17000, net_payable: 0 }]);
     const ledger = await expand("Settled One");
 
     expect(assertLedgerAddsUp(ledger)).toBe(0);
@@ -146,7 +146,7 @@ describe("handler payment calculation", () => {
 
   it("adds up for an overpaid handler and says so", async () => {
     renderRows([
-      { ...PAVAN, name: "Over One", prior_balance: 0, paid_out_total: 10000, net_payable: -5000 },
+      { ...PIRUN, name: "Over One", prior_balance: 0, paid_out_total: 10000, net_payable: -5000 },
     ]);
     const ledger = await expand("Over One");
 
@@ -160,7 +160,7 @@ describe("handler payment calculation", () => {
   it("adds up for a handler with no salary and no opening balance", async () => {
     renderRows([
       {
-        name: "Venugopal",
+        name: "Vantoril",
         count: 3,
         commission_total: 20000,
         salary_total: 0,
@@ -171,14 +171,14 @@ describe("handler payment calculation", () => {
         net_payable: 20000,
       },
     ]);
-    const ledger = await expand("Venugopal");
+    const ledger = await expand("Vantoril");
 
     expect(line(ledger, "Opening balance")).toBe("₹0");
     expect(assertLedgerAddsUp(ledger)).toBe(20000);
   });
 
   it("keeps recoveries in the sum when there are any", async () => {
-    renderRows([{ ...THRILOK, name: "Rec One", recoveries_total: 3000, net_payable: 2000 }]);
+    renderRows([{ ...THOMAS, name: "Rec One", recoveries_total: 3000, net_payable: 2000 }]);
     const ledger = await expand("Rec One");
 
     expect(line(ledger, "Recoveries")).toBe("−₹3,000");
@@ -188,7 +188,7 @@ describe("handler payment calculation", () => {
 
 describe("terminology and status", () => {
   it("uses the renamed column headings", () => {
-    const { container } = renderRows([THRILOK]);
+    const { container } = renderRows([THOMAS]);
     const heads = [...container.querySelectorAll("th")].map((th) => th.textContent);
 
     expect(heads.some((h) => h.startsWith("Current payable"))).toBe(true);
@@ -198,7 +198,7 @@ describe("terminology and status", () => {
   });
 
   it("spells out the opening balance in the collapsed row instead of 'c/f'", () => {
-    const { container } = renderRows([THRILOK]);
+    const { container } = renderRows([THOMAS]);
     const chip = container.querySelector(".earn-carry-fwd");
 
     expect(chip.textContent).toBe("Opening balance: +₹5,000");
@@ -206,14 +206,14 @@ describe("terminology and status", () => {
   });
 
   it("labels a positive closing balance 'To pay', never 'Owe'", () => {
-    const { container } = renderRows([THRILOK]);
+    const { container } = renderRows([THOMAS]);
 
     expect(within(container).getAllByText("To pay").length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/\bOwe\b/);
   });
 
   it("explains the closing balance formula on hover", () => {
-    const { container } = renderRows([THRILOK]);
+    const { container } = renderRows([THOMAS]);
     const head = [...container.querySelectorAll("th")].find((th) =>
       th.textContent.startsWith("Closing balance"));
 
@@ -224,8 +224,8 @@ describe("terminology and status", () => {
   });
 
   it("says 'Paid out' in the ledger, not 'Expenses'", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
 
     expect(within(ledger).getByText("Paid out")).toBeInTheDocument();
     expect(ledger.textContent).not.toMatch(/Expenses/);
@@ -234,7 +234,7 @@ describe("terminology and status", () => {
 
 describe("totals row agrees with the rows above it", () => {
   it("sums the closing balances including opening balances", () => {
-    const { container } = renderRows([THRILOK, PAVAN]);
+    const { container } = renderRows([THOMAS, PIRUN]);
     const footCells = [...container.querySelectorAll(".earn-foot td")];
     const closing = footCells[footCells.length - 2].querySelector("strong").textContent;
 
@@ -243,7 +243,7 @@ describe("totals row agrees with the rows above it", () => {
   });
 
   it("shows the combined opening balance under the total", () => {
-    const { container } = renderRows([THRILOK, PAVAN]);
+    const { container } = renderRows([THOMAS, PIRUN]);
 
     expect(container.querySelector(".earn-foot .earn-carry-fwd").textContent).toBe(
       "Opening balance: +₹17,000",
@@ -268,14 +268,14 @@ describe("totals row agrees with the rows above it", () => {
     );
     render(
       <EarningsBreakdown
-        stats={{ top_performers: [THRILOK] }}
+        stats={{ top_performers: [THOMAS] }}
         month="2026-07"
         monthOptions={MONTHS}
         formatCurrency={fmt}
         apiBase="/api"
       />,
     );
-    const cell = screen.getAllByText("Thrilok").find((el) => el.closest("tr.earn-row"));
+    const cell = screen.getAllByText("Thomas").find((el) => el.closest("tr.earn-row"));
     fireEvent.click(cell.closest("tr"));
 
     const item = await screen.findByText(/raju/);
@@ -293,8 +293,8 @@ describe("totals row agrees with the rows above it", () => {
  */
 describe("expanded row layout", () => {
   it("places the summary immediately after the Total row in document flow", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
     const list = document.querySelector(".candidate-list");
     const total = document.querySelector(".candidate-total");
 
@@ -306,8 +306,8 @@ describe("expanded row layout", () => {
   });
 
   it("carries no rule that pins it to the right or reserves empty height", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
     const style = getComputedStyle(ledger);
 
     expect(style.position).not.toBe("absolute");
@@ -319,16 +319,16 @@ describe("expanded row layout", () => {
   });
 
   it("stays inside the expanded cell rather than escaping it", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
 
     expect(ledger.closest("td")).not.toBeNull();
     expect(ledger.closest(".earn-detail")).not.toBeNull();
   });
 
   it("shows the referral earnings total on the Total row", async () => {
-    renderRows([THRILOK]);
-    await expand("Thrilok");
+    renderRows([THOMAS]);
+    await expand("Thomas");
     const total = document.querySelector(".candidate-total");
 
     expect(total.textContent).toContain("Total (4 candidates)");
@@ -338,8 +338,8 @@ describe("expanded row layout", () => {
   });
 
   it("puts the opening-balance reason under its own label", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
     const openingRow = within(ledger).getByText("Opening balance").closest(".earn-ledger-row");
 
     expect(openingRow.querySelector(".earn-ledger-note").textContent).toMatch(
@@ -348,8 +348,8 @@ describe("expanded row layout", () => {
   });
 
   it("keeps every calculation item as a sibling in one band", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
     const band = ledger.querySelector(".earn-ledger-rows");
     // Text nodes only, so the info glyph inside the label is ignored.
     const labels = [...band.querySelectorAll(".earn-ledger-row .earn-ledger-label")].map((el) =>
@@ -376,8 +376,8 @@ describe("expanded row layout", () => {
 
 describe("the reason stays a sentence fragment in the data", () => {
   it("is not capitalised in the DOM, so tooltips can reuse it mid-sentence", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
     const note = ledger.querySelector(".earn-ledger-note");
 
     // Capitalisation is applied by ::first-letter; the text itself is unchanged.
@@ -409,17 +409,17 @@ describe("running subtotals", () => {
     };
   }
 
-  it("shows the reported Thrilok figures", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+  it("shows the reported Thomas figures", async () => {
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
 
     expect(line(ledger, "Total earned")).toBe(fmt(42000));
     expect(line(ledger, "Gross payable")).toBe("+₹47,000");
   });
 
   it("keeps each step of the chain consistent", async () => {
-    renderRows([THRILOK]);
-    const c = chain(await expand("Thrilok"));
+    renderRows([THOMAS]);
+    const c = chain(await expand("Thomas"));
 
     expect(c.earnings + c.salary).toBe(c.totalEarned);
     expect(c.opening + c.totalEarned).toBe(c.gross);
@@ -427,8 +427,8 @@ describe("running subtotals", () => {
   });
 
   it("matches Current payable in the collapsed row", async () => {
-    const { container } = renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    const { container } = renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
     const cells = [...container.querySelectorAll("tr.earn-row td")].map((td) => td.textContent);
 
     // Total earned is the same figure the Current payable column reports.
@@ -437,8 +437,8 @@ describe("running subtotals", () => {
   });
 
   it("holds for a handler with no salary", async () => {
-    renderRows([PAVAN]);
-    const c = chain(await expand("Pavan Kalyan"));
+    renderRows([PIRUN]);
+    const c = chain(await expand("Pirun Kelvar"));
 
     expect(c.totalEarned).toBe(5000);
     expect(c.gross).toBe(17000);
@@ -450,7 +450,7 @@ describe("running subtotals", () => {
 
   it("holds when the handler is overpaid", async () => {
     renderRows([
-      { ...PAVAN, name: "Over One", prior_balance: 0, paid_out_total: 10000, net_payable: -5000 },
+      { ...PIRUN, name: "Over One", prior_balance: 0, paid_out_total: 10000, net_payable: -5000 },
     ]);
     const c = chain(await expand("Over One"));
 
@@ -460,7 +460,7 @@ describe("running subtotals", () => {
   });
 
   it("keeps recoveries after paid out and still balances", async () => {
-    renderRows([{ ...THRILOK, name: "Rec One", recoveries_total: 3000, net_payable: 2000 }]);
+    renderRows([{ ...THOMAS, name: "Rec One", recoveries_total: 3000, net_payable: 2000 }]);
     const ledger = await expand("Rec One");
     const c = chain(ledger);
 
@@ -476,8 +476,8 @@ describe("running subtotals", () => {
   });
 
   it("marks the subtotals as results rather than inputs", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
 
     for (const label of ["Total earned", "Gross payable"]) {
       const row = within(ledger).getByText(label).closest(".earn-ledger-row");
@@ -486,8 +486,8 @@ describe("running subtotals", () => {
   });
 
   it("explains how each subtotal is reached", async () => {
-    renderRows([THRILOK]);
-    const ledger = await expand("Thrilok");
+    renderRows([THOMAS]);
+    const ledger = await expand("Thomas");
 
     expect(within(ledger).getByText("Total earned").getAttribute("title"))
       .toBe("Referral earnings + salary");

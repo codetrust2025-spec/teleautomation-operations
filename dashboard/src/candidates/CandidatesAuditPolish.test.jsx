@@ -9,7 +9,6 @@
  * - A row that holds an interview names it ("Interview L2 · 17 Sept"), so an
  *   L1 and an L2 of one name, logged the same day, no longer look like a
  *   duplicate.
- * - Phone numbers read grouped ("90000 00811"); links keep the number.
  * - The table reads at 12-13px with Daily Ops' row tint, and keeps 940px.
  */
 import React from "react";
@@ -26,7 +25,7 @@ vi.mock("../context/ConfirmContext.jsx", () => ({
   useConfirm: () => ({ confirm: vi.fn(async () => true) }),
 }));
 
-import { _Component27 as PaymentCell, formatPhoneDisplay, interviewLabel, proofReviewSummary } from "./candidatesModule.jsx";
+import { _Component27 as PaymentCell, interviewLabel, proofReviewSummary } from "./candidatesModule.jsx";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const CSS = readFileSync(join(here, "..", "index.css"), "utf-8").replace(/\r\n/g, "\n");
@@ -93,15 +92,6 @@ describe("the interview a row holds", () => {
   it("is empty for a row with no interview", () => {
     expect(interviewLabel({ date: `${year}-09-17` })).toBe("");
     expect(interviewLabel({ interview_round: "L1" })).toBe("");
-  });
-});
-
-describe("phone numbers", () => {
-  it("read grouped, and anything unusual stays as stored", () => {
-    expect(formatPhoneDisplay("9000000811")).toBe("90000 00811");
-    expect(formatPhoneDisplay("+91 90000-00811")).toBe("+91 90000 00811");
-    expect(formatPhoneDisplay("+1 415 555 0100")).toBe("+1 415 555 0100");
-    expect(formatPhoneDisplay("")).toBe("");
   });
 });
 

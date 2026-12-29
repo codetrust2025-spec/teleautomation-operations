@@ -3,7 +3,7 @@
 The previous attempt put it inside `extract_payment_with_ollama`, thirteen
 conditionals deep on a `backup_response` branch the ordinary upload never
 reaches. Its test called the helper directly, passed, and production went on
-rejecting Sowmya's receipt for the same reason as before -- a green test for a
+rejecting Sarvia's receipt for the same reason as before -- a green test for a
 path that never ran.
 
 So these drive `verify_payment_screenshot`, the function the upload endpoint
@@ -28,13 +28,13 @@ LEAKED_EXTRACTION = {
     "payment_status": "completed",
     "amount": 5000,
     "confidence_score": 95,
-    "receiver_name": "J RAVINDER",
+    "receiver_name": "J RUMELO",
     "receiver_upi_id": "••••1111@ybl",
     "receiver_account_identifier": "State Bank of India 4485",
     "receiver_account": "State Bank of India 4485",
     "receiver_phone_number": "",
     "receiver_phone": "",
-    "sender_name": "LUKKA  PAVAN KALYAN",
+    "sender_name": "LUMKA  PIRUN KELVAR",
     "sender_upi_id": "••••2761@okaxis",
     "sender_account_identifier": "State Bank of India 4485",
     "debited_from_identifier": "State Bank of India 4485",
@@ -49,13 +49,13 @@ def upload(monkeypatch):
     """Run verify_payment_screenshot with the extraction stubbed, nothing else.
 
     The registry is stubbed to the one company account this receipt pays --
-    J Ravinder's raviarvind1111@ybl -- so the test states what it depends on
+    J Rumelo's companypayee1111@ybl -- so the test states what it depends on
     instead of inheriting whatever the environment happens to have configured.
     """
     company = eng._receiver_record(
-        "company-j-ravinder-upi", "company", "J Ravinder",
-        upi_ids=["raviarvind1111@ybl"],
-        aliases=["Jollu Ravinder", "J RAVINDER", "Interview support"],
+        "company-j-rumelo-upi", "company", "J Rumelo",
+        upi_ids=["companypayee1111@ybl"],
+        aliases=["Jemba Rumelo", "J RUMELO", "Interview support"],
         verification_status="VERIFIED", verified_by="test",
     )
     monkeypatch.setattr(eng, "receiver_registry", lambda **_kw: [company])
@@ -72,8 +72,8 @@ def upload(monkeypatch):
             "image/jpeg",
             source_module="candidate_payment_proof",
             expected_amount=expected_amount,
-            entity_id="sowmya-test",
-            entity_name="sowmya",
+            entity_id="sarvia-test",
+            entity_name="sarvia",
             purpose="candidate_payment",
             payment_scope="ROUND",
             create_ledger=False,

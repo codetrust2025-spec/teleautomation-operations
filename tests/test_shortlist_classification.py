@@ -16,7 +16,7 @@ def _statuses(text: str) -> set[str]:
 
 
 INFOSHARE_BODY = (
-    "Hi Charan,\n\nAs discussed please share the documents..\n\n"
+    "Hi Chorvan,\n\nAs discussed please share the documents..\n\n"
     "Your profile is provisionally shortlisted for Python Django with "
     "Infoshare systems.\n\n"
     "To move on further HR Discussion need your documents. "
@@ -70,7 +70,7 @@ class TestSelectionIsDetected:
 class TestGenericDocumentRequestsAreNotSelection:
     def test_a_bare_document_request_is_not_a_shortlist(self):
         body = (
-            "Hi Charan,\n\nAs discussed please share the documents..\n\n"
+            "Hi Chorvan,\n\nAs discussed please share the documents..\n\n"
             "Please share below list of documents\n"
             "1. Photocopy of your PAN Card\n"
             "2. Photocopy of your AADHAR Card\n"

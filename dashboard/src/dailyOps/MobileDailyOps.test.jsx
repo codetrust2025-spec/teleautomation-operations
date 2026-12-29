@@ -90,7 +90,7 @@ function jsonResponse(body) {
 function row(overrides = {}) {
   return {
     id: 'r1', name: 'Asha Rao', phone: '9000000001', date: TODAY, time: '10:00', time_end: '11:00',
-    technology: 'Python', interview_attendee: 'Bhavana', interview_attendance_status: '',
+    technology: 'Python', interview_attendee: 'Beluna', interview_attendance_status: '',
     interview_booking_source: 'ai_auto_booked', ...overrides,
   }
 }
@@ -140,10 +140,11 @@ describe('the status reads once', () => {
     await waitFor(() => expect(screen.getByText('Asha Rao')).toBeInTheDocument())
 
     // The label alone says the status (12 Oct: it is changed in Edit, not on
-    // the row). The pill that once sat under the old dropdown is not rendered;
+    // the row), in the Status cell since the Attendance column went (20 Dec
+    // 2026). The pill that once sat under the old dropdown is not rendered;
     // the phone rule that hid it stays as a guard.
-    const cell = screen.getByText('Asha Rao').closest('tr').querySelector('td[data-label="Attendance"]')
-    expect(cell.textContent.trim()).toBe('Pending')
+    const cell = screen.getByText('Asha Rao').closest('tr').querySelector('td[data-label="Status"]')
+    expect(cell.querySelector('.ops-attendance-status').textContent.trim()).toBe('Pending')
     expect(cell.querySelector('select')).toBeNull()
     expect(document.querySelector('.ops-interview-attendance-form .ops-status-pill')).toBeNull()
     const hidden = declaring('.ops-interview-attendance-form .ops-status-pill', 'display')
@@ -156,16 +157,17 @@ describe('the status reads once', () => {
 })
 
 describe('the card labels say what the control does', () => {
-  it('labels each card cell as its column head does: Attendance, and Status for the feedback', async () => {
+  it('labels each card cell as its column head does: Status for the attendance status and the feedback', async () => {
     await renderPanel()
     await waitFor(() => expect(screen.getByText('Asha Rao')).toBeInTheDocument())
 
-    // 15 Nov: Notes became Status, so the attendance cell (whose card caption
-    // is hidden anyway) is labelled Attendance, as its column head says.
-    expect(cell('Attendance').querySelector('.ops-attendance-status')).not.toBeNull()
+    // 15 Nov: Notes became Status. 20 Dec 2026: the Attendance column went and
+    // its status reads in Status, so there is no Attendance cell or heading.
+    expect(cell('Status').querySelector('.ops-attendance-status')).not.toBeNull()
     expect(cell('Status').classList.contains('ops-interview-status-cell')).toBe(true)
+    expect(cell('Attendance')).toBeNull()
     expect(cell('Notes')).toBeNull()
-    expect(screen.getByRole('columnheader', { name: 'Attendance' })).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Attendance' })).toBeNull()
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument()
   })
 
@@ -174,8 +176,8 @@ describe('the card labels say what the control does', () => {
     await renderPanel()
     await waitFor(() => expect(screen.getByText('Asha Rao')).toBeInTheDocument())
 
-    expect(cell('Round').textContent).toBe('Needs Review')
-    expect(ROSTER).not.toContain('Round not specified')
+    expect(cell('Round').textContent).toBe('Round not specified')
+    expect(ROSTER).not.toContain("ROUND_NEEDS_REVIEW = 'Needs Review'")
     expect(ROSTER).not.toContain('Not specified in email')
   })
 })
@@ -374,23 +376,26 @@ describe('the card is not a page in itself', () => {
 })
 
 describe('the candidate line', () => {
-  it('groups the name with the number', () => {
+  it('groups the name with Call / WhatsApp', () => {
     // One box to lay out, so a phone can keep them together and wrap the
     // booking source underneath instead of squeezing three things onto a line.
     // One table renders it now that Awaiting outcome is gone.
-    expect((ROSTER.match(/ops-interview-identity/g) || []).length).toBe(1)
-    const identity = ROSTER.indexOf('ops-interview-identity')
-    expect(ROSTER.slice(identity, identity + 260)).toMatch(/<strong(?: title=\{row\.name\})?>\{row\.name\}<\/strong>/)
-    expect(ROSTER.slice(identity, identity + 260)).toMatch(/ops-interview-phone/)
+    // The shared PersonIdentity draws that box (ops-interview-identity).
+    expect((ROSTER.match(/<PersonIdentity\b/g) || []).length).toBe(1)
+    const identity = ROSTER.indexOf('<PersonIdentity')
+    expect(ROSTER.slice(identity, identity + 260)).toMatch(/name=\{row\.name\}/)
+    expect(ROSTER.slice(identity, identity + 260)).toMatch(/contact=\{<CandidateContact row=\{row\} status=\{status\} \/>\}/)
   })
 
-  it('renders that group around the name and phone', async () => {
+  it('renders that group around the name and Call / WhatsApp', async () => {
     await renderPanel()
     await waitFor(() => expect(screen.getByText('Asha Rao')).toBeInTheDocument())
 
     const identity = document.querySelector('.ops-interview-row .ops-interview-identity')
     expect(identity.querySelector('strong').textContent).toBe('Asha Rao')
-    expect(identity.querySelector('.ops-interview-phone').textContent).toBe('9000000001')
+    expect(identity.textContent).not.toContain('9000000001')
+    expect(identity.querySelector('a.contact-actions__btn--call').getAttribute('href')).toBe('tel:+919000000001')
+    expect(identity.querySelector('a.contact-actions__btn--whatsapp').getAttribute('href')).toMatch(/^https:\/\/wa\.me\/919000000001\?text=/)
     // The source chip is a sibling of the group, free to wrap below it.
     expect(identity.parentElement.querySelector('.ops-booking-source')).not.toBeNull()
     expect(identity.querySelector('.ops-booking-source')).toBeNull()
@@ -427,23 +432,24 @@ describe('on an iPhone (390-430px)', () => {
 
   it('puts every cell in its mockup place', () => {
     const area = label => /grid-area\s*:\s*([a-z]+)/.exec(cellRule(label)?.body || '')?.[1]
-    expect(['Date', 'Time', 'Candidate', 'Company', 'Technology', 'Attendee', 'Round', 'Screenshot', 'Attendance', 'Status'].map(area))
+    expect(['Date', 'Time', 'Candidate', 'Company', 'Designation', 'Attendee', 'Round', 'Screenshot', 'Attendance', 'Status'].map(area))
       .toEqual(['date', 'time', 'cand', 'comp', 'tech', 'attd', 'round', 'shot', 'attn', 'feed'])
   })
 
-  it('gives an empty status no space at all', () => {
-    // A row with nothing recorded holds only a dash; it took 39px of every
-    // such card. A badge (feedback, or Note) still shows.
-    const empty = ALL.filter(r => phoneOnly(r.media) &&
-      r.selector.includes('td[data-label="Status"]:not(:has(.ops-status-badge))')).at(-1)
-    expect(empty, 'nothing hides an empty note').toBeTruthy()
-    expect(empty.body).toMatch(/display\s*:\s*none/)
+  it('never gives a card a lone dash for an empty status', () => {
+    // A row with nothing recorded held only a dash, which took 39px of every
+    // such card and was hidden. Since 20 Dec 2026 Status always holds the
+    // attendance status, and the feedback badge is drawn only when there is
+    // feedback or a note, so no dash is drawn and no rule needs to hide one.
+    expect(ROSTER).toMatch(/\(feedbackMeta\(row\.interview_feedback\) \|\| String\(row\.interview_attendance_remark \|\| ''\)\.trim\(\)\) && \(\s*<FeedbackStatusBadge/)
+    const hides = ALL.filter(r => r.selector.includes('td[data-label="Status"]:not(:has(.ops-status-badge))'))
+    expect(hides).toEqual([])
   })
 
   it('names every value with an icon instead of a caption (24 Nov mockup)', () => {
     const hidesAll = ALL.filter(r => phoneOnly(r.media) && r.selector.trim() === `${CARD} > td::before`).at(-1)
     expect(hidesAll.body).toMatch(/display\s*:\s*none/)
-    for (const label of ['Date', 'Company', 'Technology', 'Round', 'Attendee']) {
+    for (const label of ['Date', 'Company', 'Designation', 'Round', 'Attendee']) {
       const at = ROSTER.indexOf(`data-label="${label}"`)
       expect(ROSTER.slice(at, at + 200), `${label} has no icon`).toMatch(/<CardIcon name="[a-z-]+" \/>/)
     }

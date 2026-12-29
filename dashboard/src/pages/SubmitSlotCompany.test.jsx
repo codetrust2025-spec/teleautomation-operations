@@ -130,6 +130,17 @@ describe('the booking form', () => {
     expect(calls.confirms).toHaveLength(0)
   })
 
+  it.each(['Contract', 'Microsoft Teams', 'Not specified', 'L1 Interview'])('"%s" is not a company: it says so and books nothing', async typed => {
+    const { confirm, calls } = await completedForm({ company: typed })
+    fireEvent.click(confirm)
+    const warning = await screen.findByText(`“${typed}” is not a company name.`)
+    expect(warning.closest('label')).toBe(companyBox().closest('label'))
+    expect(calls.confirms).toHaveLength(0)
+    fireEvent.change(companyBox(), { target: { value: 'Capgemini' } })
+    fireEvent.click(confirm)
+    await waitFor(() => expect(calls.confirms).toHaveLength(1))
+  })
+
   it('stops asking the moment the company is entered, and then books', async () => {
     const { confirm, calls } = await completedForm()
     fireEvent.click(confirm)
@@ -274,12 +285,14 @@ describe('a Confirmed slots card', () => {
     expect(body.querySelector('.sbs-slot-card__company, .sbs-slot-card__tech')).toBeNull()
   })
 
-  it('shows technology and round alone when no company was recorded: no "—", no empty slot', async () => {
+  it('says "Company not specified" when no company was recorded (8 Dec 2026): no "—", no guess', async () => {
     await openConfirmed()
     const card = cardFor('Vikram Devi')
-    expect(card.querySelector('.sbs-slot-card__company')).toBeNull()
+    const none = card.querySelector('.sbs-slot-card__company--none')
+    expect(none).not.toBeNull()
+    expect(none.textContent).toBe('Company not specified')
     const right = card.querySelector('.sbs-slot-card__data')
-    expect(right.textContent).toBe('React JSL1')
+    expect(right.textContent).toBe('Company not specifiedReact JSL1')
     expect(card.textContent).not.toContain('\u2014')
   })
 

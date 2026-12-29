@@ -17,6 +17,24 @@ import pytest
 
 from services import prompt12_classifier
 
+
+@pytest.fixture(autouse=True)
+def _people_registry_is_the_tests_own(monkeypatch):
+    """Every test reads the synthetic people registry in tests/fixtures.
+
+    The real one is private, on the Operations data volume; no real name is
+    in this repository. A test that needs other values writes its own file and
+    points PEOPLE_REGISTRY_FILE at it.
+    """
+    from pathlib import Path
+
+    from features import people_registry
+
+    monkeypatch.setenv("PEOPLE_REGISTRY_FILE", str(Path(__file__).parent / "fixtures" / "people_registry.json"))
+    people_registry._current = None
+    yield
+    people_registry._current = None
+
 _AGREE = "__TEST_AGREES_WITH_READERS__"
 _FROM_STATUS = {
     "INTERVIEW_CONFIRMED": "SCHEDULED",

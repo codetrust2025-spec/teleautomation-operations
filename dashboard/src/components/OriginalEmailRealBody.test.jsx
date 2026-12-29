@@ -15,7 +15,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { OriginalEmail, rejoinWrappedUrl } from "./OriginalEmail.jsx";
 import STORED_HTML from "./__fixtures__/wrappedInterviewEmail.html?raw";
 
-const STORED_BODY = "Dear Nitin, As discussed, your Virtual Interview is scheduled at 3.30 PM - 4.15 PM on 15th Sep 2026 (Tuesday). Please join the link before 5 minutes. Interview Scheduled 15th Sep 2026 (Tuesday) at 3.30 PM. Interview link https://teams.microsoft.com/l/meetup-join/19%3ameeting_U3ludGhldGljVGVzdE1lZ XRpbmdJZE5vdEFSZWFsTWVldGlu%40thread.v2/0?context=%7b%22Tid%22%3a%2200000000 -1111-4222-8333-444444444444%22%2c%22Oid%22%3a%2200000000-5555-4666-8777-888 888888888%22%7d Thanks & Regards Anita Raghavan HR Technical Recruiter || 9000000109 Example Staffing Services Pvt Ltd 1 Example Street, Test Layout, Bengaluru 560001.";
+const STORED_BODY = "Dear Nolvin, As discussed, your Virtual Interview is scheduled at 3.30 PM - 4.15 PM on 15th Sep 2026 (Tuesday). Please join the link before 5 minutes. Interview Scheduled 15th Sep 2026 (Tuesday) at 3.30 PM. Interview link https://teams.microsoft.com/l/meetup-join/19%3ameeting_U3ludGhldGljVGVzdE1lZ XRpbmdJZE5vdEFSZWFsTWVldGlu%40thread.v2/0?context=%7b%22Tid%22%3a%2200000000 -1111-4222-8333-444444444444%22%2c%22Oid%22%3a%2200000000-5555-4666-8777-888 888888888%22%7d Thanks & Regards Anita Raghavan HR Technical Recruiter || 9000000109 Example Staffing Services Pvt Ltd 1 Example Street, Test Layout, Bengaluru 560001.";
 
 const WHOLE_URL = "https://teams.microsoft.com/l/meetup-join/19%3ameeting_U3ludGhldGljVGVzdE1lZXRpbmdJZE5vdEFSZWFsTWVldGlu%40thread.v2/0?context=%7b%22Tid%22%3a%2200000000-1111-4222-8333-444444444444%22%2c%22Oid%22%3a%2200000000-5555-4666-8777-888888888888%22%7d";
 
@@ -24,7 +24,7 @@ function view(body = STORED_BODY) {
     email={{
       subject: "Virtual Technical Interview Scheduled_TCS",
       sender_name: "anita.raghavan",
-      recipient_email: "nitin.deshmukh@example.com",
+      recipient_email: "nolvin.deshmukh@example.com",
       sent_at: "2026-09-11T07:22:01Z", body,
     }}
     formatWhen={() => "11 Sept 2026, 12:52 pm"}
@@ -111,7 +111,7 @@ describe("the stored HTML, which is what the sender actually wrote", () => {
       email={{
         subject: "Virtual Technical Interview Scheduled_TCS",
         sender_name: "anita.raghavan",
-        recipient_email: "nitin.deshmukh@example.com",
+        recipient_email: "nolvin.deshmukh@example.com",
         sent_at: "2026-09-11T07:22:01Z",
         body: STORED_BODY, body_html: STORED_HTML, ...overrides,
       }}
@@ -129,7 +129,7 @@ describe("the stored HTML, which is what the sender actually wrote", () => {
     const { container } = html();
     const paragraphs = [...container.querySelectorAll(".gmail-view__body p")]
       .map((n) => n.textContent.trim());
-    expect(paragraphs[0]).toContain("Dear Nitin");
+    expect(paragraphs[0]).toContain("Dear Nolvin");
     expect(paragraphs.some((p) => p.startsWith("Interview Scheduled"))).toBe(true);
     expect(paragraphs.some((p) => p.includes("Thanks"))).toBe(true);
   });
@@ -145,7 +145,7 @@ describe("the stored HTML, which is what the sender actually wrote", () => {
     const { container } = html();
     const bold = [...container.querySelectorAll(".gmail-view__body strong")]
       .map((n) => n.textContent).join(" | ");
-    expect(bold).toContain("Dear Nitin");
+    expect(bold).toContain("Dear Nolvin");
     expect(bold).toContain("4.15 PM");
     expect(bold).toContain("Interview Scheduled");
   });

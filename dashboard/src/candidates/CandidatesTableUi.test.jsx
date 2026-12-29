@@ -56,6 +56,10 @@ const ROWS = [
     ...base, id: "row-complete", name: "Complete Person", phone: "9000000801",
     payment: 20000, payment_status: "paid", payment_proofs: [verified], proof_count: 1,
     details_complete: true, notes: LONG_NOTE, follow_up: LONG_FOLLOW_UP, slot_count: 3,
+    designation_id: "devops_engineer", designation: "DevOps Engineer (cloud unverified)",
+    designation_display: "DevOps Engineer (cloud unverified) (target role)", designation_basis: "target",
+    technology_stack: "DevOps (tooling not recorded)",
+    classification_status: "provisional", classification_status_label: "Provisional",
   },
   {
     ...base, id: "row-lost", name: "Lost Person", phone: "9000000802",
@@ -307,7 +311,7 @@ describe("1. the header stays visible without a second scrollbar; mobile keeps i
       return m && m[1];
     };
     const cell = (n) => label(`.cand-page .cand-table tbody td:nth-child(${n})`);
-    expect([2, 3, 4, 5, 6].map(cell)).toEqual(["Service", "Technology", "Stage", "Payment", "Date"]);
+    expect([2, 3, 4, 5, 6].map(cell)).toEqual(["Service", "Designation", "Stage", "Payment", "Date"]);
     expect(label(".cand-page .cand-table tbody td.cand-cell-phone")).toBe("Phone");
     expect(label(".cand-page .cand-table tbody td.cand-cell-ref")).toBe("Reference");
     expect(label(".cand-page .cand-table tbody td.cand-cell-resume")).toBe("Resume");
@@ -323,5 +327,18 @@ describe("1. the header stays visible without a second scrollbar; mobile keeps i
     expect(CSS).toMatch(/\.cand-note--long:not\(\.cand-note--open\) \.cand-note__text\s*{[^}]*mask-image/);
     expect(CSS).not.toMatch(/\.cand-note\s*{[^}]*-webkit-line-clamp/);
     expect(CSS).not.toMatch(/\.cand-cell-followup\.cand-note\s*{[^}]*text-overflow:\s*ellipsis/);
+  });
+});
+
+describe("the Technical Designation column shows one clean name", () => {
+  it("no status badge, dot, qualifier, target marker, stack or as-entered text", async () => {
+    await renderTable();
+    const cell = rowOf("Complete Person").querySelector("td.cand-cell-tech .cand-tech-designation");
+    expect(cell.textContent).toBe("DevOps Engineer");
+    const tech = rowOf("Complete Person").querySelector("td.cand-cell-tech");
+    expect(tech.querySelector(".desig-badge, .desig-badge__dot, .desig-badge__status")).toBeNull();
+    expect(tech.textContent).not.toMatch(/Provisional|Verified|Verification required|As entered|Target role|unverified/);
+    // A row with no classification reads "Unclassified", plainly.
+    expect(rowOf("Lost Person").querySelector(".cand-tech-designation").textContent).toBe("Unclassified");
   });
 });

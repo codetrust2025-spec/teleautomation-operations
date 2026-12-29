@@ -9,8 +9,8 @@ SUPER_MONEY_OCR = """
 Payment Successful
 ₹10000
 June 4 at 7:49 PM
-To: B THRILOKNATH
-thrilokn4@ybl
+To: B THOMASNATH
+thomasn4@ybl
 State Bank of India
 From: ANIKET RANE
 9000000108@superyes
@@ -37,8 +37,8 @@ def test_super_money_receipt_uses_original_and_never_verifies_wrong_amount(monke
             "amount_minor": 100000,
             "currency": "INR",
             "sender_name": "ANIKET RANE",
-            "receiver_name": "B THRILOKNATH",
-            "receiver_upi_id": "thrilokn4@ybl",
+            "receiver_name": "B THOMASNATH",
+            "receiver_upi_id": "thomasn4@ybl",
             "utr": "615527427709",
             "provider": "super.money",
             "confidence": {"amount": 0.96, "receiver_name": 0.98, "utr": 0.98},
@@ -77,7 +77,7 @@ def test_amount_disagreement_is_needs_review_and_raw_response_is_audited(monkeyp
     monkeypatch.setenv("PAYMENT_VERIFICATION_LEDGER_FILE", str(ledger_path))
     monkeypatch.setenv("PAYMENT_RECEIVER_REGISTRY_FILE", str(registry_path))
     monkeypatch.setattr(engine, "payment_ocr_enabled", lambda: True)
-    raw_response = '{"amount_minor":100000,"receiver_name":"B THRILOKNATH"}'
+    raw_response = '{"amount_minor":100000,"receiver_name":"B THOMASNATH"}'
     monkeypatch.setattr(
         extractor,
         "extract_payment_with_ollama",
@@ -86,8 +86,8 @@ def test_amount_disagreement_is_needs_review_and_raw_response_is_audited(monkeyp
             "vision_amount": 1000,
             "ocr_amount": 10000,
             "amount_mismatch_reason": "OCR amount INR 10,000 disagrees with vision amount INR 1,000.",
-            "receiver_name": "B THRILOKNATH",
-            "receiver_upi_id": "thrilokn4@ybl",
+            "receiver_name": "B THOMASNATH",
+            "receiver_upi_id": "thomasn4@ybl",
             "utr_number": "615527427709",
             "status": "success",
             "confidence_score": 98,

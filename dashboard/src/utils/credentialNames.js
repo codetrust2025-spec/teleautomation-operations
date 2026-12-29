@@ -6,8 +6,8 @@
  * the screen and the downloaded file agree. The rule:
  *
  * - spaces collapsed, and a word typed all in lower case (or a long word all in
- *   capitals) given a capital: "uday kumar" -> "Uday Kumar";
- * - a word with capitals of its own inside it left as typed: "RajaGopal";
+ *   capitals) given a capital: "asha rao" -> "Asha Rao";
+ * - a word with capitals of its own inside it left as typed: "McLeod";
  * - technology names spelled their own way: "Servicenow" -> "ServiceNow";
  * - a last word that only repeats the credential's type dropped, because the
  *   type is shown beside the name: "Asha Rao Naukri" (Naukri) -> "Asha Rao".
@@ -48,7 +48,7 @@ function capitalise(word) {
   if (!letters.length) return word
   const allLower = letters.every(c => c === c.toLowerCase())
   const shouting = letters.every(c => c === c.toUpperCase()) && letters.length > 3
-  if (!(allLower || shouting)) return word // capitals of its own: "RajaGopal", "QA"
+  if (!(allLower || shouting)) return word // capitals of its own: "McLeod", "QA"
   // Each part of a hyphenated or apostrophised word: "sai-kiran" -> "Sai-Kiran".
   const parts = core.toLowerCase().split(/([-'])/)
   return lead + parts.map(p => (p === '-' || p === "'" ? p : p.slice(0, 1).toUpperCase() + p.slice(1))).join('') + trail

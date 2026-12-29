@@ -145,7 +145,7 @@ export function DailyCheckout() {
       )}
 
       {!state.checked_out && blockers.length === 0 && (
-        <Alert tone="success">Everything for today is closed. You can check out.</Alert>
+        <Alert tone="success">Everything for today is closed</Alert>
       )}
 
       {!state.checked_out && blockers.length > 0 && (

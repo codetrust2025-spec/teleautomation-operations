@@ -91,6 +91,19 @@ const PATHS = {
       <circle cx="12" cy="18.5" r="1.2" />
     </>
   ),
+  image: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <circle cx="8.5" cy="9.5" r="1.5" />
+      <path d="m3.5 17 5-5 4 4 3-3 5 5" />
+    </>
+  ),
+  briefcase: (
+    <>
+      <rect x="3.5" y="7.5" width="17" height="12" rx="2" />
+      <path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17" />
+    </>
+  ),
   'image-off': (
     <>
       <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
@@ -182,6 +195,12 @@ const PATHS = {
   'arrow-up': <path d="M12 19V5M6 11l6-6 6 6" />,
   'arrow-down': <path d="M12 5v14M6 13l6 6 6-6" />,
   'arrow-right': <path d="M5 12h14M13 6l6 6-6 6" />,
+  // Mobile header search (11 Dec 2026): back out of the expanded search.
+  'arrow-left': <path d="M19 12H5M11 6l-6 6 6 6" />,
+  // Mobile header: the navigation drawer.
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  // Mobile bottom navigation: More (every page).
+  grid: <path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z" />,
   // Candidates page Sort control (24 Nov): arrows up and down.
   sort: <path d="M7 4v16M3.5 7.5 7 4l3.5 3.5M17 20V4M13.5 16.5 17 20l3.5-3.5" />,
   code: <path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5" />,

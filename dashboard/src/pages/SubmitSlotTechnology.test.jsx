@@ -46,6 +46,9 @@ function stubFetch({ extraction } = {}) {
       return reply({ status: 'ok', candidate: { name: 'venkat' } })
     }
     if (target.includes('/public/slots/booked')) return reply({ status: 'ok', slots: [] })
+    if (target.includes('/public/slots/designations')) {
+      return reply({ status: 'ok', designations: ['React.js Developer', 'Java Full Stack Developer'] })
+    }
     return reply({ status: 'ok', candidates: CANDIDATES })
   }))
   vi.stubGlobal('URL', { ...URL, createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() })
@@ -100,13 +103,16 @@ describe('Submit slot — round-wise technology', () => {
     const calls = stubFetch({ extraction: { interview_date: upcomingDate(), start_time: '03:00 PM', confidence_score: 90 } })
     await chooseRoundWise()
 
-    const tech = await screen.findByPlaceholderText(/choose or type the technology/i)
+    const tech = await screen.findByPlaceholderText(/choose or type the designation/i)
     fireEvent.focus(tech)
-    // The roster's technologies are offered; "Unspecified" is not a choice.
-    expect(await screen.findByRole('option', { name: 'React JS' })).toBeTruthy()
+    // The designation master's names are offered (14 Dec 2026), never the
+    // roster's free-typed technologies ("React JS", "Java", "Unspecified").
+    expect(await screen.findByRole('option', { name: 'React.js Developer' })).toBeTruthy()
+    expect(screen.queryByRole('option', { name: 'React JS' })).toBeNull()
+    expect(screen.queryByRole('option', { name: 'Java' })).toBeNull()
     expect(screen.queryByRole('option', { name: 'Unspecified' })).toBeNull()
-    fireEvent.click(screen.getByRole('option', { name: 'Java' }))
-    expect(tech.value).toBe('Java')
+    fireEvent.click(screen.getByRole('option', { name: 'Java Full Stack Developer' }))
+    expect(tech.value).toBe('Java Full Stack Developer')
 
     fireEvent.change(screen.getByPlaceholderText(/type client name/i), { target: { value: 'venkat' } })
     fireEvent.change(screen.getByPlaceholderText(/10-digit phone number/i), { target: { value: '9000000101' } })
@@ -122,7 +128,7 @@ describe('Submit slot — round-wise technology', () => {
     fireEvent.click(screen.getByRole('button', { name: /confirm booking/i }))
 
     await waitFor(() => expect(calls.confirms).toHaveLength(1))
-    expect(calls.confirms[0].get('technology')).toBe('Java')
+    expect(calls.confirms[0].get('technology')).toBe('Java Full Stack Developer')
     expect(calls.confirms[0].get('service_type')).toBe('round_wise')
   })
 
@@ -145,7 +151,7 @@ describe('Submit slot — round-wise technology', () => {
     // Flagged on the field, not bounced off the server.
     // Wording changed with sequential validation; the field-level
     // assertion is the point and is unchanged.
-    expect(await screen.findByText(/choose the technology for this interview/i)).toBeTruthy()
+    expect(await screen.findByText(/choose the Technical Designation for this interview/i)).toBeTruthy()
     expect(calls.confirms).toHaveLength(0)
   })
 
@@ -155,14 +161,14 @@ describe('Submit slot — round-wise technology', () => {
 
     attach(inviteInput(), [screenshot('invite.jpg')])
     await waitFor(() =>
-      expect(screen.getByPlaceholderText(/choose or type the technology/i).value).toBe('Automation Testing'))
+      expect(screen.getByPlaceholderText(/choose or type the designation/i).value).toBe('Automation Testing'))
   })
 
   it('keeps a typed technology when a later invite says something else', async () => {
     stubFetch({ extraction: { interview_date: upcomingDate(), start_time: '03:00 PM', technology: 'Automation Testing', confidence_score: 90 } })
     await chooseRoundWise()
 
-    const tech = await screen.findByPlaceholderText(/choose or type the technology/i)
+    const tech = await screen.findByPlaceholderText(/choose or type the designation/i)
     fireEvent.change(tech, { target: { value: 'Golang' } })
     attach(inviteInput(), [screenshot('invite.jpg')])
 
@@ -174,6 +180,6 @@ describe('Submit slot — round-wise technology', () => {
     stubFetch()
     render(<SubmitSlotPage />)
     await screen.findByText(/service type/i)
-    expect(screen.queryByPlaceholderText(/choose or type the technology/i)).toBeNull()
+    expect(screen.queryByPlaceholderText(/choose or type the designation/i)).toBeNull()
   })
 })

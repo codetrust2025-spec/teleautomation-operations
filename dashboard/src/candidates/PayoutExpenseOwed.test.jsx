@@ -1,7 +1,7 @@
 /**
  * Add Referrer Expense: what the screen says after a save.
  *
- * The exact case: Thrilok owes ₹42,500, the operator files a ₹5,000 expense.
+ * The exact case: Thomas owes ₹42,500, the operator files a ₹5,000 expense.
  * Afterwards the message must say ₹5,000 was deducted (never the balance),
  * "Currently owed" must read ₹37,500, and the history must show the new
  * expense with its count and total.
@@ -35,8 +35,8 @@ const receipt = { amount: 0 };
 // Earned before any payout. September's two payouts leave ₹42,500 owed.
 const GROSS = 57500;
 const SEPT = [
-  { id: "e-1", reference: "Thrilok", amount: 5000, category: "commission", note: "need", date: "2026-09-11", proofs: [] },
-  { id: "e-2", reference: "Thrilok", amount: 10000, category: "commission", note: "need for Docs", date: "2026-09-15", proofs: [] },
+  { id: "e-1", reference: "Thomas", amount: 5000, category: "commission", note: "need", date: "2026-09-11", proofs: [] },
+  { id: "e-2", reference: "Thomas", amount: 10000, category: "commission", note: "need for Docs", date: "2026-09-15", proofs: [] },
 ];
 
 /** The modal's API, following the server's rule for a month's balance. */
@@ -50,10 +50,10 @@ function stubServer({ savedAmount } = {}) {
     const value = String(url);
     const month = new URL(value, "http://localhost").searchParams.get("month") || "all";
     if (value.endsWith("/referrers")) {
-      return json({ status: "ok", referrers: [{ id: "referrer-thrilok", name: "Thrilok", aliases: [] }] });
+      return json({ status: "ok", referrers: [{ id: "referrer-thomas", name: "Thomas", aliases: [] }] });
     }
     if (value.includes("/candidates/stats?")) {
-      return json({ status: "ok", stats: { top_performers: [{ name: "Thrilok", net_payable: closing(month) }] } });
+      return json({ status: "ok", stats: { top_performers: [{ name: "Thomas", net_payable: closing(month) }] } });
     }
     // The server starts a reading and answers at once; the answer is collected.
     if (options.method === "POST" && value.endsWith("/handler-expenses/extract")) {
@@ -89,7 +89,7 @@ function stubServer({ savedAmount } = {}) {
 async function openModal(initialMonth = "2026-09") {
   render(
     <PayoutModal
-      handlerNames={["Thrilok"]}
+      handlerNames={["Thomas"]}
       ownedSummary={{}}
       initialMonth={initialMonth}
       onClose={() => {}}
@@ -101,8 +101,8 @@ async function openModal(initialMonth = "2026-09") {
       formatDate={(value) => value}
     />,
   );
-  await waitFor(() => expect(screen.getByRole("option", { name: "Thrilok" })).toBeInTheDocument());
-  fireEvent.change(screen.getByRole("combobox", { name: "Referrer *" }), { target: { value: "referrer-thrilok" } });
+  await waitFor(() => expect(screen.getByRole("option", { name: "Thomas" })).toBeInTheDocument());
+  fireEvent.change(screen.getByRole("combobox", { name: "Referrer *" }), { target: { value: "referrer-thomas" } });
   await waitFor(() => expect(owed()).toBe(inr(42500)));
 }
 

@@ -23,9 +23,9 @@ class FakeCursor:
         elif "information_schema.columns" in sql:
             self.rows = [("id",), ("company_name",), ("company_source",)]
         elif "SELECT sender_email, company_name" in sql:
-            self.rows = [("hr@hcltech.com", "HCLTech")]
+            self.rows = [("hr@hcltech.com", "HCLTech", "Ravi Kumar")]
         else:
-            self.rows = [("a1", "Ravi Kumar", "talent@hcltech.com", "", "Interview", None, [], "")]
+            self.rows = [("a1", "Ravi Kumar", "talent@hcltech.com", "", "Interview", None, [], "", "", "")]
 
     def fetchone(self):
         return self.rows[0]

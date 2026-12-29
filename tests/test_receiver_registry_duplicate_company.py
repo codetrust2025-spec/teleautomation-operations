@@ -1,14 +1,14 @@
 """One receiver registered twice must not read as two rival receivers.
 
 Production defect (2026-08-27). A genuine ₹20,000 company payment to
-``raviarvind1111@ybl`` stayed at *Needs review* — Verified proofs 0, Received
+``companypayee1111@ybl`` stayed at *Needs review* — Verified proofs 0, Received
 ₹0, Outstanding ₹20,000 — even though extraction was perfect: the stored proof
 held the right amount, the right transaction id and the right receiver UPI.
 
 The UPI was registered twice:
 
     id=company                 verified_by=company_configuration  (COMPANY_PAYMENT_UPI_IDS)
-    id=company-j-ravinder-upi  verified_by=admin                  (receiver registry file)
+    id=company-j-rumelo-upi  verified_by=admin                  (receiver registry file)
 
 Both COMPANY, both active, both VERIFIED, both crediting the same payee.
 ``classify_receiver`` scores each identifier match at 100, so both tied for best
@@ -35,7 +35,7 @@ import pytest
 
 from features import payment_verification_engine as engine
 
-COMPANY_UPI = "raviarvind1111@ybl"
+COMPANY_UPI = "companypayee1111@ybl"
 
 
 def _write_registry(tmp_path, accounts: list[dict]) -> str:
@@ -47,11 +47,11 @@ def _write_registry(tmp_path, accounts: list[dict]) -> str:
 def _company_account(**patch) -> dict:
     """An admin-registered COMPANY row carrying the same UPI as the config."""
     row = {
-        "id": "company-j-ravinder-upi",
+        "id": "company-j-rumelo-upi",
         "owner_type": "COMPANY",
-        "account_holder_name": "J Ravinder",
+        "account_holder_name": "J Rumelo",
         "upi_ids": [COMPANY_UPI],
-        "aliases": ["j ravinder", "jollu ravinder"],
+        "aliases": ["j rumelo", "jemba rumelo"],
         "company_id": "company-teleautomation",
         "verification_status": "VERIFIED",
         "is_active": True,
@@ -66,7 +66,7 @@ def registry(monkeypatch, tmp_path):
 
     def _install(accounts: list[dict]):
         monkeypatch.setenv("COMPANY_PAYMENT_UPI_IDS", COMPANY_UPI)
-        monkeypatch.setenv("COMPANY_PAYMENT_RECEIVER_NAMES", "J Ravinder")
+        monkeypatch.setenv("COMPANY_PAYMENT_RECEIVER_NAMES", "J Rumelo")
         monkeypatch.setenv("PAYMENT_REFERRER_RECEIVERS_JSON", "")
         monkeypatch.setenv(
             "PAYMENT_RECEIVER_REGISTRY_FILE", _write_registry(tmp_path, accounts)
@@ -78,7 +78,7 @@ def registry(monkeypatch, tmp_path):
 def _extraction(**patch) -> dict:
     row = {
         "receiver_upi_id": COMPANY_UPI,
-        "receiver_name": "J Ravinder",
+        "receiver_name": "J Rumelo",
         "receiver_account": "",
         "receiver_phone": "",
         "amount": 20000,
@@ -125,7 +125,7 @@ def test_the_collapse_is_recorded_so_the_registry_can_be_cleaned(registry):
 
     assert sorted(result.get("receiver_match_duplicates") or []) == [
         "company",
-        "company-j-ravinder-upi",
+        "company-j-rumelo-upi",
     ]
 
 
@@ -201,7 +201,7 @@ def test_an_unregistered_upi_is_still_not_a_company(registry):
 def test_a_single_registration_is_unaffected(monkeypatch, tmp_path):
     """The ordinary path keeps working and reports no duplicates."""
     monkeypatch.setenv("COMPANY_PAYMENT_UPI_IDS", COMPANY_UPI)
-    monkeypatch.setenv("COMPANY_PAYMENT_RECEIVER_NAMES", "J Ravinder")
+    monkeypatch.setenv("COMPANY_PAYMENT_RECEIVER_NAMES", "J Rumelo")
     monkeypatch.setenv("PAYMENT_REFERRER_RECEIVERS_JSON", "")
     monkeypatch.setenv("PAYMENT_RECEIVER_REGISTRY_FILE", _write_registry(tmp_path, []))
 

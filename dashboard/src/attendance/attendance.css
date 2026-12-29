@@ -20,3 +20,21 @@
 /* The two reasons a person fixes outside the app are marked in amber. */
 .attendance-checkout__item.is-office_network_required,
 .attendance-checkout__item.is-attendance_not_marked { border-left-color: var(--tone-warning); }
+
+/* Team management: built from the kit; these only space its pieces. */
+.attendance-team__filter { margin-bottom: var(--space-3); }
+.attendance-team__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.attendance-team__warning { color: var(--tone-warning-text); }
+.attendance-team__owed { color: var(--ui-text); font-weight: var(--fw-semibold); }
+.attendance-team__form { display: grid; gap: var(--space-3); }
+.attendance-team__explain,
+.attendance-team__kept { margin: 0; color: var(--ui-text-muted); font-size: var(--fs-sm); line-height: var(--lh-ui); }
+.attendance-team__kept { display: grid; gap: 2px; padding-left: var(--space-5); }
+.attendance-team__check { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--ui-text); font-size: var(--fs-sm); line-height: var(--lh-ui); }
+.attendance-team__check input { width: 18px; height: 18px; margin-top: 1px; flex: none; }
+.attendance-team__subhead { margin: var(--space-4) 0 var(--space-2); color: var(--ui-text); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+/* Wider than the kit's 440px: the offboarding summary needs the room. */
+.ui-dialog.attendance-team__dialog { width: min(560px, 100%); }
+@media (pointer: coarse) {
+  .attendance-team__check { min-height: 44px; align-items: center; }
+}

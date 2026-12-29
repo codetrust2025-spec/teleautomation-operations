@@ -1,3 +1,7 @@
+import { useTableColumns } from "../components/ui/TableColumns.jsx";
+import { useChoicePreference } from "../hooks/useOperatorPreference.js";
+import { Tabs } from "../components/ui/Tabs.jsx";
+import { formatIstCalendarDay, istDayIso } from "../utils/istTime.js";
 /**
  * Candidates tracker UI — extracted from production teleautomation-app.jsx.
  * CSS: index.css (.cand-*). API: /candidates, /handler-expenses.
@@ -16,8 +20,16 @@ import { isSelectedCandidate, stageLabel } from "./candidateOutcome.js";
 import { consumePendingWorkOpenIntent } from "../dailyOps/PendingWorksProvider.jsx";
 import { PendingWorksTab } from "./PendingWorksTab.jsx";
 import { Icon } from "../components/ui/Icon.jsx";
-import { CandidatesFilterBar, sortCandidates } from "./CandidatesFilterBar.jsx";
-import { CandidatesMoreMenu, HeaderAction } from "./CandidatesMoreMenu.jsx";
+import { ContactActions } from "../components/ui/ContactActions.jsx";
+import { CandidatesFilterBar, countActiveFilters, sortCandidates } from "./CandidatesFilterBar.jsx";
+import { useFilterReset } from "../components/ui/ResetFilters.jsx";
+import { FilterSelect, SortSelect } from "../components/ui/Filters.jsx";
+import { CandidatesMoreMenu } from "./CandidatesMoreMenu.jsx";
+import { CandidateDesignationField, classificationDraft } from "../designations/CandidateDesignationField.jsx";
+import { DesignationOverviewCard } from "../designations/DesignationOverviewCard.jsx";
+import { DesignationReviewPanel } from "../designations/DesignationReviewPanel.jsx";
+import { designationLabel, designationName, fromTechnology, useDesignationTaxonomy } from "../designations/designationsApi.js";
+import { DesignationFilterFields } from "../designations/DesignationFilterFields.jsx";
 import { useRowEdit, ROW_EDIT_CLASS } from "../utils/rowEdit.js";
 import PayoutModal from "./PayoutModal.jsx";
 import "./PayoutModal.css";
@@ -27,6 +39,7 @@ import CareerFunnel from "./CareerFunnel.jsx";
 import CompanyExpenditure from "./CompanyExpenditure.jsx";
 import "./CompanyExpenditure.css";
 import PlacementFees from "./PlacementFees.jsx";
+import { AddAction } from "../components/ui/AddAction.jsx";
 import {
   dedupeProofsForDisplay,
   normalizePaymentProofs,
@@ -37,6 +50,8 @@ import AiNodeProgress, {
   useAiAnalysis,
 } from "../components/AiNodeProgress.jsx";
 import { newAnalysisId } from "../components/aiAnalysisStatus.js";
+import { formatINR } from "../utils/formatINR.js";
+import { FileActions } from "../components/ui/FileActions.jsx";
 
 const w = React;
 const s = { Fragment: React.Fragment };
@@ -675,7 +690,12 @@ export function PaymentProofUploader({
     ]
       .filter(Boolean)
       .join(" · ");
-    const message = `${facts || b.note || "This payment proof"}. Deleting it recalculates the received total from the remaining verified proofs and cannot be undone.`;
+    // A proof whose screenshot is gone is a record only: the server deletes it
+    // without changing any payment figure, and keeps a verified one.
+    const screenshotLost = unloadable.has(b.id) || isEvidenceBroken(b);
+    const message = screenshotLost
+      ? `${facts || b.note || "This payment proof"}. Its screenshot is unavailable. Deleting removes this record only; verified payments and the received total stay as they are.`
+      : `${facts || b.note || "This payment proof"}. Deleting it recalculates the received total from the remaining verified proofs and cannot be undone.`;
     // Never delete unconfirmed: if the app's confirm dialog is not mounted, the
     // browser's own is used rather than skipping the question.
     const ask = window.__TA_CONFIRM_VALUE__?.confirm;
@@ -690,15 +710,20 @@ export function PaymentProofUploader({
     if (!ok) return;
     try {
       const ownerId = proofCandidateId(b, e);
-      const L = await (
-        // Only this proof, by its id. `view` is the candidate on screen, so
-        // the answer lists every proof it still holds, on any of its rows,
-        // with the whole candidate's totals (24 Nov: the answer was the one
-        // row that owned this proof, and the other proofs vanished).
-        await fetch(`${ve}/candidates/${ownerId}/proofs/${encodeURIComponent(b.id)}?view=${encodeURIComponent(e)}`, {
-          method: "DELETE",
-        })
-      ).json();
+      // Only this proof, by its id. `view` is the candidate on screen, so
+      // the answer lists every proof it still holds, on any of its rows,
+      // with the whole candidate's totals (24 Nov: the answer was the one
+      // row that owned this proof, and the other proofs vanished).
+      const response = await fetch(
+        `${ve}/candidates/${encodeURIComponent(ownerId)}/proofs/${encodeURIComponent(b.id)}?view=${encodeURIComponent(e)}`,
+        { method: "DELETE", credentials: "include" },
+      );
+      let L;
+      try {
+        L = await response.json();
+      } catch {
+        L = { status: "error", message: `Delete failed (HTTP ${response.status})` };
+      }
       if (L.status === "ok") {
         if (r != null) {
           r(
@@ -904,8 +929,7 @@ export function PaymentProofUploader({
       </div>
       {_ ? (
         <div className="cand-proofs-empty cand-proofs-empty--blocked">
-          <strong>Save the candidate first</strong>, then re-open this form to
-          attach payment screenshots.
+          Save the candidate to attach payment screenshots
         </div>
       ) : (
         <s.Fragment>
@@ -1346,26 +1370,15 @@ export function PaymentProofUploader({
               <div className="cand-proof-actions">
                 {/* View and Download only when the file is there to show. */}
                 {!isEvidenceBroken(b) && !unloadable.has(b.id) && b.url && (
-                  <s.Fragment>
-                    <button
-                      type="button"
-                      className="cand-btn cand-btn--ghost cand-btn--xs cand-proof-view"
-                      onClick={() => d(b)}
-                      aria-label={`View proof${pres.amount ? ` of ${pres.amountText}` : ""}`}
-                    >
-                      View
-                    </button>
-                    {/* The stored screenshot itself; the server sends it as an
-                        attachment under the name it was uploaded with. */}
-                    <a
-                      className="cand-btn cand-btn--ghost cand-btn--xs cand-proof-download"
-                      href={proofFileUrl(b)}
-                      download={b.original_name || b.filename || "payment-proof"}
-                      aria-label={`Download proof${pres.amount ? ` of ${pres.amountText}` : ""}`}
-                    >
-                      Download
-                    </a>
-                  </s.Fragment>
+                  // Download is the stored screenshot itself; the server sends it
+                  // as an attachment under the name it was uploaded with.
+                  <FileActions
+                    subject={`proof${pres.amount ? ` of ${pres.amountText}` : ""}`}
+                    onView={() => d(b)}
+                    downloadUrl={proofFileUrl(b)}
+                    downloadName={b.original_name || b.filename || "payment-proof"}
+                    classes={{ view: "cand-proof-view", download: "cand-proof-download" }}
+                  />
                 )}
                 <button
                   type="button"
@@ -1531,11 +1544,10 @@ export function partialName(current, complete) {
   }
   return shortened || remaining.length > 0;
 }
-// "React.js" is the roster's "React JS": the option whose letters match.
+// The resume's technology as written: the form reads it through the
+// designation master (fromTechnology), never as a designation of its own.
 function technologyOption(value) {
-  const raw = String(value ?? "").trim();
-  const key = (text) => String(text).toLowerCase().replace(/[^a-z0-9]/g, "");
-  return H8.find((option) => key(option) === key(raw)) || raw;
+  return String(value ?? "").trim();
 }
 /** A reading's four fields, each complete or "" (incomplete values are dropped). */
 // Words of resume section headings: a line holding one is never a person's name
@@ -1925,25 +1937,15 @@ export function ResumeAutoFill({
               </strong>
               {savedFacts && <small>{savedFacts}</small>}
             </span>
-            <a
-              className="cand-btn cand-btn--ghost cand-btn--xs cand-resume-view"
-              href={viewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`View resume ${savedName}`}
-            >
-              View
-            </a>
-            {/* The stored file itself, under the name it was uploaded with
-                (the server sends it as an attachment with that name). */}
-            <a
-              className="cand-btn cand-btn--ghost cand-btn--xs cand-resume-download"
-              href={downloadUrl}
-              download={savedFileName}
-              aria-label={`Download resume ${savedName}`}
-            >
-              Download
-            </a>
+            {/* View in a new tab; Download is the stored file itself, under the
+                name it was uploaded with (the server sends it as an attachment). */}
+            <FileActions
+              subject={`resume ${savedName}`}
+              viewUrl={viewUrl}
+              downloadUrl={downloadUrl}
+              downloadName={savedFileName}
+              classes={{ view: "cand-resume-view", download: "cand-resume-download" }}
+            />
           </div>
         ) : (
           readOnlyFile && (
@@ -1952,7 +1954,7 @@ export function ResumeAutoFill({
                 <strong className="cand-resume-file-name" title={readOnlyFile.name}>
                   {readOnlyFile.name}
                 </strong>
-                <small>Read only. Upload it again after saving to keep it.</small>
+                <small>Read only · re-upload after saving</small>
               </span>
             </div>
           )
@@ -2031,115 +2033,6 @@ export function ResumeSummary({ candidate }) {
   );
 }
 
-/** "90000 00998" / "+91 90000 00998" for reading; anything else as stored. */
-export function formatPhoneDisplay(raw) {
-  const text = String(raw || "").trim();
-  const digits = text.replace(/\D/g, "");
-  if (digits.length === 10) return `${digits.slice(0, 5)} ${digits.slice(5)}`;
-  if (digits.length === 12 && digits.startsWith("91")) {
-    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
-  }
-  return text;
-}
-function _Component23({
-  phone: e,
-  defaultCountry: t = "91",
-  inline: r = false,
-}) {
-  const n = (e || "").trim();
-  if (!n) {
-    return <span className="cand-phone-empty">—</span>;
-  }
-  const [a, i] = w.useState(false);
-  const [l, c] = w.useState("");
-  const o = w.useRef(null);
-  w.useEffect(() => {
-    if (!a) {
-      return;
-    }
-    function p(_) {
-      if (o.current && !o.current.contains(_.target)) {
-        i(false);
-      }
-    }
-    function m(_) {
-      if (_.key === "Escape") {
-        i(false);
-      }
-    }
-    document.addEventListener("mousedown", p);
-    document.addEventListener("keydown", m);
-    return () => {
-      document.removeEventListener("mousedown", p);
-      document.removeEventListener("keydown", m);
-    };
-  }, [a]);
-  w.useEffect(() => {
-    if (!l) {
-      return;
-    }
-    const p = setTimeout(() => c(""), 1600);
-    return () => clearTimeout(p);
-  }, [l]);
-  const u = n.replace(/[^\d+]/g, "");
-  const d = u.startsWith("+") ? u : u.length === 10 ? `+${t}${u}` : `+${u}`;
-  const f = d.replace(/^\+/, "");
-  const h = d;
-  const x = `https://wa.me/${f}`;
-  async function v(p) {
-    if (p != null) {
-      p.stopPropagation();
-    }
-    try {
-      await navigator.clipboard.writeText(n);
-      c("Copied");
-    } catch {
-      try {
-        const m = document.createElement("textarea");
-        m.value = n;
-        m.style.position = "fixed";
-        m.style.opacity = "0";
-        document.body.appendChild(m);
-        m.select();
-        document.execCommand("copy");
-        document.body.removeChild(m);
-        c("Copied");
-      } catch {
-        c("Copy failed");
-      }
-    }
-    i(false);
-  }
-  function g(p) {
-    p.stopPropagation();
-  }
-  return (
-    <span
-      className={`cand-phone-cell${r ? " cand-phone-cell--inline" : ""}`}
-      ref={o}
-      onClick={g}
-    >
-      <a
-        href={x}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="cand-phone-trigger"
-        title={`Open WhatsApp chat with ${n}`}
-        onClick={(p) => p.stopPropagation()}
-      >
-        <span className="cand-phone-icon" aria-hidden={true}>
-          <Icon name="phone" size={12} />
-        </span>
-        <span className="cand-phone-num">{formatPhoneDisplay(n)}</span>
-      </a>
-      {l && (
-        <span className="cand-phone-toast" role="status">
-          {l}
-        </span>
-      )}
-    </span>
-  );
-}
 const Cu = 20000;
 const k_ = 15000;
 const wi = 5000;
@@ -2197,12 +2090,7 @@ function z8(e) {
   }
 }
 function $n(e) {
-  const t = Number(e) || 0;
-  if (t) {
-    return `₹${t.toLocaleString("en-IN")}`;
-  } else {
-    return "₹0";
-  }
+  return formatINR(e);
 }
 function wl(e, t, r, bgv = false) {
   const n = Number(e) || 0;
@@ -2293,34 +2181,6 @@ const V8 = [
     label: "Dropped",
   },
 ];
-const H8 = [
-  "SAP BASIS",
-  "SAP Sales",
-  "SAP MM",
-  "SAP HANA",
-  "Salesforce",
-  "ServiceNow",
-  "React JS",
-  "Angular",
-  "Java Backend",
-  "Node JS",
-  "Python",
-  "AWS Admin",
-  "AWS Cloud",
-  "AWS DevOps",
-  "Azure DevOps",
-  "Azure Admin",
-  "Cloud",
-  "Cloud DevOps",
-  "DevOps",
-  "Testing",
-  "ETL",
-  "Oracle Fusion (Tech Con)",
-  "Oracle Fusion (Func)",
-  "Data Engineer",
-  "Data Analyst",
-  "ML Engineer",
-];
 function G8() {
   return {
     name: "",
@@ -2338,7 +2198,7 @@ function G8() {
     payment: "",
     expected_payment: String(Cu),
     follow_up: "",
-    date: new Date().toISOString().slice(0, 10),
+    date: istDayIso(),
     closure_date: "",
     time: "",
     expenses: "",
@@ -2503,8 +2363,26 @@ export function CandidateEditModal({
     }
     return C;
   });
-  // "Other…" is a choice of its own: the typed technology may still be empty.
-  const [techOther, setTechOther] = w.useState(() => !H8.includes(l.technology) && String(l.technology || "") !== "");
+  // Technical Designation, stack and skills: chosen from the designation
+  // master and saved with the candidate (provisional until verified).
+  // The master is read when it is needed -- the list opened, or a new
+  // candidate's resume technology to read -- so opening the form asks nothing.
+  const [designationListWanted, setDesignationListWanted] = w.useState(false);
+  const { taxonomy: desigTaxonomy } = useDesignationTaxonomy(
+    designationListWanted || (!e && Boolean(String(l.technology || "").trim())),
+  );
+  const [designationDraft, setDesignationDraft] = w.useState(() => classificationDraft(e));
+  // A new candidate's resume technology chooses a designation only where it
+  // plainly names one; a vague value ("Cloud", "Testing") chooses nothing.
+  w.useEffect(() => {
+    if (e || designationDraft.designation_id || !desigTaxonomy) return;
+    const read = fromTechnology(desigTaxonomy, l.technology);
+    if (read.designation_id) {
+      setDesignationDraft((current) => current.designation_id ? current : {
+        ...current, designation_id: read.designation_id, stack_id: read.stack_id || "",
+      });
+    }
+  }, [l.technology, desigTaxonomy]);
   const [o, setProofs] = w.useState(() =>
     normalizePaymentProofs(e),
   );
@@ -2514,6 +2392,10 @@ export function CandidateEditModal({
   const u = w.useCallback((nextProofs, candidate, paymentSummary) => {
     setProofs(nextProofs);
     if (!candidate && !paymentSummary) return;
+    // The proofs changed on the server: the table behind the form refreshes
+    // its counts now, not on the next reload (a deleted proof used to stay
+    // counted there until the page was refreshed).
+    onServerChange?.();
     c((draft) => {
       const next = { ...draft };
       if (paymentSummary) {
@@ -2571,7 +2453,7 @@ export function CandidateEditModal({
       }
       return next;
     });
-  }, []);
+  }, [onServerChange]);
   const [d, f] = w.useState(false);
   const [h, x] = w.useState("");
   const [proofUploadBusy, setProofUploadBusy] = w.useState(false);
@@ -2643,6 +2525,9 @@ export function CandidateEditModal({
     for (const key of RESUME_FIELDS) {
       const value = saved[key] || values[key];
       if (!value || sameResumeValue(key, now[key], value)) continue;
+      // A saved candidate's technology as entered is history: a resume never
+      // offers to replace it (the designation is chosen above instead).
+      if (key === "technology" && e && !(saved[key] && blankField(now, key))) continue;
       // The server filled a field the record had empty: the form takes it too,
       // unless the person has typed into it since opening the form.
       const serverFilled =
@@ -2786,39 +2671,6 @@ export function CandidateEditModal({
     input.onchange = () => B(input.checked);
     body.insertBefore(field, expected);
   }, [l.bgv_certificates]);
-  // Safari on iPhone does not reliably expose an input's datalist. Keep the
-  // desktop text field, but add a native select that CSS shows only on mobile.
-  w.useEffect(() => {
-    const input = document.querySelector(
-      '.cand-modal-body input[list="cand-tech-list"]',
-    );
-    const field = input == null ? undefined : input.closest(".cand-field");
-    if (!input || !field || field.querySelector(".cand-tech-mobile-select"))
-      return;
-    // Skip if using two-panel layout
-    const body = document.querySelector(".cand-modal .cand-modal-body");
-    if (body && body.querySelector(".cand-panel--left")) return;
-    field.classList.add("cand-tech-field");
-
-    const select = document.createElement("select");
-    select.className = "cand-input cand-tech-mobile-select";
-    select.setAttribute("aria-label", "Technology");
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "Select technology";
-    select.appendChild(placeholder);
-    Array.from(new Set([l.technology, ...H8].filter(Boolean))).forEach(
-      (value) => {
-        const option = document.createElement("option");
-        option.value = value;
-        option.textContent = value;
-        select.appendChild(option);
-      },
-    );
-    select.value = l.technology || "";
-    select.addEventListener("change", () => g("technology", select.value));
-    input.insertAdjacentElement("afterend", select);
-  }, [l.technology]);
   const k = Number(l.payment) || 0;
   const T =
     Number(l.expected_payment) ||
@@ -2872,8 +2724,8 @@ export function CandidateEditModal({
     }
     const isDropped = l.stage === "dropped";
     if (!isDropped) {
-      if (!l.technology || !l.technology.trim()) {
-        x("Technology is required — select or type a tech stack.");
+      if (!designationDraft.designation_id && (!e || !String(l.technology || "").trim())) {
+        x("Technical Designation is required — choose one from the list.");
         return;
       }
       if (!l.phone || !l.phone.trim() || l.phone.trim().length < 8) {
@@ -2947,6 +2799,15 @@ export function CandidateEditModal({
         slot_confirmed: !!l.slot_confirmed,
         slots_group_posted: !!l.slots_group_posted,
         logged_date: e ? undefined : l.date || "",
+        // A new candidate's technology is its designation's name; a saved
+        // candidate keeps the technology it was entered with.
+        technology:
+          !e && designationDraft.designation_id
+            ? designationLabel(desigTaxonomy, designationDraft.designation_id) || l.technology
+            : e && !String(l.technology || "").trim() && designationDraft.designation_id
+              ? designationLabel(desigTaxonomy, designationDraft.designation_id)
+              : l.technology,
+        classification: designationDraft.designation_id ? { ...designationDraft } : undefined,
       };
       try {
         await r(J);
@@ -3070,40 +2931,17 @@ export function CandidateEditModal({
                 ))}
               </select>
             </label>
-            <label className={`cand-field cand-tech-field${techOther ? " cand-tech-field--other" : ""}`}>
-              <span className="cand-field-label">Technology</span>
-              <select
-                className={`cand-input${warnClass("technology")}`}
-                value={techOther ? "_other_" : H8.includes(l.technology) ? l.technology : ""}
-                onChange={(C) => {
-                  if (C.target.value === "_other_") {
-                    setTechOther(true);
-                    g("technology", "");
-                  } else {
-                    setTechOther(false);
-                    g("technology", C.target.value);
-                  }
-                }}
-              >
-                <option value="">— Select —</option>
-                {H8.map((C) => (
-                  <option value={C} key={C}>
-                    {C}
-                  </option>
-                ))}
-                <option value="_other_">Other…</option>
-              </select>
-              {techOther && (
-                <input
-                  className="cand-input cand-tech-other"
-                  aria-label="Technology (type it)"
-                  value={l.technology}
-                  onChange={(C) => g("technology", C.target.value)}
-                  placeholder="Type technology"
-                />
-              )}
-              {warningNote("technology")}
-            </label>
+            <CandidateDesignationField
+              candidateId={e && e.id ? e.id : null}
+              row={e}
+              taxonomy={desigTaxonomy}
+              canEdit={i}
+              onWantTaxonomy={() => setDesignationListWanted(true)}
+              value={designationDraft}
+              onChange={setDesignationDraft}
+              invalid={Boolean(fieldWarning("technology"))}
+              warning={warningNote("technology")}
+            />
             <label className="cand-field">
               <span className="cand-field-label">Phone</span>
               <input
@@ -3423,7 +3261,7 @@ export function CandidateEditModal({
                 aria-live="polite"
               >
                 <span className="cand-receipt-verifying__dot" aria-hidden="true" />
-                Verification in progress — totals update when the screenshot is read.
+                Verifying screenshot…
               </div>
             ) : l.payment_is_proof_derived && (
               <div className="cand-field cand-receipt-breakdown">
@@ -3452,7 +3290,7 @@ export function CandidateEditModal({
               <div className="cand-field cand-bgv-summary">
                 <span className="cand-bgv-summary-text">
                   BGV Consultancy: {$n(l.bgv_received ?? 0)} collected of{" "}
-                  {$n(l.bgv_expected)} — managed separately
+                  {$n(l.bgv_expected)}
                 </span>
                 <a
                   className="cand-bgv-summary-link"
@@ -3464,10 +3302,8 @@ export function CandidateEditModal({
             )}
             {!verifying && l.payment_needs_reconciliation && (
               <div className="cand-field cand-receipt-warning">
-                Verified proofs account for {$n(l.verified_proof_total ?? 0)} of the{" "}
-                {$n(l.payment)} recorded — {$n(l.payment_reconciliation_gap ?? 0)}{" "}
-                unevidenced. Upload the missing receipt, or confirm the recorded
-                amount before reducing it.
+                {$n(l.payment_reconciliation_gap ?? 0)} unevidenced · proofs cover{" "}
+                {$n(l.verified_proof_total ?? 0)} of {$n(l.payment)}
               </div>
             )}
             {/* Money recorded and no payment proof at all.
@@ -3514,24 +3350,18 @@ export function CandidateEditModal({
             )}
             {!verifying && l.payment_evidenced_on && (
               <div className="cand-field cand-receipt-missing">
-                This row has no proof of its own, but the {l.payment_evidenced_on.date || "later"}{" "}
-                booking of the same candidate carries a verified proof covering
-                {" "}{$n(l.payment)}. It looks like the same payment recorded twice, so
-                it is not a missing receipt. Nothing here has been changed.
+                Verified proof on the {l.payment_evidenced_on.date || "later"} booking
+                {" "}· likely the same payment recorded twice
               </div>
             )}
             {!verifying && l.payment_proof_files_lost && (
               <div className="cand-field cand-receipt-missing">
-                A payment proof was uploaded, but its image is no longer stored
-                (files from before the 25 Aug server move were not carried
-                over). {$n(l.payment)} is the recorded figure and is unchanged;
-                upload the receipt again to evidence it.
+                Proof image no longer stored · {$n(l.payment)} recorded, unchanged
               </div>
             )}
             {!verifying && (l.payment ?? 0) > 0 && (l.proof_count ?? 0) === 0 && (
               <div className="cand-field cand-receipt-missing">
-                No payment proof on record. {$n(l.payment)} is the recorded
-                figure; upload the receipt to evidence it.
+                No payment proof on record
               </div>
             )}
             <div className="cand-field cand-pay-status-row">
@@ -3625,12 +3455,7 @@ export function CandidateEditModal({
   );
 }
 function cr(e) {
-  const t = Number(e) || 0;
-  if (t === 0) {
-    return "₹0";
-  } else {
-    return `₹${t.toLocaleString("en-IN")}`;
-  }
+  return formatINR(e);
 }
 function J8({
   stats: e,
@@ -3800,7 +3625,12 @@ function J8({
         const v = scopedPerf
           ? Number(scopedPerf.paid_out_total) || 0
           : (e.handler_paid_out_total ?? e.handler_deductions_total ?? 0);
-        const g = scopedPerf ? Number(scopedPerf.net_payable) || 0 : x - v;
+        // The same closing balance the handler list below shows: earned minus
+        // paid leaves out opening balances, recoveries and, in the all-time
+        // view, the months settled before the ledger.
+        const g = scopedPerf
+          ? Number(scopedPerf.net_payable) || 0
+          : Number(e.net_handler_payout ?? x - v) || 0;
         const salaryTotal = scopedPerf
           ? Number(scopedPerf.salary_total) || 0
           : e.handler_salary_total || 0;
@@ -3953,13 +3783,7 @@ function J8({
 }
 function $a(e) {
   const t = Number(e) || 0;
-  if (t === 0) {
-    return "₹0";
-  } else if (t < 100000) {
-    return `₹${t.toLocaleString("en-IN")}`;
-  } else {
-    return `₹${(t / 100000).toFixed(t % 100000 === 0 ? 0 : 1)}L`;
-  }
+  return t < 100000 ? formatINR(t) : formatINR(t, { compact: true });
 }
 const Q8 = [
   {
@@ -4132,7 +3956,7 @@ function _Component26({
           <p className="cand-top-perf-sub">
             {c
               ? "No referred candidates yet for this period."
-              : "No candidates yet — add some to see who's bringing in business."}
+              : "No candidates yet"}
           </p>
         </header>
       </section>
@@ -4211,44 +4035,16 @@ function _Component26({
               </button>
             )}
             {r && (n == null ? undefined : n.length) > 0 && (
-              <div className="cand-top-perf-control">
-                <label className="cand-top-perf-sort-label">Month</label>
-                <select
-                  className="cand-input cand-input--compact"
-                  value={t || "all"}
-                  onChange={(m) => r(m.target.value)}
-                  aria-label="Filter by month"
-                >
-                  {n.map((m) => (
-                    <option value={m.value} key={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <FilterSelect className="cand-top-perf-control" icon="calendar" label="Filter by month" value={t || "all"} onChange={r} options={n} />
             )}
-            <div className="cand-top-perf-control">
-              <label className="cand-top-perf-sort-label">Sort by</label>
-              <select
-                className="cand-input cand-input--compact"
-                value={u}
-                onChange={(m) => d(m.target.value)}
-              >
-                {Q8.map((m) => (
-                  <option value={m.value} key={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SortSelect className="cand-top-perf-control" label="Sort by" value={u} onChange={d} options={Q8} />
           </div>
         </header>
         {h.length === 0 ? (
           <p className="cand-top-perf-empty">
             {v ? (
               <s.Fragment>
-                No candidates in <strong>{v}</strong>. Try a different month or
-                clear the filter.
+                No candidates in <strong>{v}</strong>
               </s.Fragment>
             ) : (
               <s.Fragment>No candidates yet.</s.Fragment>
@@ -4459,12 +4255,7 @@ const B0 = [
 ];
 const Ex = Object.fromEntries(B0.map((e) => [e.value, e.label]));
 function Jc(e) {
-  const t = Number(e) || 0;
-  if (t) {
-    return `₹${t.toLocaleString("en-IN")}`;
-  } else {
-    return "₹0";
-  }
+  return formatINR(e);
 }
 function rR(e) {
   if (!e) {
@@ -4510,16 +4301,7 @@ function _Component29({
   );
 }
 function At(e) {
-  const t = Number(e) || 0;
-  if (t) {
-    if (Math.abs(t) < 100000) {
-      return `₹${t.toLocaleString("en-IN")}`;
-    } else {
-      return `₹${(t / 100000).toFixed(t % 100000 === 0 ? 0 : 1)}L`;
-    }
-  } else {
-    return "₹0";
-  }
+  return formatINR(e, { compact: true });
 }
 function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
   const [a, i] = w.useState("table");
@@ -4554,6 +4336,10 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
         owed: k,
         paid: T,
         net: S,
+        // Team management (Attendance): a member who has left keeps their
+        // row and every figure; it is only labelled.
+        former: m.team_status === "former",
+        formerFrom: m.team_inactive_from || "",
       };
     });
     p.sort((m, _) =>
@@ -4670,37 +4456,23 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
             </span>
           )}
           <span className="cand-earn-summary-spacer" />
-          <div
+          <Tabs
+            label="View as"
+            size="sm"
             className="cand-earn-viewtoggle"
-            role="tablist"
-            aria-label="View as"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={a === "table"}
-              className={`cand-earn-viewtoggle-btn${a === "table" ? " is-active" : ""}`}
-              onClick={() => i("table")}
-            >
-              <span aria-hidden={true}>☰</span> Table
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={a === "chart"}
-              className={`cand-earn-viewtoggle-btn${a === "chart" ? " is-active" : ""}`}
-              onClick={() => i("chart")}
-            >
-              <span aria-hidden={true}>📊</span> Chart
-            </button>
-          </div>
+            value={a}
+            onChange={i}
+            tabs={[
+              { id: "table", label: "Table", icon: "list" },
+              { id: "chart", label: "Chart", icon: "bar-chart" },
+            ]}
+          />
         </div>
         {a === "chart" ? <_Component24 rows={l} pct={h} /> : null}
         <div className="cand-earn-tablewrap" hidden={a !== "table"}>
           {l.length === 0 ? (
             <div className="cand-exp-empty">
-              No handlers yet — assign at least one candidate to a reference and
-              they'll appear here.
+              No handlers yet
             </div>
           ) : (
             <table className="cand-earn-table">
@@ -4751,9 +4523,17 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                         : "cand-earn-row--over";
                   return (
                     <tr className={`cand-earn-row ${_}`} key={p.name}>
-                      <td className="cand-earn-col-rank">{m + 1}</td>
-                      <td className="cand-earn-col-name">
+                      <td data-label="#" className="cand-earn-col-rank">{m + 1}</td>
+                      <td data-label="Handler" className="cand-earn-col-name">
                         <span className="cand-earn-name">{p.name}</span>
+                        {p.former && (
+                          <span
+                            className="ui-badge cand-earn-former"
+                            title="Left the team. Their earnings history and any balance still owed are shown unchanged."
+                          >
+                            Former{p.formerFrom ? ` · from ${p.formerFrom}` : ""}
+                          </span>
+                        )}
                         {p.revenue > 0 && (
                           <span
                             className="cand-earn-rev"
@@ -4763,7 +4543,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           </span>
                         )}
                       </td>
-                      <td className="cand-earn-col-leads">
+                      <td data-label="Leads" className="cand-earn-col-leads">
                         <span className="cand-earn-leads">
                           {p.leads}
                           {p.completed > 0 && (
@@ -4773,7 +4553,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           )}
                         </span>
                       </td>
-                      <td className="cand-earn-col-money">
+                      <td data-label="Company" className="cand-earn-col-money">
                         {p.company > 0 ? (
                           <span className="cand-earn-chip cand-earn-chip--company">
                             {At(p.company)}
@@ -4782,7 +4562,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           <span className="cand-earn-dash">—</span>
                         )}
                       </td>
-                      <td className="cand-earn-col-money">
+                      <td data-label="Salary" className="cand-earn-col-money">
                         {p.salary > 0 ? (
                           <span className="cand-earn-chip cand-earn-chip--salary">
                             {At(p.salary)}
@@ -4791,7 +4571,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           <span className="cand-earn-dash">—</span>
                         )}
                       </td>
-                      <td className="cand-earn-col-money">
+                      <td data-label="Earnings" className="cand-earn-col-money">
                         {p.commission > 0 ? (
                           <span className="cand-earn-chip cand-earn-chip--commission">
                             {At(p.commission)}
@@ -4800,10 +4580,10 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           <span className="cand-earn-dash">—</span>
                         )}
                       </td>
-                      <td className="cand-earn-col-money cand-earn-col-money--owed">
+                      <td data-label="Owed" className="cand-earn-col-money cand-earn-col-money--owed">
                         <strong>{At(p.owed)}</strong>
                       </td>
-                      <td className="cand-earn-col-money">
+                      <td data-label="Paid out" className="cand-earn-col-money">
                         {p.paid > 0 ? (
                           <span className="cand-earn-chip cand-earn-chip--paid">
                             {At(p.paid)}
@@ -4812,7 +4592,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                           <span className="cand-earn-dash">—</span>
                         )}
                       </td>
-                      <td className="cand-earn-col-status">
+                      <td data-label="Status" className="cand-earn-col-status">
                         {p.net > 0 ? (
                           <span className="cand-earn-status cand-earn-status--owe">
                             Pay <strong>{At(p.net)}</strong>
@@ -4833,13 +4613,13 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
               </tbody>
               <tfoot>
                 <tr className="cand-earn-foot">
-                  <td colSpan={3}>Total</td>
-                  <td className="cand-earn-col-money">
+                  <td colSpan={3} data-label="Total">Total</td>
+                  <td data-label="Company" className="cand-earn-col-money">
                     <span className="cand-earn-chip cand-earn-chip--company">
                       {At(A || L)}
                     </span>
                   </td>
-                  <td className="cand-earn-col-money">
+                  <td data-label="Salary" className="cand-earn-col-money">
                     {o > 0 ? (
                       <span className="cand-earn-chip cand-earn-chip--salary">
                         {At(o)}
@@ -4848,15 +4628,15 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                       "—"
                     )}
                   </td>
-                  <td className="cand-earn-col-money">
+                  <td data-label="Earnings" className="cand-earn-col-money">
                     <span className="cand-earn-chip cand-earn-chip--commission">
                       {At(u)}
                     </span>
                   </td>
-                  <td className="cand-earn-col-money cand-earn-col-money--owed">
+                  <td data-label="Owed" className="cand-earn-col-money cand-earn-col-money--owed">
                     <strong>{At(c)}</strong>
                   </td>
-                  <td className="cand-earn-col-money">
+                  <td data-label="Paid out" className="cand-earn-col-money">
                     {d > 0 ? (
                       <span className="cand-earn-chip cand-earn-chip--paid">
                         {At(d)}
@@ -4865,7 +4645,7 @@ function _Component28({ stats: e, scopeLabel: t, onClose: r, onManage: n }) {
                       "—"
                     )}
                   </td>
-                  <td className="cand-earn-col-status">
+                  <td data-label="Status" className="cand-earn-col-status">
                     <span
                       className={`cand-earn-status ${f > 0 ? "cand-earn-status--owe" : f === 0 ? "cand-earn-status--settled" : "cand-earn-status--over"}`}
                     >
@@ -5018,7 +4798,7 @@ function _Component24({ rows: e, pct: t }) {
   } else {
     return (
       <div className="cand-earn-chart cand-earn-chart--empty">
-        Nothing to plot yet — add candidates to populate this chart.
+        Nothing to plot yet
       </div>
     );
   }
@@ -5165,7 +4945,7 @@ export function PaymentProofsModal({ candidate: e, onClose: t, onEdit: r }) {
                 </span>
               )}
               {loading && proofs.length === 0 ? (
-                <span className="cand-payout-chunk">Loading payment proofsâ€¦</span>
+                <span className="cand-payout-chunk">Loading payment proofs…</span>
               ) : (
                 <span className="cand-payout-chunk">
                   <strong>{proofs.length}</strong> screenshot
@@ -5197,10 +4977,10 @@ export function PaymentProofsModal({ candidate: e, onClose: t, onEdit: r }) {
             </div>
           )}
           {loading && proofs.length === 0 ? (
-            <div className="cand-exp-empty">Loading payment proofsâ€¦</div>
+            <div className="cand-exp-empty">Loading payment proofs…</div>
           ) : !loadError && proofs.length === 0 ? (
             <div className="cand-exp-empty">
-              No payment screenshots attached to this candidate yet.
+              No payment screenshots
             </div>
           ) : proofs.length > 0 ? (
             <ul className="cand-proofs-grid">
@@ -5527,12 +5307,7 @@ const E_ = [
 ];
 const Tx = Object.fromEntries(E_.map((e) => [e.value, e.label]));
 function Qc(e) {
-  const t = Number(e) || 0;
-  if (t) {
-    return `₹${t.toLocaleString("en-IN")}`;
-  } else {
-    return "₹0";
-  }
+  return formatINR(e);
 }
 function oR(e) {
   if (!e) {
@@ -5567,7 +5342,7 @@ function _Component30({ handler: e, onClose: t, onChanged: r }) {
     amount: "",
     category: "commission",
     note: "",
-    date: new Date().toISOString().slice(0, 10),
+    date: istDayIso(),
   }));
   const [y, k] = w.useState(false);
   const T = w.useCallback(async () => {
@@ -5618,7 +5393,7 @@ function _Component30({ handler: e, onClose: t, onChanged: r }) {
       amount: "",
       category: "commission",
       note: "",
-      date: new Date().toISOString().slice(0, 10),
+      date: istDayIso(),
     });
   }
   function E(G) {
@@ -5628,7 +5403,7 @@ function _Component30({ handler: e, onClose: t, onChanged: r }) {
       amount: String(G.amount || ""),
       category: G.category || "other",
       note: G.note || "",
-      date: G.date || new Date().toISOString().slice(0, 10),
+      date: G.date || istDayIso(),
     });
   }
   async function b(G) {
@@ -5886,25 +5661,13 @@ function _Component30({ handler: e, onClose: t, onChanged: r }) {
             <span className="cand-field-label">
               Ledger<span className="cand-exp-count">{n.length}</span>
             </span>
-            <select
-              className="cand-input cand-input--compact"
-              value={f}
-              onChange={(G) => h(G.target.value)}
-              aria-label="Filter by month"
-            >
-              {O.map((G) => (
-                <option value={G.value} key={G.value}>
-                  {G.label}
-                </option>
-              ))}
-            </select>
+            <FilterSelect icon="calendar" label="Filter by month" value={f} onChange={h} options={O} />
           </div>
           {c ? (
             <div className="cand-exp-empty">Loading…</div>
           ) : n.length === 0 ? (
             <div className="cand-exp-empty">
-              No expenses logged{f !== "all" ? " for this month" : ""}. Use the
-              form above to add the first one.
+              No expenses logged{f !== "all" ? " for this month" : ""}
             </div>
           ) : (
             <ul className="cand-exp-list">
@@ -6026,12 +5789,7 @@ function fR(e) {
   );
 }
 function Cx(e) {
-  const t = Number(e) || 0;
-  if (t) {
-    return `₹${t.toLocaleString("en-IN")}`;
-  } else {
-    return "—";
-  }
+  return Number(e) ? formatINR(e) : "—";
 }
 function Ax(e) {
   const t = Number(e) || 0;
@@ -6268,17 +6026,9 @@ export function interviewLabel(row, long = false) {
   const day = String(row?.date || "").slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return "";
   if (!(row?.interview_round || row?.time || row?.slot_confirmed)) return "";
-  let label = day;
-  try {
-    label = new Date(`${day}T12:00:00`).toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      ...(long || day.slice(0, 4) !== String(new Date().getFullYear()) ? { year: "numeric" } : {}),
-      timeZone: "Asia/Kolkata",
-    });
-  } catch {
-    label = day;
-  }
+  const label = formatIstCalendarDay(day, {
+    year: long || day.slice(0, 4) !== istDayIso().slice(0, 4) ? "numeric" : undefined,
+  }) || day;
   const round = String(row?.interview_round || "").trim();
   const time = long && row?.time ? ` at ${row.time}` : "";
   return `${round ? `${round} · ` : ""}${label}${time}`;
@@ -6303,14 +6053,26 @@ function pR(e) {
   }
 }
 function mR() {
-  const e = new Date();
-  return `${e.getUTCFullYear()}-${String(e.getUTCMonth() + 1).padStart(2, "0")}`;
+  return istDayIso().slice(0, 7);
 }
+const CANDIDATE_COLUMNS = [
+  { key: "name", header: "Name", primary: true },
+  { key: "service", header: "Service type" },
+  { key: "tech", header: "Technical Designation" },
+  { key: "stage", header: "Stage" },
+  { key: "pay", header: "Payment" },
+  { key: "date", header: "Dates" },
+  { key: "phone", header: "Phone" },
+  { key: "ref", header: "Reference" },
+  { key: "resume", header: "Resume" },
+];
+
 function CandidatesPanelImpl() {
   const { role: e, reference: t, enabled: r } = wu();
   // Handlers can see their own earnings, never the payout board for everyone.
   const n = e === "handler";
   const a = !r || e === "admin";
+  const tableColumns = useTableColumns("candidates.roster", CANDIDATE_COLUMNS.filter(column => a || column.key !== "ref"));
   const [i, l] = w.useState([]);
   const [c, o] = w.useState(null);
   const [u, d] = w.useState(null);
@@ -6318,8 +6080,8 @@ function CandidatesPanelImpl() {
   const [x, v] = w.useState("");
   const [g, p] = w.useState("all");
   const [m, _] = w.useState(() => mR());
-  const [y, k] = w.useState(false);
-  const [service, setService] = w.useState("all");
+  const [y, k] = useChoicePreference("candidates.pending-only", false, [false, true]);
+  const [service, setService] = useChoicePreference("candidates.service", "all", ["all", "profile_service", "round_wise"]);
   const [T, S] = w.useState("all");
   const [E, b] = w.useState("");
   const [A, O] = w.useState("");
@@ -6328,13 +6090,17 @@ function CandidatesPanelImpl() {
   const [J, G] = w.useState(false);
   const [ce, ee] = w.useState(false);
   const [B, Z] = w.useState(null);
-  const [candTab, setCandTab] = w.useState("candidates");
+  const [candTab, setCandTab] = useChoicePreference("candidates.tab", "candidates", ["candidates", "overview", "performers", "pending"]);
   const [P, j] = w.useState(null);
   const [ro, setRo] = w.useState(false);
-  const [sortBy, setSortBy] = w.useState("newest");
+  const [sortBy, changeCandidateSort] = useChoicePreference("candidates.sort", "newest", ["newest", "oldest", "name", "balance", "paid"]);
   const [showExpenditure, setShowExpenditure] = w.useState(false);
   const [showCareerFunnel, setShowCareerFunnel] = w.useState(false);
   const [showPlacementFees, setShowPlacementFees] = w.useState(false);
+  const [showDesignations, setShowDesignations] = w.useState(false);
+  // The designation filter (a taxonomy id; "all" is none). Verification status
+  // is the administrators' review, not a filter here.
+  const [designationFilter, setDesignationFilter] = w.useState("all");
   const { confirm: U } = nc();
   const { gate: W, closeGate: H, runProtected: re } = cR();
   const ue = () =>
@@ -6386,6 +6152,9 @@ function CandidatesPanelImpl() {
       if (A) {
         ge.set("search", A);
       }
+      if (designationFilter !== "all") {
+        ge.set("designation", designationFilter);
+      }
       const Ge = new URLSearchParams();
       if (m !== "all") {
         Ge.set("month", m);
@@ -6430,7 +6199,7 @@ function CandidatesPanelImpl() {
     } finally {
       h(false);
     }
-  }, [g, m, y, service, T, A, a]);
+  }, [g, m, y, service, T, A, a, designationFilter]);
   w.useEffect(() => {
     fe();
   }, [fe]);
@@ -6825,6 +6594,12 @@ function CandidatesPanelImpl() {
       failure.shorterName = Boolean(Xe.shorter_name);
       throw failure;
     }
+    if (Xe.classification_error) {
+      // The candidate is saved; the designation change was refused (a
+      // verified record, changed by someone who is not an administrator).
+      fe();
+      throw new Error(`Saved, but the Technical Designation was not changed: ${Xe.classification_error}`);
+    }
     Oe();
     fe();
   }
@@ -6909,17 +6684,36 @@ function CandidatesPanelImpl() {
   // The Filters popup works on all five filters at once (24 Nov). A handler
   // is held to their own referrer, so Reset keeps it.
   const defaultFilters = w.useMemo(
-    () => ({ service: "all", reference: n && t ? t : "all", month: mR(), stage: "all", pending: false }),
+    () => ({
+      service: "all", reference: n && t ? t : "all", month: mR(), stage: "all", pending: false,
+      designation: "all",
+    }),
     [n, t],
   );
-  const appliedFilters = { service, reference: T, month: m, stage: g, pending: y };
+  const appliedFilters = {
+    service, reference: T, month: m, stage: g, pending: y,
+    designation: designationFilter,
+  };
   const applyFilters = (next) => {
     setService(next.service);
     if (a) S(next.reference);
     _(next.month);
     p(next.stage);
     k(Boolean(next.pending));
+    setDesignationFilter(next.designation || "all");
   };
+
+  // Reset Filters (shared): the search and all five filters back to how the
+  // page opens. Sort By, the tab and the Active list are views and stay.
+  const filterReset = useFilterReset([
+    { value: E, initial: "", set: b },
+    {
+      value: appliedFilters,
+      initial: defaultFilters,
+      set: applyFilters,
+      isActive: () => countActiveFilters(appliedFilters, defaultFilters, { showReference: a }) > 0,
+    },
+  ]);
   const sortedRows = w.useMemo(() => sortCandidates(i, sortBy), [i, sortBy]);
   // One line under the controls says what the list holds.
   const filterSummary = (() => {
@@ -6928,6 +6722,10 @@ function CandidatesPanelImpl() {
     if (g !== "all") parts.push((dR.find((o) => o.value === g) || {}).label || g);
     if (a && T !== "all") parts.push(`Ref ${T}`);
     if (y) parts.push("Pending only");
+    if (designationFilter !== "all") {
+      const named = i.find((r) => r.designation_id === designationFilter);
+      parts.push(named ? designationName(named) : designationFilter.replace(/_/g, " "));
+    }
     return parts.join(" · ");
   })();
   // Two rows with one name (a repeat booking, or two people) read as the same
@@ -6946,48 +6744,20 @@ function CandidatesPanelImpl() {
   return (
     <div className="cand-page cand-page--candidates">
       {/* No page title here: the shell header already names the page. */}
-      <nav
+      <Tabs
+        label="Candidates sections"
         className="cand-tabs"
-        role="tablist"
-        aria-label="Candidates sections"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={candTab === "overview"}
-          className={`cand-tabs__btn${candTab === "overview" ? " cand-tabs__btn--active" : ""}`}
-          onClick={() => setCandTab("overview")}
-        >
-          Overview
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={candTab === "candidates"}
-          className={`cand-tabs__btn${candTab === "candidates" ? " cand-tabs__btn--active" : ""}`}
-          onClick={() => setCandTab("candidates")}
-        >
-          Candidates
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={candTab === "performers"}
-          className={`cand-tabs__btn${candTab === "performers" ? " cand-tabs__btn--active" : ""}`}
-          onClick={() => setCandTab("performers")}
-        >
-          Earnings
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={candTab === "pending"}
-          className={`cand-tabs__btn${candTab === "pending" ? " cand-tabs__btn--active" : ""}`}
-          onClick={() => setCandTab("pending")}
-        >
-          Pending Works
-        </button>
-      </nav>
+        value={candTab}
+        onChange={setCandTab}
+        tabs={[
+          { id: "overview", label: "Overview" },
+          // Phones show "List" (13 Dec 2026 mockup) so four tabs share the
+          // width; the name stays "Candidates", with "List" in it.
+          { id: "candidates", label: "Candidates", short: "List" },
+          { id: "performers", label: "Earnings" },
+          { id: "pending", label: "Pending Works", short: "Pending" },
+        ]}
+      />
       {/* Search, Filters and Sort (owner, 24 Nov): every filter sits in one
           popup with Apply and Reset; the page's actions keep their own line. */}
       <CandidatesFilterBar
@@ -6997,19 +6767,21 @@ function CandidatesPanelImpl() {
         defaults={defaultFilters}
         onApply={applyFilters}
         sort={sortBy}
-        onSort={setSortBy}
+        onSort={changeCandidateSort}
         monthOptions={Le.map((ge) => ({ value: ge.value, label: ge.label.replace(" · this month", "") }))}
         stageOptions={dR}
         referenceOptions={st}
         showReference={a}
         pendingCount={(c == null ? undefined : c.pending_count) || 0}
         summary={candTab === "candidates" ? filterSummary : ""}
+        filterReset={filterReset}
+        renderExtraFields={(props) => <DesignationFilterFields {...props} />}
       >
         <button
           type="button"
           className="cand-btn cand-btn--ghost cand-btn--sm"
           onClick={() => setRo(true)}
-          title="View all in-progress candidates grouped by technology"
+          title="View all in-progress candidates grouped by Technical Designation"
           aria-label="Active list"
         >
           <Icon name="list" size={14} className="cand-bar__active-icon" />
@@ -7026,6 +6798,16 @@ function CandidatesPanelImpl() {
               ariaLabel: "Download active CSV",
               title: "Download CSV of all active (in-progress) candidates",
               onSelect: () => triggerRosterDownload({ month: "all", reference: T }),
+            },
+            // The verification review is the administrators' audit; other
+            // screens show only the clean designation name.
+            a && {
+              key: "designations",
+              icon: "list",
+              label: "Designations",
+              ariaLabel: "Designations",
+              title: "Every candidate's designation and stack, and the verification queue",
+              onSelect: () => setShowDesignations(true),
             },
             a && {
               key: "expenses",
@@ -7053,18 +6835,8 @@ function CandidatesPanelImpl() {
             },
           ]}
         />
-        {/* + Add sits in the shell header beside the account button. */}
-        <HeaderAction>
-          <button
-            type="button"
-            className="cand-btn cand-btn--primary cand-btn--sm cand-header-add"
-            onClick={q}
-            aria-label="Add candidate"
-          >
-            <Icon name="plus" size={16} strokeWidth={2.2} />
-            <span>Add</span>
-          </button>
-        </HeaderAction>
+        {/* + Add sits in the shell header, before Search and the bell. */}
+        <AddAction placement="header" label="Add candidate" onClick={q} />
       </CandidatesFilterBar>
       {candTab === "overview" && c && (
         <>
@@ -7075,6 +6847,11 @@ function CandidatesPanelImpl() {
             handlerView={n}
             handlerName={t}
             scopeReference={T !== "all" ? T : n ? t : null}
+          />
+          <DesignationOverviewCard
+            month={m}
+            reference={T}
+            onReview={a ? () => setShowDesignations(true) : undefined}
           />
         </>
       )}
@@ -7106,8 +6883,11 @@ function CandidatesPanelImpl() {
         <p className="cand-table-legend">
           <span className="cand-table-legend__item">
             <span className="cand-table-legend__bar cand-table-legend__bar--unpaid" aria-hidden="true" />
+            Unpaid
+          </span>
+          <span className="cand-table-legend__item">
             <span className="cand-table-legend__bar cand-table-legend__bar--partial" aria-hidden="true" />
-            Balance due (red: nothing paid, amber: part paid)
+            Part paid
           </span>
           <span className="cand-table-legend__item">
             <span className="cand-table-legend__tick" aria-hidden="true">✓</span>
@@ -7117,32 +6897,25 @@ function CandidatesPanelImpl() {
       )}
       {candTab === "candidates" && (
         <div className="cand-table-wrap">
-          <table className="cand-table">
+          {tableColumns.controls}
+          <table className="cand-table ui-table--configurable cand-table--configurable">
             <thead>
               <tr>
-                <th className="cand-th--name">
-                  Name
-                </th>
-                <th className="cand-th--service">Service type</th>
-                <th className="cand-th--tech">Technology</th>
-                <th className="cand-th--stage">Stage</th>
-                <th className="cand-th--pay">Payment</th>
-                <th className="cand-th--date">Dates</th>
-                <th className="cand-th--phone">Phone</th>
-                {a && <th className="cand-th--ref">Reference</th>}
-                <th className="cand-th--resume">Resume</th>
+                {tableColumns.visible.map(column => (
+                  <th key={column.key} scope="col" className={`cand-th--${column.key}`} style={tableColumns.widthStyle(column.key)}>{column.header}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {f && i.length === 0 ? (
                 <tr>
-                  <td colSpan={a ? 9 : 8} className="cand-table-empty">
+                  <td colSpan={tableColumns.visible.length} className="cand-table-empty">
                     Loading…
                   </td>
                 </tr>
               ) : i.length === 0 ? (
                 <tr>
-                  <td colSpan={a ? 9 : 8} className="cand-table-empty">
+                  <td colSpan={tableColumns.visible.length} className="cand-table-empty">
                     No candidates match these filters.{" "}
                     <button type="button" className="cand-link" onClick={q}>
                       Add one
@@ -7154,13 +6927,8 @@ function CandidatesPanelImpl() {
                 sortedRows
                   .map((ge) => {
                     const Ge = fR(ge.stage);
-                    return (
-                      <tr
-                        className={`cand-row ${ROW_EDIT_CLASS}${ge.needs_followup ? ` cand-row--pending cand-row--due-${Number(ge.payment) > 0 ? "partial" : "unpaid"}` : ""}`}
-                        {...candidateRowProps(ge, ge.name)}
-                        key={ge.id}
-                        data-cid={ge.id}
-                      >
+                    const cells = {
+                      name: () => (
                         <td className="cand-cell-name">
                           <span className="cand-name">{ge.name}</span>
                           <CandidateSelectedBadge row={ge} />
@@ -7183,7 +6951,7 @@ function CandidatesPanelImpl() {
                               className={`cand-name-meta${duplicateNames.has(String(ge.name || "").trim().toLowerCase()) ? " cand-name-meta--dup" : ""}`}
                               onClick={(Ze) => Ze.stopPropagation()}
                             >
-                              {ge.phone && <_Component23 phone={ge.phone} inline={true} />}
+                              {ge.phone && <ContactActions phone={ge.phone} name={ge.name} />}
                               {a && ge.reference && (
                                 <span className="cand-name-meta__ref" title={`Reference: ${ge.reference}`}>
                                   {ge.reference}
@@ -7192,6 +6960,8 @@ function CandidatesPanelImpl() {
                             </span>
                           )}
                         </td>
+                      ),
+                      service: () => (
                         <td className="cand-cell-service">
                           {ge.service_type === "round_wise" ? (
                             <span className="cand-channel-tag cand-channel-tag--roundwise">
@@ -7203,8 +6973,13 @@ function CandidatesPanelImpl() {
                             </span>
                           )}
                         </td>
+                      ),
+                      tech: () => (
                         <td className="cand-cell-tech">
-                          {ge.technology || "—"}
+                          {/* One clean name: the verification status and the
+                              technology as entered stay on the record, for
+                              the administrators' review. */}
+                          <span className="cand-tech-designation">{designationName(ge)}</span>
                           {/* Shown only where the Service type column folds away. */}
                           <span
                             className={`cand-tech-service cand-channel-tag cand-channel-tag--${ge.service_type === "round_wise" ? "roundwise" : "profile"}`}
@@ -7212,6 +6987,8 @@ function CandidatesPanelImpl() {
                             {ge.service_type === "round_wise" ? "Round-wise" : "Profile-wise"}
                           </span>
                         </td>
+                      ),
+                      stage: () => (
                         <td className="cand-cell-stage">
                           {isSelectedCandidate(ge) ? (
                             <SelectedBadge className="ta-selected-badge--stage" />
@@ -7221,9 +6998,13 @@ function CandidatesPanelImpl() {
                             </span>
                           )}
                         </td>
+                      ),
+                      pay: () => (
                         <td className="cand-cell-pay">
                           <_Component27 row={ge} />
                         </td>
+                      ),
+                      date: () => (
                         <td className="cand-cell-mono cand-cell-date">
                           <CandidateRecordDate row={ge} />
                           {interviewLabel(ge) && (
@@ -7233,20 +7014,37 @@ function CandidatesPanelImpl() {
                             </span>
                           )}
                         </td>
+                      ),
+                      phone: () => (
                         <td
                           className="cand-cell-mono cand-cell-phone"
                           onClick={(Ze) => Ze.stopPropagation()}
                         >
-                          <_Component23 phone={ge.phone} />
+                          <ContactActions phone={ge.phone} name={ge.name} fallback={<span className="cand-phone-empty">—</span>} />
                         </td>
-                        {a && (
-                          <td className="cand-cell-ref">
+                      ),
+                      ref: () => (
+                        <td className="cand-cell-ref">
                             {ge.reference || "—"}
                           </td>
-                        )}
+                          ),
+                      resume: () => (
                         <td className="cand-cell-resume">
                           <ResumeSummary candidate={ge} />
                         </td>
+                      ),
+                    };
+                    return (
+                      <tr
+                        className={`cand-row ${ROW_EDIT_CLASS}${ge.needs_followup ? ` cand-row--pending cand-row--due-${Number(ge.payment) > 0 ? "partial" : "unpaid"}` : ""}`}
+                        {...candidateRowProps(ge, ge.name)}
+                        key={ge.id}
+                        data-cid={ge.id}
+                      >
+                        {tableColumns.visible.map(column => React.cloneElement(cells[column.key](), {
+                          key: column.key,
+                          'data-label': column.header,
+                        }))}
                       </tr>
                     );
                   })
@@ -7324,6 +7122,10 @@ function CandidatesPanelImpl() {
         />
       )}
       {showCareerFunnel && <CareerFunnel onClose={() => setShowCareerFunnel(false)} apiBase={ve} />}
+      <DesignationReviewPanel
+        open={a && showDesignations}
+        onClose={() => setShowDesignations(false)}
+      />
       {showPlacementFees && (
         <PlacementFees
           onClose={() => setShowPlacementFees(false)}

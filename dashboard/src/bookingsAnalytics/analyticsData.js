@@ -1,3 +1,4 @@
+import { spreadsheetText } from '../utils/spreadsheetText.js'
 /**
  * Bookings Analytics: the date ranges, comparisons and groupings the page
  * draws from the interview summary (`GET /candidates/interviews/global`).
@@ -48,6 +49,9 @@ function fromDayNumber(n) {
 
 export const RANGE_PRESETS = [
   { id: 'all_time', label: 'All time' },
+  // Today reads the same day Daily Ops counts on its opening view, so the two
+  // pages can be held side by side and agree.
+  { id: 'today', label: 'Today' },
   { id: 'this_month', label: 'This month' },
   { id: 'last_month', label: 'Last month' },
   { id: 'last_3_months', label: 'Last 3 months' },
@@ -63,6 +67,7 @@ export const DEFAULT_PRESET = 'all_time'
 export function presetRange(presetId, today = todayIso()) {
   const { year } = parts(today)
   switch (presetId) {
+    case 'today': return { from: today, to: today }
     case 'this_month': return monthRange(today, 0)
     case 'last_month': return monthRange(today, -1)
     case 'last_3_months': return { from: monthRange(today, -2).from, to: monthRange(today, 0).to }
@@ -79,6 +84,10 @@ export function presetRange(presetId, today = todayIso()) {
  */
 export function comparisonFor(presetId, range) {
   if (!range || presetId === 'all_time') return null
+  if (presetId === 'today') {
+    const day = dayNumber(range.from)
+    return { range: { from: fromDayNumber(day - 1), to: fromDayNumber(day - 1) }, label: 'vs yesterday' }
+  }
   if (presetId === 'this_month' || presetId === 'last_month') {
     return { range: monthRange(range.from, -1), label: 'vs last month' }
   }
@@ -166,7 +175,7 @@ const LEVEL_ORDER = ['Screening', 'L1', 'L2', 'L3', 'Final', 'HR']
 export function orderedLevels(levels, total) {
   // Bookings with no evidenced round ("Needs Review"; "Unspecified" before
   // 23 Nov) come last.
-  const position = name => (name === 'Needs Review' || name === 'Unspecified' ? 99 : (LEVEL_ORDER.indexOf(name) + 1 || 50))
+  const position = name => (name === 'Round not specified' || name === 'Needs Review' || name === 'Unspecified' ? 99 : (LEVEL_ORDER.indexOf(name) + 1 || 50))
   return ranked(levels, total).sort((a, b) => position(a.name) - position(b.name) || b.count - a.count)
 }
 
@@ -209,7 +218,7 @@ export function latestFirst(rows) {
 }
 
 function csvCell(value) {
-  const text = String(value ?? '')
+  const text = spreadsheetText(value)
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
@@ -220,9 +229,9 @@ function csvRows(rows) {
 /**
  * The report behind Export: the period and filters, the headline figures with
  * their comparison, every candidate with their outcome counts, and the level
- * and technology breakdowns -- all from the summaries on screen.
+ * and Technical Designation breakdowns -- all from the summaries on screen.
  */
-export function buildReport({ range, comparison, filters, summary, previous, candidates, levels, technologies }) {
+export function buildReport({ range, comparison, filters, summary, previous, candidates, levels, designations = [] }) {
   const interviews = summary?.interviews || {}
   const before = previous?.interviews || null
   const statuses = INTERVIEW_STATUSES
@@ -230,8 +239,8 @@ export function buildReport({ range, comparison, filters, summary, previous, can
     ['Bookings Analytics report'],
     ['Period', formatRange(range)],
     ['Candidate', filters?.candidate || 'All candidates'],
-    ['Technology', filters?.technology || 'All technologies'],
     ['Interview level', filters?.round || 'All levels'],
+    ['Technical Designation', filters?.designation || 'All designations'],
     [],
     ['Metric', 'Count', comparison ? `Previous period (${formatRange(comparison.range)})` : 'Previous period', 'Change %'],
     ...[{ label: 'Total bookings', countKey: 'count' }, ...statuses].map(({ label, countKey }) => {
@@ -251,8 +260,8 @@ export function buildReport({ range, comparison, filters, summary, previous, can
   }
   rows.push([], ['Interview level', 'Bookings', 'Share %'])
   for (const item of levels) rows.push([item.name, item.count, item.percent])
-  rows.push([], ['Technology', 'Bookings', 'Share %'])
-  for (const item of technologies) rows.push([item.name, item.count, item.percent])
+  rows.push([], ['Technical Designation', 'Bookings', 'Share %'])
+  for (const item of designations) rows.push([item.name, item.count, item.percent])
   return `﻿${csvRows(rows)}\r\n`
 }
 

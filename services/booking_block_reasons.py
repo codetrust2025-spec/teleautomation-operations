@@ -60,6 +60,8 @@ _INTERNAL_TO_REASON = {
     "INVALID_DURATION": MISSING_DATE_TIME,
     "MISSING_TIMEZONE": MISSING_DATE_TIME,
     "INVALID_TIMEZONE": MISSING_DATE_TIME,
+    "AMBIGUOUS_TIMEZONE": MISSING_DATE_TIME,
+    "TIMEZONE_CONFLICT": MISSING_DATE_TIME,
     "CROSS_DAY_INTERVIEW": MISSING_DATE_TIME,
     "MEDIUM_CONFIDENCE_INCOMPLETE": MISSING_DATE_TIME,
     "INCOMPLETE_SCHEDULE": MISSING_DATE_TIME,
@@ -70,6 +72,9 @@ _INTERNAL_TO_REASON = {
     "BOOKING_AMBIGUOUS": ROUND_NOT_FOUND,
     "LOW_CONFIDENCE": LOW_CONFIDENCE,
     "MISSING_EVIDENCE": INCOMPLETE_EVIDENCE,
+    # The invitation's own words name onboarding, documents, a laptop or an
+    # internal meeting, not an interview (8 Dec 2026).
+    "NOT_AN_INTERVIEW_INVITATION": INCOMPLETE_EVIDENCE,
     "AI_NOT_VALIDATED": INCOMPLETE_EVIDENCE,
     "PAYMENT_VALIDATION_FAILED": PAYMENT_NOT_CLEARED,
     "AI_REQUIRES_REVIEW": AI_RETRY_PENDING,
@@ -231,6 +236,17 @@ _BY_INTERNAL_CODE: dict[str, tuple[str, str]] = {
         "We didn't recognise the time zone in the email, so {result}.",
         _RETRY_THEN_MANUAL,
     ),
+    # Not retried: re-reading the same email finds the same words. Converting
+    # a time whose zone is not settled is a guess, and a wrong guess books the
+    # candidate hours out (P0, 7 Dec 2026), so a person decides.
+    "AMBIGUOUS_TIMEZONE": (
+        "The email doesn't say clearly which time zone the interview time is in, so {result}.",
+        "Check the time zone in the email, then {manual}.",
+    ),
+    "TIMEZONE_CONFLICT": (
+        "The email gives the interview time in more than one time zone, so {result}.",
+        "Check the time in the email, then {manual}.",
+    ),
     "CROSS_DAY_INTERVIEW": (
         "The interview starts and ends on different days, so {result}.",
         "Check the times in the email, then {manual}.",
@@ -255,6 +271,10 @@ _BY_INTERNAL_CODE: dict[str, tuple[str, str]] = {
     "MISSING_EVIDENCE": (
         "The email doesn't have enough interview details, so {result}.",
         "Review the email, and if the interview is real, {manual}.",
+    ),
+    "NOT_AN_INTERVIEW_INVITATION": (
+        "The email is about onboarding, documents, a laptop or another meeting, not an interview, so {result}.",
+        "Review the email, and only if it really is an interview, {manual}.",
     ),
     # Retired, but still stored on older alerts. The one production held had
     # been booked by hand since, so the action must not ask for a second

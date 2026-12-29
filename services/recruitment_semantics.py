@@ -853,7 +853,28 @@ def extract_interview_schedule(subject: str, body: str, *, sent_at: Any = None) 
         else "Zoom" if "zoom" in lowered
         else "Online" if link_match else None
     )
-    timezone_name = "Asia/Kolkata" if re.search(r"\bIST\b|GMT\s*\+\s*5(?::30)?", direct, re.I) else None
+    # The zone, and an hour-only start, come from the shared reader
+    # (`services.interview_timezones`). The patterns above need minutes, so
+    # "7am - 7:30am (UTC)" was read as a 07:30 AM start; and the zone used to be
+    # IST whenever "IST" or "GMT+5" appeared anywhere, and nothing otherwise --
+    # so a UTC invitation had no zone at all, and GMT+05:00 was taken for IST.
+    from services import interview_timezones as zones
+
+    if time_value is not None and end_time_value is None:
+        minutes = zones.parse_clock_minutes(time_value)
+        written, _declared = zones.written_times(direct)
+        for entry in written:
+            if entry.end is not None and entry.end == minutes and entry.start != minutes:
+                delta = (entry.end - entry.start) % (24 * 60)
+                if 5 <= delta <= 12 * 60:
+                    time_value = zones.clock_12h(entry.start)
+                    end_time_value = zones.clock_12h(entry.end)
+                    duration_minutes = delta
+                break
+    reading = zones.find_zone(direct, at=time_value, on=day) if time_value else zones.find_zone(direct, on=day)
+    if reading.problem == zones.NOT_FOUND:
+        reading = zones.find_zone(direct, on=day)
+    timezone_name = ("Asia/Kolkata" if reading.is_ist else reading.label) if reading.resolved else None
     return {
         "date": day.isoformat() if day else None,
         "time": time_value,
@@ -985,7 +1006,7 @@ def classify_context(
     # whatever happens next, so it must not keep standing as an upcoming
     # interview -- and it must never be read as scheduling a new one.
     #
-    # Pujitha's Persistent Systems interview was announced missed at 22:40 and
+    # A candidate's Persistent Systems interview was announced missed at 22:40 and
     # the confirmed slot stayed. Nothing here had vocabulary for it: the mail
     # says "reschedule your interview" while the pattern below requires
     # "rescheduled", so the model's INTERVIEW_RESCHEDULED reading had nothing

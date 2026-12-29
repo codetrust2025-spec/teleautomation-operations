@@ -32,8 +32,8 @@ function jsonResponse(body) {
 }
 
 const ROWS = [
-  ['Asha Varma', 'HR', 'profile_service', 'Bhavana'], ['Bala Kumar', 'L2', 'round_wise', 'Nikhila'],
-  ['Chitra Rao', 'L2', 'profile_service', 'Bhavana'], ['Dev Prasad', 'L1', 'round_wise', 'Tool'],
+  ['Asha Varma', 'HR', 'profile_service', 'Beluna'], ['Bala Kumar', 'L2', 'round_wise', 'Nimora'],
+  ['Chitra Rao', 'L2', 'profile_service', 'Beluna'], ['Dev Prasad', 'L1', 'round_wise', 'Tool'],
   ['Esha Pillai', 'L1', 'profile_service', 'Tool'],
 ].map(([name, round, service_type, attendee], i) => ({
   id: `r${i}`, name, phone: `90000004${String(i).padStart(2, '0')}`, date: TODAY, time: `${10 + i}:00`,
@@ -76,7 +76,7 @@ const rosterCalls = () => calls.filter(u => /\/interviews\/(daily|monitor)$/.tes
 const globalCalls = () => calls.filter(u => u.pathname.endsWith('/interviews/global'))
 const shown = () => [...document.querySelectorAll('.ops-interview-table tbody tr')]
   .map(tr => ROWS.find(r => tr.textContent.includes(r.name))?.name).filter(Boolean)
-const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /^Profile and round/ }))
+const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /^Profile \+ Round/ }))
 const box = (group, value) => within(screen.getByRole('group', { name: group })).getByRole('checkbox', { name: value })
 const tick = (group, value) => fireEvent.click(box(group, value))
 const ticked = group => within(screen.getByRole('group', { name: group })).getAllByRole('checkbox')
@@ -119,7 +119,7 @@ describe('the Profile + Round control', () => {
     expect(screen.queryByText(/Select at least one filter/)).toBeNull()
     // Both booking types start ticked: nothing is narrowed.
     expect(ticked('Booking type')).toEqual(['Profile-wise', 'Round-wise'])
-    expect(screen.getByRole('button', { name: 'Profile and round' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Profile + Round' })).toBeInTheDocument()
   })
 
   it('ticks the booking types independently, but the last one stays ticked', () => {
@@ -153,7 +153,7 @@ describe('the Profile + Round control', () => {
 
   it('counts and names what narrows on the button', () => {
     render(<ProfileRoundFilter bookingTypes={['profile']} rounds={['L1', 'L2']} />)
-    const trigger = screen.getByRole('button', { name: 'Profile and round (3 selected)' })
+    const trigger = screen.getByRole('button', { name: 'Profile + Round (3 selected)' })
     expect(trigger.getAttribute('title')).toBe('Bookings: Profile-wise\nRounds: L1, L2')
   })
 
@@ -180,7 +180,7 @@ describe('Others (owner, 15 Nov)', () => {
     render(<ProfileRoundFilter />)
     openMenu()
     const others = box('Interview rounds', 'Others').closest('label')
-    expect(others.getAttribute('title')).toMatch(/Needs Review \(no round\), Assessment, and any round other than Screening, L1, L2, HR or Final/)
+    expect(others.getAttribute('title')).toMatch(/Round not specified \(no round\), Assessment, and any round other than Screening, L1, L2, HR or Final/)
   })
 
   it('emits the server token, alone or with rounds, in menu order', () => {
@@ -194,7 +194,7 @@ describe('Others (owner, 15 Nov)', () => {
     expect(onChange).toHaveBeenLastCalledWith({ bookingTypes: ALL_BOOKING_TYPES, round: ['L2', 'other'] })
     rerender(<ProfileRoundFilter rounds={['L2', 'other']} onChange={onChange} />)
     expect(ticked('Interview rounds')).toEqual(['L2', 'Others'])
-    expect(screen.getByRole('button', { name: 'Profile and round (2 selected)' }).getAttribute('title')).toContain('Rounds: L2, Others')
+    expect(screen.getByRole('button', { name: 'Profile + Round (2 selected)' }).getAttribute('title')).toContain('Rounds: L2, Others')
   })
 
   it('goes to the server at once on Daily Ops, and names itself on an empty table', async () => {
@@ -214,6 +214,9 @@ describe('Others (owner, 15 Nov)', () => {
 describe('on Daily Ops', () => {
   it('applies every click to the table and the counters at once', async () => {
     await renderPanel()
+    // The counters count the list in every view but the opening one, whose
+    // counters count today (Phase 2, F4): this is about the list, so Today.
+    fireEvent.click(screen.getByRole('button', { name: /^Today$/ }))
     await waitFor(() => expect(scheduled()).toBe('5'))
     openMenu()
 
@@ -221,14 +224,15 @@ describe('on Daily Ops', () => {
     tick('Booking type', 'Round-wise')
     await waitFor(() => expect(lastRoster().get('channel')).toBe('profile'))
     await waitFor(() => expect(lastGlobal().get('channel')).toBe('profile'))
-    await waitFor(() => expect(shown()).toEqual(['Asha Varma', 'Chitra Rao', 'Esha Pillai']))
+    // Latest to oldest, the Sort default (20 Dec 2026): 14:00, 12:00, 10:00.
+    await waitFor(() => expect(shown()).toEqual(['Esha Pillai', 'Chitra Rao', 'Asha Varma']))
     await waitFor(() => expect(scheduled()).toBe('3'))
 
     // + rounds L1 or L2: profile bookings in L1/L2.
     tick('Interview rounds', 'L1')
     tick('Interview rounds', 'L2')
     await waitFor(() => expect(lastRoster().getAll('round')).toEqual(['L1', 'L2']))
-    await waitFor(() => expect(shown()).toEqual(['Chitra Rao', 'Esha Pillai']))
+    await waitFor(() => expect(shown()).toEqual(['Esha Pillai', 'Chitra Rao']))
     await waitFor(() => expect(scheduled()).toBe('2'))
 
     // Round-wise only (tick it, then untick Profile-wise).
@@ -237,17 +241,19 @@ describe('on Daily Ops', () => {
     await waitFor(() => expect(scheduled()).toBe('4'))
     tick('Booking type', 'Profile-wise')
     await waitFor(() => expect(lastRoster().get('channel')).toBe('round_wise'))
-    await waitFor(() => expect(shown()).toEqual(['Bala Kumar', 'Dev Prasad']))
+    await waitFor(() => expect(shown()).toEqual(['Dev Prasad', 'Bala Kumar']))
     await waitFor(() => expect(scheduled()).toBe('2'))
 
     // The page Reset: everything again.
     fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
     await waitFor(() => {
       expect(lastRoster().get('channel')).toBeNull()
       expect(lastRoster().getAll('round')).toEqual([])
     })
-    await waitFor(() => expect(scheduled()).toBe('5'))
+    // Back on the opening view, whose counters count today (Phase 2, F4):
+    // the list holds all five again.
+    await waitFor(() => expect(shown()).toHaveLength(5))
   })
 
   it('never sends a technology filter', async () => {
@@ -281,7 +287,7 @@ describe('on Daily Ops', () => {
     applyFilters()
     await waitFor(() => expect(lastRoster().getAll('attendee')).toEqual([]))
     expect(lastRoster().get('channel')).toBe('profile')
-    expect(screen.getByRole('button', { name: 'Profile and round (2 selected)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Profile + Round (2 selected)' })).toBeInTheDocument()
   })
 
   it('is put back by the page Reset, which counts it', async () => {
@@ -290,8 +296,8 @@ describe('on Daily Ops', () => {
     tick('Booking type', 'Profile-wise')
     tick('Interview rounds', 'Final')
     fireEvent.keyDown(document, { key: 'Escape' })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset all filters (2 set)' })).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (2 set)' })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
     await waitFor(() => {
       expect(lastRoster().get('channel')).toBeNull()
       expect(lastRoster().getAll('round')).toEqual([])
@@ -310,11 +316,11 @@ describe('on Daily Ops', () => {
     openFilters()
     toggleFilterValue('Attendee filter', 'Tool')
     applyFilters()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset all filters (4 set)' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (4 set)' })).toBeInTheDocument())
 
     // The only reset/clear control anywhere on the page, menus open or shut.
     const resets = () => screen.queryAllByRole('button', { name: /reset|clear|all rounds|all statuses/i })
-    expect(resets().map(b => b.getAttribute('aria-label'))).toEqual(['Reset all filters (4 set)'])
+    expect(resets().map(b => b.getAttribute('aria-label'))).toEqual(['Reset Filters (4 set)'])
     openMenu()
     expect(resets()).toHaveLength(1)
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -322,7 +328,7 @@ describe('on Daily Ops', () => {
     expect(resets()).toHaveLength(1)
     fireEvent.keyDown(document, { key: 'Escape' })
 
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
     await waitFor(() => {
       const last = lastRoster()
       expect(last.get('channel')).toBeNull()
@@ -330,14 +336,16 @@ describe('on Daily Ops', () => {
       expect(last.getAll('attendee')).toEqual([])
     })
     expect(screen.getByRole('textbox', { name: 'Candidate search' })).toHaveValue('')
-    expect(screen.getByRole('button', { name: 'Reset all filters' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reset Filters' })).toBeInTheDocument()
     await waitFor(() => expect(shown()).toHaveLength(ROWS.length))
     expect(screen.getByRole('button', { name: /^(Refresh|Updating)$/ })).toBeInTheDocument()
   })
 
-  it('sits right after the date, then Status, then Filters, and Today stays beside Filters', async () => {
+  it('keeps date, profile, status and Today together inside the filters disclosure', async () => {
     await renderPanel()
-    const order = [...document.querySelector('.ops-roster-controls__filters').children]
+    const disclosure = document.querySelector('.ops-roster-controls__filters > .ui-filter-disclosure')
+    expect(disclosure.querySelector('summary')).toHaveTextContent('Filters and sort')
+    const order = [...disclosure.querySelector('.ui-filter-disclosure__fields').children]
       .map(el => el.classList.contains('ops-profile-round-filter') ? 'profile-round'
         : el.classList.contains('ops-feedback-filter') ? 'status' : el.className.split(' ')[0])
     const at = name => order.indexOf(name)

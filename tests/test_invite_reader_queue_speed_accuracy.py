@@ -123,9 +123,23 @@ def _upcoming(days=14):
 
 def test_a_clear_reading_is_confident(monkeypatch):
     result = _ai_only(monkeypatch, {"interview_date": _upcoming(), "start_time": "10:00 PM",
+                                    "end_time": "10:45 PM", "timezone_written": "IST",
+                                    "confidence_score": 95})
+    assert result["auto_booking_safe"] is True
+    assert result["manual_fields_required"] is False
+
+
+def test_a_clear_reading_with_no_time_zone_is_filled_as_ist(monkeypatch):
+    """A bare 10:00 PM is IST (Phase 4, 12 Dec 2026; it went to a person from
+    7 Dec), so a clear reading fills the form on its own, marked as defaulted."""
+    result = _ai_only(monkeypatch, {"interview_date": _upcoming(), "start_time": "10:00 PM",
                                     "end_time": "10:45 PM", "confidence_score": 95})
     assert result["auto_booking_safe"] is True
     assert result["manual_fields_required"] is False
+    assert result["timezone_status"] == "already_ist"
+    assert result["timezone_confirmable"] is False
+    assert result["time_evidence"]["zone_assumed"] is True
+    assert (result["start_time"], result["end_time"]) == ("10:00 PM", "10:45 PM")
 
 
 def test_a_reading_the_model_calls_ambiguous_is_not_filled(monkeypatch):

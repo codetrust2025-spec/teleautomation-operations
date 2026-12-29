@@ -18,16 +18,16 @@ import pytest
 from features import payment_verification_engine as eng
 
 
-REGISTERED = ("raviarvind1111@ybl",)
+REGISTERED = ("companypayee1111@ybl",)
 
 
 class TestWhatTheMaskStillTells:
     def test_a_matching_tail_and_domain_resolve_to_the_registered_handle(self):
-        assert eng._masked_upi_alias_match("XXXXXX1111@ybl", REGISTERED) == "raviarvind1111@ybl"
+        assert eng._masked_upi_alias_match("XXXXXX1111@ybl", REGISTERED) == "companypayee1111@ybl"
 
     @pytest.mark.parametrize("mask", ["******1111@ybl", "xxxxxx1111@ybl", "XXXX1111@ybl"])
     def test_the_mask_character_does_not_matter(self, mask):
-        assert eng._masked_upi_alias_match(mask, REGISTERED) == "raviarvind1111@ybl"
+        assert eng._masked_upi_alias_match(mask, REGISTERED) == "companypayee1111@ybl"
 
 
 class TestWhatItRefuses:
@@ -105,16 +105,16 @@ class TestItCountsAsAStableIdentifier:
 
 
 class TestOnePayeeWithTwoRegisteredHandles:
-    """J Ravinder receives on two company accounts: raviarvind1111@ybl, and a
+    """J Rumelo receives on two company accounts: companypayee1111@ybl, and a
     second whose prefix PhonePe masks, registered as XXXXXX4573@ybl on the
     operator's confirmation. Both are the same payee, on one record, so neither
     resolves through the ambiguity branch that a second record would create.
     """
 
-    BOTH = ("raviarvind1111@ybl", "xxxxxx4573@ybl")
+    BOTH = ("companypayee1111@ybl", "xxxxxx4573@ybl")
 
     @pytest.mark.parametrize("mask,expected", [
-        ("XXXXXX1111@ybl", "raviarvind1111@ybl"),
+        ("XXXXXX1111@ybl", "companypayee1111@ybl"),
         ("XXXXXX4573@ybl", "xxxxxx4573@ybl"),
     ])
     def test_a_mask_of_either_account_resolves(self, mask, expected):
@@ -123,7 +123,7 @@ class TestOnePayeeWithTwoRegisteredHandles:
     def test_each_mask_resolves_to_its_own_account_only(self):
         """Two handles at one provider must not collapse into each other."""
         assert eng._masked_upi_alias_match("XXXXXX1111@ybl", self.BOTH) != "xxxxxx4573@ybl"
-        assert eng._masked_upi_alias_match("XXXXXX4573@ybl", self.BOTH) != "raviarvind1111@ybl"
+        assert eng._masked_upi_alias_match("XXXXXX4573@ybl", self.BOTH) != "companypayee1111@ybl"
 
     @pytest.mark.parametrize("mask,why", [
         ("XXXXXX9999@ybl", "a tail belonging to neither account"),

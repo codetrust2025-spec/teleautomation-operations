@@ -33,7 +33,7 @@ const FIVE = [
   { date: '2026-09-09', time: '15:30', name: 'Aniket' },
   { date: '2026-09-09', time: '17:00', name: 'Aniket' },
   { date: '2026-09-09', time: '18:30', name: 'Aniket' },
-  { date: '2026-09-10', time: '12:00', name: 'Pavan Ravi' },
+  { date: '2026-09-10', time: '12:00', name: 'Pirun Ravi' },
   { date: '2026-09-10', time: '15:00', name: 'Aniket' },
 ]
 

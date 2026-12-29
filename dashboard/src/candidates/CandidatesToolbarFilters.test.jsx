@@ -121,10 +121,10 @@ describe("Candidates toolbar — surviving filters", () => {
     const toolbar = document.querySelector(".cand-bar");
     expect(toolbar).not.toBeNull();
     expect(
-      toolbar.querySelector(".cand-input--search"),
+      toolbar.querySelector(".cand-bar__search input"),
     ).not.toBeNull();
-    // Three controls: search, Filters and Sort.
-    expect(toolbar.querySelectorAll(".cand-bar__controls > *")).toHaveLength(3);
+    // Four controls: search, Filters, Reset Filters and Sort.
+    expect(toolbar.querySelectorAll(".cand-bar__controls > *")).toHaveLength(4);
     const popup = openFilters();
     expect(
       popup.querySelector('[aria-label="Filter by service type"]'),
@@ -139,8 +139,10 @@ describe("Candidates toolbar — surviving filters", () => {
       popup.querySelector('input[type="checkbox"]'),
     ).not.toBeNull();
     expect(screen.getByRole("button", { name: "Active list" })).toBeTruthy();
-    // service + month + stage + reference, and nothing extra
-    expect(popup.querySelectorAll("select.cand-input")).toHaveLength(4);
+    // service + month + stage + reference and designation, and nothing extra:
+    // verification status is the administrators' review, not a filter here.
+    expect(popup.querySelectorAll(".ui-filter-select select")).toHaveLength(5);
+    expect(popup.querySelector('[aria-label="Filter by verification status"]')).toBeNull();
   });
 
   it("still filters by service type", async () => {
@@ -190,14 +192,14 @@ describe("Candidates toolbar — surviving filters", () => {
   it("still searches", async () => {
     await renderPanel();
 
-    fireEvent.change(document.querySelector(".cand-input--search"), {
-      target: { value: "Thrilok" },
+    fireEvent.change(document.querySelector(".cand-bar__search input"), {
+      target: { value: "Thomas" },
     });
 
     await waitFor(
       () =>
         expect(
-          listQueries().some((p) => p.get("search") === "Thrilok"),
+          listQueries().some((p) => p.get("search") === "Thomas"),
         ).toBe(true),
       { timeout: 2000 },
     );

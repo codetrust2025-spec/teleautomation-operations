@@ -85,7 +85,7 @@ async function roundWiseForm(options) {
   fireEvent.click(roundWise)
 
   const nameBox = document.querySelector('.sbs-field--client input')
-  fireEvent.change(nameBox, { target: { value: 'Sowmya' } })
+  fireEvent.change(nameBox, { target: { value: 'Sarvia' } })
   await waitFor(() => expect(document.querySelector('.sbs-pay-card')).not.toBeNull())
   return document.querySelector('.sbs-pay-card')
 }

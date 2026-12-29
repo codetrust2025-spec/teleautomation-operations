@@ -32,6 +32,9 @@ async def candidates_list(
     reference: str | None = Query(default=None),
     service_type: str | None = Query(default=None),
     ai_filter: str | None = Query(default=None),
+    view: str | None = Query(default=None),
+    designation: list[str] | None = Query(default=None),
+    classification_status: list[str] | None = Query(default=None),
 ):
     from core.dashboard_access import handler_reference_scope
     from features import candidate_store
@@ -42,11 +45,19 @@ async def candidates_list(
         stage=stage, task=task, search=search, month=month,
         pending_only=pending_only, reference=reference, service_type=service_type,
         include_test_records=False,
+        designation=designation, classification_status=classification_status,
     )
     if ai_filter and os.getenv("AI_INTERVIEW_OFFER_TRACKING_ENABLED", "false").lower() == "true":
         from core.recruitment_mail_store import candidate_filter_ids
         allowed = candidate_filter_ids(ai_filter)
         rows = [row for row in rows if str(row.get("id")) in allowed]
+    if view == "mailbox-picker":
+        fields = (
+            "id", "name", "phone", "technology", "stage", "service_type",
+            "email", "email_address", "gmail_address", "candidate_email",
+            "designation_id", "designation", "designation_display", "technology_stack", "classification_status",
+        )
+        rows = [{field: row[field] for field in fields if field in row} for row in rows]
     return {"status": "ok", "candidates": rows, "count": len(rows)}
 @router.get("/candidates/stats")
 async def candidates_stats(
@@ -132,6 +143,8 @@ async def candidates_bootstrap(
     pending_only: bool = Query(default=False),
     reference: str | None = Query(default=None),
     include_global_stats: bool = Query(default=False),
+    designation: list[str] | None = Query(default=None),
+    classification_status: list[str] | None = Query(default=None),
 ):
     from core.dashboard_access import handler_reference_scope
     from features import candidate_store
@@ -146,6 +159,8 @@ async def candidates_bootstrap(
         pending_only=pending_only,
         reference=reference,
         include_global_stats=include_global_stats,
+        designation=designation,
+        classification_status=classification_status,
     )
     return {"status": "ok", **payload}
 @router.get("/candidates/pending-works")
@@ -172,6 +187,7 @@ async def candidates_interviews_daily(
     channel: str | None = Query(default=None),
     round: list[str] | None = Query(default=None),
     technology: list[str] | None = Query(default=None),
+    designation: list[str] | None = Query(default=None),
     # Candidate selections: each person matched exactly, several allowed
     # (`candidate=A&candidate=B`). `search` stays the loose free-text match.
     # Repeated attendee/round/technology values are alternatives too; the
@@ -196,6 +212,7 @@ async def candidates_interviews_daily(
             filter_channel=channel,
             filter_round=round,
             filter_technology=technology,
+            filter_designation=designation,
             filter_candidate=candidate,
         )
     except ValueError as exc:
@@ -211,6 +228,7 @@ async def candidates_interviews_monitor(
     channel: str | None = Query(default=None),
     round: list[str] | None = Query(default=None),
     technology: list[str] | None = Query(default=None),
+    designation: list[str] | None = Query(default=None),
     # Candidate selections: each person matched exactly, several allowed
     # (`candidate=A&candidate=B`). `search` stays the loose free-text match.
     # Repeated attendee/round/technology values are alternatives too; the
@@ -221,6 +239,9 @@ async def candidates_interviews_monitor(
     # whatever its date. from/to stay required so the request shape does not
     # change; the store ignores them for this view.
     unresolved_only: bool = Query(default=False),
+    # Daily Ops' Pending Status filter: every interview whose time has passed
+    # with no status recorded, whatever its date. from/to are ignored for it.
+    pending_status: bool = Query(default=False),
 ):
     from fastapi import HTTPException
 
@@ -242,9 +263,12 @@ async def candidates_interviews_monitor(
             filter_channel=channel,
             filter_round=round,
             filter_technology=technology,
+            filter_designation=designation,
             filter_candidate=candidate,
             upcoming_only=upcoming_only,
             unresolved_only=unresolved_only,
+            # `is True`: called directly, an omitted flag is its Query default.
+            pending_status=pending_status is True,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -258,7 +282,10 @@ async def candidates_interviews_upcoming(
     channel: str | None = Query(default=None),
     include_today: bool = Query(default=True),
     phase: str | None = Query(default=None),
-    lookback_days: int = Query(default=30),
+    # None: every unresolved sitting, however old (the Slot Booking span).
+    lookback_days: int | None = Query(default=None),
+    # Every date, ahead as well: the sidebar badge counts all unresolved interviews.
+    all_time: bool = Query(default=False),
 ):
     from features import candidate_store
 
@@ -273,6 +300,7 @@ async def candidates_interviews_upcoming(
         include_today_pending=include_today,
         phase=phase,
         lookback_days=lookback_days,
+        all_time=all_time is True,
     )
     return {"status": "ok", **payload}
 @router.get("/candidates/interviews/global")
@@ -285,6 +313,7 @@ async def candidates_interviews_global(
     channel: str | None = Query(default=None),
     round: list[str] | None = Query(default=None),
     technology: list[str] | None = Query(default=None),
+    designation: list[str] | None = Query(default=None),
     # Candidate selections: each person matched exactly, several allowed
     # (`candidate=A&candidate=B`). `search` stays the loose free-text match.
     # Repeated attendee/round/technology values are alternatives too; the
@@ -292,6 +321,8 @@ async def candidates_interviews_global(
     candidate: list[str] | None = Query(default=None),
     upcoming_only: bool = Query(default=False),
     unresolved_only: bool = Query(default=False),
+    # Daily Ops' Pending Status filter: ended, no status, any date.
+    pending_status: bool = Query(default=False),
 ):
     from fastapi import HTTPException
 
@@ -313,13 +344,26 @@ async def candidates_interviews_global(
             filter_channel=channel,
             filter_round=round,
             filter_technology=technology,
+            filter_designation=designation,
             filter_candidate=candidate,
             upcoming_only=upcoming_only,
             unresolved_only=unresolved_only,
+            # `is True`: called directly, an omitted flag is its Query default.
+            pending_status=pending_status is True,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"status": "ok", **payload}
+    # Who can be recorded as attending: the private people registry's staff,
+    # then Tool. Carried on the read Daily Ops already makes, so the dashboard
+    # holds no names and asks nothing extra.
+    from features import people_registry
+
+    return {
+        "status": "ok",
+        **payload,
+        "attendee_options": list(people_registry.interview_attendee_names()),
+        "default_attendee": people_registry.get().values["default_interview_attendee"],
+    }
 @router.get("/candidates/interviews/filter-options")
 async def candidates_interviews_filter_options(
     request: Request,
@@ -460,6 +504,19 @@ async def candidates_interviews_slots_update(cid: str, request: Request, body: d
 
 ROUND_MISSING_MESSAGE = "Interview round is missing. Update the round before changing the status."
 RESUME_MISSING_MESSAGE = "Resume is missing. Upload the resume before changing the status."
+
+
+def _former_member_assignment(reference) -> dict | None:
+    """The error for assigning new work to a member recorded as having left."""
+    try:
+        from features import team_membership
+
+        reason = team_membership.assignment_block_reason(reference)
+    except Exception:  # noqa: BLE001 - an unreadable registry never blocks work
+        return None
+    if not reason:
+        return None
+    return {"status": "error", "message": reason, "former_member": True}
 
 
 def _is_admin_request(request: Request) -> bool:
@@ -684,14 +741,59 @@ def _phone_taken_by_another_person(candidate_store, *, phone, name, service_type
         ),
         "phone_taken": True,
     }
+def _classification_form(body: dict) -> tuple[dict | None, dict | None]:
+    """Take the Technical Designation fields out of a candidate body.
+
+    Returns (form, refusal). The form is checked before the candidate is saved,
+    so an unknown designation never leaves a saved candidate half-recorded."""
+    from features import candidate_classification
+
+    form = body.pop("classification", None)
+    if not isinstance(form, dict) or not str(form.get("designation_id") or "").strip():
+        return None, None
+    problem = candidate_classification.form_problem(form)
+    if problem:
+        return None, {"status": "error", "message": problem}
+    return form, None
+
+
+def _record_classification(request: Request, row: dict, form: dict | None) -> dict:
+    """Record the chosen designation, stack and skills for a saved candidate and
+    return the response. Never marks it verified: that stays an administrator's
+    decision from the resume. A refusal (a handler changing a verified record)
+    is returned beside the saved candidate, which is not undone."""
+    from api.routers.designations import _actor, _can_edit
+    from features import candidate_classification, candidate_store
+
+    if not form:
+        return {"status": "ok", "candidate": row}
+    cid = str(row.get("id") or "")
+    try:
+        candidate_classification.apply_form(
+            cid, form, by=_actor(request), admin=_can_edit(request),
+            source_technology=str(row.get("technology") or ""),
+            current=candidate_store.classification_record(row),
+        )
+    except candidate_classification.ClassificationError as exc:
+        return {"status": "ok", "candidate": row, "classification_error": str(exc)}
+    return {"status": "ok", "candidate": candidate_store.get_candidate(cid) or row}
+
+
 @router.post("/candidates")
 async def candidates_create(request: Request, body: dict):
     from core.dashboard_access import prepare_candidate_body
     from features import candidate_store
 
+    body = dict(body or {})
+    form, refusal = _classification_form(body)
+    if refusal:
+        return refusal
     body = prepare_candidate_body(request, body)
     if not (body.get("name") or "").strip():
         return {"status": "error", "message": "Name is required"}
+    blocked = _former_member_assignment(body.get("reference"))
+    if blocked:
+        return blocked
     taken = _phone_taken_by_another_person(
         candidate_store,
         phone=str(body.get("phone") or "").strip(),
@@ -706,7 +808,7 @@ async def candidates_create(request: Request, body: dict):
         row = candidate_store.create_candidate(body)
     except ValueError as exc:
         return {"status": "error", "message": str(exc), "duplicate_candidate": "already exists" in str(exc).lower()}
-    return {"status": "ok", "candidate": row}
+    return _record_classification(request, row, form)
 @router.patch("/candidates/{cid}")
 async def candidates_update(cid: str, request: Request, body: dict):
     from core.dashboard_access import assert_candidate_row_access, prepare_candidate_body
@@ -718,6 +820,9 @@ async def candidates_update(cid: str, request: Request, body: dict):
     assert_candidate_row_access(request, existing)
     body = dict(body or {})
     allow_shorter_name = bool(body.pop("allow_shorter_name", False))
+    form, refusal = _classification_form(body)
+    if refusal:
+        return refusal
     # The placement fee is company money: only an admin sets its CTC or the
     # amount received. Re-sending the stored value is not a change.
     for field in ("placement_ctc", "placement_fee_received"):
@@ -736,6 +841,14 @@ async def candidates_update(cid: str, request: Request, body: dict):
     )
     if problem:
         return {"status": "error", **problem}
+    # Re-assigning a row to a member who has left is new work for them. A row
+    # that already carries their name keeps it: history is not rewritten.
+    if "reference" in body and " ".join(str(body.get("reference") or "").casefold().split()) != " ".join(
+        str(existing.get("reference") or "").casefold().split()
+    ):
+        blocked = _former_member_assignment(body.get("reference"))
+        if blocked:
+            return blocked
     if "phone" in body and (
         candidate_store.candidate_phone_identity(body.get("phone"))
         != candidate_store.candidate_phone_identity(existing.get("phone"))
@@ -761,7 +874,7 @@ async def candidates_update(cid: str, request: Request, body: dict):
         return {"status": "error", "message": str(exc), "duplicate_phone": "already belongs" in str(exc).lower()}
     if not row:
         return {"status": "error", "message": "Candidate not found"}
-    return {"status": "ok", "candidate": row}
+    return _record_classification(request, row, form)
 @router.delete("/candidates/{cid}")
 async def candidates_delete(cid: str, request: Request):
     from core.dashboard_access import assert_candidate_row_access
@@ -1012,21 +1125,47 @@ async def candidates_upload_profile_photo(
     }
 @router.delete("/candidates/{cid}/proofs/{pid}")
 async def candidates_delete_proof(cid: str, pid: str, request: Request):
-    from core.dashboard_access import assert_candidate_row_access
-    from features import candidate_store
+    """Delete one payment proof, every copy of it, as the editor shows it.
 
+    The row in the path is the one the proof names as its owner; `?view=` is
+    the candidate on screen. A proof copied onto a slot row can name an owner
+    row that has since gone, so the view row stands in for it. A proof whose
+    screenshot is lost is a record only, and deleting it never changes a
+    payment figure (see `candidate_store.delete_payment_proof`).
+    """
+    from core.dashboard_access import assert_candidate_row_access
+    from features import candidate_store, payment_receipts
+
+    view = str(request.query_params.get("view") or "").strip()
     existing = candidate_store.get_candidate(cid)
-    if not existing:
+    shown = candidate_store.get_candidate(view) if view and view != cid else None
+    if not existing and not shown:
         return {"status": "error", "message": "Proof not found"}
-    assert_candidate_row_access(request, existing)
-    ok = candidate_store.delete_proof(cid, pid)
-    if not ok:
-        return {"status": "error", "message": "Proof not found"}
-    row = _proof_change_row(request, cid)
-    from features import payment_receipts
+    for row in (existing, shown):
+        if row:
+            assert_candidate_row_access(request, row)
+    result = await asyncio.to_thread(
+        candidate_store.delete_payment_proof,
+        cid if existing else "", pid,
+        view=view, reviewer=_reviewer_name(request),
+    )
+    if result.get("status") != "deleted":
+        return {
+            "status": "error",
+            "message": result.get("message") or "Proof not found",
+            "reason": result.get("reason") or result.get("status") or "",
+        }
+    row = _proof_change_row(request, cid if existing else view)
     return {
         "status": "ok", "candidate": row,
         "payment_summary": payment_receipts.api_summary(row),
+        "deleted": {
+            "proof_id": pid,
+            "rows": result.get("rows") or [],
+            "screenshot_available": bool(result.get("screenshot_available")),
+            "financially_unchanged": bool(result.get("financially_unchanged")),
+            "audit_entry_id": result.get("audit_entry_id") or "",
+        },
     }
 def _reviewer_name(request) -> str:
     """Who is making this change, for the audit trail.
@@ -1035,7 +1174,12 @@ def _reviewer_name(request) -> str:
     labels the history, so an unnamed session is recorded honestly rather than
     blocking the correction.
     """
-    session = getattr(request, "session", None) or {}
+    try:
+        session = request.session or {}
+    except (AssertionError, AttributeError):
+        # No session middleware on this request (a scripted or test call):
+        # the change is still recorded, under the honest default below.
+        session = {}
     for key in ("username", "user", "email"):
         value = str(session.get(key) or "").strip() if hasattr(session, "get") else ""
         if value:

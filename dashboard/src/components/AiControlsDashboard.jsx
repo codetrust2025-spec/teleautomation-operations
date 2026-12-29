@@ -1,5 +1,7 @@
+import { useChoicePreference } from '../hooks/useOperatorPreference.js'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { API } from '../config.js'
+import { formatIstDate, formatIstDateTime, formatIstTime } from '../utils/istTime.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useConfirm } from '../context/ConfirmContext.jsx'
 import { subscribeNodeActivity, subscribeMailStatus } from '../notifications/mailEventStream.js'
@@ -8,14 +10,20 @@ import AiNodeManager from './AiNodeManager.jsx'
 import { PureOllamaToggle } from './PureOllamaToggle.jsx'
 import { OcrToggle } from './OcrToggle.jsx'
 import { Icon } from './ui/Icon.jsx'
+import { ResetFilters, useFilterReset } from './ui/ResetFilters.jsx'
+import { FilterSelect } from './ui/Filters.jsx'
 import { Button } from './ui/Button.jsx'
 import { Card as KitCard, StatTile } from './ui/Card.jsx'
 import { Alert, Badge } from './ui/Feedback.jsx'
-import { Disclosure, Tabs } from './ui/Tabs.jsx'
+import { Disclosure, Tabs, tabPanelProps } from './ui/Tabs.jsx'
+import { useMobilePage } from './mobile/MobilePage.jsx'
+import { readAiRecruitmentConfigOrThrow } from '../notifications/aiRecruitmentConfig.js'
 
 // All requests use already-shipped Operations routes and cookie authentication.
 // A missing field is unavailable, never a zero or a deployment-time constant.
 export async function aiControlsRequest(path, options = {}) {
+  // A plain read of the config shares the one the app makes as it starts.
+  if (path === SOURCES.config && !options.method) return readAiRecruitmentConfigOrThrow()
   const response = await fetch(`${API}${path}`, {
     credentials: 'include', cache: 'no-store',
     headers: { 'Content-Type': 'application/json' }, ...options,
@@ -45,7 +53,10 @@ const toDate = value => {
   const date = new Date(typeof value === 'number' ? value * 1000 : value)
   return Number.isNaN(date.getTime()) ? null : date
 }
-const when = value => toDate(value)?.toLocaleString() || 'Not recorded'
+const when = value => {
+  const date = toDate(value)
+  return date ? formatIstDateTime(date) : 'Not recorded'
+}
 const text = value => value === true ? 'Enabled' : value === false ? 'Disabled' : value ?? 'Unavailable'
 const sameModel = (a, b) => !!a && !!b && a.replace(/:latest$/, '') === b.replace(/:latest$/, '')
 // Colour carries meaning only where the value has one: zero failures is good,
@@ -81,7 +92,7 @@ function Rows({ headings, rows, empty = 'No records returned by this API.', page
 export function AiControlsDashboard({ request = aiControlsRequest }) {
   const auth = useAuth()
   const { confirm } = useConfirm()
-  const [tab, setTab] = useState(TABS[0][0])
+  const [tab, setTab] = useChoicePreference('ai-controls.tab', TABS[0][0], TABS.map(([name]) => name))
   const [data, setData] = useState({})
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(true)
@@ -89,6 +100,8 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [nodeFilter, setNodeFilter] = useState('all')
+  // Reset Filters (shared): the inventory back to every node, on its first page.
+  const filterReset = useFilterReset([{ value: nodeFilter, initial: 'all', set: setNodeFilter }])
   const [activity, setActivity] = useState({ boot: '', version: -1, nodes: {} })
   const [stream, setStream] = useState('Connecting')
   const [history, setHistory] = useState(null)
@@ -144,7 +157,7 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
     setNotice(`${node.label} primary selection saved for one hour. Model preferences may still route elsewhere.`)
   })
   const unload = async node => {
-    if (!await confirm({ title: `Unload models on ${node.label}?`, message: 'This frees GPU/RAM but does not power off the laptop. Models reload automatically on the next request.', confirmLabel: 'Unload models', variant: 'warn' })) return
+    if (!await confirm({ title: `Unload models on ${node.label}?`, message: 'Frees GPU/RAM. Models reload on the next request.', confirmLabel: 'Unload models', variant: 'warn' })) return
     await action(async () => {
       const result = await request(`/api/ai-recruitment/ollama/nodes/${node.id}/unload`, { method: 'POST', body: '{}' })
       setNotice(`${node.label}: ${result.models_unloaded ?? 'reported'} configured model(s) unloaded.`)
@@ -194,15 +207,18 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
         <div className="ai-controls-section">
           <div className="ai-controls-section-head">
             <h3>Installed models <Badge>{data.catalog ? rows.length : '—'}</Badge></h3>
-            <label className="ai-controls-filter">Node <select className="ui-input" aria-label="Model inventory node" value={nodeFilter} onChange={e => setNodeFilter(e.target.value)}><option value="all">All nodes</option>{catalog.map(n => <option key={n.id} value={n.id}>{n.label}</option>)}</select></label>
+            <div className="ai-controls-filters">
+              <FilterSelect className="ai-controls-filter" icon="layers" label="Model inventory node" value={nodeFilter} onChange={setNodeFilter} options={[{ value: 'all', label: 'All nodes' }, ...catalog.map(n => ({ value: n.id, label: n.label }))]} />
+              <ResetFilters filters={filterReset} className="ui-filter-bar__reset ai-controls-reset" />
+            </div>
           </div>
           <Rows key={nodeFilter} headings={['Model', 'Node', 'Disk size', 'Availability', 'Residency']} rows={rows} pageSize={6} label="Model inventory" highlight={row => sameModel(row[0], selection?.model)} className="ai-controls-inventory" />
         </div>
       </Card>
       <Card title="AI Policies" aside={!isAdmin && <Badge>Admin only</Badge>}>
         <div className="ai-controls-policies">
-          <div className="ai-control-policy"><PureOllamaToggle />{isAdmin && <Button size="sm" aria-label="View Pure Ollama history" onClick={() => readHistory('pure-ollama')}>View history</Button>}</div>
-          <div className="ai-control-policy"><OcrToggle />{isAdmin && <Button size="sm" aria-label="View OCR history" onClick={() => readHistory('ocr')}>View history</Button>}</div>
+          <div className="ai-control-policy"><PureOllamaToggle />{isAdmin && <Button size="sm" aria-label="View history: Pure Ollama" onClick={() => readHistory('pure-ollama')}>View history</Button>}</div>
+          <div className="ai-control-policy"><OcrToggle />{isAdmin && <Button size="sm" aria-label="View history: OCR" onClick={() => readHistory('ocr')}>View history</Button>}</div>
         </div>
         {history && <div className="ai-controls-section" aria-live="polite">
           <div className="ai-controls-section-head"><h3>{history.policy === 'ocr' ? 'OCR' : 'Pure Ollama'} policy history</h3><Button size="sm" variant="ghost" onClick={() => setHistory(null)}>Close</Button></div>
@@ -241,7 +257,7 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
           <Tile label="Gateway" value={gateway ? gateway.charAt(0).toUpperCase() + gateway.slice(1) : 'Unavailable'} detail={status?.configured_model ? `Configured model ${status.configured_model}` : 'Model unavailable'} tone={!gateway ? '' : gateway === 'healthy' ? 'good' : 'warn'} />
           <Tile label="AI nodes reachable" value={data.nodes ? `${reachable} / ${nodes.length}` : 'Unavailable'} tone={!data.nodes || !nodes.length ? '' : reachable === nodes.length ? 'good' : reachable ? 'warn' : 'bad'} />
           <Tile label="Mailboxes in ERROR" value={number(errorCount)} tone={failureTone(errorCount)} />
-          <Tile label="Last successful inference" value={lastSuccess ? lastSuccess.toLocaleTimeString() : 'Not recorded'} detail={lastSuccess ? lastSuccess.toLocaleDateString() : 'From gateway status'} tone={lastSuccess ? 'info' : ''} />
+          <Tile label="Last successful inference" value={lastSuccess ? formatIstTime(lastSuccess) : 'Not recorded'} detail={lastSuccess ? formatIstDate(lastSuccess) : 'From gateway status'} tone={lastSuccess ? 'info' : ''} />
         </div>
         <div className="ai-controls-test-actions">
           <Button disabled={busy} onClick={() => test('connection')}><Icon name="bolt" />Test Connection</Button>
@@ -283,14 +299,20 @@ export function AiControlsDashboard({ request = aiControlsRequest }) {
     </div>
   </div>
 
+  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh.
+  useMobilePage({ onRefresh: refresh })
   return <div className="ai-controls ui-page">
-    <div className="ai-controls-toolbar"><p>Operations AI Control Center</p><div><span>Last refreshed: {updated ? updated.toLocaleTimeString() : 'Not yet'}</span><Button disabled={loading} onClick={refresh}><Icon name="refresh" />{loading ? 'Refreshing…' : 'Refresh'}</Button></div></div>
-    <Tabs label="AI Controls sections" className="ai-controls-tabs" tabs={TABS.map(([name, icon]) => ({ id: name, label: name, icon }))} value={tab} onChange={setTab} />
+    {/* The two sections and Refresh share one row: the shell header names
+        the page, and Refresh's tooltip says when it last read. */}
+    <div className="ai-controls-toolbar">
+      <Tabs label="AI Controls sections" className="ai-controls-tabs" idPrefix="ai-controls" tabs={TABS.map(([name, icon]) => ({ id: name, label: name, icon }))} value={tab} onChange={setTab} />
+      <Button className="ai-controls-refresh" disabled={loading} onClick={refresh} title={updated ? `Refresh. Updated ${formatIstTime(updated)} IST` : 'Refresh'}><Icon name="refresh" /><span className="ai-controls-refresh__label">{loading ? 'Refreshing…' : 'Refresh'}</span></Button>
+    </div>
     {!!Object.keys(errors).length && <Alert className="ai-controls-errors">{Object.entries(errors).map(([key, message]) => <span key={key}>{key}: {message}</span>)}</Alert>}
     {notice && <Alert tone="info" className="ai-controls-notice">{notice}</Alert>}
     {/* Both panels stay mounted, so an unsaved model draft, a filter or an open
         history survives a look at the other tab. */}
-    <section aria-label="AI Management panel" hidden={tab !== 'AI Management'}>{management}</section>
-    <section aria-label="Monitoring panel" hidden={tab !== 'Monitoring'}>{monitoring}</section>
+    <section aria-label="AI Management panel" {...tabPanelProps('ai-controls', 'AI Management')} hidden={tab !== 'AI Management'}>{management}</section>
+    <section aria-label="Monitoring panel" {...tabPanelProps('ai-controls', 'Monitoring')} hidden={tab !== 'Monitoring'}>{monitoring}</section>
   </div>
 }

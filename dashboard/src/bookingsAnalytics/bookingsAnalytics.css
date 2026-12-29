@@ -5,7 +5,7 @@
    page's own layout and its own controls: the counters, the donut, the bar
    lists, the sortable table, the status chips and the three list views.
 
-   The chart colours (candidate ranks, levels, technologies) are data, set in
+   The chart colours (candidate ranks, levels, designations) are data, set in
    the component; interview outcomes use the tones plus three --hue-* tokens.
 
    Desktop (>=1280px): one toolbar line, seven counters on one line, then
@@ -45,44 +45,17 @@
 .ba-tone--yellow, .ba-kpi--yellow { --ba-tone: var(--hue-yellow); }
 
 /* ── Toolbar ── */
-.ba-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ba-toolbar__end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-left: auto; }
-.ba-updated { color: var(--ui-text-subtle); font-size: var(--fs-xs); white-space: nowrap; }
 
-/* The period button and the three filter dropdowns: kit control surfaces. */
-.ba-control,
-.ba-toolbar .dark-select__trigger.ba-control {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--control-h-md);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--ui-control-border);
-  border-radius: var(--radius-md);
-  background: var(--ui-control-bg);
-  color: var(--ui-text);
-  font: var(--fw-medium) var(--fs-sm)/1 var(--font-ui);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.ba-control:hover { border-color: var(--ui-control-border-hover); }
-.ba-control:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.ba-control__caret { color: var(--ui-text-subtle); }
+/* The period button and the three dropdowns are the shared filter controls
+   (components/ui/filters.css, 16 Dec 2026). */
 .ba-control--range { min-width: 132px; }
 
-.ba-select { position: relative; display: inline-flex; min-width: 0; }
-.ba-select__icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ui-text-subtle); pointer-events: none; z-index: 1; }
-.ba-toolbar .ba-select .dark-select__trigger.ba-control { width: auto; min-width: 168px; max-width: 300px; padding-left: 33px; }
-/* A filter in use is the current choice: an accent edge, no fill. */
-.ba-select.is-set .dark-select__trigger.ba-control { border-color: var(--accent-border); }
-.ba-select.is-set .ba-select__icon { color: var(--accent-text); }
-
 .ba-range { position: relative; }
+/* Fixed, under the period button and inside the viewport: AnchoredPopover. */
 .ba-range__menu {
-  position: absolute;
+  position: fixed;
   z-index: calc(var(--z-drawer) + 200);
-  top: calc(100% + 6px);
-  left: 0;
   width: 300px;
   padding: var(--space-3);
   border: 1px solid var(--ui-card-border);
@@ -124,7 +97,6 @@
 /* Kit buttons on this page. Refresh and Export give up their words where the
    toolbar is tight (below); the row and close buttons are icon squares. */
 .ba-page .ui-btn > svg, .ba-view .ui-btn > svg { flex: 0 0 auto; }
-.ba-page .ba-clear { border-style: dashed; border-color: var(--ui-control-border); }
 .ba-page .ba-icon-button, .ba-view .ba-icon-button { width: var(--control-h-sm); padding: 0; }
 .ba-page .ui-btn--link, .ba-view .ui-btn--link { gap: var(--space-1); font-size: var(--fs-xs); }
 
@@ -289,7 +261,10 @@ button.ba-kpi:disabled { cursor: default; }
 }
 .ba-table__name:hover { text-decoration: underline; }
 .ba-table__name:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
-.ba-rank { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--ba-accent) 22%, transparent); color: var(--ba-accent); font-size: var(--fs-2xs); font-weight: var(--fw-bold); }
+.ba-rank { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--ba-accent) 22%, transparent); color: color-mix(in srgb, var(--ba-accent) 75%, var(--ui-text-strong)); font-size: var(--fs-2xs); font-weight: var(--fw-bold); }
+/* The number is its accent lifted a quarter toward the strong text colour: on its own tint the
+   plain accent read 3.4–4.5:1 for half the palette; lifted, every one is at
+   least 4.5:1 (WCAG AA). The chip and the charts keep the plain accent. */
 .ba-share { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; }
 .ba-share > span { color: var(--ui-text-muted); font-size: var(--fs-xs); text-align: right; }
 .ba-share i { height: 6px; overflow: hidden; border-radius: var(--radius-pill); background: var(--tone-neutral-soft); }
@@ -321,7 +296,7 @@ button.ba-kpi:disabled { cursor: default; }
   .ba-table__act { width: 34px; }
 }
 
-/* Bars: Interview levels, Tech stack, All technologies */
+/* Bars: Interview levels, Technical Designation, All designations */
 .ba-bars { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .ba-bar {
   display: grid;
@@ -356,7 +331,7 @@ button.ba-kpi:disabled { cursor: default; }
   .ba-card--levels .ba-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-2); }
 }
 
-/* ── Separate views: All candidates, All technologies, Interviews ──
+/* ── Separate views: All candidates, All designations, Interviews ──
    The kit dialog's scrim, surface and title, sized for long lists. */
 .ba-view {
   position: fixed;
@@ -392,7 +367,8 @@ button.ba-kpi:disabled { cursor: default; }
 .ba-view__tools .ba-search { flex: 1 1 260px; max-width: 420px; }
 
 /* Status chips: a filter per outcome, coloured by it when chosen. */
-.ba-status-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* The interview status tabs are the common Tabs (Tabs.jsx); .ba-status-tab
+   is left for the "only selected" toggle beside the search. */
 .ba-status-tab {
   display: inline-flex;
   align-items: center;
@@ -469,16 +445,8 @@ button.ba-kpi:disabled { cursor: default; }
 }
 
 @media (max-width: 599px) {
-  .ba-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .ba-toolbar > .ba-clear,
-  .ba-toolbar__end { grid-column: 1 / -1; }
-  .ba-control--range { width: 100%; min-width: 0; }
-  .ba-toolbar .ba-select { width: 100%; }
-  .ba-toolbar .ba-select .dark-select__trigger.ba-control { width: 100%; min-width: 0; max-width: none; height: var(--control-h-lg); }
-  .ba-control { height: var(--control-h-lg); }
   .ba-range__menu { width: min(320px, calc(100vw - 20px)); }
   .ba-toolbar__end { display: grid; grid-template-columns: minmax(0, 1fr) var(--control-h-lg) var(--control-h-lg); margin-left: 0; }
-  .ba-toolbar__end .ba-updated { grid-column: 1 / -1; order: 2; text-align: right; }
   .ba-page .ba-button--icon-text { width: var(--control-h-lg); }
   .ba-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
   .ba-kpi { padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); }
@@ -506,3 +474,4 @@ button.ba-kpi:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .ba-donut__segment { transition: none; }
 }
+

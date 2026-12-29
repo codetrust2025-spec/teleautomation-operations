@@ -51,7 +51,7 @@ function interviewRow(date, name) {
     time: '10:00',
     technology: 'Python',
     interview_round: 'L1',
-    interview_attendee: 'Bhavana',
+    interview_attendee: 'Staff Two',
   }
 }
 
@@ -64,6 +64,8 @@ function mockFetch() {
     if (url.pathname.endsWith('/interviews/global')) {
       return jsonResponse({
         status: 'ok',
+        // Who can attend comes from the server's people registry.
+        attendee_options: ['Staff One', 'Staff Two', 'Tool'], default_attendee: 'Staff Two',
         interviews: { count: 0, attended_count: 0, pending_count: 0, not_attended_count: 0 },
         available_months: [
           { value: '2026-09', label: 'Sep 2026', count: 4 },
@@ -106,7 +108,7 @@ async function renderPanel() {
 }
 
 function dateTrigger() {
-  return screen.getByRole('button', { name: 'Filter interviews by date' })
+  return screen.getByRole('button', { name: /^Filter interviews by date/ })
 }
 
 async function openCalendar() {
@@ -158,13 +160,16 @@ describe('the date control replaces the month dropdown', () => {
     expect(screen.queryByRole('dialog', { name: 'Choose a date' })).toBeNull()
   })
 
-  it('offers Today in presets alongside Upcoming, but no redundant Yesterday/Tomorrow quick picks', async () => {
+  // Today is the quick filter beside Filters (11 Dec 2026): the calendar
+  // offering it as well put two Today buttons side by side.
+  it('offers Upcoming but not Today, which has its own button, nor Yesterday/Tomorrow quick picks', async () => {
     await renderPanel()
     const calendar = await openCalendar()
 
-    expect(within(calendar).getByRole('button', { name: 'Today' })).toBeInTheDocument()
     expect(within(calendar).getByRole('button', { name: 'Upcoming' })).toBeInTheDocument()
-    for (const label of ['Yesterday', 'Tomorrow']) {
+    // The visible caption; the button's text now opens with its name for screen readers.
+    expect(dateTrigger().querySelector('.ops-datepicker__label').textContent).toBe('Date')
+    for (const label of ['Today', 'Yesterday', 'Tomorrow']) {
       expect(within(calendar).queryByRole('button', { name: label })).toBeNull()
     }
     expect(within(calendar).getByRole('grid')).toBeInTheDocument()
@@ -304,15 +309,23 @@ describe('the chosen day survives', () => {
 })
 
 describe('default behavior and clearing the date', () => {
-  it('defaults to showing upcoming interviews when no date is picked', async () => {
+  it('opens on Pending Status and Upcoming together; Pending Status narrows to any date, and back', async () => {
     await renderPanel()
 
     expect(dateTrigger()).toHaveTextContent('Upcoming')
     await waitFor(() => expect(lastRosterCall().pathname).toMatch(/\/interviews\/monitor$/))
     expect(lastRosterCall().searchParams.get('upcoming_only')).toBe('true')
+    expect(rosterCalls().some(url => url.searchParams.get('pending_status') === 'true')).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: /^Pending Status/ }))
+    await waitFor(() => expect(dateTrigger()).toHaveTextContent('Any date'))
+    await waitFor(() => expect(lastRosterCall().searchParams.get('pending_status')).toBe('true'))
+    fireEvent.click(screen.getByRole('button', { name: /^Pending Status/ }))
+    await waitFor(() => expect(dateTrigger()).toHaveTextContent('Upcoming'))
+    await waitFor(() => expect(lastRosterCall().searchParams.get('upcoming_only')).toBe('true'))
   })
 
-  it('filters by single day when date picked and the page Reset goes back to upcoming', async () => {
+  it('filters by single day when date picked and the page Reset goes back to Pending Status and Upcoming', async () => {
     await renderPanel()
 
     let calendar = await openCalendar()
@@ -325,24 +338,26 @@ describe('default behavior and clearing the date', () => {
     // No Clear in the calendar (25 Nov): the page Reset is the only reset.
     expect(within(calendar).queryByRole('button', { name: 'Clear' })).toBeNull()
     fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
 
     await waitFor(() => expect(dateTrigger()).toHaveTextContent('Upcoming'))
     await waitFor(() => expect(lastRosterCall().pathname).toMatch(/\/interviews\/monitor$/))
     expect(lastRosterCall().searchParams.get('upcoming_only')).toBe('true')
+    expect(screen.getByRole('button', { name: /^Pending Status/ })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('filters by Today preset and switches back to upcoming preset', async () => {
+  it('filters by the Today button, names the day under Date, and switches back to upcoming preset', async () => {
     await renderPanel()
 
-    let calendar = await openCalendar()
-    fireEvent.click(within(calendar).getByRole('button', { name: 'Today' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }))
 
-    await waitFor(() => expect(dateTrigger()).toHaveTextContent('Today'))
     await waitFor(() => expect(lastRosterCall().pathname).toMatch(/\/interviews\/daily$/))
     expect(lastRosterCall().searchParams.get('date')).toBe(TODAY)
+    // The day itself, not a second "Today" beside the button.
+    expect(dateTrigger()).not.toHaveTextContent('Today')
+    expect(screen.getAllByRole('button', { name: 'Today' })).toHaveLength(1)
 
-    calendar = await openCalendar()
+    const calendar = await openCalendar()
     fireEvent.click(within(calendar).getByRole('button', { name: 'Upcoming' }))
 
     await waitFor(() => expect(dateTrigger()).toHaveTextContent('Upcoming'))
@@ -402,12 +417,12 @@ describe('a day with nothing on it', () => {
     await renderPanel()
 
     fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
-    toggleFilterValue('Attendee filter', 'Nikhila')
+    toggleFilterValue('Attendee filter', 'Staff One')
     fireEvent.click(screen.getByRole('button', { name: /^Apply/ }))
     const calendar = await openCalendar()
     fireEvent.click(dayCell(calendar, 'Monday', '7 September', '2026'))
 
-    await waitFor(() => expect(screen.getByText(/attendee Nikhila/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/attendee Staff One/)).toBeInTheDocument())
   })
 
   it('goes back to rows when a day that has them is chosen', async () => {

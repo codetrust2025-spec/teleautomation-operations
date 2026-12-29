@@ -1047,7 +1047,7 @@ def test_an_unrelated_calendar_event_is_still_a_new_booking(monkeypatch):
 
 
 def test_different_calendar_invites_can_share_the_exact_same_time(monkeypatch):
-    """Nitin-style parallel invites must not block each other by time."""
+    """Nolvin-style parallel invites must not block each other by time."""
     monkeypatch.setenv("AI_INTERVIEW_AUTO_BOOKING_ENABLED", "true")
     rows = []
     _candidate, audits = install_store_fakes(monkeypatch, rows=rows)
@@ -1061,16 +1061,16 @@ def test_different_calendar_invites_can_share_the_exact_same_time(monkeypatch):
 
     monkeypatch.setattr(booking.candidate_store, "assign_interview_slot", _assign)
     first = result()
-    first["calendar"] = {"uid": "nitin-invite-one", "sequence": 0}
+    first["calendar"] = {"uid": "nolvin-invite-one", "sequence": 0}
     second = result()
-    second["calendar"] = {"uid": "nitin-invite-two", "sequence": 0}
+    second["calendar"] = {"uid": "nolvin-invite-two", "sequence": 0}
 
-    one = execute_event(first, message_id="nitin-gm-1", thread_id="nitin-thread-1")
-    two = execute_event(second, message_id="nitin-gm-2", thread_id="nitin-thread-2")
+    one = execute_event(first, message_id="nolvin-gm-1", thread_id="nolvin-thread-1")
+    two = execute_event(second, message_id="nolvin-gm-2", thread_id="nolvin-thread-2")
 
     assert one["status"] == two["status"] == "Auto Booked"
     assert [row["interview_calendar_uid"] for row in rows] == [
-        "nitin-invite-one", "nitin-invite-two",
+        "nolvin-invite-one", "nolvin-invite-two",
     ]
     assert {(row["date"], row["time"], row["time_end"]) for row in rows} == {
         ("2099-07-20", "15:00", "15:30"),
@@ -1478,3 +1478,39 @@ def test_a_cancellation_cannot_release_an_interview_already_cancelled(monkeypatc
     assert outcome["failure_code"] == "BOOKING_NOT_FOUND"
     assert released == []
     assert audits[-1]["booking_status"] == "Blocked"
+
+
+import pytest as _pytest
+
+
+@_pytest.mark.parametrize("label, expected", [
+    ("L1 - Technical", "L1"), ("Level 1", "L1"), ("1st Round", "L1"), ("Technical Round - 1", "L1"),
+    ("HR Round", "HR"), ("Final Round", "Final"), ("L2 Interview", "L2"), ("2nd round", "L2"),
+])
+def test_a_round_the_label_states_in_other_words_is_kept(monkeypatch, label, expected):
+    """The model's label named the round, in words other than the canonical
+    one, and was dropped whole: the interview was saved with no round although
+    the invite stated it (11 Dec 2026)."""
+    monkeypatch.setenv("AI_INTERVIEW_AUTO_BOOKING_ENABLED", "true")
+    install_store_fakes(monkeypatch)
+    monkeypatch.setattr(booking.candidate_store, "assign_interview_slot", slot_writer("slot1"))
+    value = result(round=label)
+
+    outcome = execute(value)
+
+    assert outcome["booking"]["interview_round"] == expected
+    assert value["interview"]["round"] == expected
+
+
+@_pytest.mark.parametrize("label", ["Technical", "Managerial Round", "Client Round", "L1 and L2", "Candidate ID: 123"])
+def test_a_label_that_names_no_single_round_still_books_without_one(monkeypatch, label):
+    """Nothing is guessed: no number, or two rounds, stays "Round not specified"."""
+    monkeypatch.setenv("AI_INTERVIEW_AUTO_BOOKING_ENABLED", "true")
+    install_store_fakes(monkeypatch)
+    monkeypatch.setattr(booking.candidate_store, "assign_interview_slot", slot_writer("slot1"))
+    value = result(round=label)
+
+    outcome = execute(value)
+
+    assert outcome["booking"]["interview_round"] == ""
+    assert value["interview"]["round"] is None

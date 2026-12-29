@@ -62,6 +62,10 @@ class FakeGateway:
             return httpx.Response(200, json=self.payments[path.split("/")[2]])
         if path.startswith("/refunds/"):
             return httpx.Response(200, json=self.refunds[path.split("/")[2]])
+        if path == "/refunds":
+            items = [r for r in self.refunds.values() if r["created_at"] >= int(request.url.params["from"])]
+            skip = int(request.url.params["skip"])
+            return httpx.Response(200, json={"items": items[skip:skip + int(request.url.params["count"])]})
         if path == "/settlements/recon/combined":
             return httpx.Response(200, json={"items": self.recon if request.url.params["day"] == str(datetime.now(funnel.IST).day) else []})
         return httpx.Response(404, json={})
@@ -96,7 +100,7 @@ def setup(monkeypatch, tmp_path):
         pytest.skip("Requires disposable PostgreSQL")
     assert is_disposable_test_database(url)
     schema = sql.Identifier("career_funnel_" + uuid4().hex)
-    migration = Path("core/migrations/042_career_funnel.sql").read_text()
+    migration = Path("core/migrations/044_career_funnel.sql").read_text()
 
     @contextmanager
     def connect():

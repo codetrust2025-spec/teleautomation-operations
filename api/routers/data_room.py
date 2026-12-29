@@ -191,12 +191,14 @@ async def data_room_accounts_export(request: Request, format: str = Query(defaul
     except Exception as exc:  # noqa: BLE001 - passwords never leave unrecorded
         raise HTTPException(status_code=503, detail="The download could not be recorded, so it was not made. Try again.") from exc
     return _credentials_file(rows, fmt, export.filename(fmt))
+# Handler sign-ins are payroll-administrator business, as Attendance -> Team
+# management is: any signed-in operator could create, change or remove one here.
 @router.patch("/data-room/credentials/handlers/{username}")
 async def data_room_update_handler(username: str, body: dict, request: Request):
-    from core.dashboard_access import require_fleet_admin
+    from core.operations_api_helpers import require_payroll_admin
     from features import data_room_credentials_store as creds
 
-    require_fleet_admin(request)
+    require_payroll_admin(request)
     updated, err = creds.update_handler_login(username, body or {})
     if err:
         return {"status": "error", "message": err}
@@ -205,24 +207,46 @@ async def data_room_update_handler(username: str, body: dict, request: Request):
     return {"status": "ok", "credentials": updated}
 @router.post("/data-room/credentials/handlers")
 async def data_room_create_handler(body: dict, request: Request):
-    from core.dashboard_access import require_fleet_admin
+    from core.operations_api_helpers import require_payroll_admin
     from features import data_room_credentials_store as creds
 
-    require_fleet_admin(request)
+    require_payroll_admin(request)
     updated, err = creds.create_handler_login(body or {})
     if err:
         return {"status": "error", "message": err}
     return {"status": "ok", "credentials": updated}
 @router.delete("/data-room/credentials/handlers/{username}")
 async def data_room_delete_handler(username: str, request: Request):
-    from core.dashboard_access import require_fleet_admin
-    from features import data_room_credentials_store as creds
+    """Switch the sign-in off, audited. A handler's login is never deleted.
 
-    require_fleet_admin(request)
-    updated, err = creds.delete_handler_login(username)
-    if err:
-        return {"status": "error", "message": err}
-    return {"status": "ok", "credentials": updated}
+    Deleting it is what made a former member's attendance history
+    unreachable; switched off, it keeps its row, its account id and its
+    history, and Attendance -> Team management can switch it back on.
+    """
+    import asyncio
+
+    from core.operations_api_helpers import operations_actor, require_payroll_admin
+    from features import data_room_credentials_store as creds
+    from features import team_membership as team
+
+    require_payroll_admin(request)
+    try:
+        await asyncio.to_thread(
+            team.switch_off_login, username,
+            actor=operations_actor(request), reason="Switched off from Data Room", source="data_room",
+        )
+    except team.TeamNotFound:
+        return {"status": "error", "message": "Handler not found"}
+    except team.TeamError as exc:
+        return {"status": "error", "message": str(exc)}
+    except team.AuditUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "status": "ok",
+        "switched_off": True,
+        "message": "Sign-in switched off. The login and its history are kept; switch it back on in Attendance → Team management.",
+        "credentials": creds.get_credentials(),
+    }
 @router.patch("/data-room/credentials/vault/{section}/{item_id}")
 async def data_room_update_vault_item(section: str, item_id: str, body: dict, request: Request):
     from core.dashboard_access import require_fleet_admin

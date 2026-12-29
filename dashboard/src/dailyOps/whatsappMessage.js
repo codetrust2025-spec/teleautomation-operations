@@ -1,7 +1,7 @@
 /**
  * WhatsApp follow-up from a Daily Ops booking card (owner, 24 Nov).
  *
- * The icon beside the candidate's number opens WhatsApp with a short message
+ * The card's WhatsApp icon (ContactActions) opens WhatsApp with a short message
  * already written from the card's own data -- the candidate's name, the company
  * and the interview round:
  *   - Pending:  asks the candidate to confirm their attendance;
@@ -9,12 +9,11 @@
  *   - anything else: a plain follow-up about that interview.
  * Nothing is sent: WhatsApp opens with the text ready, and the operator sends it.
  */
+import { contactNumber, whatsappHref } from '../components/ui/contactNumber.js'
+
 /** The number in wa.me form (country code, digits only), or '' when unusable. */
-export function whatsappNumber(phone, defaultCountry = '91') {
-  let digits = String(phone || '').replace(/\D/g, '')
-  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1)
-  if (digits.length === 10) return defaultCountry + digits
-  return digits.length >= 11 && digits.length <= 15 ? digits : ''
+export function whatsappNumber(phone, defaultCountry) {
+  return contactNumber(phone, defaultCountry)?.digits || ''
 }
 
 /** "your L1 interview with Accenture" -- each part only when the card has it. */
@@ -39,6 +38,5 @@ export function whatsappMessage({ name, company, round, status }) {
 
 /** The wa.me link with the message filled in, or '' when there is no usable number. */
 export function whatsappLink(card) {
-  const number = whatsappNumber(card?.phone)
-  return number ? `https://wa.me/${number}?text=${encodeURIComponent(whatsappMessage(card))}` : ''
+  return whatsappHref(card?.phone, { message: whatsappMessage(card || {}) })
 }

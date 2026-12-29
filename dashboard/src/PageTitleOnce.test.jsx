@@ -18,7 +18,7 @@
  * outside the shell, so its own "Book Interview Slot" header is the only one.
  */
 import React from 'react'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./context/AuthContext.jsx', async (importOriginal) => ({
@@ -74,7 +74,8 @@ const PAGES = [
     keeps: () => [
       screen.getByRole('tablist', { name: 'Mail alerts filter tabs' }),
       screen.getByRole('button', { name: 'Clear all notifications' }),
-      screen.getByText('Live'),
+      // Whether mail is live is the shell header's to say; the page keeps Refresh.
+      screen.getByRole('button', { name: 'Refresh' }),
     ],
   },
   {
@@ -96,7 +97,7 @@ const PAGES = [
   {
     label: 'Data Room',
     oldTitle: /^data room$/i,
-    keeps: () => [screen.getByRole('navigation', { name: 'Data room sections' })],
+    keeps: () => [screen.getByRole('tablist', { name: 'Data room sections' })],
   },
   {
     label: 'Attendance',
@@ -118,6 +119,7 @@ function respond(url) {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/')
   vi.stubGlobal('fetch', vi.fn(async (url) => respond(url)))
 })
 afterEach(() => {
@@ -143,6 +145,19 @@ async function open(label) {
   await act(async () => { fireEvent.click(link) })
 }
 
+it('restores a dashboard deep link and follows browser navigation', async () => {
+  window.history.replaceState(null, '', '/#view=attendance')
+  await openShell()
+  expect(screen.getByRole('heading', { name: 'Attendance', level: 1 })).toBeInTheDocument()
+  await open('Candidates')
+  expect(window.location.hash).toBe('#view=candidates')
+  await act(async () => {
+    window.history.replaceState(null, '', '/#view=slot-booking')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  expect(screen.getByRole('heading', { name: 'Daily Ops', level: 1 })).toBeInTheDocument()
+})
+
 describe('each page is named once, by the shell header', () => {
   for (const page of PAGES) {
     it(`${page.label}: one title, and the page's own controls are still there`, async () => {
@@ -166,7 +181,9 @@ describe('each page is named once, by the shell header', () => {
       expect(repeated.map(h => h.textContent)).toEqual([])
       expect(main.querySelector('h1')).toBeNull()
 
-      for (const control of page.keeps()) expect(main.contains(control)).toBe(true)
+      // Candidates is loaded when first opened (Phase 3): wait for it to arrive.
+      const controls = await waitFor(() => page.keeps())
+      for (const control of controls) expect(main.contains(control)).toBe(true)
 
       // The whole shell, header included, for scripts/layout_harness.py.
       captureLayout(`page-title-once-${page.label.toLowerCase().replace(/\W+/g, '-')}`, document.querySelector('.desktop-app'))

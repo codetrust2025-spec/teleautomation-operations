@@ -53,12 +53,19 @@ def invite(link):
 def reminder(link, *, subject=REMINDER_SUBJECT):
     body = f'<a href="{CHECK}">Check your system</a>' + (f' <a href="{link}">Join</a>' if link else "")
     return {"provider_message_id": "reminder-message", "provider_thread_id": "reminder-thread",
-            "subject": subject, "html_body": body, "sent_at": "2026-09-22T04:30:20Z"}
+            "subject": subject, "html_body": body, "sent_at": "2026-09-22T04:30:20Z",
+            "sender_email": "noreply@hirepro.in"}
 
 
 def book(monkeypatch, message, *, source=None, rows=(BOOKED,), calendar=None, **interview):
     """Run the incoming mail through the real executor against the stored bookings."""
     monkeypatch.setenv("AI_INTERVIEW_AUTO_BOOKING_ENABLED", "true")
+    # HirePro writes "11:00AM" with no zone. A bare time books a new slot only
+    # for a sender the operator says writes India time (P0, 7 Dec 2026); a
+    # reminder of a booking that stands is recognised either way
+    # (tests/test_interview_times_ist.py).
+    monkeypatch.setenv("AI_INTERVIEW_DEFAULT_TIMEZONE", "Asia/Kolkata")
+    monkeypatch.setenv("AI_INTERVIEW_DEFAULT_TIMEZONE_DOMAINS", "hirepro.in")
     _, audits = install_store_fakes(monkeypatch, rows=[dict(row) for row in rows])
     stored_mail = source or invite(wrapped(room()))
     monkeypatch.setattr(booking.mail_store, "booking_source_message",
@@ -199,3 +206,21 @@ def test_a_hand_booking_keeps_its_exact_slot_rule(monkeypatch):
 
     outcome, writes, linked = book(monkeypatch, reminder(wrapped(room())), rows=(by_hand,))
     assert writes == [] and linked == ["booked-from-invite"]
+
+
+# ── A reminder's bare time, with no sender policy ──────────────────────────
+# "11:00AM" names no zone, so it is IST (Phase 4, 12 Dec 2026; from 7 Dec to
+# 12 Dec it was refused as a guess).
+
+def test_a_reminder_with_no_zone_is_still_the_booked_interview(monkeypatch):
+    """A reminder of the interview already booked is that booking, not a new one."""
+    outcome, writes, _ = book(monkeypatch, {**reminder(wrapped(room())), "sender_email": "noreply@ats.example"})
+
+    assert ignored_as_the_booked_interview(outcome, writes)
+
+
+def test_another_interview_with_no_zone_is_booked_as_ist(monkeypatch):
+    outcome, writes, _ = book(monkeypatch, {**reminder(wrapped(room(OTHER_TOKEN))), "sender_email": "noreply@ats.example"})
+
+    assert booked_separately(outcome, writes)
+    assert (writes[0]["time"], writes[0]["time_end"]) == ("11:00", "11:30")

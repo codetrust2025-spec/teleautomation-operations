@@ -1,12 +1,16 @@
+import { useChoicePreference, useOperatorPreference } from '../hooks/useOperatorPreference.js'
+import { FilterBar, FilterSelect } from "../components/ui/Filters.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { API } from '../config.js'
 import { Icon } from '../components/ui/Icon.jsx'
+import { ResetFilters, useFilterReset } from '../components/ui/ResetFilters.jsx'
 import { Button } from '../components/ui/Button.jsx'
+import { AnchoredPopover } from '../components/ui/AnchoredPopover.jsx'
 import { Alert, Badge } from '../components/ui/Feedback.jsx'
-import { DarkSelect } from '../dailyOps/DarkSelect.jsx'
 import { INTERVIEW_STATUSES } from '../dailyOps/interviewStatuses.js'
 import { formatDayLabel } from '../dailyOps/InterviewRoster.jsx'
+import { companyName } from '../dailyOps/companyName.js'
 import { formatClockTime } from '../utils/istTime.js'
 import { SelectedBadge, CandidateSelectedBadge } from '../candidates/SelectedBadge.jsx'
 import { SELECTED_LABEL, isSelectedCandidate } from '../candidates/candidateOutcome.js'
@@ -31,6 +35,11 @@ import {
   topWithOthers,
 } from './analyticsData.js'
 import './bookingsAnalytics.css'
+import { useMobilePage } from '../components/mobile/MobilePage.jsx'
+import { PHONE_QUERY, useMediaQuery } from '../utils/useMediaQuery.js'
+import { cleanDesignation, designationFilterOptions, designationName, useDesignationTaxonomy } from '../designations/designationsApi.js'
+import { DateRangePicker } from '../components/ui/DateRangePicker.jsx'
+import { Tabs } from '../components/ui/Tabs.jsx'
 
 /**
  * Bookings Analytics (21 Oct): the interview booking analytics that used to
@@ -42,11 +51,16 @@ import './bookingsAnalytics.css'
  * the roster's own read. Nothing on the page is a number of its own.
  *
  * The page is one selection. Choosing a candidate, an interview level or a
- * technology anywhere -- a slice, a row, a bar, a dropdown -- narrows every
- * card to it, while the list it was chosen from keeps showing the others, so
- * the choice can be changed in place. The counters open the interviews they
- * count. Long lists (every candidate, every technology, the interviews) open
- * in views of their own rather than stretching the dashboard.
+ * Technical Designation anywhere -- a slice, a row, a bar, a dropdown --
+ * narrows every card to it, while the list it was chosen from keeps showing
+ * the others, so the choice can be changed in place. The counters open the
+ * interviews they count. Long lists (every candidate, every designation, the
+ * interviews) open in views of their own rather than stretching the dashboard.
+ *
+ * Bookings are grouped one way only: by Technical Designation, from the
+ * designation master (features/designation_taxonomy.json). The technology a
+ * booking was entered with is history, shown beside it, never a second
+ * breakdown (owner, 14 Dec 2026).
  */
 
 const PALETTE = ['#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#f43f5e', '#84cc16', '#ec4899', '#14b8a6', '#f97316']
@@ -57,7 +71,8 @@ const TECH_LIMIT = 6
 // while someone can see it, and fresh the moment they come back to it.
 const POLL_MS = 60000
 
-const EMPTY_FILTERS = { candidate: '', technology: '', round: '' }
+// `designation` is a taxonomy id (features/designation_taxonomy.json).
+const EMPTY_FILTERS = { candidate: '', round: '', designation: '' }
 
 const STATUS_TONE = {
   '': 'amber',
@@ -69,6 +84,9 @@ const STATUS_TONE = {
   released_for_reschedule: 'violet',
   re_service: 'yellow',
 }
+
+// The analytics tones by the common Tabs' names (Tabs.jsx).
+const TAB_TONE = { violet: 'purple' }
 
 function rankColor(rank) {
   return rank <= TOP_LIMIT ? PALETTE[(rank - 1) % PALETTE.length] : OTHERS_COLOR
@@ -87,8 +105,8 @@ async function readJson(path, params, signal) {
 function queryFor(range, filters) {
   const params = new URLSearchParams({ from: range.from, to: range.to })
   if (filters.candidate) params.set('candidate', filters.candidate)
-  if (filters.technology) params.set('technology', filters.technology)
   if (filters.round) params.set('round', filters.round)
+  if (filters.designation) params.set('designation', filters.designation)
   return params
 }
 
@@ -109,17 +127,21 @@ function clockNow() {
 
 /* ── Controls ─────────────────────────────────────────────────────────── */
 
-function DateRangeControl({ presetId, range, onPreset, onCustom }) {
+export function DateRangeControl({ presetId, range, onPreset, onCustom }) {
   const [open, setOpen] = useState(false)
   const [from, setFrom] = useState(range.from)
   const [to, setTo] = useState(range.to)
   const wrapRef = useRef(null)
+  const buttonRef = useRef(null)
   const allTime = presetId === 'all_time'
   useEffect(() => { setFrom(allTime ? '' : range.from); setTo(allTime ? '' : range.to) }, [range.from, range.to, allTime])
   useEffect(() => {
     if (!open) return undefined
-    const onDown = event => { if (!wrapRef.current?.contains(event.target)) setOpen(false) }
-    const onKey = event => { if (event.key === 'Escape') setOpen(false) }
+    // The From and To calendars open in a layer of their own (a portal):
+    // a pick there, or Escape to close one, keeps this panel open.
+    const inCalendar = target => Boolean(target?.closest?.('.ops-datepicker__popover'))
+    const onDown = event => { if (!wrapRef.current?.contains(event.target) && !inCalendar(event.target)) setOpen(false) }
+    const onKey = event => { if (event.key === 'Escape' && !inCalendar(event.target)) setOpen(false) }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
@@ -127,34 +149,24 @@ function DateRangeControl({ presetId, range, onPreset, onCustom }) {
   const customValid = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to
   return (
     <div className="ba-range" ref={wrapRef}>
-      <button type="button" className="ba-control ba-control--range" aria-haspopup="dialog" aria-expanded={open} aria-label={`Period: ${formatRange(range)}`} onClick={() => setOpen(value => !value)}>
-        <Icon name="calendar" size={16} />
-        <span className="ba-control__text">{formatRange(range)}</span>
-        <Icon name="chevron-down" size={14} className="ba-control__caret" />
+      <button ref={buttonRef} type="button" className={`ui-filter-control ba-control--range${presetId !== DEFAULT_PRESET ? ' ui-filter-control--active' : ''}`} aria-haspopup="dialog" aria-expanded={open} aria-label={`Period: ${formatRange(range)}`} onClick={() => setOpen(value => !value)}>
+        <Icon name="calendar" size={15} className="ui-filter-control__icon" />
+        <span className="ui-filter-control__text">{formatRange(range)}</span>
+        <Icon name="chevron-down" size={13} strokeWidth={2.2} className="ui-filter-control__chevron" />
       </button>
       {open && (
-        <div className="ba-range__menu" role="dialog" aria-label="Choose a period">
+        <AnchoredPopover anchorRef={buttonRef} className="ba-range__menu" role="dialog" aria-label="Choose a period">
           <div className="ba-range__presets">
             {RANGE_PRESETS.map(preset => (
               <button type="button" key={preset.id} className={presetId === preset.id ? 'is-active' : ''} aria-pressed={presetId === preset.id} onClick={() => { onPreset(preset.id); setOpen(false) }}>{preset.label}</button>
             ))}
           </div>
           <form className="ba-range__custom" onSubmit={event => { event.preventDefault(); if (customValid) { onCustom({ from, to }); setOpen(false) } }}>
-            <label><span>From</span><input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)} aria-label="From date" /></label>
-            <label><span>To</span><input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)} aria-label="To date" /></label>
+            <DateRangePicker from={from} to={to} presets={[]} label="Custom period" onChange={range => { setFrom(range.from); setTo(range.to) }} />
             <Button type="submit" variant="primary" disabled={!customValid}>Apply</Button>
           </form>
-        </div>
+        </AnchoredPopover>
       )}
-    </div>
-  )
-}
-
-function FilterSelect({ icon, label, value, options, onChange }) {
-  return (
-    <div className={`ba-select${value ? ' is-set' : ''}`}>
-      <Icon name={icon} size={15} className="ba-select__icon" />
-      <DarkSelect ariaLabel={label} value={value} options={options} onChange={onChange} className="ba-control ba-control--select" />
     </div>
   )
 }
@@ -173,6 +185,9 @@ function Trend({ change, label, risingIsGood }) {
     </span>
   )
 }
+
+/** Phones show Total and the first three statuses (Attended, Pending, Not attended). */
+const PHONE_KPI_COUNT = 3
 
 function KpiCard({ label, value, total, tone, previous, comparisonLabel, loading, risingIsGood, onOpen, note }) {
   const change = previous === undefined ? undefined : percentChange(value, previous)
@@ -246,7 +261,7 @@ function Donut({ segments, total, activeName, onPick }) {
       <div className="ba-donut__center" aria-live="polite">
         {focus
           ? <><strong>{focus.count}</strong><span title={focus.name}>{focus.name}</span><small>{formatPercent(focus.percent)}</small></>
-          : <><strong>{total}</strong><span>Bookings</span><small>Click a candidate</small></>}
+          : <><strong>{total}</strong><span>Bookings</span></>}
       </div>
     </div>
   )
@@ -286,7 +301,10 @@ function BarList({ items, active, onPick, colorFor, label, disabledReason }) {
 /* ── Candidates ───────────────────────────────────────────────────────── */
 
 function CandidateTable({ rows, limit, selected, onPick, onInterviews, label, emptyText }) {
-  const [sort, setSort] = useState({ key: 'count', dir: 'desc' })
+  const [sort, setSort] = useOperatorPreference(
+    'bookings-analytics.candidate-sort', { key: 'count', dir: 'desc' },
+    value => !!value && ['name', 'count', 'attended'].includes(value.key) && ['asc', 'desc'].includes(value.dir),
+  )
   const shown = useMemo(() => {
     const sorted = [...rows].sort((a, b) => {
       const cmp = sort.key === 'name'
@@ -387,6 +405,10 @@ function View({ title, subtitle, onClose, children, wide = false }) {
 function AllCandidatesView({ rows, selected, onPick, onInterviews, onClose, period }) {
   const [query, setQuery] = useState('')
   const [selectedOnly, setSelectedOnly] = useState(false)
+  const filterReset = useFilterReset([
+    { value: query, initial: '', set: setQuery },
+    { value: selectedOnly, initial: false, set: setSelectedOnly },
+  ])
   const matched = useMemo(() => {
     const found = matchCandidates(rows, query)
     return selectedOnly ? found.filter(row => row.selected) : found
@@ -400,6 +422,7 @@ function AllCandidatesView({ rows, selected, onPick, onInterviews, onClose, peri
         <button type="button" className={`ba-status-tab ba-tone--green${selectedOnly ? ' is-active' : ''}`} aria-pressed={selectedOnly} onClick={() => setSelectedOnly(value => !value)} disabled={!selectedCount && !selectedOnly}>
           ★ {SELECTED_LABEL} only<b>{selectedCount}</b>
         </button>
+        <ResetFilters filters={filterReset} className="ba-reset" />
         <span className="ba-muted">{matched.length} shown</span>
       </div>
       <CandidateTable rows={matched} selected={selected} onPick={onPick} onInterviews={onInterviews} label="All candidates by bookings" emptyText="No candidate matches that search." />
@@ -407,15 +430,16 @@ function AllCandidatesView({ rows, selected, onPick, onInterviews, onClose, peri
   )
 }
 
-function AllTechnologiesView({ items, active, onPick, onClose, period, total }) {
+function AllDesignationsView({ items, active, onPick, onClose, period, total }) {
   const [query, setQuery] = useState('')
+  const filterReset = useFilterReset([{ value: query, initial: '', set: setQuery }])
   const needle = query.trim().toLowerCase()
   const matched = needle ? items.filter(item => item.name.toLowerCase().includes(needle)) : items
   return (
-    <View title="All technologies" subtitle={`${items.length} technologies · ${total} bookings · ${period}`} onClose={onClose}>
-      <div className="ba-view__tools"><SearchBox value={query} onChange={setQuery} placeholder="Search technologies" label="Search all technologies" /><span className="ba-muted">{matched.length} shown</span></div>
-      <BarList items={matched} active={active} onPick={onPick} colorFor={() => '#14b8a6'} label="Technologies" />
-      {!matched.length && <p className="ba-empty">No technology matches that search.</p>}
+    <View title="All designations" subtitle={`${items.length} designations · ${total} bookings · ${period}`} onClose={onClose}>
+      <div className="ba-view__tools"><SearchBox value={query} onChange={setQuery} placeholder="Search designations" label="Search all designations" /><ResetFilters filters={filterReset} className="ba-reset" /><span className="ba-muted">{matched.length} shown</span></div>
+      <BarList items={matched} active={active} onPick={onPick} colorFor={() => '#0ea5e9'} label="Designations" />
+      {!matched.length && <p className="ba-empty">No designation matches that search.</p>}
     </View>
   )
 }
@@ -427,6 +451,12 @@ function InterviewsView({ range, filters, initialStatus, period, onClose }) {
   const [status, setStatus] = useState(initialStatus || '')
   const [query, setQuery] = useState('')
   const [reload, setReload] = useState(0)
+  // Reset Filters here clears this window's search and status tab; the
+  // candidate, level and designation it opened on are the page's filters.
+  const filterReset = useFilterReset([
+    { value: query, initial: '', set: setQuery },
+    { value: status, initial: '', set: setStatus },
+  ])
   useEffect(() => {
     const controller = new AbortController()
     setState(current => ({ ...current, loading: true, error: '' }))
@@ -449,31 +479,37 @@ function InterviewsView({ range, filters, initialStatus, period, onClose }) {
       if (status && rowStatus(row).filterValue !== status) return false
       if (!needle) return true
       if (needle.replace(/^★\s*/, '') === 'selected' && isSelectedCandidate(row)) return true
-      return [row.name, row.interview_company, row.technology_resolved || row.technology, row.interview_round, row.interview_attendee_resolved || row.interview_attendee]
+      return [row.name, row.interview_company, row.designation_display || row.designation, row.technology_resolved || row.technology, row.interview_round, row.interview_attendee_resolved || row.interview_attendee]
         .some(value => String(value || '').toLowerCase().includes(needle))
     })
   }, [state.rows, status, query])
-  const scope = [filters.candidate, filters.round, filters.technology].filter(Boolean).join(' · ')
+  const scope = [filters.candidate, filters.round, filters.designationName || (filters.designation && filters.designation.replace(/_/g, ' '))].filter(Boolean).join(' · ')
   return (
     <View title={filters.candidate ? `${filters.candidate}: interviews` : 'Interviews'} subtitle={`${scope ? `${scope} · ` : ''}${period}`} onClose={onClose} wide>
       <div className="ba-view__tools">
         {/* The fields go in the tooltip: spelled out as the placeholder they
             needed 336px of a phone's 245 in Verdana and were cut at "level,". */}
-        <SearchBox value={query} onChange={setQuery} placeholder="Search interviews" label="Search interviews" title="Search by name, company, level, technology or attendee" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Search interviews" label="Search interviews" title="Search by name, company, level, designation or attendee" />
+        <ResetFilters filters={filterReset} className="ba-reset" />
         <span className="ba-muted">{state.loading ? 'Loading…' : `${shown.length} of ${state.rows.length}`}</span>
       </div>
-      <div className="ba-status-tabs" role="tablist" aria-label="Interview status">
-        {STATUS_FILTERS.filter(entry => entry.filterValue === '' || counts[entry.filterValue] || entry.filterValue === status).map(entry => (
-          <button key={entry.filterValue || 'all'} type="button" role="tab" aria-selected={status === entry.filterValue} className={`ba-status-tab ba-tone--${entry.filterValue ? STATUS_TONE[entry.value] : 'blue'}${status === entry.filterValue ? ' is-active' : ''}`} onClick={() => setStatus(entry.filterValue)}>
-            {entry.label}<b>{counts[entry.filterValue] || 0}</b>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Interview status"
+        className="ba-status-tabs"
+        value={status}
+        onChange={setStatus}
+        tabs={STATUS_FILTERS.filter(entry => entry.filterValue === '' || counts[entry.filterValue] || entry.filterValue === status).map(entry => ({
+          id: entry.filterValue,
+          label: entry.label,
+          count: counts[entry.filterValue] || 0,
+          tone: entry.filterValue ? TAB_TONE[STATUS_TONE[entry.value]] || STATUS_TONE[entry.value] : 'blue',
+        }))}
+      />
       {state.error && <Alert className="ba-error"><span>{state.error}</span><Button variant="link" onClick={() => setReload(n => n + 1)}>Try again</Button></Alert>}
       <div className="ba-table-wrap ba-table-wrap--interviews">
         <table className="ba-table ba-table--interviews" aria-label="Interviews">
           <thead>
-            <tr><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Candidate</th><th scope="col">Level</th><th scope="col">Technology</th><th scope="col">Company</th><th scope="col">Attendee</th><th scope="col">Status</th></tr>
+            <tr><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Candidate</th><th scope="col">Level</th><th scope="col">Designation</th><th scope="col">Company</th><th scope="col">Attendee</th><th scope="col">Status</th></tr>
           </thead>
           <tbody>
             {shown.map(row => {
@@ -483,9 +519,9 @@ function InterviewsView({ range, filters, initialStatus, period, onClose }) {
                   <td data-label="Date">{formatDayLabel(row.date)}</td>
                   <td data-label="Time">{[row.time, row.time_end].filter(Boolean).map(formatClockTime).join(' – ') || '—'}</td>
                   <td data-label="Candidate" className="ba-table__strong">{row.name || '—'}<CandidateSelectedBadge row={row} /></td>
-                  <td data-label="Level">{row.interview_round || (row.booking_type && row.booking_type !== 'Interview' ? row.booking_type : 'Needs Review')}</td>
-                  <td data-label="Technology">{row.technology_resolved || row.technology || 'Unspecified'}</td>
-                  <td data-label="Company">{row.interview_company || '—'}</td>
+                  <td data-label="Level">{row.interview_round || (row.booking_type && row.booking_type !== 'Interview' ? row.booking_type : 'Round not specified')}</td>
+                  <td data-label="Designation">{designationName(row)}</td>
+                  <td data-label="Company">{companyName(row.interview_company, [row.name, row.interview_attendee]) || 'Company not specified'}</td>
                   <td data-label="Attendee">{row.interview_attendee_resolved || row.interview_attendee || '—'}</td>
                   <td data-label="Status"><span className={`ba-badge ba-tone--${STATUS_TONE[entry.value]}`}>{entry.label}</span></td>
                 </tr>
@@ -502,15 +538,20 @@ function InterviewsView({ range, filters, initialStatus, period, onClose }) {
 /* ── The page ─────────────────────────────────────────────────────────── */
 
 export function BookingsAnalyticsPanel() {
-  const [presetId, setPresetId] = useState(DEFAULT_PRESET)
-  const [customRange, setCustomRange] = useState(null)
+  const [presetId, setPresetId] = useChoicePreference('bookings-analytics.period', DEFAULT_PRESET, [...RANGE_PRESETS.map(preset => preset.id), 'custom'])
+  const [customRange, setCustomRange] = useOperatorPreference(
+    'bookings-analytics.custom-days', null,
+    value => value === null || (typeof value?.from === 'string' && typeof value?.to === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value.from) && /^\d{4}-\d{2}-\d{2}$/.test(value.to) && value.from <= value.to),
+  )
   const [filters, setFilters] = useState(EMPTY_FILTERS)
-  const [data, setData] = useState({ summary: null, previous: null, techFacet: null, levelFacet: null })
+  const [data, setData] = useState({ summary: null, previous: null, levelFacet: null, designationFacet: null })
+  const { taxonomy } = useDesignationTaxonomy()
   const [status, setStatus] = useState({ loading: true, refreshing: false, error: '', updatedAt: '' })
   const [search, setSearch] = useState('')
   const [view, setView] = useState(null)
 
-  const range = useMemo(() => (presetId === 'custom' ? customRange : presetRange(presetId)), [presetId, customRange])
+  const range = useMemo(() => (presetId === 'custom' && customRange ? customRange : presetRange(presetId === 'custom' ? DEFAULT_PRESET : presetId)), [presetId, customRange])
   const comparison = useMemo(() => comparisonFor(presetId, range), [presetId, range])
   const requestRef = useRef(0)
 
@@ -518,16 +559,16 @@ export function BookingsAnalyticsPanel() {
     const id = ++requestRef.current
     setStatus(current => ({ ...current, loading: !silent, refreshing: silent, error: silent ? current.error : '' }))
     try {
-      // A facet list (technologies, levels) is read without its own filter, so
+      // A facet list (levels, designations) is read without its own filter, so
       // choosing one leaves the rest on screen to switch to.
-      const [summary, previous, techFacet, levelFacet] = await Promise.all([
+      const [summary, previous, levelFacet, designationFacet] = await Promise.all([
         loadSummary(range, filters),
         comparison ? loadSummary(comparison.range, filters) : null,
-        filters.technology ? loadSummary(range, { ...filters, technology: '' }) : null,
         filters.round ? loadSummary(range, { ...filters, round: '' }) : null,
+        filters.designation ? loadSummary(range, { ...filters, designation: '' }) : null,
       ])
       if (id !== requestRef.current) return
-      setData({ summary, previous, techFacet, levelFacet })
+      setData({ summary, previous, levelFacet, designationFacet })
       setStatus({ loading: false, refreshing: false, error: '', updatedAt: clockNow() })
     } catch (error) {
       if (id !== requestRef.current) return
@@ -546,7 +587,7 @@ export function BookingsAnalyticsPanel() {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
 
-  const { summary, previous, techFacet, levelFacet } = data
+  const { summary, previous, levelFacet, designationFacet } = data
   const interviews = summary?.interviews || {}
   const total = Number(interviews.count) || 0
   const loading = status.loading && !summary
@@ -559,13 +600,17 @@ export function BookingsAnalyticsPanel() {
   )
   const levelSource = (levelFacet || summary)?.booking_overview
   const levels = useMemo(() => orderedLevels(levelSource?.by_level, levelSource?.total), [levelSource])
-  const techSource = (techFacet || summary)?.booking_overview
-  const technologies = useMemo(() => ranked(techSource?.by_technology, techSource?.total), [techSource])
-  const topTechnologies = useMemo(() => {
-    const head = technologies.slice(0, TECH_LIMIT)
-    const chosen = technologies.find(item => item.name === filters.technology)
+  const designationSource = (designationFacet || summary)?.booking_overview
+  // One clean name per designation: "Unclassified (verification required)" reads "Unclassified".
+  const designations = useMemo(() => ranked((designationSource?.by_designation || []).map(item => ({ ...item, name: cleanDesignation(item.name) })), designationSource?.total), [designationSource])
+  const master = useMemo(() => designationFilterOptions(taxonomy), [taxonomy])
+  const designationLabel = designations.find(item => item.id === filters.designation)?.name
+    || master.find(item => item.value === filters.designation)?.label || filters.designation
+  const topDesignations = useMemo(() => {
+    const head = designations.slice(0, TECH_LIMIT)
+    const chosen = designations.find(item => item.id === filters.designation)
     return chosen && !head.includes(chosen) ? [...head.slice(0, TECH_LIMIT - 1), chosen] : head
-  }, [technologies, filters.technology])
+  }, [designations, filters.designation])
 
   const topRows = useMemo(() => {
     return matchCandidates(candidates, search)
@@ -579,20 +624,35 @@ export function BookingsAnalyticsPanel() {
     return [{ value: '', label: all }, ...list.sort((a, b) => a.localeCompare(b)).map(name => ({ value: name, label: name }))]
   }
   const candidateOptions = useMemo(() => option('All candidates', candidates.map(row => row.name), filters.candidate), [candidates, filters.candidate])
-  const technologyOptions = useMemo(() => option('All technologies', technologies.map(item => item.name), filters.technology), [technologies, filters.technology])
+  // The designation master's names, the same list every page offers; until it
+  // loads, the designations the bookings hold.
+  const designationOptions = useMemo(() => {
+    const list = master.length ? master.map(item => ({ value: item.value, label: item.label })) : designations.map(item => ({ value: item.id, label: item.name }))
+    if (filters.designation && !list.some(item => item.value === filters.designation)) list.push({ value: filters.designation, label: designationLabel })
+    return [{ value: '', label: 'All designations' }, ...list]
+  }, [master, designations, filters.designation, designationLabel])
   const levelOptions = useMemo(() => [{ value: '', label: 'All levels' }, ...levels.map(item => ({ value: item.name, label: item.name })), ...(filters.round && !levels.some(item => item.name === filters.round) ? [{ value: filters.round, label: filters.round }] : [])], [levels, filters.round])
 
   const toggle = (key, value) => setFilters(current => ({ ...current, [key]: current[key] === value ? '' : value }))
   const setFilter = (key, value) => setFilters(current => ({ ...current, [key]: value }))
-  const activeFilters = [filters.candidate, filters.technology, filters.round].filter(Boolean).length
+  // Reset Filters (shared): the period back to its default, every filter and
+  // the candidate search cleared. Comparison and views are not filters.
+  const filterReset = useFilterReset([
+    { value: presetId, initial: DEFAULT_PRESET, set: setPresetId },
+    { value: customRange, initial: null, set: setCustomRange, isActive: () => false },
+    ...Object.keys(EMPTY_FILTERS).map(key => ({
+      value: filters[key], initial: EMPTY_FILTERS[key], set: value => setFilter(key, value),
+    })),
+    { value: search, initial: '', set: setSearch },
+  ])
   const period = formatRange(range)
 
-  const openInterviews = (statusValue = '', overrides = {}) => setView({ kind: 'interviews', status: statusValue, filters: { ...filters, ...overrides } })
+  const openInterviews = (statusValue = '', overrides = {}) => setView({ kind: 'interviews', status: statusValue, filters: { ...filters, designationName: filters.designation ? designationLabel : '', ...overrides } })
   const closeView = useCallback(() => setView(null), [])
 
   function exportReport() {
     if (!summary) return
-    const csv = buildReport({ range, comparison, filters, summary, previous, candidates, levels, technologies })
+    const csv = buildReport({ range, comparison, filters: { ...filters, designation: designationLabel }, summary, previous, candidates, levels, designations })
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -605,32 +665,62 @@ export function BookingsAnalyticsPanel() {
   }
 
   const previousCounts = comparison && previous ? previous.interviews || {} : null
+  const phone = useMediaQuery(PHONE_QUERY)
+  const statusCard = entry => (
+    <KpiCard
+      key={entry.filterValue}
+      label={entry.label}
+      tone={STATUS_TONE[entry.value]}
+      value={Number(interviews[entry.countKey]) || 0}
+      total={total}
+      previous={previousCounts ? Number(previousCounts[entry.countKey]) || 0 : undefined}
+      comparisonLabel={comparison?.label}
+      risingIsGood={entry.value === 'attended'}
+      loading={loading}
+      onOpen={() => openInterviews(entry.filterValue)}
+    />
+  )
+  // What "More outcomes" holds on a phone: every interview not in the four tiles.
+  const moreOutcomes = [...kpiStatuses().slice(PHONE_KPI_COUNT), ...otherStatuses()]
+    .reduce((sum, entry) => sum + (Number(interviews[entry.countKey]) || 0), 0)
 
+  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh, and the
+  // header's search action (SearchAction) is the candidates search, so the
+  // Top candidates card draws no box of its own there.
+  useMobilePage({
+    search: { value: search, onChange: setSearch, placeholder: 'Search candidates', label: 'Search candidates' },
+    onRefresh: () => load({ silent: Boolean(summary) }),
+  })
   return (
     <div className="ba-page">
-      <div className="ba-toolbar" role="group" aria-label="Bookings filters">
+      {/* The shared filter row: inline on a desktop, behind Filters on a
+          tablet, in the Filters sheet on a phone. */}
+      <FilterBar
+        className="ba-toolbar"
+        label="Bookings filters"
+        filters={filterReset}
+        actions={(
+          <div className="ba-toolbar__end">
+            {/* No visible "Updated" time: Refresh's tooltip has it. Screen
+                readers still hear a refresh start. */}
+            <span className="sr-only" aria-live="polite">{status.refreshing ? 'Updating…' : ''}</span>
+            <Button onClick={() => openInterviews()} disabled={!total}>
+              <Icon name="list" size={15} />Interviews<Badge>{loading ? '…' : total}</Badge>
+            </Button>
+            <Button className="ba-button--icon-text" onClick={() => load({ silent: Boolean(summary) })} disabled={status.loading || status.refreshing} aria-label="Refresh" title={status.updatedAt ? `Refresh (updated ${status.updatedAt})` : 'Refresh'}>
+              <Icon name="refresh" size={15} /><span>Refresh</span>
+            </Button>
+            <Button className="ba-button--icon-text" onClick={exportReport} disabled={!summary || status.loading} aria-label="Export report" title="Export the report (CSV)">
+              <Icon name="download" size={15} /><span>Export</span>
+            </Button>
+          </div>
+        )}
+      >
         <DateRangeControl presetId={presetId} range={range} onPreset={id => setPresetId(id)} onCustom={next => { setCustomRange(next); setPresetId('custom') }} />
         <FilterSelect icon="user" label="Candidate" value={filters.candidate} options={candidateOptions} onChange={value => setFilter('candidate', value)} />
-        <FilterSelect icon="code" label="Technology" value={filters.technology} options={technologyOptions} onChange={value => setFilter('technology', value)} />
         <FilterSelect icon="filter" label="Interview level" value={filters.round} options={levelOptions} onChange={value => setFilter('round', value)} />
-        {activeFilters > 0 && (
-          <Button variant="ghost" className="ba-clear" onClick={() => setFilters(EMPTY_FILTERS)}>
-            <Icon name="x" size={14} />Clear filters<Badge tone="info">{activeFilters}</Badge>
-          </Button>
-        )}
-        <div className="ba-toolbar__end">
-          <span className="ba-updated" aria-live="polite">{status.refreshing ? 'Updating…' : status.updatedAt ? `Updated ${status.updatedAt}` : ''}</span>
-          <Button onClick={() => openInterviews()} disabled={!total}>
-            <Icon name="list" size={15} />Interviews<Badge>{loading ? '…' : total}</Badge>
-          </Button>
-          <Button className="ba-button--icon-text" onClick={() => load({ silent: Boolean(summary) })} disabled={status.loading || status.refreshing} aria-label="Refresh" title={status.updatedAt ? `Refresh (updated ${status.updatedAt})` : 'Refresh'}>
-            <Icon name="refresh" size={15} /><span>Refresh</span>
-          </Button>
-          <Button className="ba-button--icon-text" onClick={exportReport} disabled={!summary || status.loading} aria-label="Export report" title="Export the report (CSV)">
-            <Icon name="download" size={15} /><span>Export</span>
-          </Button>
-        </div>
-      </div>
+        <FilterSelect icon="layers" label="Technical Designation" value={filters.designation} options={designationOptions} onChange={value => setFilter('designation', value)} />
+      </FilterBar>
 
       {status.error && (
         <Alert className="ba-error">
@@ -654,22 +744,25 @@ export function BookingsAnalyticsPanel() {
           loading={loading}
           onOpen={() => openInterviews()}
         />
-        {kpiStatuses().map(entry => (
-          <KpiCard
-            key={entry.filterValue}
-            label={entry.label}
-            tone={STATUS_TONE[entry.value]}
-            value={Number(interviews[entry.countKey]) || 0}
-            total={total}
-            previous={previousCounts ? Number(previousCounts[entry.countKey]) || 0 : undefined}
-            comparisonLabel={comparison?.label}
-            risingIsGood={entry.value === 'attended'}
-            loading={loading}
-            onOpen={() => openInterviews(entry.filterValue)}
-          />
-        ))}
-        <OtherOutcomesCard interviews={interviews} loading={loading} onOpen={statusValue => openInterviews(statusValue)} />
+        {kpiStatuses().slice(0, phone ? PHONE_KPI_COUNT : undefined).map(statusCard)}
+        {!phone && <OtherOutcomesCard interviews={interviews} loading={loading} onOpen={statusValue => openInterviews(statusValue)} />}
       </div>
+      {/* Phones (13 Dec 2026 mockup): Total, Attended, Pending and Not attended
+          stay in view; Cancelled, Rescheduled and the other outcomes wait one
+          tap away, each still opening its interviews. */}
+      {phone && (
+        <details className="ba-kpis-more">
+          <summary>
+            <span>More outcomes</span>
+            <b>{loading ? '…' : moreOutcomes}</b>
+            <Icon name="chevron-down" size={16} />
+          </summary>
+          <div className="ba-kpis ba-kpis--more" role="group" aria-label="More booking counters">
+            {kpiStatuses().slice(PHONE_KPI_COUNT).map(statusCard)}
+            <OtherOutcomesCard interviews={interviews} loading={loading} onOpen={statusValue => openInterviews(statusValue)} />
+          </div>
+        </details>
+      )}
 
       <div className="ba-grid">
         <section className="ui-card ba-card ba-card--donut" aria-labelledby="ba-donut-title">
@@ -701,7 +794,7 @@ export function BookingsAnalyticsPanel() {
         <section className="ui-card ba-card ba-card--top" aria-labelledby="ba-top-title">
           <header className="ba-card__head">
             <h2 id="ba-top-title" className="ui-card__title">Top {TOP_LIMIT} candidates</h2>
-            <SearchBox value={search} onChange={setSearch} placeholder="Search candidates" label="Search candidates" />
+            {!phone && <SearchBox value={search} onChange={setSearch} placeholder="Search candidates" label="Search candidates" />}
           </header>
           <CandidateTable
             rows={topRows}
@@ -712,9 +805,11 @@ export function BookingsAnalyticsPanel() {
             label={`Top ${TOP_LIMIT} candidates by bookings`}
             emptyText={search ? 'No candidate matches that search.' : loading ? 'Loading…' : 'No bookings in this period.'}
           />
+          {/* The card's title and the chart's "n candidates" already count
+              them; only a search narrows the list enough to say so. */}
           <footer className="ba-card__foot">
             <span className="ba-muted">
-              {search ? `${Math.min(TOP_LIMIT, topRows.length)} of ${topRows.length} matching` : `Showing ${Math.min(TOP_LIMIT, candidates.length)} of ${candidates.length} candidates`}
+              {search ? `${Math.min(TOP_LIMIT, topRows.length)} of ${topRows.length} matching` : ''}
             </span>
             <Button variant="link" onClick={() => setView({ kind: 'candidates' })} disabled={!candidates.length}>View all candidates<Icon name="arrow-right" size={14} /></Button>
           </footer>
@@ -732,13 +827,13 @@ export function BookingsAnalyticsPanel() {
 
           <section className="ui-card ba-card ba-card--tech" aria-labelledby="ba-tech-title">
             <header className="ba-card__head">
-              <h2 id="ba-tech-title" className="ui-card__title">Tech stack</h2>
-              <Button variant="link" onClick={() => setView({ kind: 'technologies' })} disabled={!technologies.length}>
-                View all{technologies.length ? ` ${technologies.length}` : ''}<Icon name="arrow-right" size={14} />
+              <h2 id="ba-tech-title" className="ui-card__title">Technical Designation</h2>
+              <Button variant="link" onClick={() => setView({ kind: 'designations' })} disabled={!designations.length}>
+                View all{designations.length ? ` ${designations.length}` : ''}<Icon name="arrow-right" size={14} />
               </Button>
             </header>
-            <BarList items={topTechnologies} active={filters.technology} onPick={item => toggle('technology', item.name)} colorFor={() => '#14b8a6'} label="Technologies" />
-            {!technologies.length && !loading && <p className="ba-empty">No bookings in this period.</p>}
+            <BarList items={topDesignations} active={filters.designation ? designationLabel : ''} onPick={item => toggle('designation', item.id)} colorFor={() => '#0ea5e9'} label="Designations" />
+            {!designations.length && !loading && <p className="ba-empty">No bookings in this period.</p>}
           </section>
         </div>
       </div>
@@ -753,8 +848,8 @@ export function BookingsAnalyticsPanel() {
           onClose={closeView}
         />
       )}
-      {view?.kind === 'technologies' && (
-        <AllTechnologiesView items={technologies} total={techSource?.total || 0} active={filters.technology} period={period} onPick={item => { toggle('technology', item.name); setView(null) }} onClose={closeView} />
+      {view?.kind === 'designations' && (
+        <AllDesignationsView items={designations} total={designationSource?.total || 0} active={filters.designation ? designationLabel : ''} period={period} onPick={item => { toggle('designation', item.id); setView(null) }} onClose={closeView} />
       )}
       {view?.kind === 'interviews' && (
         <InterviewsView range={range} filters={view.filters} initialStatus={view.status} period={period} onClose={closeView} />

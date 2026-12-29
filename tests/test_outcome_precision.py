@@ -50,13 +50,13 @@ def test_genuine_bgv_is_retained_as_bgv_not_joining_confirmed():
     assert ctx["lifecycle_event"] == "BACKGROUND_VERIFICATION"
 
 def test_genuine_final_round_cleared():
-    subject = "EY | L2 | React JS | Reddy Charan M S"
-    body = "Hi Charan, Thank you for continued interest in working with EY India. We are pleased to inform you that you have successfully cleared the L1 round."
+    subject = "EY | L2 | React JS | Reddy Chorvan M S"
+    body = "Hi Chorvan, Thank you for continued interest in working with EY India. We are pleased to inform you that you have successfully cleared the L1 round."
     ctx = classify_context(subject, body, sender_email="Sunita.K@in.ey.com")
     assert ctx["lifecycle_event"] == "FINAL_ROUND_CLEARED"
 
 def test_genuine_offer_letter():
     subject = "Intent Offer Letter - Infoshare"
-    body = "Dear Charan, We are pleased to extend an offer for the position of React JS Developer at Infoshare."
+    body = "Dear Chorvan, We are pleased to extend an offer for the position of React JS Developer at Infoshare."
     ctx = classify_context(subject, body, sender_email="hr@infoshare.com")
     assert ctx["lifecycle_event"] in {"OFFER_LETTER_RECEIVED", "OFFER_RECEIVED"}

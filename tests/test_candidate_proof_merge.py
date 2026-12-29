@@ -5,7 +5,7 @@ def test_profile_collapse_keeps_proof_owner_for_edit_actions():
     rows = [
         {
             "id": "active",
-            "name": "Kaleshwar",
+            "name": "Kombeswar",
             "service_type": "profile_service",
             "updated_at": "2026-07-15T00:00:00+00:00",
             "payment": 10000,
@@ -13,7 +13,7 @@ def test_profile_collapse_keeps_proof_owner_for_edit_actions():
         },
         {
             "id": "legacy",
-            "name": "KALESHWAR",
+            "name": "KOMBESWAR",
             "service_type": "profile_service",
             "updated_at": "2026-05-26T00:00:00+00:00",
             "payment": 9000,
@@ -33,7 +33,7 @@ def test_profile_rename_propagates_across_same_phone_legacy_rows(monkeypatch):
         {
             **candidate_store._normalise(
             {
-                "name": "KALESHWAR",
+                "name": "KOMBESWAR",
                 "phone": "9000000104",
                 "technology": "React JS",
                 "service_type": "profile_service",
@@ -44,7 +44,7 @@ def test_profile_rename_propagates_across_same_phone_legacy_rows(monkeypatch):
         {
             **candidate_store._normalise(
             {
-                "name": "KALESHWAR",
+                "name": "KOMBESWAR",
                 "phone": "9000000104",
                 "technology": "React JS",
                 "service_type": "profile_service",
@@ -76,8 +76,8 @@ def test_profile_rename_propagates_across_same_phone_legacy_rows(monkeypatch):
 
 def test_profile_dropped_stage_propagates_across_legacy_rows(monkeypatch):
     rows = [
-        {**candidate_store._normalise({"name": "Ravali", "phone": "9876543210"}), "id": "active"},
-        {**candidate_store._normalise({"name": "Ravali", "phone": "9876543210"}), "id": "legacy"},
+        {**candidate_store._normalise({"name": "Rusina", "phone": "9876543210"}), "id": "active"},
+        {**candidate_store._normalise({"name": "Rusina", "phone": "9876543210"}), "id": "legacy"},
     ]
     data = {"candidates": rows}
     monkeypatch.setattr(candidate_store, "_load", lambda: data)
@@ -91,12 +91,12 @@ def test_profile_dropped_stage_propagates_across_legacy_rows(monkeypatch):
 def test_bootstrap_pending_works_ignores_old_active_clone_of_dropped_profile(monkeypatch):
     rows = [
         {
-            **candidate_store._normalise({"name": "Ravali", "stage": "dropped", "phone": "9876543210"}),
+            **candidate_store._normalise({"name": "Rusina", "stage": "dropped", "phone": "9876543210"}),
             "id": "current",
             "updated_at": "2026-07-22T10:00:00+00:00",
         },
         {
-            **candidate_store._normalise({"name": "Ravali", "stage": "in_progress", "phone": "9876543210"}),
+            **candidate_store._normalise({"name": "Rusina", "stage": "in_progress", "phone": "9876543210"}),
             "id": "legacy",
             "updated_at": "2026-05-26T10:00:00+00:00",
         },

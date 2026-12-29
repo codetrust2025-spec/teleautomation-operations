@@ -12,13 +12,13 @@ import { formatCredentialBlock } from './DataRoomPanel.jsx'
 describe('formatCredentialBlock', () => {
   it('says a handler password cannot be recovered instead of printing undefined', () => {
     const block = formatCredentialBlock('ops.example', {
-      username: 'referrer-thrilok',
-      reference: 'Thrilok',
+      username: 'referrer-thomas',
+      reference: 'Thomas',
     })
 
     expect(block).not.toContain('undefined')
-    expect(block).toContain('Username: referrer-thrilok')
-    expect(block).toContain('Reference: Thrilok')
+    expect(block).toContain('Username: referrer-thomas')
+    expect(block).toContain('Reference: Thomas')
     expect(block).toContain('Not available (hashed)')
   })
 

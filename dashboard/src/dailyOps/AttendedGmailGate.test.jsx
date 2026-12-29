@@ -36,7 +36,7 @@ function jsonResponse(body) {
 function row(name, over = {}) {
   return {
     id: name, name, phone: '9000000001', date: '2026-09-28', time: '10:00', time_end: '11:00',
-    technology: 'React JS', interview_round: 'L2', service_type: 'profile_service', interview_attendee: 'Bhavana',
+    technology: 'React JS', interview_round: 'L2', service_type: 'profile_service', interview_attendee: 'Beluna',
     interview_attendance_status: '', interview_attendance_remark: '', ...over,
   }
 }
@@ -70,9 +70,13 @@ function mockFetch(rows) {
 async function renderPanel(firstName) {
   render(<DailyOpsPanel />)
   await act(async () => { await Promise.resolve() })
-  fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+  // On a phone the date sits in the Filters and sort sheet (11 Dec 2026).
+  const sheetButton = screen.queryByRole('button', { name: /^Filters and sort/ })
+  if (sheetButton) fireEvent.click(sheetButton)
+  fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
   const todayBtn = document.querySelector('.ops-datepicker__day--today')
   if (todayBtn) fireEvent.click(todayBtn)
+  if (sheetButton) fireEvent.click(screen.getByRole('button', { name: /^Apply/ }))
   await waitFor(() => expect(screen.getByText(firstName)).toBeInTheDocument())
 }
 

@@ -12,6 +12,10 @@ A mail provider re-issuing somebody else's invitation is the one case where
 differing event ids do not mean two interviews. It takes the whole schedule to
 overrule them: same date, same start, same end, and the exact same meeting.
 Two interviews can share a room, or an hour, but not both at once.
+
+That invitation was a career consultation, which since 15 Dec 2026 is not
+booked from mail at all (test_interview_context_evidence.py). The rule here
+is about any re-issued invitation, so the fixture is an interview.
 """
 
 import pytest
@@ -28,7 +32,7 @@ OUTLOOK_EVENT = "040000008200000000000000000000000000000011111111222222223333333
 GOOGLE_EVENT = "syntheticuid000111222333@google.com"
 
 INVITATION = {
-    "subject": "Career Consultation - Rahul Example (Career Growth Pathway)",
+    "subject": "Technical Interview - Rahul Example (Example Systems)",
     "html_body_text": f'Meeting Details: 12:45-13:30 <a href="{MEETING}">Join Meeting</a>',
     "sent_at": "2026-09-28T05:14:35Z",
 }
@@ -46,7 +50,7 @@ BOOKED = {
 # the same meeting inside.
 REISSUE = {
     "provider_message_id": "reissue-message", "provider_thread_id": "reissue-thread",
-    "subject": "Invitation from an unknown sender: Career Consultation - Rahul Example",
+    "subject": "Invitation from an unknown sender: Technical Interview - Rahul Example",
     "html_body": f'You haven\'t interacted with this sender before. <a href="{MEETING}">Join Meeting</a>',
     "sent_at": "2026-09-28T05:14:46Z",
 }

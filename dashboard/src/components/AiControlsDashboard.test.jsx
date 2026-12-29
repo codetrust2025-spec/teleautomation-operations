@@ -42,7 +42,7 @@ async function open() {
   await screen.findByText('Last run: qwen2.5:7b on Jagadeesh', { exact: false })
   return view
 }
-const tab = name => screen.getByRole('button', { name, exact: true })
+const tab = name => screen.getByRole('tab', { name, exact: true })
 const heading = name => screen.queryByRole('heading', { name })
 const MANAGEMENT = ['AI Model and Installed Models', 'AI Nodes', 'AI Policies', 'Workload Configurations']
 const MONITORING = ['System Health and Diagnostics', 'Queue Statistics', 'Live Gateway Activity', 'Recruitment Event History']
@@ -50,11 +50,13 @@ const MONITORING = ['System Health and Diagnostics', 'Queue Statistics', 'Live G
 describe('AI Controls: two tabs', () => {
   it('has exactly AI Management and Monitoring, management first', async () => {
     await open()
-    const tabs = within(screen.getByRole('navigation', { name: 'AI Controls sections' })).getAllByRole('button')
+    const tabs = within(screen.getByRole('tablist', { name: 'AI Controls sections' })).getAllByRole('tab')
     expect(tabs.map(b => b.textContent)).toEqual(['AI Management', 'Monitoring'])
-    expect(tabs[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    // Each tab names its panel, and the panel is labelled by its tab.
+    expect(screen.getByRole('tabpanel', { name: 'AI Management' })).toHaveAttribute('id', tabs[0].getAttribute('aria-controls'))
     for (const gone of ['Overview', 'Models', 'Nodes', 'Policies', 'Workloads', 'Queues', 'Logs']) {
-      expect(screen.queryByRole('button', { name: gone, exact: true })).not.toBeInTheDocument()
+      expect(screen.queryByRole('tab', { name: gone, exact: true })).not.toBeInTheDocument()
     }
   })
 
@@ -64,7 +66,7 @@ describe('AI Controls: two tabs', () => {
     for (const name of MONITORING) expect(heading(name)).not.toBeInTheDocument()
     captureLayout('ai-controls-management', view.container)
     fireEvent.click(tab('Monitoring'))
-    expect(tab('Monitoring')).toHaveAttribute('aria-pressed', 'true')
+    expect(tab('Monitoring')).toHaveAttribute('aria-selected', 'true')
     for (const name of MONITORING) expect(heading(name)).toBeInTheDocument()
     for (const name of MANAGEMENT) expect(heading(name)).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'AI Mail model' })).not.toBeInTheDocument()
@@ -114,6 +116,22 @@ describe('AI Controls: two tabs', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Model inventory node' }), { target: { value: 'jagadeesh' } })
     expect(screen.queryByText('6.14 GB')).not.toBeInTheDocument()
     expect(screen.getByText('Not loaded', { exact: true })).toBeInTheDocument()
+  })
+
+  it('Reset Filters (shared) puts the inventory back to every node, and is off on All nodes', async () => {
+    await open()
+    const reset = () => screen.getByRole('button', { name: 'Reset Filters' })
+    expect(reset()).toBeDisabled()
+    const node = screen.getByRole('combobox', { name: 'Model inventory node' })
+    fireEvent.change(node, { target: { value: 'jagadeesh' } })
+    expect(screen.queryByText('6.14 GB')).not.toBeInTheDocument()
+    const reads = request.mock.calls.length
+    fireEvent.click(reset())
+    expect(node).toHaveValue('all')
+    expect(screen.getByText('6.14 GB')).toBeInTheDocument()
+    expect(reset()).toBeDisabled()
+    // Filtering is on the page: no request, and nothing written.
+    expect(request.mock.calls.length).toBe(reads)
   })
 
   it('reuses the mail selector Test then Save contract including revision', async () => {
@@ -174,7 +192,7 @@ describe('AI Controls: two tabs', () => {
     expect(within(health).getByText('Configured model qwen2.5:7b')).toBeInTheDocument()
     expect(within(health).getByText('3 / 3')).toBeInTheDocument()
     expect(within(health).getByText('1', { selector: 'strong' })).toBeInTheDocument()
-    expect(within(health).getByText(new Date('2026-10-29T05:27:51Z').toLocaleTimeString())).toBeInTheDocument()
+    expect(within(health).getByText(/10:57:51\s*am/i)).toBeInTheDocument()
     expect(within(health).getByText('42')).toBeInTheDocument()
     const queues = screen.getByRole('heading', { name: 'Queue Statistics' }).closest('section')
     expect(within(queues).getByText('5,800').closest('article')).toHaveClass('is-bad')
@@ -205,7 +223,7 @@ describe('AI Controls: two tabs', () => {
 
   it('reads existing policy audits on demand and preserves strict policy role controls', async () => {
     await open()
-    fireEvent.click(screen.getByRole('button', { name: 'View OCR history' }))
+    fireEvent.click(screen.getByRole('button', { name: 'View history: OCR' }))
     await screen.findByText('synthetic-admin')
     expect(request).toHaveBeenCalledWith('/ai/ocr-policy/audit?limit=20')
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
@@ -214,8 +232,8 @@ describe('AI Controls: two tabs', () => {
     await open()
     expect(screen.getByRole('heading', { name: 'AI Policies' })).toBeInTheDocument()
     expect(screen.getByText('Admin only')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'View OCR history' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'View Pure Ollama history' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'View history: OCR' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'View history: Pure Ollama' })).not.toBeInTheDocument()
   })
 
   it('runs generic diagnostics only on explicit action', async () => {

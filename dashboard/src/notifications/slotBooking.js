@@ -74,7 +74,9 @@ export function useConfirmedSlotCount() {
     }
 
     window.addEventListener(EVENT, onPublished)
-    window.addEventListener(ROSTER_CHANGED, refresh)
+    // The roster's first read of a view changed nothing (Phase 2, F8).
+    const onRosterChanged = event => { if (event?.detail?.firstRead !== true) refresh() }
+    window.addEventListener(ROSTER_CHANGED, onRosterChanged)
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', onVisible)
     const timer = window.setInterval(refresh, SLOT_BOOKING_POLL_MS)
@@ -82,7 +84,7 @@ export function useConfirmedSlotCount() {
     return () => {
       live = false
       window.removeEventListener(EVENT, onPublished)
-      window.removeEventListener(ROSTER_CHANGED, refresh)
+      window.removeEventListener(ROSTER_CHANGED, onRosterChanged)
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', onVisible)
       window.clearInterval(timer)

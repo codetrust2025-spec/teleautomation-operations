@@ -31,7 +31,7 @@ const SLOTS = [
   {
     // A legacy row written before the field existed. The historical behaviour
     // is a muted grey badge reading "Booked", never a guessed source.
-    name: 'Ashok uppuluri', technology: 'DevOps', interview_round: 'Screening',
+    name: 'Ashok umbaluri', technology: 'DevOps', interview_round: 'Screening',
     date: '2026-08-18', time: '14:00', time_end: '14:30',
     interview_booking_source: '',
   },
@@ -96,8 +96,8 @@ describe('confirmed slot booking source', () => {
 
   it('shows no source chip when no source was recorded, and never guesses one', async () => {
     await openConfirmed()
-    await waitFor(() => expect(cardFor('Ashok uppuluri')).toBeTruthy())
-    const card = cardFor('Ashok uppuluri')
+    await waitFor(() => expect(cardFor('Ashok umbaluri')).toBeTruthy())
+    const card = cardFor('Ashok umbaluri')
     // A grey "Booked" chip said nothing every card on the page does not.
     expect(card.querySelector('.sbs-source-icon')).toBeNull()
     expect(within(card).queryByText('Booked')).toBeNull()
@@ -133,7 +133,7 @@ describe('the rest of the confirmed slots view is unchanged', () => {
     await openConfirmed()
     await waitFor(() => expect(cardFor('Aniket')).toBeTruthy())
     expect(within(cardFor('Poojitha')).getByText('L2')).toBeTruthy()
-    expect(within(cardFor('Ashok uppuluri')).getByText('Screening')).toBeTruthy()
+    expect(within(cardFor('Ashok umbaluri')).getByText('Screening')).toBeTruthy()
   })
 
   it('keeps date grouping and per-day slot counts', async () => {
@@ -257,14 +257,14 @@ describe('candidate name capitalization and round badge presentation', () => {
     expect(screen.getByText('Candidate Gamma')).toBeTruthy()
   })
 
-  it('renders "Needs Review" badge when interview has no round or generic technical round', async () => {
+  it('renders "Round not specified" badge when interview has no round or generic technical round', async () => {
     const slots = [
       { name: 'Candidate Delta', technology: 'Data', interview_round: '', date: '2026-09-24', time: '16:00', booking_type: 'Interview' },
     ]
     await openConfirmed(slots)
     await waitFor(() => expect(screen.getByText('Candidate Delta')).toBeTruthy())
-    const badge = screen.getByText('Needs Review')
-    expect(screen.queryByText('Round not specified')).toBeNull()
+    const badge = screen.getByText('Round not specified')
+    expect(screen.queryByText('Needs Review')).toBeNull()
     expect(badge).toBeTruthy()
     expect(badge.className).toContain('sbs-slot-card__round--unspecified')
     expect(screen.queryByText('Technical')).toBeNull()
@@ -294,6 +294,19 @@ describe('candidate name capitalization and round badge presentation', () => {
     expect(screen.getByText('Screening')).toBeTruthy()
     expect(screen.getByText('Final')).toBeTruthy()
     expect(screen.getByText('HR')).toBeTruthy()
+  })
+
+  it('uses the IST day for Today and Tomorrow across UTC midnight', async () => {
+    const { formatDayHeader } = await import('./SubmitSlotPage.jsx')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-08T19:00:00Z'))
+      expect(formatDayHeader('2026-12-08')).toBe('Tue, 8 Dec 2026')
+      expect(formatDayHeader('2026-12-09')).toBe('Today · Wed, 9 Dec 2026')
+      expect(formatDayHeader('2026-12-10')).toBe('Tomorrow · Thu, 10 Dec 2026')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('formats date headers with 3-letter month abbreviations (SEP, OCT, etc.)', async () => {

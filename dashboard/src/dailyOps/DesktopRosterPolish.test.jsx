@@ -7,7 +7,7 @@
  *   columns came out equal; a <colgroup> now gives each one its share, and it
  *   has to stay one <col> per <th> in the same order.
  * - No Actions column: a row click opens Edit (12 Oct), so Notes is the last column.
- * - Reset puts back the period, date, search, candidate, attendee, level,
+ * - Reset Filters puts back the period, date, search, candidate, attendee, level,
  *   profile and status tab together, and reloads the counters and the table
  *   even when nothing was set.
  * - The booking source is a small chip instead of a third line of
@@ -45,13 +45,13 @@ function jsonResponse(body) {
 const ROWS = [
   {
     id: 'a', name: 'Asha Rao', phone: '9000000001', date: TODAY, time: '10:00', time_end: '10:30',
-    technology: 'Python', interview_round: 'L1', interview_attendee: 'Bhavana', interview_attendance_status: '',
+    technology: 'Python', interview_round: 'L1', interview_attendee: 'Staff Two', interview_attendance_status: '',
     interview_booking_source: 'ai_auto_booked', interview_company: 'Example Systems Pvt Ltd',
     interview_role: 'Senior Test Engineer', slot_screenshot_proof: { url: '/files/a.png' },
   },
   {
     id: 'b', name: 'Vikram Devi', phone: '9000000002', date: TODAY, time: '12:00', time_end: '12:30',
-    technology: 'React JS', interview_round: 'L2', interview_attendee: 'Bhavana', interview_attendance_status: '',
+    technology: 'React JS', interview_round: 'L2', interview_attendee: 'Staff Two', interview_attendance_status: '',
     interview_booking_source: 'candidate_booked',
   },
   {
@@ -69,6 +69,8 @@ function mockFetch() {
     if (url.pathname.endsWith('/interviews/global')) {
       return jsonResponse({
         status: 'ok',
+        // Who can attend comes from the server's people registry.
+        attendee_options: ['Staff One', 'Staff Two', 'Tool'], default_attendee: 'Staff Two',
         interviews: {
           count: 3, pending_count: 3,
           by_candidate: ROWS.map(r => ({ name: r.name, scheduled: 1 })),
@@ -119,18 +121,19 @@ describe('company', () => {
     expect(company.textContent).not.toContain('Senior Test Engineer')
   })
 
-  it('shows a compact dash when no company was recorded, still named for a reader', async () => {
+  it('says "Company not specified" when the evidence names no employer (8 Dec 2026), never guesses', async () => {
     await renderPanel()
     const none = cellOf('Vikram Devi', 'Company').querySelector('.ops-interview-company__none')
-    expect(cellOf('Vikram Devi', 'Company').textContent).toBe('—')
-    expect(none.getAttribute('aria-label')).toBe('No company recorded')
-    expect(none.getAttribute('title')).toBe('No company recorded for this interview')
+    expect(cellOf('Vikram Devi', 'Company').textContent).toBe('Company not specified')
+    expect(none.getAttribute('aria-label')).toBe('Company not specified')
+    expect(none.textContent).toBe('Company not specified')
+    expect(none.getAttribute('title')).toMatch(/can be recorded in AI Mail Review/)
   })
 
-  it('shows only the dash when just the role was recorded: a role is not a company', async () => {
+  it('says "Company not specified" when just the role was recorded: a role is not a company', async () => {
     await renderPanel()
     const company = cellOf('Meera Iyer', 'Company')
-    expect(company.textContent).toBe('—')
+    expect(company.textContent).toBe('Company not specified')
     expect(company.querySelector('.ops-interview-company__role')).toBeNull()
   })
 
@@ -154,31 +157,34 @@ describe('columns', () => {
     await renderPanel()
     const cols = [...document.querySelectorAll('.ops-interview-table colgroup col')].map(c => c.className.replace('ops-col ops-col--', ''))
     const heads = [...document.querySelectorAll('.ops-interview-table thead th')].map(th => th.textContent)
-    // No Attendee column (owner, 29 Nov 2026).
-    expect(cols).toEqual(['date', 'time', 'candidate', 'company', 'tech', 'round', 'attendance', 'screenshot', 'status'])
+    // No Attendee column (owner, 29 Nov 2026), no Attendance column (owner, 20 Dec 2026).
+    expect(cols).toEqual(['date', 'time', 'candidate', 'company', 'tech', 'round', 'screenshot', 'status'])
     expect(cols).toHaveLength(heads.length)
   })
 
   it('drops the attendee <col> with the attendee column', async () => {
     await renderPanel()
     fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
-    toggleFilterValue('Attendee filter', 'Bhavana')
+    toggleFilterValue('Attendee filter', 'Staff Two')
     fireEvent.click(screen.getByRole('button', { name: /^Apply/ }))
-    await waitFor(() => expect(rosterCalls().at(-1).searchParams.get('attendee')).toBe('Bhavana'))
-    await waitFor(() => expect(document.querySelectorAll('.ops-interview-table thead th')).toHaveLength(9))
-    expect(document.querySelectorAll('.ops-interview-table colgroup col')).toHaveLength(9)
+    await waitFor(() => expect(rosterCalls().at(-1).searchParams.get('attendee')).toBe('Staff Two'))
+    await waitFor(() => expect(document.querySelectorAll('.ops-interview-table thead th')).toHaveLength(8))
+    expect(document.querySelectorAll('.ops-interview-table colgroup col')).toHaveLength(8)
     expect(document.querySelector('col.ops-col--attendee')).toBeNull()
   })
 
-  it('sizes them so Status no longer matches Candidate and the fixed-size cells fit', () => {
+  it('sizes them so the fixed-size cells fit, and Status has the Attendance column\'s share', () => {
     const width = col => new RegExp(`col\\.ops-col--${col}\\{width:([^}]+)\\}`).exec(CSS)?.[1]
     const pct = col => Number.parseFloat(width(col))
-    expect(pct('status')).toBeLessThan(pct('candidate'))
+    // Status holds the attendance status and the feedback since 20 Dec 2026:
+    // its 11% plus the 9% the Attendance column had, every other column as it was.
+    expect(width('status')).toBe('20%')
+    expect(width('attendance')).toBeUndefined()
     expect(pct('round')).toBeLessThan(pct('time'))
     // The thumbnail is 72px plus padding: a fixed size. There is no Actions column.
     expect(width('screenshot')).toBe('88px')
     expect(width('actions')).toBeUndefined()
-    for (const col of ['date', 'time', 'candidate', 'company', 'tech', 'round', 'attendee', 'attendance', 'status']) {
+    for (const col of ['date', 'time', 'candidate', 'company', 'tech', 'round', 'attendee', 'status']) {
       expect(width(col), `${col} has no width`).toMatch(/%$/)
     }
   })
@@ -215,7 +221,7 @@ describe('icons', () => {
     await renderPanel()
     expect(screen.queryByRole('button', { name: 'Actions for Asha Rao' })).toBeNull()
     expect(document.querySelector('svg.ta-icon--more-vertical')).toBeNull()
-    expect(document.querySelector('.ops-roster-search__icon svg.ta-icon--search')).not.toBeNull()
+    expect(document.querySelector('.ops-roster-search .ui-filter-search__icon.ta-icon--search')).not.toBeNull()
     expect(screen.getByRole('button', { name: /Refresh/ }).querySelector('svg.ta-icon--refresh')).not.toBeNull()
     expect(ROSTER).not.toContain('>⋮<')
   })
@@ -237,27 +243,28 @@ describe('Reset', () => {
     fireEvent.click(trigger)
   }
 
-  it('is always offered, and counts what it will put back', async () => {
+  it('is offered but disabled until a filter is set, and counts what it will put back', async () => {
     await renderPanel()
-    const reset = screen.getByRole('button', { name: 'Reset all filters' })
-    expect(reset).toBeInTheDocument()
+    const reset = screen.getByRole('button', { name: 'Reset Filters' })
+    expect(reset).toBeDisabled()
+    expect(reset).toHaveClass('ui-reset-filters')
     tickProfileRound('Interview rounds', 'L1')
     closeMenus()
-    fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
     const todayBtn = document.querySelector('.ops-datepicker__day--today')
     if (todayBtn) fireEvent.click(todayBtn)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset all filters (2 set)' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (2 set)' })).toBeEnabled())
   })
 
   it('puts back date, search, candidate, attendee, level, profile and status in one click', async () => {
     await renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
     const todayBtn = document.querySelector('.ops-datepicker__day--today')
     if (todayBtn) fireEvent.click(todayBtn)
     fireEvent.change(screen.getByLabelText('Candidate search'), { target: { value: 'asha' } })
     openFilterPanel()
     toggleFilterValue('Candidate filter', 'Asha Rao')
-    toggleFilterValue('Attendee filter', 'Bhavana')
+    toggleFilterValue('Attendee filter', 'Staff Two')
     fireEvent.click(screen.getByRole('button', { name: /^Apply/ }))
     tickProfileRound('Interview rounds', 'L1')
     tickProfileRound('Booking type', 'Round-wise')
@@ -265,7 +272,7 @@ describe('Reset', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Attended/ }))
     await waitFor(() => expect(globalCalls().at(-1).searchParams.get('channel')).toBe('profile'))
 
-    fireEvent.click(screen.getByRole('button', { name: /^Reset all filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
 
     await waitFor(() => {
       const last = globalCalls().at(-1).searchParams
@@ -277,25 +284,32 @@ describe('Reset', () => {
       for (const key of ['search', 'candidate', 'attendee', 'round', 'channel']) expect(last.get(key), key).toBeNull()
       expect(last.get('upcoming_only')).toBe('true')
     })
-    expect(screen.getByRole('button', { name: 'Filter interviews by date' })).toHaveTextContent('Upcoming')
+    // Reset goes back to the page's opening view, Pending Status and Upcoming (11 Dec 2026).
+    expect(screen.getByRole('button', { name: /^Filter interviews by date/ })).toHaveTextContent('Upcoming')
     expect(screen.getByLabelText('Candidate search')).toHaveValue('')
     openFilterPanel()
     for (const field of ['Candidate filter', 'Attendee filter']) {
       expect(checkedFilterValues(field), field).toEqual([])
     }
     closeMenus()
-    fireEvent.click(screen.getByRole('button', { name: 'Profile and round' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Profile + Round' }))
     expect(tickedProfileRound('Booking type')).toEqual(['Profile-wise', 'Round-wise'])
     expect(tickedProfileRound('Interview rounds')).toEqual([])
     expect(screen.getByRole('button', { name: /^Scheduled/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Reset all filters' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reset Filters' })).toBeDisabled()
   })
 
-  it('reloads the counters and the table even when nothing was set', async () => {
+  it('reloads the counters and the table when it resets; with nothing set it is off and Refresh reloads', async () => {
     await renderPanel()
+    expect(screen.getByRole('button', { name: 'Reset Filters' })).toBeDisabled()
+    // On the opening view a counter opens Today's list narrowed to its status
+    // (Phase 2, F4): two things for Reset to put back.
+    fireEvent.click(screen.getByRole('button', { name: /^Attended/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reset Filters (2 set)' })).toBeEnabled())
     const before = { global: globalCalls().length, roster: rosterCalls().length }
-    fireEvent.click(screen.getByRole('button', { name: 'Reset all filters' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Reset Filters/ }))
     await waitFor(() => expect(globalCalls().length).toBeGreaterThan(before.global))
     await waitFor(() => expect(rosterCalls().length).toBeGreaterThan(before.roster))
+    expect(screen.getByRole('button', { name: 'Reset Filters' })).toBeDisabled()
   })
 })

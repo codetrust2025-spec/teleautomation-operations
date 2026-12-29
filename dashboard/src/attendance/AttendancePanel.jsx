@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { istDayIso } from '../utils/istTime.js'
 import { API } from '../config.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useAttendance } from './AttendanceContext.jsx'
@@ -9,6 +10,11 @@ import { Alert, Badge, EmptyState } from '../components/ui/Feedback.jsx'
 import { Field, FormRow, Input } from '../components/ui/Field.jsx'
 import { List, ListRow } from '../components/ui/List.jsx'
 import { DataTable } from '../components/ui/DataTable.jsx'
+import { useMobilePage } from '../components/mobile/MobilePage.jsx'
+import { DateField } from '../components/ui/DateRangePicker.jsx'
+import { TeamManagement } from './TeamManagement.jsx'
+
+const ATTENDANCE_PAGE_SIZES = [10, 25, 50]
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
 
@@ -65,7 +71,7 @@ export function AttendancePanel() {
   const [adminError, setAdminError] = useState('')
   const [busy, setBusy] = useState(false)
   const isAdmin = auth.role === 'admin'
-  const month = attendance.data?.popup?.attendance_date?.slice(0, 7) || new Date().toISOString().slice(0, 7)
+  const month = attendance.data?.popup?.attendance_date?.slice(0, 7) || istDayIso().slice(0, 7)
   const [yearValue, monthValue] = month.split('-').map(Number)
 
   const loadAdmin = useCallback(async () => {
@@ -118,6 +124,9 @@ export function AttendancePanel() {
 
   const addHoliday = async event => {
     event.preventDefault()
+    // The date is picked on the Daily Ops calendar, a button: the browser's
+    // required check on a date field no longer applies, so it is made here.
+    if (!holidayDate) { setAdminError('Choose the holiday date.'); return }
     setBusy(true)
     try {
       await json(await fetch(`${API}/attendance/holidays`, {
@@ -192,10 +201,12 @@ export function AttendancePanel() {
   const recordColumns = [
     { key: 'attendance_date', header: 'Working date', primary: true, render: row => formatDate(row.attendance_date) },
     { key: 'marked_at', header: 'Marked at', render: row => formatDateTime(row.marked_at) },
-    { key: 'status', header: 'Status', render: row => <Badge tone={row.status === 'VERIFIED' ? 'success' : 'neutral'}>{row.status}</Badge> },
+    { key: 'status', card: 'status', header: 'Status', render: row => <Badge tone={row.status === 'VERIFIED' ? 'success' : 'neutral'}>{row.status}</Badge> },
     { key: 'office', header: 'Office network', render: row => (row.office_network_verified ? 'Verified' : 'Not verified') },
   ]
 
+  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh.
+  useMobilePage({ onRefresh: refreshPage })
   return (
     <div className="ui-page attendance-page">
       {/* The shell header names the page; this row holds only its controls. */}
@@ -211,15 +222,17 @@ export function AttendancePanel() {
 
       {!isAdmin && <DailyCheckout />}
 
-      {!isAdmin && <Card
+      {!isAdmin && <Card headingLevel={2}
         title="Your verified attendance"
         description={eligibility ? `${formatDate(eligibility.period_start)} – ${formatDate(eligibility.period_end)}` : 'Current evaluation period'}
       >
-        <DataTable columns={recordColumns} rows={attendance.data?.records || []} rowKey={row => row.attendance_date} empty="No verified attendance in this period." />
+        <DataTable pageSizes={ATTENDANCE_PAGE_SIZES} tableId="attendance.verified" pageLabel="Verified attendance" stickyHeader columns={recordColumns} rows={attendance.data?.records || []} rowKey={row => row.attendance_date} empty="No verified attendance in this period." />
       </Card>}
 
       {isAdmin && <>
-        <Card
+        <TeamManagement onOpenAttendanceHistory={openHistory} onChanged={loadAdmin} />
+
+        <Card headingLevel={2}
           title="Attendance processing control"
           footer={shutdowns.audit_events?.length > 0 ? `Audit trail: ${shutdowns.audit_events.length} recorded shutdown transitions. Latest: ${shutdowns.audit_events[0].action} ${shutdowns.audit_events[0].scope.toLowerCase()}.` : null}
         >
@@ -232,26 +245,32 @@ export function AttendancePanel() {
           </List>
           <DataTable
             rows={overview}
+            pageSizes={ATTENDANCE_PAGE_SIZES}
+            tableId="attendance.users" pageLabel="Users attendance"
+            stickyHeader
             rowKey={row => `shutdown:${row.account_id}`}
-            empty="No active handler accounts found."
+            empty="No handler has an enabled sign-in"
             columns={[
               { key: 'handler', header: 'Handler', primary: true, render: row => <>{row.display_name}<small className="ui-table__note">{row.username}</small></> },
-              { key: 'status', header: 'Processing status', render: row => { const state = shutdowns.handlers?.[row.account_id] || {}; const label = state.active ? (state.scope === 'GLOBAL' ? 'Shutdown by global control' : 'Shutdown') : 'Active'; return <Badge tone={state.active ? 'danger' : 'success'}>{label}</Badge> } },
+              { key: 'status', card: 'status', header: 'Processing status', render: row => { const state = shutdowns.handlers?.[row.account_id] || {}; const label = state.active ? (state.scope === 'GLOBAL' ? 'Shutdown by global control' : 'Shutdown') : 'Active'; return <Badge tone={state.active ? 'danger' : 'success'}>{label}</Badge> } },
               { key: 'control', header: 'Control', render: row => { const state = shutdowns.handlers?.[row.account_id] || {}; return <Button size="sm" disabled={busy || state.scope === 'GLOBAL'} onClick={() => transitionShutdown('HANDLER', row.account_id, state.handler_active ? 'REACTIVATE' : 'SHUTDOWN')}>{state.handler_active ? 'Reactivate' : 'Shutdown'}</Button> } },
             ]}
           />
         </Card>
 
-        <Card
+        <Card headingLevel={2}
           title="All Users Attendance"
-          description={`${overviewPeriod ? `${formatDate(overviewPeriod.start)} – ${formatDate(overviewPeriod.end)}` : 'Current evaluation period'} · Handler accounts only`}
+          description={`${overviewPeriod ? `${formatDate(overviewPeriod.start)} – ${formatDate(overviewPeriod.end)}` : 'Current evaluation period'}`}
           actions={<Badge tone="info">{overview.length} handlers</Badge>}
         >
           {adminError && <Alert>{adminError}</Alert>}
           <DataTable
             rows={overview}
+            pageSizes={ATTENDANCE_PAGE_SIZES}
+            tableId="attendance.users" pageLabel="Users attendance"
+            stickyHeader
             rowKey={row => row.account_id}
-            empty="No active handler accounts found."
+            empty="No handler has an enabled sign-in"
             columns={[
               { key: 'name', header: 'Name', primary: true, render: row => <><Button variant="link" onClick={() => openHistory(row)}>{row.display_name}</Button><small className="ui-table__note">{row.username}</small></> },
               { key: 'today', header: 'Today status', render: row => <Badge tone={row.today_status === 'VERIFIED' ? 'success' : row.today_status === 'NOT_MARKED' || !row.today_status ? 'warning' : 'neutral'}>{overviewStatus(row)}</Badge> },
@@ -264,31 +283,31 @@ export function AttendancePanel() {
           />
         </Card>
 
-        {selectedHistory && <Card
+        {selectedHistory && <Card headingLevel={2}
           title={`${selectedHistory.profile.display_name} attendance history`}
           description={selectedHistory.eligibility ? `${formatDate(selectedHistory.eligibility.period_start)} – ${formatDate(selectedHistory.eligibility.period_end)}` : 'Attendance history'}
           actions={<Button variant="ghost" onClick={() => setSelectedHistory(null)}>Close</Button>}
         >
-          <DataTable columns={recordColumns} rows={selectedHistory.records} rowKey={row => row.attendance_date} loading={historyLoading} loadingText="Loading attendance history…" empty="No verified attendance records." />
+          <DataTable key={selectedHistory.profile.account_id || selectedHistory.profile.display_name} pageSizes={ATTENDANCE_PAGE_SIZES} tableId="attendance.history" pageLabel="Attendance history" stickyHeader columns={recordColumns} rows={selectedHistory.records} rowKey={row => row.attendance_date} loading={historyLoading} loadingText="Loading attendance history…" empty="No verified attendance records." />
         </Card>}
 
-        <Card title="Public holidays">
+        <Card headingLevel={2} title="Public holidays">
           <form onSubmit={addHoliday}>
             <FormRow columns="minmax(150px, 180px) minmax(200px, 1fr) auto">
-              <Field label="Holiday date" hideLabel><Input type="date" value={holidayDate} onChange={event => setHolidayDate(event.target.value)} required /></Field>
+              <div className="ui-field"><DateField value={holidayDate} onChange={setHolidayDate} label="Holiday date" placeholder="Pick a date" /></div>
               <Field label="Holiday name" hideLabel><Input value={holidayName} onChange={event => setHolidayName(event.target.value)} placeholder="Holiday name" maxLength={160} required /></Field>
               <Button variant="primary" type="submit" disabled={busy}>Add holiday</Button>
             </FormRow>
           </form>
           <List className="attendance-holiday-list">
             {holidays.filter(row => row.active).map(row => <ListRow key={row.holiday_date} title={formatDate(row.holiday_date)} meta={row.name} actions={<Button size="sm" variant="ghost" disabled={busy} onClick={() => removeHoliday(row.holiday_date)}>Remove</Button>} />)}
-            {holidays.filter(row => row.active).length === 0 && <EmptyState>No public holidays configured for this month.</EmptyState>}
+            {holidays.filter(row => row.active).length === 0 && <EmptyState>No holidays this month</EmptyState>}
           </List>
         </Card>
 
-        <Card
+        <Card headingLevel={2}
           title="Salary recommendations"
-          actions={<Badge tone={recommendations.length ? 'warning' : 'neutral'}>{recommendations.length} pending</Badge>}
+          actions={recommendations.length > 0 && <Badge tone="warning">{recommendations.length} pending</Badge>}
         >
           <List>
             {recommendations.map(row => <ListRow
@@ -297,11 +316,11 @@ export function AttendancePanel() {
               meta={`${row.attended_working_days} / ${row.required_working_days} working days · ${row.attendance_ratio == null ? 'No ratio' : `${Number(row.attendance_ratio).toFixed(2)}%`}`}
               actions={<><Button variant="danger" disabled={busy} onClick={() => review(row.id, 'REJECT')}>Reject</Button><Button variant="primary" disabled={busy} onClick={() => review(row.id, 'APPROVE')}>Approve & apply</Button></>}
             />)}
-            {recommendations.length === 0 && <EmptyState>No salary changes are awaiting approval.</EmptyState>}
+            {recommendations.length === 0 && <EmptyState>None pending</EmptyState>}
           </List>
         </Card>
 
-        <Card
+        <Card headingLevel={2}
           title="Operations users"
           footer={findings ? `Duplicates: ${findings.duplicate_identity_groups.length} · Inactive: ${findings.inactive_usernames.length} · Orphaned: ${findings.orphaned_usernames.length} · Multiple auth sources: ${findings.multiple_auth_source_usernames.length}` : null}
         >

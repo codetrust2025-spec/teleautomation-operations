@@ -8,11 +8,13 @@ import json
 import logging
 import os
 import re
+import threading
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
+from collections import Counter
 
 from core.db.connection import get_connection, use_postgres
 
@@ -1351,7 +1353,7 @@ def claim_ai_messages(limit: int = 1, *, lease_seconds: int = 150) -> list[dict[
         # so a thread is still processed in the order it arrived.
         #
         # A tier is decided by when the mail reached us, not only by when it
-        # was written -- see `_QUEUE_ARRIVAL_SQL`. Konduru Srinivas's HCLTech
+        # was written -- see `_QUEUE_ARRIVAL_SQL`. A candidate's HCLTech
         # interview was missed because those two are not the same thing. The
         # invitation was sent on 2026-09-08 and ingested on 2026-09-10; tiering
         # on `sent_at` alone filed a mail we had owned for four minutes as
@@ -3244,9 +3246,16 @@ def notification_filter_sql(
     params: list[Any] = list(rows_params)
     exact = {"candidate_id", "candidate_status", "priority"}
 
+    category = CLASSIFICATION_GROUPS.get(str(filters.get("classification_group") or "").strip().lower())
     if filters.get("classification"):
         where.append(f"{p}classification=%s")
         params.append(filters["classification"])
+        if category:
+            # A status of the other category matches nothing on this one: a
+            # page's category bounds every filter under it (6 Dec 2026).
+            placeholders = ", ".join("%s" for _ in sorted(category))
+            where.append(f"{p}classification IN ({placeholders})")
+            params.extend(sorted(category))
     elif filters.get("classification_group"):
         group = CLASSIFICATION_GROUPS.get(
             str(filters["classification_group"]).strip().lower()
@@ -3360,11 +3369,45 @@ def count_notifications(filters: dict[str, Any] | None = None) -> int:
         return int(row[0]) if row else 0
 
 
+
+def notification_tab_counts(filters: dict[str, Any] | None = None) -> dict[str, int]:
+    """Count the Mail Alerts tabs under one filter snapshot."""
+    base = {key: value for key, value in (filters or {}).items() if key not in ("is_read", "priority")}
+    tabs = {
+        "unread": {"is_read": False},
+        "retry": {"priority": "retry_pending"},
+        "booking": {"priority": BOOKING_FAILED_PRIORITY},
+        "all": {},
+    }
+    if str(base.get("booking_result") or "").strip().lower() == "booked":
+        # Successful bookings already use roster reconciliation before counting.
+        return {name: list_notifications(filters={**base, **extra}, limit=1)[1] for name, extra in tabs.items()}
+
+    columns, params = [], []
+    for extra in tabs.values():
+        clause, clause_params, _ = notification_filter_sql({**base, **extra})
+        columns.append(f"count(*) FILTER (WHERE {clause})")
+        params.extend(clause_params)
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(f"SELECT {', '.join(columns)} FROM mail_monitoring_notifications", params)
+        row = cur.fetchone()
+    return {name: int(row[index] or 0) for index, name in enumerate(tabs)}
+
+
 def export_notifications(
-    filters: dict[str, Any] | None = None, batch_size: int = 500,
+    filters: dict[str, Any] | None = None, batch_size: int = 500, *, category_view: bool = False,
 ) -> list[dict[str, Any]]:
-    """Export genuine email notifications with full body, recipient and attachment metadata."""
-    clause, params, order = notification_filter_sql(filters, prefix="n")
+    """Export genuine email notifications with full body, recipient and attachment metadata.
+
+    `category_view`: the rows Selection / Interview Related list under the
+    same filters (`category_filter_sql`: the company by its employer key,
+    each alert's company resolved from its evidence), with the company named
+    as the page names it. Otherwise the filters of the all-alerts page.
+    """
+    if category_view:
+        clause, params, order = category_filter_sql(filters)
+    else:
+        clause, params, order = notification_filter_sql(filters, prefix="n")
     select_fields = """
         n.id AS notification_id,
         n.candidate_id,
@@ -3398,18 +3441,41 @@ def export_notifications(
     records: list[dict[str, Any]] = []
     offset = 0
     with get_connection() as conn, conn.cursor() as cur:
+        head, head_params, names = ("", [], {})
+        if category_view:
+            ctes, head_params, names = _category_head(cur)
+            # `n` is the resolved table the page reads; the filter runs on it
+            # unaliased, as `category_filter_sql` is written.
+            head = (f"WITH {ctes}, scoped AS (SELECT id, {_employer_key_sql()} AS company_key,"
+                    f" {_member_key_sql()} AS member_key FROM mail_monitoring_notifications WHERE {clause})")
         while True:
-            query = f"""
-                SELECT {select_fields}
-                FROM mail_monitoring_notifications n
-                WHERE {clause}
-                ORDER BY {notification_order_sql(order, "n")}
-                LIMIT %s OFFSET %s
-            """
-            cur.execute(query, params + [batch_size, offset])
+            if category_view:
+                query = f"""{head}
+                    SELECT {select_fields}, s.company_key, s.member_key
+                    FROM mail_monitoring_notifications n JOIN scoped s ON s.id = n.id
+                    ORDER BY {notification_order_sql(order, "n")}
+                    LIMIT %s OFFSET %s
+                """
+                cur.execute(query, head_params + params + [batch_size, offset])
+            else:
+                query = f"""
+                    SELECT {select_fields}
+                    FROM mail_monitoring_notifications n
+                    WHERE {clause}
+                    ORDER BY {notification_order_sql(order, "n")}
+                    LIMIT %s OFFSET %s
+                """
+                cur.execute(query, params + [batch_size, offset])
             batch = _rows(cur)
             if not batch:
                 break
+            for r in batch:
+                r.pop("company_key", None)
+                # The mail's own company, as the page names it; its process is
+                # in the employment process columns.
+                key = r.pop("member_key", None)
+                if key and key in names:
+                    r["company_name"] = names[key]
 
             # Look up corresponding mailbox_messages without multiplying notification rows
             gmail_ids = [r["gmail_message_id"] for r in batch if r.get("gmail_message_id")]
@@ -3478,7 +3544,9 @@ def export_notifications(
                 break
             offset += batch_size
 
-    return records
+    # Each mail's employment process, as the page groups it: the download
+    # carries the process, the mail's role in it and the evidence.
+    return annotate_employment_processes(records, id_field="notification_id")
 
 def list_notifications(
     *, filters: dict[str, Any] | None = None, limit: int = 50, offset: int = 0,
@@ -3587,8 +3655,13 @@ def employer_aliases(cur) -> tuple[dict[tuple[str, str], tuple[str, str]], dict[
     to (employer key, employer name) for merged variants only: per person,
     company keys judged one employer by `_same_employer` are joined, and the
     employer is the variant that arrived from the employer's own domain, then
-    the one with most mail. Stored ids and names are never rewritten.
+    the one with most mail. A name `core.company_directory` knows ("TCS",
+    "HCL Technologies") takes the employer's one key and spelling for every
+    person, so the company menu, the cards and the filter hold it once: judged
+    per person alone, each spelling stood as a company of its own. Stored ids
+    and names are never rewritten.
     """
+    from core.company_directory import employer_named, key as directory_key
     vis, vis_params = notification_visibility_sql()
     key = _company_key_sql()
     cur.execute(f"SELECT DISTINCT candidate_id FROM mail_monitoring_notifications WHERE {vis}", vis_params)
@@ -3619,8 +3692,7 @@ def employer_aliases(cur) -> tuple[dict[tuple[str, str], tuple[str, str]], dict[
         per.setdefault(person, []).append(variant)
     aliases: dict[tuple[str, str], tuple[str, str]] = {}
     for candidate_id, variants in per.items():
-        if len(variants) < 2:
-            continue
+        known = [employer_named(v["key"]) for v in variants]
         parent = list(range(len(variants)))
 
         def find(i):
@@ -3630,12 +3702,21 @@ def employer_aliases(cur) -> tuple[dict[tuple[str, str], tuple[str, str]], dict[
             return i
         for i in range(len(variants)):
             for j in range(i + 1, len(variants)):
-                if _same_employer(variants[i], variants[j]):
+                if (known[i] and known[i] == known[j]) or _same_employer(variants[i], variants[j]):
                     parent[find(i)] = find(j)
         groups: dict[int, list[dict[str, Any]]] = {}
+        employers: dict[int, set[str]] = {}
         for i, variant in enumerate(variants):
             groups.setdefault(find(i), []).append(variant)
-        for members in groups.values():
+            if known[i]:
+                employers.setdefault(find(i), set()).add(known[i])
+        for root, members in groups.items():
+            named = employers.get(root) or set()
+            if len(named) == 1:
+                (employer,) = named
+                for member in members:
+                    aliases[(candidate_id, member["key"])] = (directory_key(employer), employer)
+                continue
             if len(members) < 2:
                 continue
             def own_domain(v):
@@ -3647,15 +3728,31 @@ def employer_aliases(cur) -> tuple[dict[tuple[str, str], tuple[str, str]], dict[
     return aliases, persons
 
 
-def _alias_cte(resolved: tuple[dict[tuple[str, str], tuple[str, str]], dict[str, str]]) -> tuple[str, list[Any]]:
+def _alias_cte(resolved: tuple[dict[tuple[str, str], tuple[str, str]], dict[str, str]],
+               index: "ProcessIndex | None" = None) -> tuple[str, list[Any]]:
+    """The person and alias CTEs: who each candidate id is, and each company key's employer and process.
+
+    `alias` maps (person, raw key) -- a company key as stored, or the
+    conversation key of a mail with no company -- to its employer key (name
+    variants merged, `employer_aliases`) and, when that employer belongs to an
+    employment process with other companies (`employment_process_index`), the
+    process's key. Keys that are neither have no row.
+    """
     aliases, persons = resolved
-    items = sorted(aliases.items())
+    rows: dict[tuple[str, str], list[Any]] = {k: [v[0], None] for k, v in aliases.items()}
+    if index is not None:
+        for person, raw, member in index.alerts.values():
+            process = index.process_key(person, member)
+            if process != member:
+                rows.setdefault((person, raw), [member, None])[1] = process
+    items = sorted(rows.items())
     people = sorted(persons.items())
     return (
         "person AS (SELECT * FROM unnest(%s::text[], %s::text[]) AS pm(candidate_id, person_id)),"
-        " alias AS (SELECT * FROM unnest(%s::text[], %s::text[], %s::text[]) AS a(person_id, raw_key, employer_key))",
+        " alias AS (SELECT * FROM unnest(%s::text[], %s::text[], %s::text[], %s::text[])"
+        " AS a(person_id, raw_key, employer_key, process_key))",
         [[c for c, _ in people], [pid for _, pid in people],
-         [k[0] for k, _ in items], [k[1] for k, _ in items], [v[0] for _, v in items]],
+         [k[0] for k, _ in items], [k[1] for k, _ in items], [v[0] for _, v in items], [v[1] for _, v in items]],
     )
 
 
@@ -3664,10 +3761,50 @@ def _person_sql(prefix: str = "") -> str:
     return f"COALESCE((SELECT pm.person_id FROM person pm WHERE pm.candidate_id = {p}candidate_id), {p}candidate_id)"
 
 
+def _conversation_key_sql(table: str) -> str:
+    """The group key of a mail no company is known for: its conversation.
+
+    The subject without its Re: / Fwd: / Reminder: prefixes, else the Gmail
+    thread, else the alert itself -- so a reply, a forward or a reminder sits
+    with the mail it answers, and nothing else does. Until 6 Dec 2026 every
+    such mail of a candidate shared the key '', and one "Company not
+    identified" card held fourteen interviews with eleven employers beside a
+    joining-date request. A named company's key is words and spaces only, so
+    a '~' key never meets one. Grouping only: the stored rows are untouched.
+    """
+    p = f"{table}."
+    subject = (f"btrim(regexp_replace(regexp_replace(lower(COALESCE({p}email_subject, '')),"
+               f" '^(\\s*(re|fw|fwd|reminder)\\s*:\\s*)+', ''), '[^a-z0-9]+', ' ', 'g'))")
+    return (f"('~' || left(md5(COALESCE(NULLIF({subject}, ''), 'thread ' || NULLIF({p}gmail_thread_id, ''),"
+            f" 'alert ' || {p}id::text)), 16))")
+
+
+def _member_key_sql(prefix: str = "") -> str:
+    """An alert's company: its employer key (name variants merged), or its conversation when no company is known."""
+    table = prefix or "mail_monitoring_notifications"
+    raw = _company_key_sql(table)
+    return (f"(CASE WHEN {raw} = '' THEN {_conversation_key_sql(table)}"
+            f" ELSE COALESCE((SELECT a.employer_key FROM alias a WHERE a.person_id = {_person_sql(prefix)}"
+            f" AND a.raw_key = {raw}), {raw}) END)")
+
+
 def _employer_key_sql(prefix: str = "") -> str:
-    raw = _company_key_sql(prefix or "mail_monitoring_notifications")
-    return (f"COALESCE((SELECT a.employer_key FROM alias a WHERE a.person_id = {_person_sql(prefix)}"
-            f" AND a.raw_key = {raw}), {raw})")
+    """The key an alert is grouped, filtered and counted by: its employment process.
+
+    The company's own key (`_member_key_sql`) unless the company belongs to an
+    employment process with others (7 Dec 2026: a payroll employer, its client
+    and the mail around them are one hiring process), then the process's key,
+    which is its payroll employer's or employer's company key. Read through
+    `_category_head`; the stored rows are untouched.
+    """
+    table = prefix or "mail_monitoring_notifications"
+    raw = _company_key_sql(table)
+    person = _person_sql(prefix)
+    conversation = _conversation_key_sql(table)
+    return (f"(CASE WHEN {raw} = '' THEN COALESCE((SELECT a.process_key FROM alias a WHERE a.person_id = {person}"
+            f" AND a.raw_key = {conversation}), {conversation})"
+            f" ELSE COALESCE((SELECT COALESCE(a.process_key, a.employer_key) FROM alias a WHERE a.person_id = {person}"
+            f" AND a.raw_key = {raw}), {raw}) END)")
 
 
 # The status a Selection alert shows is the one its own mail states, checked
@@ -3763,17 +3900,521 @@ def _mail_texts(cur, ids: list[str]) -> dict[str, list[str]]:
     return {row[0]: [row[1] or "", clean_email(row[2] or "")] for row in cur.fetchall()}
 
 
+# ------------------------------------------------------------------ employment processes
+#
+# One job reaches a candidate as mail from several companies -- a payroll
+# employer, its client, a recruitment agency, a background-check vendor -- and
+# Mail Alerts counted each as an opportunity of its own (owner, 7 Dec 2026).
+# `core.employment_process` groups a person's companies into employment
+# processes from mail evidence; this section feeds it every visible alert and
+# hands the result to the SQL (the `alias` CTE's process_key) so the cards,
+# counters, company filter, history and downloads all group by process.
+# Read-only, except the review answers and the ledger below.
+
+_PROCESS_TTL_SECONDS = 60.0
+#: How long an index whose alerts and reviews have not changed may still be
+#: served while a fresh one is computed in the background. Past the TTL the
+#: only inputs that can have moved are the ones the fingerprint does not
+#: cover (mail bodies, the resolved-company shadow); a change to the
+#: resolution itself clears the cache (`clear_resolved_companies`).
+_PROCESS_STALE_SECONDS = 15 * 60.0
+_process_cache: dict[str, Any] = {"at": None, "key": None, "value": None}
+#: Bumped by `clear_resolved_companies`, so an index computed before a clear
+#: is never stored after it.
+_process_generation = [0]
+_process_refresh_lock = threading.Lock()
+
+
+def _table_exists(cur, name: str) -> bool:
+    cur.execute("SELECT to_regclass(%s) IS NOT NULL", (name,))
+    return bool(cur.fetchone()[0])
+
+
+class ProcessIndex:
+    """Every visible alert's person and company, and the employment processes of each person.
+
+    `persons` holds people with two or more companies; anyone else's only
+    company is its own process. `alerts` maps an alert id to (person, raw key,
+    company key): the raw key is the stored company's key, or the
+    conversation key of a mail with no company.
+    """
+
+    def __init__(self, persons=None, alerts=None, people=None, failed=None):
+        self.persons = persons or {}
+        self.alerts = alerts or {}
+        self.people = people or {}
+        self.failed = failed or set()
+
+    def process_key(self, person: str, member: str) -> str:
+        grouping = self.persons.get(person)
+        return grouping.process_of(member) if grouping else member
+
+    def member(self, person: str, member: str):
+        grouping = self.persons.get(person)
+        return grouping.members.get(member) if grouping else None
+
+    def describe(self, person: str, key: str, counts: dict[str, int] | None = None) -> dict[str, Any] | None:
+        """A process as the screens and downloads show it, or None for a person with one company."""
+        grouping = self.persons.get(person)
+        process = grouping.processes.get(key) if grouping else None
+        if process is None:
+            return None
+        counts = counts or {}
+        target = process.association_of
+        return {
+            "key": key,
+            "merged": process.merged,
+            "name": grouping.members[key].name,
+            "label": grouping.label(key),
+            "joining_date": process.joining_date or None,
+            "evidence": list(process.evidence),
+            "members": [
+                {"key": k, "name": grouping.members[k].name, "role": grouping.members[k].role,
+                 "total": int(counts.get(k, 0))}
+                for k in process.members
+            ],
+            "association": {
+                "process_key": target,
+                "name": grouping.members[target].name if target in grouping.members else "",
+                "label": grouping.label(target),
+                "evidence": list(process.association_evidence),
+            } if target else None,
+        }
+
+
+def _process_fingerprint(cur) -> tuple:
+    """What the cached processes were computed from: a new, changed or dismissed alert, or a review, recomputes."""
+    cur.execute("SELECT current_schema()")
+    schema = cur.fetchone()[0]
+    cur.execute("SELECT count(*), max(updated_at), max(created_at), count(dismissed_at) FROM mail_monitoring_notifications")
+    alerts = tuple(cur.fetchone())
+    reviews: tuple = ()
+    if _table_exists(cur, "employment_relationship_decisions"):
+        cur.execute("SELECT count(*), max(decided_at) FROM employment_relationship_decisions")
+        reviews = tuple(cur.fetchone())
+    return (schema, alerts, reviews)
+
+
+def employment_process_index(cur, resolved=None, *, refresh: bool = False) -> ProcessIndex:
+    """Every visible alert's employment process (see `core.employment_process`). Read-only.
+
+    Computed from the alerts as the category pages read them -- companies
+    resolved from evidence, name variants merged -- and each alert's own mail
+    text, with the answers given in AI Mail Review. Cached for a minute, and
+    recomputed as soon as an alert or a review changes.
+    """
+    import time
+
+    from core.employment_process import Decision, Mail, group_person
+    from services.recruitment_mail_agent import clean_email
+
+    generation = _process_generation[0]
+    fingerprint = _process_fingerprint(cur)
+    now = time.monotonic()
+    cached = _process_cache
+    if not refresh and cached["value"] is not None and cached["key"] == fingerprint:
+        age = now - cached["at"]
+        if age < _PROCESS_TTL_SECONDS:
+            return cached["value"]
+        if age < _PROCESS_STALE_SECONDS:
+            # Nothing the fingerprint watches has changed: answer now, and
+            # refresh once in the background. Computing it here cost the
+            # first page after a quiet minute about a second (AI Mail
+            # Review, Mail Alerts; Phase 4, 12 Dec 2026).
+            _refresh_process_index_in_background(fingerprint)
+            return cached["value"]
+    resolved = resolved or employer_aliases(cur)
+    shadow, shadow_params = _resolved_company_shadow(cur)
+    alias_sql, alias_params = _alias_cte(resolved)
+    visible, visible_params = notification_visibility_sql()
+    table = "mail_monitoring_notifications"
+    raw = _company_key_sql(table)
+    cur.execute(
+        f"""WITH {shadow}, {alias_sql}
+            SELECT id::text, {_person_sql()} AS person_id,
+                   CASE WHEN {raw} = '' THEN {_conversation_key_sql(table)} ELSE {raw} END AS raw_key,
+                   {_member_key_sql()} AS member_key, btrim(COALESCE(company_name, '')),
+                   sender_email, sender_name, email_subject, gmail_thread_id,
+                   COALESCE(email_received_at, created_at), classification, candidate_name, candidate_email,
+                   COALESCE(interview_date::text, ''), btrim(COALESCE(interview_time, ''))
+              FROM mail_monitoring_notifications WHERE {visible}
+             ORDER BY COALESCE(email_received_at, created_at), id""",
+        shadow_params + alias_params + visible_params,
+    )
+    rows = cur.fetchall()
+    names = {v[0]: v[1] for v in resolved[0].values()}
+    alerts: dict[str, tuple[str, str, str]] = {}
+    by_person: dict[str, list[tuple]] = {}
+    people: dict[str, tuple[str, str]] = {}
+    for row in rows:
+        alert_id, person, raw_key, member = str(row[0]), str(row[1]), str(row[2]), str(row[3])
+        alerts[alert_id] = (person, raw_key, member)
+        by_person.setdefault(person, []).append(row)
+        name, email = people.get(person, ("", ""))
+        people[person] = (row[11] or name, row[12] or email)
+    several = {person for person, items in by_person.items() if len({str(r[3]) for r in items}) > 1}
+    ids = [str(r[0]) for person in several for r in by_person[person]]
+    bodies: dict[str, str] = {}
+    if ids and _table_exists(cur, "mailbox_messages"):
+        cur.execute(
+            """SELECT n.id::text, left(COALESCE(NULLIF(m.body_text, ''), m.html_body_text, ''), 20000)
+                 FROM mail_monitoring_notifications n
+                 JOIN mailbox_messages m ON m.provider_message_id = n.gmail_message_id AND m.candidate_id = n.candidate_id
+                WHERE n.id::text = ANY(%s)""",
+            (ids,),
+        )
+        for alert_id, body in cur.fetchall():
+            if body:
+                bodies[str(alert_id)] = clean_email(body)
+    reviews: dict[str, list] = {}
+    if several and _table_exists(cur, "employment_relationship_decisions"):
+        cur.execute("""SELECT person_id, member_key, other_key, decision, decided_by, decided_at
+                         FROM employment_relationship_decisions ORDER BY decided_at, id""")
+        for person, member, other, decision, by, at in cur.fetchall():
+            # An answer given under a spelling that is now another key still stands.
+            member, other = (resolved[0].get((str(person), str(k)), (k,))[0] for k in (member, other))
+            reviews.setdefault(str(person), []).append(
+                Decision(member, other, decision, by or "", at.isoformat() if hasattr(at, "isoformat") else str(at or "")))
+    persons, failed = {}, set()
+    for person in several:
+        mails = [
+            Mail(id=str(r[0]), key=str(r[3]), name=names.get(str(r[3])) or r[4] or "", sender=r[5] or "",
+                 sender_name=r[6] or "", subject=r[7] or "", body=bodies.get(str(r[0]), ""), thread=r[8] or "",
+                 at=r[9], classification=r[10] or "", interview_on=r[13] or "", interview_time=r[14] or "")
+            for r in by_person[person]
+        ]
+        # The person's own names: a company stored under one is no company (`group_person`).
+        own_names = sorted({" ".join(str(r[11]).split()) for r in by_person[person] if r[11] and str(r[11]).strip()})
+        try:
+            persons[person] = group_person(mails, reviews.get(person, ()), people=own_names)
+        except Exception:  # one person's mail must never blank every screen
+            logging.getLogger(__name__).exception("employment process: grouping failed for one person")
+            failed.add(person)
+    index = ProcessIndex(persons, alerts, people, failed)
+    if _process_generation[0] == generation:
+        _process_cache.update(at=now, key=fingerprint, value=index)
+    return index
+
+
+def _refresh_process_index_in_background(fingerprint: tuple) -> None:
+    """Recompute the employment processes on a thread of its own, at most one at a time.
+
+    It opens its own connection and stores nothing unless that connection
+    sees the same fingerprint the stale index was served for: a new alert in
+    the meantime means the next read recomputes in the foreground anyway.
+    """
+    if not _process_refresh_lock.acquire(blocking=False):
+        return
+
+    def run() -> None:
+        try:
+            with get_connection() as conn, conn.cursor() as cur:
+                if _process_fingerprint(cur) == fingerprint:
+                    employment_process_index(cur, refresh=True)
+        except Exception:
+            logging.getLogger(__name__).exception("employment process: background refresh failed")
+        finally:
+            _process_refresh_lock.release()
+
+    threading.Thread(target=run, name="employment-process-refresh", daemon=True).start()
+
+
+def _apply_member_role(row: dict[str, Any], role: str) -> None:
+    """A background-check vendor's mail is a background check, whatever it was labelled (display only)."""
+    from core.employment_process import ROLE_BGV
+    if role != ROLE_BGV or row.get("classification") in ("background_verification", "document_verification"):
+        return
+    if row.get("classification") in _PROOF and row.get("status_evidence") != "stated":
+        row["verified_status"], row["status_evidence"] = "Background Verification", "different step"
+
+
+def annotate_employment_processes(rows: list[dict[str, Any]], *, id_field: str = "id") -> list[dict[str, Any]]:
+    """Each alert's employment process (`employment_process`), for the all-alerts page and downloads. Read-only."""
+    if not any(isinstance(r, dict) and r.get(id_field) for r in rows or []):
+        return rows
+    try:
+        with get_connection() as conn, conn.cursor() as cur:
+            index = employment_process_index(cur)
+    except Exception:  # noqa: BLE001 - the grouping adds to a list or download; it never withholds one
+        logger.exception("employment process: grouping unavailable, rows left ungrouped")
+        return rows
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        found = index.alerts.get(str(row.get(id_field) or ""))
+        if not found:
+            continue
+        person, _raw, member = found
+        process = index.process_key(person, member)
+        described = index.describe(person, process)
+        if described is None:
+            continue
+        own = index.member(person, member)
+        row["employment_process"] = {
+            "key": process, "name": described["name"], "label": described["label"], "merged": described["merged"],
+            "role": own.role if own else "", "joining_date": described["joining_date"],
+            "evidence": described["evidence"], "association": described["association"],
+        }
+    return rows
+
+
+def employment_relationships(limit: int = 200) -> dict[str, Any]:
+    """AI Mail Review: the unverified associations waiting for a person, and the answers given. Read-only."""
+    with get_connection() as conn, conn.cursor() as cur:
+        index = employment_process_index(cur)
+        decided = []
+        if _table_exists(cur, "employment_relationship_decisions"):
+            cur.execute("""SELECT id, person_id, member_key, other_key, decision, note, decided_by, decided_at
+                             FROM employment_relationship_decisions ORDER BY decided_at DESC, id LIMIT %s""",
+                        (max(1, min(int(limit), 500)),))
+            decided = _rows(cur)
+    pending = []
+    for person, grouping in index.persons.items():
+        for key, process in grouping.processes.items():
+            if not process.association_of:
+                continue
+            target = grouping.processes.get(process.association_of)
+            name, email = index.people.get(person, ("", ""))
+            pending.append({
+                "person_id": person, "candidate_name": name, "candidate_email": email,
+                "company_key": key, "company_name": grouping.members[key].name, "company_label": grouping.label(key),
+                "mails": sum(grouping.members[k].count for k in process.members),
+                "process_key": process.association_of,
+                "process_name": grouping.members[process.association_of].name,
+                "process_label": grouping.label(process.association_of),
+                "process_mails": sum(grouping.members[k].count for k in target.members) if target else 0,
+                "joining_date": target.joining_date or None if target else None,
+                "evidence": list(process.association_evidence),
+            })
+    pending.sort(key=lambda r: (str(r["candidate_name"] or "").lower(), r["person_id"], r["company_key"]))
+    for row in decided:
+        grouping = index.persons.get(str(row["person_id"]))
+        name, _email = index.people.get(str(row["person_id"]), ("", ""))
+        row["candidate_name"] = name
+        for field in ("member", "other"):
+            member = grouping.members.get(row[f"{field}_key"]) if grouping else None
+            row[f"{field}_name"] = member.name if member else row[f"{field}_key"]
+    return {"pending": pending, "decided": decided}
+
+
+def decide_employment_relationship(person_id: str, member_key: str, other_key: str, decision: str, *,
+                                   actor: str, note: str = "") -> dict[str, Any]:
+    """Record a person's answer: `member_key`'s company is part of `other_key`'s process ("merge") or not ("separate").
+
+    Writes the answer and an audit entry; never an alert. The latest answer
+    for a pair decides (`core.employment_process`), so a mistaken answer is
+    put right by answering again.
+    """
+    decision = str(decision or "").strip().lower()
+    if decision not in ("merge", "separate"):
+        raise ValueError("decision must be merge or separate")
+    with get_connection() as conn, conn.cursor() as cur:
+        if not _table_exists(cur, "employment_relationship_decisions"):
+            raise RuntimeError("employment relationship decisions are not available yet")
+        index = employment_process_index(cur, refresh=True)
+        grouping = index.persons.get(str(person_id))
+        if not grouping or member_key not in grouping.members or other_key not in grouping.members or member_key == other_key:
+            raise LookupError("these companies are not this candidate's")
+        member_process = grouping.processes.get(grouping.process_of(member_key))
+        before = {
+            "member": {"key": member_key, "name": grouping.members[member_key].name,
+                       "process": grouping.process_of(member_key)},
+            "other": {"key": other_key, "name": grouping.members[other_key].name,
+                      "process": grouping.process_of(other_key)},
+            "association_evidence": list(member_process.association_evidence) if member_process else [],
+        }
+        decision_id = _id()
+        note = str(note or "").strip()[:1000]
+        cur.execute(
+            """INSERT INTO employment_relationship_decisions
+                   (id, person_id, member_key, other_key, decision, note, evidence, decided_by)
+               VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s)""",
+            (decision_id, person_id, member_key, other_key, decision, note or None,
+             json.dumps(before["association_evidence"]), actor),
+        )
+        cur.execute(
+            """INSERT INTO recruitment_audit_log(id, actor, role, action, candidate_id, source_id,
+                   previous_value, new_value, created_at)
+               VALUES (%s, %s, 'admin', 'EMPLOYMENT_RELATIONSHIP_DECIDED', %s, %s, %s::jsonb, %s::jsonb, now())""",
+            (_id(), actor, person_id, decision_id, json.dumps(before),
+             json.dumps({"decision": decision, "member_key": member_key, "other_key": other_key, "note": note})),
+        )
+    clear_resolved_companies()
+    return {"id": decision_id, "decision": decision, "person_id": person_id,
+            "member_key": member_key, "other_key": other_key}
+
+
+def sync_employment_processes(*, dry_run: bool = False) -> dict[str, Any]:
+    """Record every merged process and unverified association in the ledger, auditing each change.
+
+    The grouping itself is read from the alerts on every request, so history
+    and new mail are grouped by the same rules; the ledger keeps what each
+    company was grouped with and why, and `recruitment_audit_log` keeps every
+    change to that (`EMPLOYMENT_PROCESS_MEMBER_RECORDED` / `_CHANGED` /
+    `_RELEASED`). The first run records the whole history. `dry_run` reports
+    the changes and writes nothing. Never touches an alert.
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        if not _table_exists(cur, "employment_process_members"):
+            return {"skipped": "the ledger table is not there yet"}
+        index = employment_process_index(cur, refresh=True)
+        want: dict[tuple[str, str], dict[str, Any]] = {}
+        for person, grouping in index.persons.items():
+            for key, process in grouping.processes.items():
+                relation = "member" if process.merged else "unverified" if process.association_of else ""
+                if not relation:
+                    continue
+                for member_key in process.members:
+                    member = grouping.members[member_key]
+                    want[(person, member_key)] = {
+                        "process_key": key if relation == "member" else process.association_of,
+                        "member_name": member.name, "role": member.role, "relation": relation,
+                        "evidence": list(process.evidence if relation == "member" else process.association_evidence),
+                        "alert_count": member.count,
+                    }
+        cur.execute("""SELECT person_id, member_key, process_key, member_name, role, relation, evidence, alert_count
+                         FROM employment_process_members""")
+        have = {(r[0], r[1]): {"process_key": r[2], "member_name": r[3], "role": r[4], "relation": r[5],
+                               "evidence": r[6] if isinstance(r[6], list) else json.loads(r[6] or "[]"),
+                               "alert_count": int(r[7] or 0)} for r in cur.fetchall()}
+        report = {"recorded": 0, "changed": 0, "released": 0, "refreshed": 0, "unchanged": 0, "dry_run": dry_run}
+        audits = []
+        for key, value in want.items():
+            old = have.get(key)
+            if old is None:
+                report["recorded"] += 1
+                audits.append(("EMPLOYMENT_PROCESS_MEMBER_RECORDED", key, None, value))
+            elif (old["process_key"], old["role"], old["relation"]) != (value["process_key"], value["role"], value["relation"]):
+                report["changed"] += 1
+                audits.append(("EMPLOYMENT_PROCESS_MEMBER_CHANGED", key, old, value))
+            elif old["evidence"] != value["evidence"] or old["alert_count"] != value["alert_count"] \
+                    or old["member_name"] != value["member_name"]:
+                report["refreshed"] += 1
+            else:
+                report["unchanged"] += 1
+        for key, old in have.items():
+            # A person whose grouping failed this time keeps what was recorded.
+            if key not in want and key[0] not in index.failed:
+                report["released"] += 1
+                audits.append(("EMPLOYMENT_PROCESS_MEMBER_RELEASED", key, old, None))
+        if dry_run:
+            return report
+        for key, value in want.items():
+            if have.get(key) != value:
+                cur.execute(
+                    """INSERT INTO employment_process_members
+                           (person_id, member_key, process_key, member_name, role, relation, evidence, alert_count)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s)
+                       ON CONFLICT (person_id, member_key) DO UPDATE SET
+                           process_key = EXCLUDED.process_key, member_name = EXCLUDED.member_name,
+                           role = EXCLUDED.role, relation = EXCLUDED.relation, evidence = EXCLUDED.evidence,
+                           alert_count = EXCLUDED.alert_count, updated_at = now()""",
+                    (key[0], key[1], value["process_key"], value["member_name"], value["role"], value["relation"],
+                     json.dumps(value["evidence"]), value["alert_count"]),
+                )
+        for action, key, old, value in audits:
+            if action.endswith("_RELEASED"):
+                cur.execute("DELETE FROM employment_process_members WHERE person_id = %s AND member_key = %s", key)
+            cur.execute(
+                """INSERT INTO recruitment_audit_log(id, actor, role, action, candidate_id, source_id,
+                       previous_value, new_value, created_at)
+                   VALUES (%s, 'system', 'system', %s, %s, %s, %s::jsonb, %s::jsonb, now())""",
+                (_id(), action, key[0], key[1], json.dumps(old) if old else None, json.dumps(value) if value else None),
+            )
+    return report
+
+
+def _category_head(cur) -> tuple[str, list[Any], dict[str, str]]:
+    """The CTEs every Selection / Interview Related query reads through.
+
+    The alerts with each one's company resolved from its evidence
+    (`_resolved_company_shadow`), and who and which employer each belongs to
+    (`employer_aliases`), for `category_filter_sql` and the employer key.
+    Returns (ctes without WITH, their params, employer key -> display name).
+    """
+    shadow, shadow_params = _resolved_company_shadow(cur)
+    resolved = employer_aliases(cur)
+    index = employment_process_index(cur, resolved)
+    alias_sql, alias_params = _alias_cte(resolved, index)
+    return f"{shadow}, {alias_sql}", shadow_params + alias_params, {v[0]: v[1] for v in resolved[0].values()}
+
+
+def category_filter_sql(filters: dict[str, Any] | None = None) -> tuple[str, list[Any], str]:
+    """The Selection / Interview Related filters as one WHERE clause.
+
+    `notification_filter_sql` (category, tab, status, search) plus the company
+    by its employer key (`company_key`, aliases included). It reads through
+    `_category_head`, so search and the company see the company an alert's
+    evidence proves. The list, the group cards and their history, the tile
+    counts and the download all use this one clause, so the number on screen,
+    the rows listed and the rows downloaded are one set: until 6 Dec 2026 the
+    counts and the download ignored the company and searched the stored name
+    only, so "Hitachi" listed 15 alerts and downloaded 71.
+    """
+    filters = dict(filters or {})
+    company_key = str(filters.pop("company_key", "") or "").strip().lower()
+    clause, params, order = notification_filter_sql(filters)
+    if company_key:
+        # The company's employment process: picking a client lists its payroll
+        # employer's mail too, the whole process the company takes part in.
+        process = _employer_key_sql()
+        clause += (f" AND ({process} = %s OR EXISTS (SELECT 1 FROM alias pa WHERE pa.person_id = {_person_sql()}"
+                   f" AND pa.employer_key = %s AND pa.process_key = {process}))")
+        params = params + [company_key, company_key]
+    return clause, params, order
+
+
+# The Selection / Interview Related tiles: each one's filter, on top of the
+# page's other filters. The screen's tiles (`CATEGORY_TILES`) carry the same.
+CATEGORY_TILE_FILTERS: dict[str, dict[str, Any]] = {
+    "unread": {"is_read": False},
+    "opened": {"is_read": True},
+    "retry": {"priority": "retry_pending"},
+    "booking": {"priority": BOOKING_FAILED_PRIORITY},
+    "all": {},
+}
+
+
+def category_counts(filters: dict[str, Any] | None = None) -> dict[str, int]:
+    """How many alerts each Selection / Interview Related tile holds.
+
+    The page's category, search, status and company apply to every tile; a
+    tile adds its own read state or priority instead of the one the page has
+    picked. Counted with `category_filter_sql`, exactly as the list and the
+    download select. Read-only.
+    """
+    base = {k: v for k, v in dict(filters or {}).items() if k not in ("is_read", "priority")}
+    with get_connection() as conn, conn.cursor() as cur:
+        head, head_params, _names = _category_head(cur)
+        columns, params = [], []
+        for tile, extra in CATEGORY_TILE_FILTERS.items():
+            clause, clause_params, _ = category_filter_sql({**base, **extra})
+            columns.append(f"count(*) FILTER (WHERE {clause}) AS {tile}")
+            params.extend(clause_params)
+        cur.execute(f"WITH {head} SELECT {', '.join(columns)} FROM mail_monitoring_notifications",
+                    head_params + params)
+        row = cur.fetchone()
+    return {tile: int(row[index] or 0) for index, tile in enumerate(CATEGORY_TILE_FILTERS)}
+
+
 def list_notification_groups(
     *, filters: dict[str, Any] | None = None, limit: int = 20, offset: int = 0, by_candidate: bool = False,
 ) -> dict[str, Any]:
     """Mail Alerts by Candidate + Company, for the Selection / Interview pages.
 
-    A group is listed when any of its alerts matches the filters (the page's
-    category, tab, search, status and company). Its counts and its history are
-    the whole visible history of that candidate with that company, both
-    categories, because that is what expanding it shows. `latest_*` is the
-    newest alert of the page's category (or of any, without one): the latest
-    status the pipeline verified for that group. Read-only.
+    A group is a candidate's alerts with one employer that match the filters
+    (`category_filter_sql`: the page's category, tab, search, status and
+    company), and its counts are those alerts, exactly the ones
+    `list_group_emails` lists when the card expands with the same filters.
+    So the cards' totals add up to the tile's count and to the download
+    (6 Dec 2026; before, a filter chose the cards but each still counted its
+    whole history). Unfiltered, a card is the candidate's whole history with
+    that employer in the page's category: a Selection card never counts or
+    holds an Interview mail, nor the other way round. `category_*` repeat the
+    counts for older screens. A mail with no company is grouped by its
+    conversation (`_conversation_key_sql`). `latest_*` is the newest alert of
+    the group: the latest status the pipeline verified for it;
+    `latest_subject` names a no-company conversation. Read-only.
 
     `by_candidate` (Selection Related, 24 Nov): the page unit is the candidate,
     not the group. `limit` / `offset` count candidates -- each by their latest
@@ -3782,35 +4423,23 @@ def list_notification_groups(
     then the number of candidates. The groups themselves are unchanged.
     """
     filters = dict(filters or {})
-    company_key = str(filters.pop("company_key", "") or "").strip().lower()
     group = str(filters.get("classification_group") or "").strip().lower()
-    status_set = sorted(CLASSIFICATION_GROUPS.get(group) or (TRACKED_NOTIFICATION_CLASSIFICATIONS | {"recruitment_walkin"}))
-    clause, params, _order = notification_filter_sql(filters)
+    clause, params, order = category_filter_sql(filters)
     key = _employer_key_sql()
-    if company_key:
-        clause += f" AND {key} = %s"
-        params = params + [company_key]
     page = max(1, min(int(limit), 100))
     skip = max(0, int(offset))
     with get_connection() as conn, conn.cursor() as cur:
-        shadow, shadow_params = _resolved_company_shadow(cur)
-        resolved = employer_aliases(cur)
-        alias_sql, alias_params = _alias_cte(resolved)
-        alias_sql, alias_params = f"{shadow}, {alias_sql}", shadow_params + alias_params
-        names = {v[0]: v[1] for v in resolved[0].values()}
+        alias_sql, alias_params, names = _category_head(cur)
         ctes = (
-            f"""WITH {alias_sql}, matched AS (
-                  SELECT {_person_sql()} AS candidate_id, {key} AS company_key FROM mail_monitoring_notifications
-                   WHERE {clause} GROUP BY 1, 2
-                ), hist AS (
-                  SELECT n.*, {_person_sql("n")} AS person_id, {_employer_key_sql("n")} AS company_key
-                    FROM mail_monitoring_notifications n
-                    JOIN matched m ON m.candidate_id = {_person_sql("n")} AND m.company_key = {_employer_key_sql("n")}
-                   WHERE {_visibility_for("n")}
+            f"""WITH {alias_sql}, hist AS (
+                  SELECT mail_monitoring_notifications.*, {_person_sql()} AS person_id, {key} AS company_key,
+                         {_member_key_sql()} AS member_key
+                    FROM mail_monitoring_notifications
+                   WHERE {clause}
                 ), latest AS (
                   SELECT DISTINCT ON (person_id, company_key) person_id, company_key,
                          classification, candidate_status, id AS latest_id
-                    FROM hist WHERE classification = ANY(%s)
+                    FROM hist
                    ORDER BY person_id, company_key, COALESCE(email_received_at, created_at) DESC, id
                 )"""
         )
@@ -3822,12 +4451,11 @@ def list_notification_groups(
                           FILTER (WHERE COALESCE(h.candidate_email, '') <> ''))[1] AS candidate_email,
                        (array_agg(btrim(h.company_name) ORDER BY COALESCE(h.email_received_at, h.created_at) DESC)
                           FILTER (WHERE btrim(COALESCE(h.company_name, '')) <> ''))[1] AS company_name,
+                       (array_agg(h.email_subject ORDER BY COALESCE(h.email_received_at, h.created_at) DESC, h.id))[1] AS latest_subject,
                        count(*) AS total, count(*) FILTER (WHERE NOT h.is_read) AS unread,
-                       count(*) FILTER (WHERE h.classification = ANY(%s)) AS category_total,
-                       count(*) FILTER (WHERE h.classification = ANY(%s) AND NOT h.is_read) AS category_unread,
                        max(COALESCE(h.email_received_at, h.created_at)) AS latest_at,
                        l.classification AS latest_classification, l.candidate_status AS latest_status,
-                       l.latest_id, count(*) OVER () AS group_total
+                       l.latest_id, array_agg(h.member_key) AS member_keys, count(*) OVER () AS group_total
                   FROM hist h LEFT JOIN latest l USING (person_id, company_key)
                  GROUP BY h.person_id, h.company_key, l.classification, l.candidate_status, l.latest_id"""
         )
@@ -3835,15 +4463,15 @@ def list_notification_groups(
             sql = f"""{ctes}, grp AS ({grouped}),
                 cand AS (SELECT candidate_id, max(latest_at) AS cand_latest FROM grp GROUP BY candidate_id),
                 pg AS (SELECT candidate_id, cand_latest, count(*) OVER () AS cand_total FROM cand
-                        ORDER BY cand_latest DESC NULLS LAST, candidate_id LIMIT %s OFFSET %s)
+                        ORDER BY cand_latest {order} NULLS LAST, candidate_id LIMIT %s OFFSET %s)
                 SELECT g.*, pg.cand_total FROM grp g JOIN pg USING (candidate_id)
-                 ORDER BY pg.cand_latest DESC NULLS LAST, g.candidate_id, g.latest_at DESC NULLS LAST, g.company_key"""
+                 ORDER BY pg.cand_latest {order} NULLS LAST, g.candidate_id, g.latest_at DESC NULLS LAST, g.company_key"""
         else:
             sql = f"""{ctes}
                 {grouped}
-                 ORDER BY latest_at DESC NULLS LAST, h.person_id, h.company_key
+                 ORDER BY latest_at {order} NULLS LAST, h.person_id, h.company_key
                  LIMIT %s OFFSET %s"""
-        cur.execute(sql, alias_params + params + _visibility_params() + [status_set, status_set, status_set, page, skip])
+        cur.execute(sql, alias_params + params + [page, skip])
         rows = _rows(cur)
         texts = _mail_texts(cur, [r["latest_id"] for r in rows if r.get("latest_id")])
         total = int(rows[0]["cand_total" if by_candidate else "group_total"]) if rows else 0
@@ -3855,29 +4483,45 @@ def list_notification_groups(
             )
             total = int(cur.fetchone()[0])
         # The company options: every company in this category, before the
-        # company, status, tab and search filters narrow it.
+        # company, status, tab and search filters narrow it. Companies, not
+        # processes: picking one lists the process it takes part in.
         base, base_params, _ = notification_filter_sql({"classification_group": group} if group else {})
         cur.execute(
-            f"""WITH {alias_sql} SELECT {key} AS key, (array_agg(btrim(company_name) ORDER BY created_at DESC))[1] AS name, count(*) AS count
+            f"""WITH {alias_sql} SELECT {_member_key_sql()} AS key, (array_agg(btrim(company_name) ORDER BY created_at DESC))[1] AS name, count(*) AS count
                   FROM mail_monitoring_notifications WHERE {base} AND btrim(COALESCE(company_name, '')) <> ''
                  GROUP BY 1 ORDER BY 2""",
             alias_params + base_params,
         )
         companies = _rows(cur)
+        index = employment_process_index(cur)
     for company in companies:
         company["name"] = names.get(company["key"], company["name"])
     for row in rows:
         row.pop("group_total", None)
         row.pop("cand_total", None)
         row["read"] = int(row["total"]) - int(row["unread"])
-        # The card counts this page's category, as the counters above it do;
-        # total / unread / read are the whole history the card expands to.
-        row["category_read"] = int(row["category_total"]) - int(row["category_unread"])
+        # One category, so the card's counts and the history it expands to
+        # are the same mails; `category_*` keep the names screens read.
+        row["category_total"], row["category_unread"], row["category_read"] = row["total"], row["unread"], row["read"]
         row["company_name"] = names.get(row["company_key"], row["company_name"])
+        members = row.pop("member_keys", None) or []
+        # The group is an employment process: its companies, their roles and
+        # counts under the page's filters, its joining date, and why its
+        # companies are one process -- or which process it may belong to.
+        row["process"] = index.describe(str(row["candidate_id"]), str(row["company_key"]), Counter(members))
+        if row["process"] and row["process"]["merged"]:
+            row["company_name"] = row["process"]["name"] or row["company_name"]
         latest_id = row.pop("latest_id", None)
         if latest_id:
             row["latest_status"], row["latest_status_evidence"] = verified_status(
                 row.get("latest_classification") or "", row.get("latest_status") or "", texts.get(latest_id, []))
+            found = index.alerts.get(str(latest_id))
+            own = index.member(found[0], found[2]) if found else None
+            if own is not None:
+                latest = {"classification": row.get("latest_classification"),
+                          "verified_status": row["latest_status"], "status_evidence": row["latest_status_evidence"]}
+                _apply_member_role(latest, own.role)
+                row["latest_status"], row["latest_status_evidence"] = latest["verified_status"], latest["status_evidence"]
     return {"groups": rows, "total": total, "companies": companies}
 
 
@@ -3943,8 +4587,10 @@ _resolved_cache: dict[str, Any] = {"at": None, "value": {}}
 
 
 def clear_resolved_companies() -> None:
-    """Forget the cached resolution, so the next read resolves afresh."""
+    """Forget the cached resolution and processes, so the next read resolves afresh."""
     _resolved_cache.update(at=None, value={})
+    _process_generation[0] += 1
+    _process_cache.update(at=None, key=None, value=None)
 
 
 def _booking_companies() -> dict[str, str]:
@@ -3966,10 +4612,25 @@ def resolved_alert_companies(cur, *, refresh: bool = False) -> dict[str, tuple[s
     its booking, its Gmail thread, the employer's own sender domain, or a
     company its subject or body states and the data corroborates. Alerts with
     no such evidence are absent. Nothing is written; cached for a minute.
+
+    An alert whose stored company is only the candidate's own name
+    (`names_the_person`: an AI reading stored "Asha Sample" as the
+    company of his own interview mail, 7 Dec 2026) is read as stored without
+    one: resolved from its evidence, or ("", "candidate name") -- no company --
+    so it never stands as a company card named after the candidate. Nor is
+    such a name evidence for any other alert. The stored row keeps its name.
+
+    An alert whose stored company is only the opening of its own job title
+    (`names_the_role`: "Microsoft" read off "Microsoft Power Apps Tester", two
+    reminders of a Cloudangles interview, 7 Dec 2026) is asked of its evidence
+    too, and takes the company that evidence proves -- its booking records
+    Cloudangles -- only when that is another company. Evidence proving nothing
+    else leaves the stored name standing. A booking's company that is itself
+    only the opening of the job title proves nothing.
     """
     import time
 
-    from core.mail_alert_company import Evidence, resolve
+    from core.mail_alert_company import Evidence, company_key, names_the_person, names_the_role, resolve
     from services.recruitment_mail_agent import clean_email
 
     now = time.monotonic()
@@ -3980,32 +4641,65 @@ def resolved_alert_companies(cur, *, refresh: bool = False) -> dict[str, tuple[s
     # Only companies the alerts themselves named are evidence: one this
     # resolver stored (company_source set) never proves another.
     stored_only = " AND company_source IS NULL" if "company_source" in _notification_columns(cur) else ""
-    cur.execute("SELECT sender_email, company_name FROM mail_monitoring_notifications"
+    cur.execute("SELECT sender_email, company_name, candidate_name FROM mail_monitoring_notifications"
                 f" WHERE btrim(COALESCE(company_name, '')) <> ''{stored_only}")
-    evidence = Evidence(cur.fetchall(), bookings.values())
+    evidence = Evidence([(sender, company) for sender, company, person in cur.fetchall()
+                         if not names_the_person(company, person or "")], bookings.values())
     cur.execute(
         f"""SELECT n.id, n.candidate_name, n.sender_email, n.sender_name, n.email_subject, n.booking_id,
                    ARRAY(SELECT btrim(s.company_name) FROM mail_monitoring_notifications s
                           WHERE s.gmail_thread_id = n.gmail_thread_id AND s.id <> n.id
                             AND COALESCE(n.gmail_thread_id, '') <> '' AND btrim(COALESCE(s.company_name, '')) <> ''),
-                   COALESCE(NULLIF(m.body_text, ''), m.html_body_text, '')
+                   COALESCE(NULLIF(m.body_text, ''), m.html_body_text, ''), btrim(COALESCE(n.company_name, '')),
+                   COALESCE(n.job_role, '')
               FROM mail_monitoring_notifications n
               LEFT JOIN mailbox_messages m ON m.provider_message_id = n.gmail_message_id AND m.candidate_id = n.candidate_id
-             WHERE {_visibility_for("n")} AND btrim(COALESCE(n.company_name, '')) = ''""",
+             WHERE {_visibility_for("n")} AND (btrim(COALESCE(n.company_name, '')) = ''
+                   OR {_may_name_the_person_sql("n")} OR {_may_name_the_role_sql("n")})""",
         list(_visibility_params()),
     )
     value: dict[str, tuple[str, str]] = {}
-    for alert_id, name, sender, sender_name, subject, booking_id, thread, body in cur.fetchall():
+    for alert_id, name, sender, sender_name, subject, booking_id, thread, body, stored, role in cur.fetchall():
+        # The SQL only narrows; the rules themselves are `names_the_person` and `names_the_role`.
+        person = bool(stored) and names_the_person(stored, name or "")
+        if stored and not person and not names_the_role(stored, role or ""):
+            continue
+        booking = bookings.get(str(booking_id or ""), "")
         company, source = resolve(
             {"candidate_name": name, "sender_email": sender, "sender_name": sender_name, "email_subject": subject},
             evidence,
-            booking_company=bookings.get(str(booking_id or ""), ""), thread_companies=thread or [],
+            booking_company="" if names_the_role(booking, role or "") else booking, thread_companies=thread or [],
             body=clean_email(body or ""),
         )
+        if stored and not person and (not company or company_key(company) == company_key(stored)):
+            continue  # the job title's opening, but nothing proves another company: it stands
         if company:
             value[str(alert_id)] = (company, source)
+        elif person:
+            value[str(alert_id)] = ("", "candidate name")
     _resolved_cache.update(at=now, value=value)
     return value
+
+
+def _words_sql(prefix: str, column: str) -> str:
+    return f"btrim(regexp_replace(lower(COALESCE({prefix}.{column}, '')), '[^a-z0-9]+', ' ', 'g'))"
+
+
+def _may_name_the_person_sql(prefix: str) -> str:
+    """Stored companies that may be the candidate's own name: the first word of
+    the company is a word of the name, or the name is in the company. A wider
+    net than `names_the_person`, which decides; it keeps the rows read small."""
+    company, person = _words_sql(prefix, "company_name"), _words_sql(prefix, "candidate_name")
+    return (f"({person} <> '' AND {company} <> '' AND"
+            f" (position(' ' || split_part({company}, ' ', 1) || ' ' in ' ' || {person} || ' ') > 0"
+            f" OR position(' ' || {person} || ' ' in ' ' || {company} || ' ') > 0))")
+
+
+def _may_name_the_role_sql(prefix: str) -> str:
+    """Stored companies that may be only the opening of the alert's job title:
+    the job title begins with the company's first word. `names_the_role` decides."""
+    company, role = _words_sql(prefix, "company_name"), _words_sql(prefix, "job_role")
+    return f"({company} <> '' AND position(split_part({company}, ' ', 1) || ' ' in {role}) = 1)"
 
 
 # Per schema: one process may read schemas of different shapes (a migration
@@ -4031,7 +4725,9 @@ def _resolved_company_shadow(cur) -> tuple[str, list[Any]]:
     """CTEs that read `mail_monitoring_notifications` with each alert's company resolved.
 
     A CTE of the table's own name whose company_name is the stored one or,
-    when empty, the one its evidence proves (`resolved_alert_companies`), so
+    when empty -- or only the candidate's own name, or only the opening of the
+    job title with another company proven -- the one its evidence proves, else
+    none (`resolved_alert_companies`), so
     every filter and grouping after it sees one company per alert. Selection
     Related groups read through it too (16 Nov 2026): before, a VHS offer
     whose company sat only on its thread sibling, its RE: reply and a BGV mail
@@ -4043,7 +4739,7 @@ def _resolved_company_shadow(cur) -> tuple[str, list[Any]]:
     cur.execute("SELECT quote_ident(current_schema())")
     table = f"{cur.fetchone()[0]}.mail_monitoring_notifications"
     select = ", ".join(
-        "COALESCE(NULLIF(btrim(t.company_name), ''), r.company) AS company_name" if column == "company_name"
+        "COALESCE(r.company, NULLIF(btrim(t.company_name), '')) AS company_name" if column == "company_name"
         else f"t.{column}" for column in columns if column != "company_source"
     )
     # A company the backfill stored keeps the source it recorded.
@@ -4057,7 +4753,7 @@ def _resolved_company_shadow(cur) -> tuple[str, list[Any]]:
 
 
 def list_category_emails(*, filters: dict[str, Any] | None = None, limit: int = 20, offset: int = 0) -> dict[str, Any]:
-    """One row per alert, newest first, for the Interview Related page's email cards.
+    """One row per alert, ordered by mail time, for the Interview Related page's email cards.
 
     The same filters as `list_notification_groups` (category, tab, search,
     status, and the company by its employer key, aliases included), so the
@@ -4069,28 +4765,20 @@ def list_category_emails(*, filters: dict[str, Any] | None = None, limit: int = 
     options use that name too. Read-only: the stored rows keep what they hold.
     """
     filters = dict(filters or {})
-    company_key = str(filters.pop("company_key", "") or "").strip().lower()
     group = str(filters.get("classification_group") or "").strip().lower()
     page = max(1, min(int(limit), 100))
     skip = max(0, int(offset))
     with get_connection() as conn, conn.cursor() as cur:
-        shadow, shadow_params = _resolved_company_shadow(cur)
-        resolved_aliases = employer_aliases(cur)
-        alias_sql, alias_params = _alias_cte(resolved_aliases)
-        names = {v[0]: v[1] for v in resolved_aliases[0].values()}
-        clause, params, _order = notification_filter_sql(filters)
+        ctes, head_params, names = _category_head(cur)
+        clause, params, order = category_filter_sql(filters)
         key = _employer_key_sql()
-        if company_key:
-            clause += f" AND {key} = %s"
-            params = params + [company_key]
-        head = f"WITH {shadow}, {alias_sql}"
-        head_params = shadow_params + alias_params
+        head = f"WITH {ctes}"
         cur.execute(f"{head} SELECT count(*) FROM mail_monitoring_notifications WHERE {clause}", head_params + params)
         total = int(cur.fetchone()[0])
         cur.execute(
-            f"""{head} SELECT mail_monitoring_notifications.*, {key} AS company_key
+            f"""{head} SELECT mail_monitoring_notifications.*, {key} AS company_key, {_member_key_sql()} AS member_key
                   FROM mail_monitoring_notifications WHERE {clause}
-                 ORDER BY COALESCE(email_received_at, created_at) DESC, id
+                 ORDER BY COALESCE(email_received_at, created_at) {order}, id
                  LIMIT %s OFFSET %s""",
             head_params + params + [page, skip],
         )
@@ -4100,45 +4788,73 @@ def list_category_emails(*, filters: dict[str, Any] | None = None, limit: int = 
         # names included, before the company, status, tab and search filters.
         base, base_params, _ = notification_filter_sql({"classification_group": group} if group else {})
         cur.execute(
-            f"""{head} SELECT {key} AS key, (array_agg(btrim(company_name) ORDER BY created_at DESC))[1] AS name, count(*) AS count
+            f"""{head} SELECT {_member_key_sql()} AS key, (array_agg(btrim(company_name) ORDER BY created_at DESC))[1] AS name, count(*) AS count
                   FROM mail_monitoring_notifications WHERE {base} AND btrim(COALESCE(company_name, '')) <> ''
                  GROUP BY 1 ORDER BY 2""",
             head_params + base_params,
         )
         companies = _rows(cur)
+        index = employment_process_index(cur)
     for company in companies:
         company["name"] = names.get(company["key"], company["name"])
     for row in rows:
         row["verified_status"], row["status_evidence"] = verified_status(
             row.get("classification") or "", row.get("candidate_status") or "", texts.get(row["id"], []))
-        if row.get("company_key"):
-            row["company_name"] = names.get(row["company_key"], row.get("company_name"))
+        member_key = str(row.pop("member_key", "") or "")
+        if member_key:
+            row["company_name"] = names.get(member_key, row.get("company_name"))
+        # The mail's employment process: one email card per mail, each saying
+        # which hiring process it belongs to and in what role.
+        found = index.alerts.get(str(row["id"]))
+        if found:
+            process = index.describe(found[0], index.process_key(found[0], found[2]))
+            own = index.member(found[0], found[2])
+            if process and own is not None:
+                row["process"] = {**process, "role": own.role}
+                _apply_member_role(row, own.role)
     return {"emails": rows, "total": total, "companies": companies}
 
 
-def list_group_emails(candidate_id: str, company_key: str, *, limit: int = 200) -> list[dict[str, Any]]:
-    """Every visible alert of one person with one employer, newest first, both categories.
+def list_group_emails(
+    candidate_id: str, company_key: str, *, classification_group: str | None = None,
+    filters: dict[str, Any] | None = None, limit: int = 200,
+) -> list[dict[str, Any]]:
+    """The visible alerts of one person with one employer, newest first.
 
     `candidate_id` is the group's person (see `employer_aliases`) and
     `company_key` its employer key, as `list_notification_groups` returns them.
+    `classification_group` is the page's category: Selection Related lists
+    Selection mail only and Interview Related Interview mail only. `filters`
+    are the page's others (tab, search, status), so the history is exactly
+    the mails the card counts under them. Without a category, every tracked
+    alert.
     """
-    vis, vis_params = notification_visibility_sql()
+    filters = {k: v for k, v in dict(filters or {}).items() if k != "company_key"}
+    if classification_group is not None:
+        filters["classification_group"] = classification_group
+    clause, params, _order = category_filter_sql(filters)
     with get_connection() as conn, conn.cursor() as cur:
-        shadow, shadow_params = _resolved_company_shadow(cur)
-        alias_sql, alias_params = _alias_cte(employer_aliases(cur))
-        alias_sql, alias_params = f"{shadow}, {alias_sql}", shadow_params + alias_params
+        alias_sql, alias_params, _names = _category_head(cur)
         cur.execute(
-            f"""WITH {alias_sql} SELECT * FROM mail_monitoring_notifications
-                 WHERE {vis} AND {_person_sql()} = %s AND {_employer_key_sql()} = %s
+            f"""WITH {alias_sql} SELECT mail_monitoring_notifications.*, {_member_key_sql()} AS member_key
+                  FROM mail_monitoring_notifications
+                 WHERE {clause} AND {_person_sql()} = %s AND {_employer_key_sql()} = %s
                  ORDER BY COALESCE(email_received_at, created_at) DESC, id
                  LIMIT %s""",
-            alias_params + list(vis_params) + [candidate_id, str(company_key or "").strip().lower(), max(1, min(int(limit), 500))],
+            alias_params + params + [candidate_id, str(company_key or "").strip().lower(),
+                                     max(1, min(int(limit), 500))],
         )
         rows = reconcile_booking_claims(_rows(cur))
         texts = _mail_texts(cur, [r["id"] for r in rows if r.get("classification") in _PROOF])
+        index = employment_process_index(cur)
     for row in rows:
         row["verified_status"], row["status_evidence"] = verified_status(
             row.get("classification") or "", row.get("candidate_status") or "", texts.get(row["id"], []))
+        # Which company of the process the mail is from, and in what role.
+        member = index.member(str(candidate_id), str(row.get("member_key") or ""))
+        if member is not None:
+            row["process_role"], row["member_name"] = member.role, member.name
+            _apply_member_role(row, member.role)
     return rows
 
 

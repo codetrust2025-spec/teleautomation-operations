@@ -10,6 +10,16 @@ name: deploy
 # rollback -- and either `verify` it on the host (pull and inspect, nothing
 # restarts), `deploy` it, or only `build` it, which never contacts the host. A
 # commit that was built before is not rebuilt.
+#
+# A release runs unattended, and each step must pass before the next:
+#   gate     CI on this exact commit is green (waited for while it runs)
+#   backup   the host runs its backup service now and verifies the restore test
+#   deploy   the host checks it is rollback-ready and the backup is fresh, then
+#            releases, verifies, and restores the previous release on failure
+#   confirm  from outside the host: /version is this commit, /health is ok, and
+#            the host's release record names what is serving
+# The backup and rollback checks live on the host (teleautomation-deploy), so
+# no caller, this workflow included, can release past them.
 on:
   push:
     branches: [main]
@@ -175,13 +185,127 @@ jobs:
           package-type: container
           min-versions-to-keep: 10
 
-  deploy:
+  # Decides, before anyone touches the host, whether this run may release:
+  # CI must be green on exactly this commit. A push to main starts CI and this
+  # workflow together, so it waits while CI is still running.
+  gate:
     needs: [preflight, image]
-    # A manual run reaches the host unless it asked only for a build; a push
-    # reaches it only once the committed stage switch says so.
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.action != 'build') ||
       (github.event_name == 'push' && needs.preflight.outputs.auto_deploy == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      backup: ${{ steps.need.outputs.backup }}
+    steps:
+      - name: Require green CI on this commit
+        if: (github.event_name == 'workflow_dispatch' && inputs.action || 'deploy') == 'deploy'
+        env:
+          SHA: ${{ needs.image.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+          WAIT_SECONDS: "3600"
+          POLL_SECONDS: "30"
+        run: |
+          set -uo pipefail
+          # `ci` is CI's single gate job: it fails unless every job it waits
+          # for passed, so it alone answers "did the full suite pass here?".
+          waited=0
+          while :; do
+            verdict=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs?check_name=ci&per_page=100" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | if length == 0 then "missing"
+                    elif any(.status != "completed") then "running"
+                    elif any(.conclusion == "success") then "success" else "failure" end' 2>/dev/null || echo unknown)
+            case "$verdict" in
+              success) echo "CI is green on ${SHA:0:7}"; exit 0 ;;
+              failure) echo "::error::CI failed on ${SHA:0:7}; refusing to release it"; exit 1 ;;
+            esac
+            if [ "$waited" -ge "$WAIT_SECONDS" ]; then
+              echo "::error::no green CI on ${SHA:0:7} after ${WAIT_SECONDS}s (last seen: $verdict); refusing to release it"
+              exit 1
+            fi
+            sleep "$POLL_SECONDS"; waited=$((waited + POLL_SECONDS))
+          done
+      - name: Decide whether a backup is needed
+        id: need
+        env:
+          SHA: ${{ needs.image.outputs.sha }}
+          ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'deploy' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force || false }}
+          PUBLIC_URL: ${{ vars.OPERATIONS_PUBLIC_URL }}
+        run: |
+          set -uo pipefail
+          # Only a deploy changes anything. Re-asking for the live commit is
+          # skipped by the deploy job, so it needs no backup either; a deploy
+          # that goes ahead anyway is still refused by the host without one.
+          backup=true
+          [ "$ACTION" = deploy ] || backup=false
+          if [ "$backup" = true ] && [ "$FORCE" != true ] && [ -n "$PUBLIC_URL" ]; then
+            live=$(curl -fsS -m 15 "${PUBLIC_URL%/}/version" 2>/dev/null \
+              | python3 -c 'import json, sys; print(json.load(sys.stdin).get("sha", ""))' 2>/dev/null || true)
+            [ "$live" = "$SHA" ] && backup=false
+          fi
+          echo "backup=$backup" >> "$GITHUB_OUTPUT"
+
+  # A fresh backup, restore test included, taken by the host's own backup
+  # service just before the release. Inside the release lock, so no release
+  # starts while it runs; the host holds its deploy lock throughout as well.
+  backup:
+    needs: [preflight, image, gate]
+    if: needs.gate.outputs.backup == 'true'
+    runs-on: ubuntu-latest
+    # The service allows itself 3 hours; a timeout here only stops waiting,
+    # and the deploy job then finds no fresh backup and releases nothing.
+    timeout-minutes: 190
+    concurrency:
+      group: production-release
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: ${{ vars.OPERATIONS_PUBLIC_URL }}
+    permissions:
+      contents: read
+    steps:
+      - name: Configure SSH
+        env:
+          KEY: ${{ secrets.PROD_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.PROD_KNOWN_HOSTS }}
+          HOST: ${{ vars.PROD_DEPLOY_HOST }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEY" ] && [ -n "$KNOWN_HOSTS" ] && [ -n "$HOST" ] \
+            || { echo "::error::the production environment needs PROD_DEPLOY_SSH_KEY, PROD_KNOWN_HOSTS and PROD_DEPLOY_HOST"; exit 1; }
+          install -d -m 0700 "$HOME/.ssh"
+          printf '%s\n' "$KEY" > "$HOME/.ssh/prod_deploy"
+          chmod 0600 "$HOME/.ssh/prod_deploy"
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/prod_known_hosts"
+      - name: Back up production and verify the restore
+        env:
+          HOST: ${{ vars.PROD_DEPLOY_HOST }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/prod_deploy" -n \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+            -o ServerAliveInterval=60 -o ServerAliveCountMax=5 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/prod_known_hosts" \
+            "deploy@$HOST" "backup"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$HOME/.ssh/prod_deploy"
+
+  deploy:
+    needs: [preflight, image, gate, backup]
+    # A manual run reaches the host unless it asked only for a build; a push
+    # reaches it only once the committed stage switch says so. CI must be
+    # green, and the backup must have passed unless none was needed (a verify,
+    # or the commit is already live).
+    if: >-
+      !cancelled() && needs.image.result == 'success' && needs.gate.result == 'success' &&
+      (needs.backup.result == 'success' || (needs.backup.result == 'skipped' && needs.gate.outputs.backup != 'true')) &&
+      ((github.event_name == 'workflow_dispatch' && inputs.action != 'build') ||
+       (github.event_name == 'push' && needs.preflight.outputs.auto_deploy == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # One host release at a time, and never cancelled part-way: a deploy
@@ -202,6 +326,8 @@ jobs:
       # The host pulls with this job's own token. It expires with the job, so
       # no registry credential is ever stored on the server.
       packages: read
+    outputs:
+      released: ${{ steps.current.outputs.release == 'true' && (github.event_name != 'workflow_dispatch' || inputs.action == 'deploy') }}
     steps:
       # Runs inside the production-release lock, so a second request for the
       # same commit sees what the first one did: two deploys of one SHA (a push
@@ -272,6 +398,66 @@ jobs:
                 -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
                 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/prod_known_hosts" \
                 "deploy@$HOST" "$ACTION $SHA $DIGEST"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$HOME/.ssh/prod_deploy"
+
+  # The host verified the release before it reported success; this checks the
+  # result from outside it, through the public site, and that the release
+  # record names what is serving -- the record every rollback acts on.
+  confirm:
+    needs: [image, deploy]
+    if: needs.deploy.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: ${{ vars.OPERATIONS_PUBLIC_URL }}
+    permissions:
+      contents: read
+    steps:
+      - name: The public site serves this commit and is healthy
+        env:
+          SHA: ${{ needs.image.outputs.sha }}
+          PUBLIC_URL: ${{ vars.OPERATIONS_PUBLIC_URL }}
+        run: |
+          set -uo pipefail
+          [ -n "$PUBLIC_URL" ] || { echo "::error::OPERATIONS_PUBLIC_URL is not set"; exit 1; }
+          base="${PUBLIC_URL%/}"; live=""
+          for _ in $(seq 1 24); do
+            live=$(curl -fsS -m 15 "$base/version" 2>/dev/null \
+              | python3 -c 'import json, sys; print(json.load(sys.stdin).get("sha", ""))' 2>/dev/null || true)
+            [ "$live" = "$SHA" ] && break
+            sleep 5
+          done
+          [ "$live" = "$SHA" ] || { echo "::error::the public /version is ${live:-unreachable}, expected $SHA"; exit 1; }
+          health=$(curl -fsS -m 15 "$base/health" 2>/dev/null || true)
+          grep -q '"status":"ok"' <<<"$health" || { echo "::error::the public /health is not ok"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "$base/" || true)
+          [ "$code" = 200 ] || { echo "::error::the public site answered ${code:-nothing}"; exit 1; }
+          echo "public: /version ${SHA:0:7}, /health ok, / 200"
+      - name: Configure SSH
+        env:
+          KEY: ${{ secrets.PROD_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.PROD_KNOWN_HOSTS }}
+          HOST: ${{ vars.PROD_DEPLOY_HOST }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEY" ] && [ -n "$KNOWN_HOSTS" ] && [ -n "$HOST" ] \
+            || { echo "::error::the production environment needs PROD_DEPLOY_SSH_KEY, PROD_KNOWN_HOSTS and PROD_DEPLOY_HOST"; exit 1; }
+          install -d -m 0700 "$HOME/.ssh"
+          printf '%s\n' "$KEY" > "$HOME/.ssh/prod_deploy"
+          chmod 0600 "$HOME/.ssh/prod_deploy"
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/prod_known_hosts"
+      - name: The release record names what is serving
+        env:
+          HOST: ${{ vars.PROD_DEPLOY_HOST }}
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/prod_deploy" -n \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/prod_known_hosts" \
+            "deploy@$HOST" "status"
       - name: Remove the key
         if: always()
         run: rm -f "$HOME/.ssh/prod_deploy"

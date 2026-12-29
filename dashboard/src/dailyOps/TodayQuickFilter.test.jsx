@@ -2,7 +2,7 @@
  * Daily Ops: the Today button beside Filters (29 Oct).
  *
  * One click shows only the interviews scheduled on the current IST date,
- * earliest first; the button stays lit while that is the view, and Reset, a
+ * latest first by default (Sort, 20 Dec 2026); the button stays lit while that is the view, and Reset, a
  * second click, the calendar's Upcoming or any other period turns it off.
  * Search and the status tabs keep narrowing within it. Only reads are made:
  * the day roster and the day summary the calendar's Today preset already uses.
@@ -27,7 +27,7 @@ const TODAY_IST = '2026-10-30'
 
 const row = (id, time, status = '') => ({
   id, name: `${id} Fakename`, phone: '9000000001', date: TODAY_IST, time, time_end: '',
-  technology: 'Python', interview_round: 'L1', interview_attendee: 'Bhavana', interview_attendance_status: status,
+  technology: 'Python', interview_round: 'L1', interview_attendee: 'Beluna', interview_attendance_status: status,
 })
 // Served out of order, with the clock written both ways.
 const TODAY_ROWS = [row('Chitra', '2:30 PM', 'attended'), row('Asha', '09:00'), row('Bala', '11:00', 'attended')]
@@ -91,24 +91,25 @@ async function expectUpcoming() {
 }
 
 describe('the Today button', () => {
-  it('sits immediately beside the Filters button, off while Upcoming is showing', async () => {
+  it('sits immediately beside the Filters button, off while the page opens on Pending Status and Upcoming', async () => {
     await renderPanel()
     const filters = screen.getByRole('button', { name: /^Filters/ })
     expect(filters.closest('.ops-filter-dropdown-wrap').nextElementSibling).toBe(todayButton())
     await expectUpcoming()
   })
 
-  it('shows only the current IST date, earliest first, and stays highlighted', async () => {
+  it('shows only the current IST date, latest first by default, and stays highlighted', async () => {
     await renderPanel()
     await turnTodayOn()
     expect(lastRosterCall().searchParams.get('date')).toBe(TODAY_IST)
     expect(lastRosterCall().searchParams.has('upcoming_only')).toBe(false)
     await waitFor(() => expect(lastGlobalCall().searchParams.get('from')).toBe(TODAY_IST))
     expect(lastGlobalCall().searchParams.get('to')).toBe(TODAY_IST)
-    expect(shown()).toEqual(['Asha', 'Bala', 'Chitra'])
+    expect(shown()).toEqual(['Chitra', 'Bala', 'Asha'])
     expect(todayButton()).toHaveAttribute('aria-pressed', 'true')
     expect(todayButton().className).toContain('ops-roster-today--active')
-    expect(screen.getByRole('button', { name: 'Filter interviews by date' })).toHaveTextContent('Today')
+    // Under Date the calendar names the day; Today is this button alone.
+    expect(screen.getByRole('button', { name: /^Filter interviews by date/ })).toHaveTextContent('Date30 Oct')
     expect(writes()).toEqual([])
   })
 
@@ -119,10 +120,10 @@ describe('the Today button', () => {
     await expectUpcoming()
   })
 
-  it('is cleared by Reset', async () => {
+  it('is cleared by Reset, which goes back to Pending Status and Upcoming', async () => {
     await renderPanel()
     await turnTodayOn()
-    fireEvent.click(screen.getByRole('button', { name: /Reset all filters \(1 set\)/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Reset Filters \(1 set\)/ }))
     await expectUpcoming()
   })
 
@@ -130,7 +131,7 @@ describe('the Today button', () => {
     await renderPanel()
     await turnTodayOn()
     const openCalendar = () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
       return screen.getByRole('dialog', { name: 'Choose a date' })
     }
     fireEvent.click(within(openCalendar()).getByRole('button', { name: 'Upcoming' }))
@@ -150,7 +151,7 @@ describe('the Today button', () => {
     await turnTodayOn()
 
     fireEvent.click(screen.getByRole('button', { name: /^Attended/ }))
-    await waitFor(() => expect(shown()).toEqual(['Bala', 'Chitra']))
+    await waitFor(() => expect(shown()).toEqual(['Chitra', 'Bala']))
     expect(todayButton()).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Candidate search' }), { target: { value: 'chitra' } })
@@ -168,6 +169,6 @@ describe('the Today button', () => {
     await waitFor(() => expect(rosterCalls().length).toBeGreaterThan(before))
     expect(lastRosterCall().searchParams.get('date')).toBe(TODAY_IST)
     expect(todayButton()).toHaveAttribute('aria-pressed', 'true')
-    expect(shown()).toEqual(['Asha', 'Bala', 'Chitra'])
+    expect(shown()).toEqual(['Chitra', 'Bala', 'Asha'])
   })
 })

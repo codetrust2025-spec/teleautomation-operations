@@ -59,7 +59,7 @@ def test_ambiguous_or_absent_dates_are_still_rejected(raw):
 
 def test_the_ey_evidence_quote_yields_the_stated_start():
     assert recover_24h([
-        "L1 Interview | Frontend Developer - Lekkala Swathi | EY",
+        "L1 Interview | Frontend Developer - Lumbala Swathi | EY",
         "Date: 06th July 2026 Time: 16:30 to 17:30 Location: Virtually over Teams",
     ]) == "04:30 PM"
 

@@ -34,7 +34,7 @@ def row(cid, day, **overrides):
     base = {
         "id": cid, "name": cid.title(), "date": day, "time": "10:00", "time_end": "11:00",
         "slot_confirmed": True, "stage": "in_progress", "interview_attendance_status": "",
-        "interview_attendee": "Bhavana", "technology": "Python", "interview_round": "L1",
+        "interview_attendee": "Staff Two", "technology": "Python", "interview_round": "L1",
     }
     base.update(overrides)
     return base
@@ -178,10 +178,10 @@ def test_it_wins_over_the_upcoming_view(store):
 
 
 def test_the_non_date_filters_still_apply(store):
-    store["candidates"] += [row("mine", MAY, interview_attendee="Nikhila"),
-                            row("theirs", JUNE, interview_attendee="Bhavana")]
+    store["candidates"] += [row("mine", MAY, interview_attendee="Staff One"),
+                            row("theirs", JUNE, interview_attendee="Staff Two")]
 
-    assert listed(filter_attendee="Nikhila") == ["mine"]
+    assert listed(filter_attendee="Staff One") == ["mine"]
     assert listed(filter_search="Theirs") == ["theirs"]
 
 

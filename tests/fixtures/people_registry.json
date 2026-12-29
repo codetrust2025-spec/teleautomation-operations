@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "profile_closure_admin_reference": "Closure Admin",
+  "default_slot_booker_reference": "Owner Booker",
+  "handler_payout_excluded_reference_keys": ["owner booker"],
+  "handler_reference_presets": ["Owner Booker", "Preset Referrer"],
+  "merge_preferred_reference": "Owner Booker",
+  "merge_preferred_reference_name_keys": ["compone", "comptwo", "sample comptwo"],
+  "public_slot_booker_names": [
+    "Public Booker A", "Public Booker B", "Public Booker C", "Public Booker D",
+    "Public Booker E", "Public Booker F", "Public Booker G", "Public Booker H",
+    "Public Booker I", "Public Booker J", "Public Booker K", "Public Booker L",
+    "Public Booker M"
+  ],
+  "public_slot_booking_excluded": ["Former Booker"],
+  "interview_attendee_staff": ["Staff One", "Staff Two"],
+  "default_interview_attendee": "Staff Two",
+  "candidate_name_aliases": {
+    "sample asha": "Asha Sample",
+    "kiran sample r": "Kiran Sample R"
+  },
+  "candidate_name_patterns": [
+    {"pattern": "^(?=.*samplesur)(?=.*(?:veera|vira))", "name": "Veera Samplesur"},
+    {"pattern": "^(?=.*(?:ravi kiranx|rao kiranx))(?=.*(?:m s| ms$))", "name": "Ravi Kiranx M S"}
+  ],
+  "candidate_search_hints": {
+    "ash": ["asha"],
+    "kiru": ["kiran"]
+  },
+  "free_service_name_fragments": ["compone", "comptwo"],
+  "low_priority_slot_booker_fragments": ["compone", "comptwo", "lastly sample"],
+  "company_payment_receiver_names": [
+    "O Payee", "OWNER PAYEE", "Owner Payee", "Payee MLR", "Interview support", "Hyd Job"
+  ],
+  "payment_prompt_payee_example": "Owner Payee"
+}

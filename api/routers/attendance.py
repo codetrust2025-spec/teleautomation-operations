@@ -13,6 +13,7 @@ from core.ist_time import IST
 from core.office_network import verify_office_network
 from features import attendance_eligibility as attendance
 from features import daily_checkout
+from features import team_membership as team
 
 
 router = APIRouter(prefix="/attendance", tags=["attendance"])
@@ -64,6 +65,26 @@ def _attendance_handler_profiles() -> list[dict]:
             "account_id": row["account_id"],
         })
     return profiles
+
+
+def _handler_history_profiles() -> list[dict]:
+    """Every handler login, its sign-in on or off: history outlives leaving.
+
+    Current attendance (overview, shutdown controls) lists enabled logins only;
+    a former member's verified attendance must still be readable.
+    """
+    from core import dashboard_auth_vps as handler_store
+
+    return [
+        {
+            "username": row["username"],
+            "role": "handler",
+            "reference": row["reference"],
+            "display_name": row["reference"],
+            "account_id": row["account_id"],
+        }
+        for row in handler_store.handler_login_rows()
+    ]
 
 
 async def _call(function, *args, **kwargs):
@@ -256,8 +277,87 @@ async def attendance_admin_history(
     account_id: str = Query(min_length=1, max_length=200),
 ):
     _payroll_admin(request)
-    profiles = await asyncio.to_thread(_attendance_handler_profiles)
+    profiles = await asyncio.to_thread(
+        lambda: _attendance_handler_profiles() + _handler_history_profiles()
+    )
     profile = next((row for row in profiles if row["account_id"] == account_id), None)
     if not profile:
         raise HTTPException(status_code=404, detail="Handler account not found")
     return await _call(attendance.admin_history, profile)
+
+
+# ── Team management (payroll administrators only) ─────────────────────────
+
+def _actor(profile: dict) -> str:
+    return str(profile.get("username") or "admin").strip()[:120]
+
+
+async def _team_call(function, *args, **kwargs):
+    try:
+        return await asyncio.to_thread(function, *args, **kwargs)
+    except team.TeamNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except team.TeamError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except team.AuditUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+def _team_payload(status_filter: str) -> dict:
+    try:
+        balances = team.current_balances()
+        balance_error = None
+    except Exception:  # noqa: BLE001 - the team list must not depend on earnings
+        balances = None
+        balance_error = "Payable balances could not be read just now; open Earnings for them."
+    payload = team.overview(status_filter, balances=balances)
+    payload["balance_error"] = balance_error
+    return payload
+
+
+@router.get("/admin/team")
+async def team_overview(request: Request, status: str = Query(default="active", max_length=10)):
+    _payroll_admin(request)
+    payload = await _team_call(_team_payload, status)
+    # Read-only, and shown beside the team only to explain it: a global
+    # shutdown pauses attendance for everyone and changes nobody's membership.
+    try:
+        controls = await asyncio.to_thread(attendance.shutdown_controls, [])
+        payload["attendance_global_shutdown"] = controls.get("global") or {"active": False}
+    except Exception:  # noqa: BLE001 - an unreadable control must not hide the team
+        payload["attendance_global_shutdown"] = None
+    return {"status": "ok", **payload}
+
+
+@router.get("/admin/team/audit")
+async def team_audit(request: Request, member_id: str | None = Query(default=None, max_length=200)):
+    _payroll_admin(request)
+    return {"status": "ok", "events": await asyncio.to_thread(team.audit_events, member_id)}
+
+
+@router.post("/admin/team")
+async def team_add(request: Request, body: dict):
+    actor = _payroll_admin(request)
+    member = await _team_call(team.add_member, body or {}, actor=_actor(actor))
+    return {"status": "ok", "member": member}
+
+
+@router.patch("/admin/team/{member_id}")
+async def team_edit(request: Request, member_id: str, body: dict):
+    actor = _payroll_admin(request)
+    member = await _team_call(team.update_member, member_id, body or {}, actor=_actor(actor))
+    return {"status": "ok", "member": member}
+
+
+@router.post("/admin/team/{member_id}/offboard")
+async def team_offboard(request: Request, member_id: str, body: dict):
+    actor = _payroll_admin(request)
+    member = await _team_call(team.offboard_member, member_id, body or {}, actor=_actor(actor))
+    return {"status": "ok", "member": member}
+
+
+@router.post("/admin/team/{member_id}/reactivate")
+async def team_reactivate(request: Request, member_id: str, body: dict):
+    actor = _payroll_admin(request)
+    member = await _team_call(team.reactivate_member, member_id, body or {}, actor=_actor(actor))
+    return {"status": "ok", "member": member}

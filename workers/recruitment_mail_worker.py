@@ -33,6 +33,9 @@ class RecruitmentMailWorker:
         # baseline accidentally delays it on freshly booted hosts where
         # time.monotonic() is still below the 60/900-second intervals.
         self._last_watch_renewal=float('-inf');self._last_ai_recovery=float('-inf')
+        # Employment processes: the ledger and its audit trail follow new mail
+        # (core.recruitment_mail_store.sync_employment_processes).
+        self._process_task=None;self._last_process_sync=float('-inf')
     def start(self):
         if self._task is None or self._task.done():
             store.recover_interrupted_jobs()
@@ -43,10 +46,10 @@ class RecruitmentMailWorker:
         for job in self._jobs:job.cancel()
         if self._jobs:await asyncio.gather(*self._jobs,return_exceptions=True)
         self._jobs.clear()
-        maintenance=[task for task in (self._watch_task,self._ai_recovery_task) if task]
+        maintenance=[task for task in (self._watch_task,self._ai_recovery_task,self._process_task) if task]
         for task in maintenance:task.cancel()
         if maintenance:await asyncio.gather(*maintenance,return_exceptions=True)
-        self._watch_task=None;self._ai_recovery_task=None
+        self._watch_task=None;self._ai_recovery_task=None;self._process_task=None
     async def _run_maintenance(self,label,operation):
         try:await asyncio.to_thread(operation)
         except asyncio.CancelledError:raise
@@ -81,6 +84,10 @@ class RecruitmentMailWorker:
                     if self._ai_recovery_task is None and now-self._last_ai_recovery>=60:
                         self._last_ai_recovery=now
                         self._ai_recovery_task=asyncio.create_task(self._run_maintenance('ai-recovery',self.process_ai_recovery),name='mailbox-ai-recovery')
+                    if self._process_task and self._process_task.done():self._process_task=None
+                    if self._process_task is None and now-self._last_process_sync>=600:
+                        self._last_process_sync=now
+                        self._process_task=asyncio.create_task(self._run_maintenance('employment-processes',store.sync_employment_processes),name='mail-employment-processes')
                     active={*self._jobs,*(task for task in (self._watch_task,self._ai_recovery_task) if task)}
                     if active:
                         await asyncio.wait(active,timeout=1,return_when=asyncio.FIRST_COMPLETED);continue

@@ -1,7 +1,11 @@
+import { useRequestSearch } from "../hooks/useRequestSearch.js";
+import { useChoicePreference, useOperatorPreference } from "../hooks/useOperatorPreference.js";
+import { FilterBar, FilterSearch, FilterSelect, SortSelect } from "./ui/Filters.jsx";
+import { Tabs } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
 import { subscribeMailEvents, subscribeMailStatus, traceMailAlert } from "../notifications/mailEventStream.js";
-import { fetchMailSummary, publishMailCategoryUnread, publishMailUnread } from "../notifications/mailUnread.js";
+import { MOUNTED, fetchMailSummary, publishMailCategoryUnread, publishMailUnread } from "../notifications/mailUnread.js";
 import { acknowledgeSelectionAlarm } from "../notifications/selectionAlarm.js";
 import { SelectionAlarmControls } from "../notifications/SelectionAlarmBanner.jsx";
 import { InterviewBellControls } from "../notifications/InterviewBellControls.jsx";
@@ -11,6 +15,9 @@ import { useConfirm } from "../context/ConfirmContext.jsx";
 import { OverlayLoader } from "../Loader.jsx";
 import { OriginalEmail } from "./OriginalEmail.jsx";
 import { Icon } from "./ui/Icon.jsx";
+import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
+import { useMobilePage } from "./mobile/MobilePage.jsx";
+import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery.js";
 
 // Important candidate employment outcomes and actionable interview activity.
 // NOTE: "recruitment_walkin" is intentionally absent here. Walk-in audit
@@ -87,16 +94,29 @@ const when = (value) => formatIstDateTime(value, {
 });
 const confidence = (value) => `${Math.round(Number(value || 0) * 100)}%`;
 
-// A time in the table: its date over its time of day. On one line
-// ("16 Oct 2026, 10:33 am") it was wider than its column and ran into the next.
-// The whole of it stays the tooltip.
-export function AlertTime({ value }) {
+// When a mail arrived, on one line as the table shows it: "8 Dec 2026, 3:21 PM".
+export function receivedLabel(value) {
   const date = formatIstDate(value);
-  if (date === "—") return <span className="mail-when">—</span>;
-  return <span className="mail-when" title={when(value)}>
-    <span className="mail-when__date">{date}</span>
-    <span className="mail-when__time">{formatIstTime(value, { second: undefined })}</span>
-  </span>;
+  if (date === "—") return "—";
+  return `${date}, ${formatIstTime(value, { second: undefined }).toUpperCase()}`;
+}
+
+// The page numbers the pager shows, 1-based: the first, the last, and the
+// current page with its neighbours; a gap of more than one page is "…".
+export function pageWindow(page, pageCount) {
+  if (pageCount <= 1) return [1];
+  const from = Math.max(1, Math.min(page, pageCount - 2));
+  const shown = new Set([1, pageCount]);
+  for (let n = from; n <= Math.min(pageCount, from + 2); n += 1) shown.add(n);
+  const list = [...shown].sort((x, y) => x - y);
+  const out = [];
+  list.forEach((n, index) => {
+    const gap = index ? n - list[index - 1] : 1;
+    if (gap === 2) out.push(n - 1);
+    else if (gap > 2) out.push(`gap-${n}`);
+    out.push(n);
+  });
+  return out;
 }
 
 // A status or automation label as the table shows it. The server's wording is
@@ -212,6 +232,31 @@ export async function request(path, options = {}) {
   return body;
 }
 
+export async function downloadMailExport(params, format) {
+  const response = await fetch(`${API}/api/mail-monitoring/export?${params}`, { credentials: "include" });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || "Could not download mail alerts.");
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") || "";
+  const match = disposition.match(/filename="?([^"]+)"?/);
+  if (typeof window === "undefined" || !window.URL?.createObjectURL) return;
+
+  const url = window.URL.createObjectURL(blob);
+  const link = Object.assign(document.createElement("a"), {
+    href: url,
+    download: match ? match[1] : `mail_alerts.${format}`,
+  });
+  document.body.appendChild(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 0);
+  }
+}
+
 function navigate(view, detail = {}) {
   window.dispatchEvent(new CustomEvent("teleautomation:navigate", { detail: { view, ...detail } }));
 }
@@ -230,71 +275,10 @@ export function useMailLive(onUpdate) {
   const callback = useRef(onUpdate);
   callback.current = onUpdate;
 
-  useEffect(() => subscribeMailEvents((payload) => callback.current?.(payload)), []);
+  useEffect(() => subscribeMailEvents((payload, meta) => callback.current?.(payload, meta)), []);
   useEffect(() => subscribeMailStatus(setStatus), []);
 
   return status;
-}
-
-export function MailNotificationBell({ compact = false }) {
-  const [open, setOpen] = useState(false);
-  const [summary, setSummary] = useState({ unread: 0 });
-  const [items, setItems] = useState([]);
-  const [toast, setToast] = useState(null);
-  const wrap = useRef(null);
-  const loadVersion = useRef(0);
-  const load = useCallback(async () => {
-    const version = ++loadVersion.current;
-    try {
-      const [summaryBody, listBody] = await Promise.all([
-        fetchMailSummary(),
-        request("/api/mail-monitoring/notifications?limit=6&offset=0"),
-      ]);
-      if (version !== loadVersion.current) return;
-      setSummary(summaryBody.summary || {}); setItems(listBody.notifications || []);
-      publishMailUnread(summaryBody.summary?.unread);
-    } catch { /* API fallback will retry */ }
-  }, []);
-  const live = useMailLive((event) => {
-    if (["notification_created", "notification_updated", "important_mail_detected", "mail_retry_pending", "connected"].includes(event?.event)) load();
-    if (event?.event === "notification_created") {
-      setToast(event); window.setTimeout(() => setToast(null), 6000);
-    }
-  });
-  useEffect(() => {
-    load(); const id = window.setInterval(load, 30000); return () => window.clearInterval(id);
-  }, [load]);
-  useEffect(() => {
-    // Ask up front so the first tracked mail doesn't spend its alert on a prompt.
-    if (typeof Notification !== "undefined" && Notification.permission === "default") {
-      Notification.requestPermission().catch(() => {});
-    }
-  }, []);
-  useEffect(() => {
-    const close = (event) => wrap.current && !wrap.current.contains(event.target) && setOpen(false);
-    document.addEventListener("mousedown", close); return () => document.removeEventListener("mousedown", close);
-  }, []);
-  const action = async (id, name) => {
-    await request(`/api/mail-monitoring/notifications/${id}/${name}`, { method: "POST", body: "{}" });
-    await load();
-  };
-  const unread = Number(summary.unread || 0);
-  return <div className={`mail-bell${compact ? " mail-bell--compact" : ""}`} ref={wrap}>
-    <button type="button" className="mail-bell__button" aria-label={`${unread} unread mail monitoring notifications`} title="Mail monitoring alerts" onClick={() => setOpen((value) => !value)}>
-      <span aria-hidden>📧</span>{unread > 0 && <span className="mail-bell__count">{unread > 99 ? "99+" : unread}</span>}
-    </button>
-    {open && <div className="mail-bell__popover">
-      <header><div><strong>Mail monitoring</strong><span className={`mail-live mail-live--${live.toLowerCase()}`}>{live}</span></div><button type="button" onClick={() => { setOpen(false); navigate("mail-notifications"); }}>View all</button></header>
-      <div className="mail-bell__list">{items.length ? items.map((item) => <article className={item.is_read ? "" : "is-unread"} key={item.id}>
-        <button type="button" className="mail-bell__main" onClick={() => { if (!item.is_read) action(item.id, "read"); setOpen(false); navigate("mail-notifications", { notificationId: item.id }); }}>
-          <strong>{item.candidate_name || "Candidate"} · {item.company_name || "Company pending"}</strong>
-          <span>{item.candidate_status || human(item.classification)}</span><small>{when(item.email_received_at || item.created_at)}</small>
-        </button>
-        <button type="button" className="mail-bell__toggle" onClick={() => action(item.id, item.is_read ? "unread" : "read")}>{item.is_read ? "Unread" : "Read"}</button>
-      </article>) : <p className="mail-empty">No mail alerts yet.</p>}</div>
-    </div>}
-    {toast && <button type="button" className="mail-alert-toast" onClick={() => { setToast(null); navigate("mail-notifications", { notificationId: toast.notification_id }); }}><strong>{toast.status || human(toast.classification)}</strong><span>{toast.candidate_name || "Candidate"}{toast.company_name ? ` · ${toast.company_name}` : ""}</span></button>}
-  </div>;
 }
 
 // Three compact tabs that sit above the filter row and instantly narrow results.
@@ -318,53 +302,17 @@ const TAB_OWNED_KEYS = new Set(["read", "priority"]);
 export const MAIL_CATEGORY_PAGES = {
   selection: {
     title: "Selection Related",
-    description: "Selected, offers, joining, final HR confirmation, BGV and onboarding.",
     unreadLabel: "Unread",
-    emptyUnread: "No unread selection alerts. All caught up!",
+    emptyUnread: "No unread selection alerts.",
     emptyAll: "No selection alerts yet.",
-    arriving: "New selections, offers, joining and final HR confirmations appear here as soon as they arrive.",
   },
   interview: {
     title: "Interview Related",
-    description: "Invitations, shortlisting, assessments, interview rounds, scheduling and rescheduling.",
     unreadLabel: "Unread",
-    emptyUnread: "No unread interview alerts. All caught up!",
+    emptyUnread: "No unread interview alerts.",
     emptyAll: "No interview alerts yet.",
-    arriving: "New interview invitations, shortlists and schedule changes appear here as soon as they arrive.",
   },
 };
-// The same company however it was spaced or capitalised; the server orders
-// with the same rule (NOTIFICATION_COMPANY_KEY_SQL).
-export const companyKey = (item) => String(item?.company_name || "").trim().toLowerCase();
-// Candidate -> Company -> Mail, in the order the server returned the rows
-// (each level by its latest Mail received). Built from that order rather than
-// re-sorted here, so the screen cannot disagree with paging. Nothing is merged:
-// every mail stays its own row.
-export function groupByCandidateAndCompany(items) {
-  const candidates = new Map();
-  for (const item of items) {
-    const candidateId = item.candidate_id || item.candidate_email || item.id;
-    if (!candidates.has(candidateId)) {
-      candidates.set(candidateId, {
-        key: String(candidateId), name: item.candidate_name || "Candidate",
-        email: item.candidate_email || "", count: 0, companies: new Map(),
-      });
-    }
-    const candidate = candidates.get(candidateId);
-    const company = companyKey(item);
-    if (!candidate.companies.has(company)) {
-      candidate.companies.set(company, {
-        key: `${candidate.key}::${company}`,
-        name: String(item.company_name || "").trim() || "Company not identified",
-        items: [],
-      });
-    }
-    candidate.companies.get(company).items.push(item);
-    candidate.count += 1;
-  }
-  return [...candidates.values()].map((candidate) => ({ ...candidate, companies: [...candidate.companies.values()] }));
-}
-const mailsLabel = (count) => `${count} ${count === 1 ? "mail" : "mails"}`;
 // The person's filters with a tab's own key applied: exactly what that tab's
 // table asks the server for.
 export function filtersForTab(filters, tabId, category = "") {
@@ -377,16 +325,13 @@ export function filtersForTab(filters, tabId, category = "") {
 }
 // The list request's filter parameters. The table and the tab counts both
 // build from this, so a badge cannot count a set the table does not show.
-// The table asks for `group_by=candidate`: the page unit is the candidate, so
-// a candidate's mails never straddle two pages, and the server orders them
-// Candidate -> Company -> Mail by Mail received. A tab badge counts mails, so
-// its request stays ungrouped.
-export function filterParams(filters, { grouped = false } = {}) {
+// The list is flat: one row per mail, paged by mail, newest or oldest first.
+export function filterParams(filters) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries({
     search: filters.search, classification_group: filters.classificationGroup,
     candidate_id: filters.candidateId, booking_result: filters.bookingResult,
-    priority: filters.priority, is_read: filters.read, group_by: grouped ? "candidate" : "",
+    priority: filters.priority, is_read: filters.read,
   })) if (value !== "" && value !== undefined && value !== null) params.set(key, String(value));
   return params;
 }
@@ -428,7 +373,7 @@ export function NotificationDetail({ item, onClose, actions = null }) {
         {block.action && <p className="mail-block__line"><span className="mail-block__label">What to do</span>{block.action}</p>}
         <TechnicalDetails technical={block.technical} />
       </section>}
-      <dl><div><dt>Email</dt><dd>{item.email_subject || "No subject"}</dd></div><div><dt>From</dt><dd>{item.sender_name || item.sender_email || "Unknown"}</dd></div><div><dt>Mail received</dt><dd>{when(item.email_received_at)}</dd></div><div><dt>Tool detected</dt><dd>{when(item.created_at)}</dd></div><div><dt>AI confidence</dt><dd>{confidence(item.ai_confidence)}</dd></div>{item.interview_date && <div><dt>Interview</dt><dd>{formatScheduleDateTime(item.interview_date, item.interview_time, item.interview_timezone)}</dd></div>}{istInterviewTime && <div><dt>IST Time</dt><dd>{istInterviewTime}</dd></div>}{item.interview_round && <div><dt>Round</dt><dd>{item.interview_round}</dd></div>}</dl>
+      <dl><div><dt>Email</dt><dd>{item.email_subject || "No subject"}</dd></div><div><dt>From</dt><dd>{item.sender_name || item.sender_email || "Unknown"}</dd></div><div><dt>Mail received</dt><dd>{when(item.email_received_at)}</dd></div><div><dt>Tool detected</dt><dd>{when(item.created_at)}</dd></div><div><dt>AI confidence</dt><dd>{confidence(item.ai_confidence)}</dd></div><div><dt>Automation</dt><dd>{automationLabel(item)}</dd></div>{item.interview_date && <div><dt>Interview</dt><dd>{formatScheduleDateTime(item.interview_date, item.interview_time, item.interview_timezone)}</dd></div>}{istInterviewTime && <div><dt>IST Time</dt><dd>{istInterviewTime}</dd></div>}{item.interview_round && <div><dt>Round</dt><dd>{item.interview_round}</dd></div>}</dl>
       <div className="mail-detail__copy">
         <strong>Summary</strong>
         <p>{item.ai_summary || "No summary available."}</p>
@@ -453,6 +398,11 @@ export function NotificationDetail({ item, onClose, actions = null }) {
   </div>;
 }
 
+const MAIL_SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+];
+
 export function MailMonitoringNotifications({ category = "" } = {}) {
   const categoryPage = MAIL_CATEGORY_PAGES[category] || null;
   const { confirm } = useConfirm();
@@ -464,79 +414,111 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   const [downloading, setDownloading] = useState(null);
   const [emailCount, setEmailCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useOperatorPreference(`mail.${category || "all"}.page`, 0, value => Number.isSafeInteger(value) && value >= 0);
+  const [pageSize, setPageSize] = useChoicePreference(`mail.${category || "all"}.page-size`, 20, [10, 20, 50]);
+  const [sort, setSort] = useChoicePreference(`mail.${category || "all"}.sort`, "newest", ["newest", "oldest"]);
+  const [actionError, setActionError] = useState("");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const { query: searchQuery, pending: searchPending } = useRequestSearch(filters.search);
+  const requestFilters = useMemo(() => ({ ...filters, search: searchQuery }), [filters, searchQuery]);
   // The main page opens on Unread Invitations, the actionable alerts. A
   // category page opens on All Alerts: Selection Related held 27 alerts, all
   // read, and opened on an empty Unread tab under a count of 27 (12 Nov 2026).
-  const [activeTab, setActiveTab] = useState(category ? "all" : "unread");
+  const [activeTab, setActiveTab] = useChoicePreference(`mail.${category || "all"}.tab`, category ? "all" : "unread", MAIL_TABS.map(tab => tab.id));
   // Candidates that actually have alerts. Fetched once; the filter matches on
   // candidate_id, so the options have to be ids this table really holds.
   const [candidates, setCandidates] = useState([]);
   const [candidateQuery, setCandidateQuery] = useState("");
   const loadVersion = useRef(0);
+  const listRequest = useRef(null);
   const pendingRenders = useRef(new Map());
   // Merge user-supplied filters with the active tab's owned filter values.
   // Tab-owned keys (read, priority) are overridden by the tab; all others
   // pass through unchanged so candidate / alert-type / search / booking-result
   // keep working inside any tab.
-  const effectiveFilters = useMemo(() => filtersForTab(filters, activeTab, category), [filters, activeTab, category]);
+  const effectiveFilters = useMemo(() => filtersForTab(requestFilters, activeTab, category), [requestFilters, activeTab, category]);
+  const filtersActive = personFiltersActive(category ? { ...filters, classificationGroup: "" } : filters);
   const query = useMemo(() => {
-    const params = new URLSearchParams({ limit: "20", offset: String(page * 20), sort: "newest" });
-    for (const [key, value] of filterParams(effectiveFilters, { grouped: true })) params.set(key, value);
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize), sort });
+    for (const [key, value] of filterParams(effectiveFilters)) params.set(key, value);
+    if (filtersActive || category) params.set("include_tab_counts", "true");
     return params.toString();
-  }, [effectiveFilters, page]);
+  }, [effectiveFilters, page, pageSize, sort, filtersActive, category]);
   // Search, candidate, alert type and booking result apply inside every tab,
   // so with any of them set the summary's totals are not what the tabs would
   // show: Unread said 7 above an empty table. Each tab is then counted with
   // the same request its table makes.
   // On a category page the alert type is the page's, not a filter the person set.
-  const filtersActive = personFiltersActive(category ? { ...filters, classificationGroup: "" } : filters);
   // A category page always counts its own tabs: the summary's totals span both.
   const countQueries = useMemo(() => (filtersActive || category
     ? MAIL_TABS.map((tab) => {
       const params = new URLSearchParams({ limit: "1", offset: "0", sort: "newest" });
-      for (const [key, value] of filterParams(filtersForTab(filters, tab.id, category))) params.set(key, value);
+      for (const [key, value] of filterParams(filtersForTab(requestFilters, tab.id, category))) params.set(key, value);
       return [tab.id, params.toString()];
     })
-    : []), [filters, filtersActive, category]);
+    : []), [requestFilters, filtersActive, category]);
   const [filteredCounts, setFilteredCounts] = useState(null);
   const [loadError, setLoadError] = useState("");
-  const load = useCallback(async ({ silent = false } = {}) => {
+  const [updatedAt, setUpdatedAt] = useState(null);
+  const foreground = useRef(false);
+  const load = useCallback(async ({ silent = false, since } = {}) => {
+    if (!silent) foreground.current = true;
     const version = ++loadVersion.current;
+    listRequest.current?.abort();
+    if (searchPending) return;
+    const controller = new AbortController();
+    listRequest.current = controller;
     if (!silent) setLoading(true);
     try {
-      const [list, counts, ...tabTotals] = await Promise.all([
-        request(`/api/mail-monitoring/notifications?${query}`),
-        fetchMailSummary(),
-        ...countQueries.map(([, tabQuery]) => request(`/api/mail-monitoring/notifications?${tabQuery}`)),
+      const [list, counts] = await Promise.all([
+        request(`/api/mail-monitoring/notifications?${query}`, { signal: controller.signal }),
+        fetchMailSummary({ since }),
       ]);
       if (version !== loadVersion.current) return;
+      let tabCounts = list.tab_counts || null;
+      if (!tabCounts && countQueries.length) {
+        // A frontend served during a rolling release can still use the old API.
+        const totals = await Promise.all(countQueries.map(([, tabQuery]) =>
+          request(`/api/mail-monitoring/notifications?${tabQuery}`, { signal: controller.signal })));
+        tabCounts = Object.fromEntries(countQueries.map(([id], index) => [id, Number(totals[index]?.total || 0)]));
+      }
+      if (version !== loadVersion.current) return;
+      if (page > 0 && page * pageSize >= (list.total || 0)) { setPage(0); return; }
       setItems(list.notifications || []);setTotal(list.total || 0);setEmailCount(list.email_count ?? list.total ?? 0);setSummary(counts.summary || {});
-      setFilteredCounts(countQueries.length
-        ? Object.fromEntries(countQueries.map(([tabId], index) => [tabId, Number(tabTotals[index]?.total || 0)]))
-        : null);
+      setFilteredCounts(tabCounts);
       setLoadError("");
+      setUpdatedAt(new Date());
       publishMailUnread(counts.summary?.unread);
       publishMailCategoryUnread(counts.summary);
     } catch (error) {
-      // A failed read used to leave the table empty under "All caught up"
+      // A failed read used to leave the table empty under "No unread invitations."
       // while the badge still said 7. Say it failed instead; a silent
       // refresh keeps the rows already on screen.
-      if (version === loadVersion.current && !silent) {
+      if (version === loadVersion.current && foreground.current) {
         setItems([]); setTotal(0);
         setLoadError(error?.message || "Mail alerts could not be loaded.");
       }
     }
-    finally { if (!silent && version === loadVersion.current) setLoading(false); }
-  }, [query, countQueries]);
-  useMailLive((event) => {
+    finally { if (version === loadVersion.current) {
+        foreground.current = false;
+        setLoading(false);
+      } }
+  }, [query, countQueries, page, pageSize, setPage, searchPending]);
+  const streamStatus = useMailLive((event, meta) => {
     if (["notification_created", "notification_updated"].includes(event?.event) && event?.notification_id) {
       pendingRenders.current.set(String(event.notification_id), event);
     }
-    if (["notification_created","notification_updated","important_mail_detected","mail_retry_pending","connected"].includes(event?.event)) load({ silent:true });
+    if (["notification_created","notification_updated","important_mail_detected","mail_retry_pending","connected"].includes(event?.event)) load({ silent:true, since: meta?.at });
   });
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    // The summary is the same whatever the filters: a read already on its way
+    // (the sidebar's, on opening) serves the first load and each filter change.
+    load({ since: MOUNTED });
+    return () => {
+      loadVersion.current += 1;
+      listRequest.current?.abort();
+    };
+  }, [load]);
   useEffect(() => {
     for (const [notificationId, event] of pendingRenders.current) {
       const visible = items.some((item) => String(item.id) === notificationId);
@@ -562,7 +544,18 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   // Switching tabs resets page only — user's candidate/alert-type/search/booking
   // filters are preserved so they keep working within the new tab view.
   const switchTab = (tabId) => { setActiveTab(tabId); setPage(0); };
-  const clearFilters = () => { setPage(0); setCandidateQuery(""); setFilters(EMPTY_FILTERS); };
+  // Reset Filters (the shared button, 6 Dec 2026): search, candidate, alert
+  // type, booking result and the tab back to how the page opens, on page one.
+  // The alert sound and bell settings are not filters and stay.
+  const filterReset = useFilterReset([
+    ...["search", "candidateId", "classificationGroup", "bookingResult"].map(key => ({
+      value: filters[key], initial: EMPTY_FILTERS[key],
+      set: value => setFilters(current => ({ ...current, [key]: value })),
+    })),
+    { value: candidateQuery, initial: "", set: setCandidateQuery, isActive: () => false },
+    { value: activeTab, initial: category ? "all" : "unread", set: setActiveTab },
+    { value: page, initial: 0, set: setPage, pagination: true },
+  ]);
   // The table scrolls inside its own box on a desktop, so another page, tab or
   // filter starts that box at the top rather than wherever the last one was.
   const wrapRef = useRef(null);
@@ -629,6 +622,7 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   const downloadMails = async (format = "xlsx") => {
     if (downloading) return;
     setDownloading(format);
+    setActionError("");
     try {
       const params = new URLSearchParams({ format });
       for (const [key, value] of Object.entries({
@@ -638,33 +632,13 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
         booking_result: effectiveFilters.bookingResult,
         priority: effectiveFilters.priority,
         is_read: effectiveFilters.read,
-        sort: "newest",
+        sort,
       })) {
         if (value !== "" && value !== null && value !== undefined) params.set(key, String(value));
       }
-      const response = await fetch(`${API}/api/mail-monitoring/export?${params.toString()}`, {
-        credentials: "include",
-      });
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({}));
-        throw new Error(err.detail || "Export failed");
-      }
-      const blob = await response.blob();
-      const disposition = response.headers.get("Content-Disposition") || "";
-      const match = disposition.match(/filename="?([^"]+)"?/);
-      const filename = match ? match[1] : `mail_alerts.${format}`;
-      if (typeof window !== "undefined" && window.URL && window.document) {
-        const url = window.URL.createObjectURL(blob);
-        const a = window.document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        window.document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
-      }
-    } catch (err) {
-      console.error("Export error:", err);
+      await downloadMailExport(params, format);
+    } catch (error) {
+      setActionError(error.message || "Could not download mail alerts.");
     } finally {
       setDownloading(null);
     }
@@ -688,73 +662,125 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
   const tabLabel = (tab) => (categoryPage && tab.id === "unread" ? categoryPage.unreadLabel : tab.label);
   const activeLabel = tabLabel(MAIL_TABS.find((t) => t.id === activeTab) || MAIL_TABS[0]);
   const hiddenByFilters = filtersActive ? tabTotals[activeTab] || 0 : 0;
-  const sections = useMemo(() => groupByCandidateAndCompany(items), [items]);
-  // One mail row; the candidate and company are on the headings above it.
-  const mailRow = (item) => <tr
-        key={item.id}
-        className={`${item.is_read ? "" : "is-unread"} mail-notification-row${mailAlertCategory(item) ? ` mail-notification-row--${mailAlertCategory(item)}` : ""}`}
-        tabIndex={0}
-        aria-label={`Open email notification: ${item.email_subject || "no subject"}`}
-        onClick={() => openNotification(item)}
-        onKeyDown={(event) => {
-          if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
-          event.preventDefault();
-          openNotification(item);
-        }}
-      >{/* Every long value is cut to one line on a desktop and carries its whole
-          text as a tooltip; the alert itself shows everything. */}
-      <td className="mail-cell mail-cell--candidate mail-row__nested"><span className="mail-row__thread" aria-hidden="true" /></td><td className="mail-cell mail-cell--company"><span className="mail-cell__text" title={item.company_name || undefined}>{item.company_name || "—"}</span><small title={item.job_role || undefined}>{item.job_role || ""}</small></td><td className="mail-cell mail-cell--status"><span title={statusLabel(item)} className={`mail-status mail-status--${mailStatusTone(item)}${mailAlertCategory(item) ? ` mail-status--${mailAlertCategory(item)}` : ""}`}>{statusLabel(item)}</span>{(() => {
-        const reason = blockingReason(item);
-        if (!reason) return null;
-        // Shown in the row itself: a blocked booking is unusable information
-        // until you know why, and making that a click away hides it.
-        return <span
-          className="mail-status__reason"
-          title={reason.action ? `What to do: ${reason.action}` : undefined}
-        >Reason: {reason.reason}</span>;
-      })()}</td><td className="mail-cell mail-cell--subject" title={item.email_subject || undefined}><span className="mail-cell__subject">{item.email_subject || "(no subject)"}</span></td><td className="mail-cell mail-cell--confidence">{confidence(item.ai_confidence)}</td><td className="mail-cell mail-cell--received"><AlertTime value={item.email_received_at} /></td><td className="mail-cell mail-cell--detected"><AlertTime value={item.created_at} /></td><td className="mail-cell mail-cell--automation"><span className={`mail-automation mail-automation--${automationTone(item)}`} title={automationLabel(item)}>{automationLabel(item)}</span></td><td className="mail-cell mail-cell--actions" onClick={(event) => event.stopPropagation()}>
-        <button type="button" className="mail-action" aria-label="Open alert" title="Open alert" onClick={() => openNotification(item)}><Icon name="eye" size={15} /></button>
-        <button type="button" className="mail-action" aria-label={item.is_read ? "Mark as unread" : "Mark as read"} title={item.is_read ? "Mark as unread" : "Mark as read"} onClick={() => act(item, item.is_read ? "unread" : "read")}><Icon name={item.is_read ? "mail" : "check"} size={15} /></button>
-        <button type="button" className="mail-action mail-action--dismiss" aria-label="Dismiss alert" title="Dismiss alert" onClick={() => act(item, "dismiss")}><Icon name="x" size={15} /></button>
-      </td></tr>;
-  return <section className={`mail-monitoring-page${category ? ` mail-monitoring-page--${category}` : ""}`}>
-    {categoryPage && <p className={`mail-category-intro mail-category-intro--${category}`}>{categoryPage.description}</p>}
-    {/* The tabs and the page's two controls share one row: the page is named
-        once, in the shell header, so the controls needed no row of their own. */}
-    <div className="mail-topbar">
-    <nav className="mail-tabs" role="tablist" aria-label={categoryPage ? `${categoryPage.title} tabs` : "Mail alerts filter tabs"}>
-      {MAIL_TABS.map((tab) => {
-        const count = tabCounts[tab.id] ?? 0;
-        const isActive = activeTab === tab.id;
-        const filteredNote = filtersActive && filteredCounts
-          ? `${count} of ${tabTotals[tab.id] ?? 0} match the filters`
-          : undefined;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            title={filteredNote}
-            className={`mail-tab${isActive ? " mail-tab--active" : ""}`}
-            onClick={() => switchTab(tab.id)}
-          >
-            <span className="mail-tab__label">{tabLabel(tab)}</span>
-            <span className={`mail-tab__count${count === 0 ? " mail-tab__count--zero" : ""}`}>{count > 99 ? "99+" : count}</span>
-          </button>
-        );
-      })}
-    </nav>
-    <header className="mail-monitoring-page__head"><div className="mail-monitoring-page__actions"><div className="mail-download-group"><button type="button" className="mail-download-btn" disabled={!emailCount || downloading !== null} onClick={() => downloadMails("xlsx")}>{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button><button type="button" className="mail-download-btn mail-download-btn--json" disabled={!emailCount || downloading !== null} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button></div>{/* Clear all empties every category, so it stays on the main page only. */}{!category && <button type="button" className="mail-clear-all" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}<span className="mail-live mail-live--live">Live</span>{category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}</div></header>
+  // The filters inside the Filter panel, for its "n active" note. The tab and
+  // the search are on screen already, so they are not counted there.
+  const panelFilterCount = [filters.candidateId, category ? "" : filters.classificationGroup, filters.bookingResult].filter(Boolean).length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const firstShown = total ? page * pageSize + 1 : 0;
+  const lastShown = Math.min(total, (page + 1) * pageSize);
+  const downloadDisabled = !emailCount || downloading !== null || loading || searchPending;
+  // Mark read / unread and dismiss, from the alert itself: the table keeps one
+  // action, opening it. A failure is said, not swallowed.
+  const actOnSelected = async (action) => {
+    const item = selected;
+    if (!item) return;
+    setActionError("");
+    try {
+      await act(item, action);
+      if (action === "dismiss") setSelected(null);
+      else setSelected((current) => current?.id === item.id ? { ...current, is_read: action === "read" } : current);
+    } catch (error) {
+      setActionError(error?.message || "Could not update the alert.");
+    }
+  };
+  // One mail per row, as the approved mockup draws it.
+  const mailRow = (item) => {
+    const reason = blockingReason(item);
+    const company = String(item.company_name || "").trim();
+    const subject = item.email_subject || "(no subject)";
+    return <tr
+      key={item.id}
+      className={`mail-alerts__row${item.is_read ? "" : " is-unread"}`}
+      tabIndex={0}
+      aria-label={`Open email notification: ${item.email_subject || "no subject"}`}
+      onClick={() => openNotification(item)}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
+        event.preventDefault();
+        openNotification(item);
+      }}
+    >
+      <td className="mail-alerts__cell mail-alerts__cell--candidate" title={item.candidate_email || undefined}>{item.candidate_name || item.candidate_email || "—"}</td>
+      <td className="mail-alerts__cell mail-alerts__cell--company" title={[company, item.job_role].filter(Boolean).join(" · ") || undefined}>{company || "—"}</td>
+      <td className="mail-alerts__cell mail-alerts__cell--status">
+        <span title={statusLabel(item)} className={`mail-status mail-status--${mailStatusTone(item)}${mailAlertCategory(item) ? ` mail-status--${mailAlertCategory(item)}` : ""}`}>{statusLabel(item)}</span>
+        {/* Shown in the row itself: a blocked booking is unusable information
+            until you know why, and making that a click away hides it. */}
+        {reason && <span className="mail-status__reason" title={reason.action ? `What to do: ${reason.action}` : undefined}>Reason: {reason.reason}</span>}
+      </td>
+      <td className="mail-alerts__cell mail-alerts__cell--subject" title={subject}>{subject}</td>
+      <td className="mail-alerts__cell mail-alerts__cell--received" title={when(item.email_received_at)}>{receivedLabel(item.email_received_at)}</td>
+      <td className="mail-alerts__cell mail-alerts__cell--confidence">{confidence(item.ai_confidence)}</td>
+      <td className="mail-alerts__cell mail-alerts__cell--action" onClick={(event) => event.stopPropagation()}>
+        <button type="button" className="mail-alerts__open" aria-label="Open alert" title="Open alert" onClick={() => openNotification(item)}><Icon name="eye" size={17} /></button>
+      </td>
+    </tr>;
+  };
+  // Phones (11 Dec 2026): the header's search action (SearchAction) and
+  // pull-to-refresh drive this page's own search and Refresh, so the page
+  // draws no search box of its own there.
+  useMobilePage({
+    search: { value: filters.search, onChange: (value) => set("search")({ target: { value } }), placeholder: "Search candidate, email, company or subject", label: "Search notifications" },
+    onRefresh: () => load(),
+  });
+  const phone = useMediaQuery(PHONE_QUERY);
+  return <section className={`mail-alerts${category ? ` mail-alerts--${category}` : ""}`}>
+    <div className="mail-alerts__tabbar">
+      <Tabs
+        label={categoryPage ? `${categoryPage.title} tabs` : "Mail alerts filter tabs"}
+        value={activeTab}
+        onChange={switchTab}
+        tabs={MAIL_TABS.map((tab) => {
+          const count = tabCounts[tab.id] ?? 0;
+          return {
+            id: tab.id,
+            label: tabLabel(tab),
+            count,
+            title: filtersActive && filteredCounts ? `${count} of ${tabTotals[tab.id] ?? 0} match the filters` : undefined,
+          };
+        })}
+      />
     </div>
-    <div className="mail-filters mail-filters--compact">
-      <input aria-label="Search notifications" placeholder="Search candidate, email, company or subject" value={filters.search} onChange={set("search")} />
+    {/* Search, Filters, Sort and Refresh on one row (mockup, 8 Dec 2026);
+        every field, the downloads and the alarm sound behind Filters, at
+        every width. The shared filter row (16 Dec 2026). */}
+    <FilterBar
+      className="mail-alerts__toolbar"
+      label="Mail alert filters"
+      inline="never"
+      filters={filterReset}
+      count={panelFilterCount}
+      search={!phone && <FilterSearch className="mail-alerts__search" type="text" label="Search notifications" placeholder="Search candidate, email, company or subject" value={filters.search} onChange={(value) => set("search")({ target: { value } })} />}
+      sort={<SortSelect label="Sort" value={sort} options={MAIL_SORT_OPTIONS} onChange={(value) => { setSort(value); setPage(0); }} />}
+      extra={(
+        // The page's other controls, kept out of the way of the list.
+        <div className="mail-alerts__more" role="group" aria-label="Download and alert sound">
+          <div className="mail-alerts__downloads">
+            <button type="button" className="mail-alerts__btn" disabled={downloadDisabled} onClick={() => downloadMails("xlsx")}><Icon name="download" size={15} aria-hidden="true" />{downloading === "xlsx" ? "Downloading…" : `Download ${emailCount} Mails`}</button>
+            <button type="button" className="mail-alerts__btn" disabled={downloadDisabled} onClick={() => downloadMails("json")} aria-label="Download as JSON" title="Download as JSON">JSON</button>
+          </div>
+          {/* Clear all empties every category, so it stays on the main page only. */}
+          {!category && <button type="button" className="mail-alerts__btn mail-alerts__btn--danger" disabled={!(summary.visible_total ?? emailCount) || clearing} onClick={clearAll}>{clearing ? "Clearing…" : "Clear all notifications"}</button>}
+          {category === "interview" ? <InterviewBellControls /> : <SelectionAlarmControls showTest />}
+        </div>
+      )}
+      actions={(
+        <button
+          type="button"
+          className="mail-alerts__refresh"
+          onClick={() => load()}
+          disabled={loading}
+          title={updatedAt ? `Updated ${formatIstTime(updatedAt, { second: undefined })} IST · mail ${streamStatus.toLowerCase()}` : undefined}
+        >Refresh<Icon name="refresh" size={17} aria-hidden="true" /></button>
+      )}
+    >
       {/* Beyond this many options a native select is unusable, so switch to a
           datalist, which gives substring type-ahead while staying a plain
-          input the existing control styling already covers. */}
+          input styled as the other filters. */}
       {candidates.length > CANDIDATE_TYPEAHEAD_THRESHOLD ? (
         <>
           <input
+            className={`ui-filter-input${filters.candidateId ? " ui-filter-input--active" : ""}`}
             aria-label="Candidate filter"
             list="mail-candidate-options"
             placeholder="All candidates"
@@ -772,73 +798,79 @@ export function MailMonitoringNotifications({ category = "" } = {}) {
           </datalist>
         </>
       ) : (
-        <select aria-label="Candidate filter" value={filters.candidateId} onChange={set("candidateId")}>
-          <option value="">All candidates</option>
-          {candidates.map((row) => <option value={row.candidate_id} key={row.candidate_id}>{candidateLabel(row)}</option>)}
-        </select>
+        <FilterSelect icon="user" label="Candidate filter" value={filters.candidateId} onChange={(value) => set("candidateId")({ target: { value } })}
+          options={[{ value: "", label: "All candidates" }, ...candidates.map((row) => ({ value: row.candidate_id, label: candidateLabel(row) }))]} />
       )}
-      {!category && <select aria-label="Alert type filter" value={filters.classificationGroup} onChange={set("classificationGroup")}>
-        <option value="">All alert types</option>
-        {CLASSIFICATION_GROUPS.map((group) => <option value={group.value} key={group.value}>{group.label}</option>)}
-      </select>}
-      <select aria-label="Booking result filter" value={filters.bookingResult} onChange={set("bookingResult")}>
-        <option value="">All booking results</option>
-        {BOOKING_RESULTS.map((result) => <option value={result.value} key={result.value}>{result.label}</option>)}
-      </select>
+      {!category && <FilterSelect icon="bell" label="Alert type filter" value={filters.classificationGroup} onChange={(value) => set("classificationGroup")({ target: { value } })}
+        options={[{ value: "", label: "All alert types" }, ...CLASSIFICATION_GROUPS.map((group) => ({ value: group.value, label: group.label }))]} />}
+      <FilterSelect icon="calendar-plus" label="Booking result filter" value={filters.bookingResult} onChange={(value) => set("bookingResult")({ target: { value } })}
+        options={[{ value: "", label: "All booking results" }, ...BOOKING_RESULTS.map((result) => ({ value: result.value, label: result.label }))]} />
+    </FilterBar>
+    {actionError && <p className="mail-alerts__error" role="alert">{actionError}</p>}
+    <div className="mail-alerts__panel">
+      <div ref={wrapRef} className={`mail-alerts__table-wrap${loading ? " is-loading" : ""}`}>{loading && <OverlayLoader label="Loading notifications…" />}
+        <table className="mail-alerts__table">
+          <thead><tr>
+            <th className="mail-alerts__col--candidate">Candidate</th>
+            <th className="mail-alerts__col--company">Company</th>
+            <th className="mail-alerts__col--status">Status</th>
+            <th className="mail-alerts__col--subject">Email Subject</th>
+            <th className="mail-alerts__col--received">Received (IST)</th>
+            <th className="mail-alerts__col--confidence">Confidence</th>
+            <th className="mail-alerts__col--action">Action</th>
+          </tr></thead>
+          <tbody>
+            {items.map(mailRow)}
+            {!loading && loadError && <tr className="mail-empty-row"><td colSpan={7} className="mail-empty">
+              <div className="mail-empty-state" role="alert">
+                <strong>Mail alerts could not be loaded.</strong>
+                <span>{loadError}</span>
+                <button type="button" className="mail-empty-state__clear" onClick={() => load()}>Retry</button>
+              </div>
+            </td></tr>}
+            {!loading && !loadError && !items.length && <tr className="mail-empty-row"><td colSpan={7} className="mail-empty">
+              <div className="mail-empty-state">
+                <strong>{
+                  // When advanced filters (search, candidate, alert-type, booking) are set, the
+                  // generic message is always correct regardless of tab. Tab-specific friendly
+                  // messages only fire when the tab itself is the sole filter applied.
+                  // The filters carry across tabs, so name what they are hiding: "No
+                  // unread invitations" under a badge of 7 read as a broken table.
+                  filtersActive
+                    ? (hiddenByFilters
+                      ? `None of the ${hiddenByFilters} in ${activeLabel} match these filters.`
+                      : "No notifications match these filters.")
+                    : activeTab === "unread" ? (categoryPage ? categoryPage.emptyUnread : "No unread invitations.")
+                    : activeTab === "retry"  ? "No alerts are waiting for AI retry."
+                    : categoryPage ? categoryPage.emptyAll
+                    : "No notifications match these filters."
+                }</strong>
+                {filtersActive && <ResetFilters filters={filterReset} className="mail-empty-state__clear" />}
+              </div>
+            </td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {total > 0 && <footer className="mail-alerts__pager">
+        <label className="mail-alerts__rows">Rows per page:
+          <select aria-label="Rows per page" value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(0); }}>
+            {[10, 20, 50].map(size => <option key={size} value={size}>{size}</option>)}
+          </select>
+          <Icon name="chevron-down" size={15} aria-hidden="true" />
+        </label>
+        <span className="mail-alerts__range">{firstShown}–{lastShown} of {total}</span>
+        <nav className="mail-alerts__pages" aria-label="Pages">
+          <button type="button" className="mail-alerts__page mail-alerts__page--prev" aria-label="Previous page" disabled={page === 0} onClick={() => setPage(value => value - 1)}><Icon name="chevron-down" size={16} aria-hidden="true" /></button>
+          {pageWindow(page, pageCount).map((entry) => typeof entry === "number"
+            ? <button key={entry} type="button" className={`mail-alerts__page${entry === page + 1 ? " mail-alerts__page--current" : ""}`} aria-label={`Page ${entry} of ${pageCount}`} aria-current={entry === page + 1 ? "page" : undefined} onClick={() => setPage(entry - 1)}>{entry}</button>
+            : <span key={entry} className="mail-alerts__gap" aria-hidden="true">…</span>)}
+          <button type="button" className="mail-alerts__page mail-alerts__page--next" aria-label="Next page" disabled={page + 1 >= pageCount} onClick={() => setPage(value => value + 1)}><Icon name="chevron-down" size={16} aria-hidden="true" /></button>
+        </nav>
+      </footer>}
     </div>
-    <div ref={wrapRef} className={`mail-table-wrap${loading ? " is-loading" : ""}`}>{loading && <OverlayLoader label="Loading notifications…" />}<table className="mail-table mail-table--grouped"><thead><tr><th className="mail-col mail-col--candidate">Candidate</th><th className="mail-col mail-col--company">Company</th><th className="mail-col mail-col--status">Detected status</th><th className="mail-col mail-col--subject">Email subject</th><th className="mail-col mail-col--confidence">Confidence</th><th className="mail-col mail-col--received">Mail received</th><th className="mail-col mail-col--detected">Tool detected</th><th className="mail-col mail-col--automation">Automation</th><th className="mail-col mail-col--actions">Action</th></tr></thead>
-      {/* One <tbody> per candidate; inside it one heading per company, then
-          that company's mails. Headings are static, not sticky, so each stays
-          with its own mails. */}
-      {sections.map((candidate) => <tbody key={candidate.key} className="mail-group">
-      <tr className="mail-group__head"><th colSpan={9} scope="colgroup">
-        <strong>{candidate.name}</strong>
-        {candidate.email && <small>{candidate.email}</small>}
-        <span className="mail-group__count">{mailsLabel(candidate.count)} · {candidate.companies.length} {candidate.companies.length === 1 ? "company" : "companies"}</span>
-      </th></tr>
-      {candidate.companies.map((company) => <React.Fragment key={company.key}>
-        <tr className="mail-company__head"><th colSpan={9} scope="rowgroup">
-          <span className="mail-company__name">{company.name}</span>
-          <span className="mail-company__count">{mailsLabel(company.items.length)}</span>
-        </th></tr>
-        {company.items.map(mailRow)}
-      </React.Fragment>)}
-      </tbody>)}
-      {!loading && loadError && <tbody><tr className="mail-empty-row"><td colSpan={9} className="mail-empty">
-        <div className="mail-empty-state" role="alert">
-          <strong>Mail alerts could not be loaded.</strong>
-          <span>{loadError}</span>
-          <button type="button" className="mail-empty-state__clear" onClick={() => load()}>Retry</button>
-        </div>
-      </td></tr></tbody>}
-      {!loading && !loadError && !items.length && <tbody><tr className="mail-empty-row"><td colSpan={9} className="mail-empty">
-        <div className="mail-empty-state">
-          <strong>{
-            // When advanced filters (search, candidate, alert-type, booking) are set, the
-            // generic message is always correct regardless of tab. Tab-specific friendly
-            // messages only fire when the tab itself is the sole filter applied.
-            // The filters carry across tabs, so name what they are hiding: "No
-            // unread invitations" under a badge of 7 read as a broken table.
-            filtersActive
-              ? (hiddenByFilters
-                ? `None of the ${hiddenByFilters} in ${activeLabel} match these filters.`
-                : "No notifications match these filters.")
-              : activeTab === "unread" ? (categoryPage ? categoryPage.emptyUnread : "No unread invitations. All caught up!")
-              : activeTab === "retry"  ? "No alerts are waiting for AI retry."
-              : categoryPage ? categoryPage.emptyAll
-              : "No notifications match these filters."
-          }</strong>
-          <span>{filtersActive
-            ? "Try another search, or clear the filters to see every alert in this tab."
-            : activeTab === "retry" ? "Mails the AI could not read yet appear here until a retry succeeds."
-            : categoryPage ? categoryPage.arriving
-            : activeTab === "unread" ? "New invitations appear here as soon as they arrive."
-            : "Mail alerts appear here as they arrive."}</span>
-          {filtersActive && <button type="button" className="mail-empty-state__clear" onClick={clearFilters}>Clear filters</button>}
-        </div>
-      </td></tr></tbody>}
-    </table></div>
-    {total > 20 && <footer className="mail-pagination"><span>{total} candidates · {mailsLabel(emailCount)}</span><button disabled={page===0} onClick={() => setPage((value) => value-1)}>Previous</button><span>Page {page+1}</span><button disabled={(page+1)*20>=total} onClick={() => setPage((value) => value+1)}>Next</button></footer>}
-    {selected && <NotificationDetail item={selected} onClose={() => setSelected(null)} />}
+    {selected && <NotificationDetail item={selected} onClose={() => setSelected(null)} actions={<>
+      <button type="button" onClick={() => actOnSelected(selected.is_read ? "unread" : "read")}>{selected.is_read ? "Mark as unread" : "Mark as read"}</button>
+      <button type="button" onClick={() => actOnSelected("dismiss")}>Dismiss alert</button>
+    </>} />}
   </section>;
 }

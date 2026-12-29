@@ -37,33 +37,24 @@ const read = (rel) => readFileSync(join(SRC, rel), 'utf8')
 // Only rules in the stylesheets main.jsx imports actually ship.
 const STYLESHEETS = ['index.css', 'businessShell.css', 'dailyOps.css', 'recruitmentMail.css']
 const css = STYLESHEETS.map(read).join('\n')
+// The shared filter controls ship with their component (Filters.jsx imports it).
+const filtersCss = read('components/ui/filters.css')
 
 const hasRule = (cls) => new RegExp(`\\.${cls.replace(/[-]/g, '\\-')}\\b`).test(css)
 
 describe('controls that shipped without rules', () => {
-  it('styles the Clear all notifications button', () => {
-    expect(hasRule('mail-clear-all')).toBe(true)
-  })
-  it('styles the Download Mails button', () => {
-    expect(hasRule('mail-download-btn')).toBe(true)
+  it('styles the Download, JSON and Clear all notifications buttons', () => {
+    // Since 8 Dec 2026 they share one class, in the Filter panel.
+    expect(hasRule('mail-alerts__btn')).toBe(true)
+    expect(hasRule('mail-alerts__btn--danger')).toBe(true)
   })
 
-  it('styles the mailbox view tablist', () => {
+  it('draws the mailbox view tablist with the common Tabs, which style the current tab and space its count', () => {
+    // Since 15 Dec 2026 the tabs are components/ui/Tabs.jsx: tabs.css gives the
+    // current tab its state and the count its own space, so the list keeps no
+    // rules of its own that could disagree.
     expect(hasRule('sot-mailbox-view-tabs')).toBe(true)
-  })
-
-  it('gives the tablist an active state, since the markup sets class="active"', () => {
-    // RecruitmentMailPanelRedesign renders className={mode === "linked" ? "active" : ""}.
-    // Without a rule for it, both tabs look identical and the selected one is
-    // indistinguishable.
-    expect(/\.sot-mailbox-view-tabs\s+button\.active/.test(css)).toBe(true)
-  })
-
-  it('spaces the count and hint inside each tab', () => {
-    // They are separate <span>/<small> elements, so with no rule the tab reads
-    // "Linked 1616 active" with nothing between the parts.
-    expect(/\.sot-mailbox-view-tabs\s+button\s+span/.test(css)).toBe(true)
-    expect(/\.sot-mailbox-view-tabs\s+button\s+small/.test(css)).toBe(true)
+    expect(/\.sot-mailbox-view-tabs\s+button/.test(css)).toBe(false)
   })
 })
 
@@ -112,38 +103,32 @@ describe('selects keep a dropdown indicator', () => {
     expect(/\.ops-roster-control\s+select\.cand-input\s*\{[^}]*background-image/.test(css)).toBe(true)
   })
 
-  it('restores the chevron the mail filter and detail rules wipe', () => {
-    expect(/\.mail-filters\s+select[^{]*\{[^}]*background-image/.test(css)).toBe(true)
+  it('restores the chevron the mail detail rule wipes', () => {
+    expect(/\.mail-detail\s+select[^{]*\{[^}]*background-image/.test(css)).toBe(true)
+  })
+
+  it('gives the shared filter selects (Mail Alerts and every page) a chevron of their own', () => {
+    // The native arrow is hidden, so the component draws one; no page rule
+    // paints over the select's own background.
+    expect(filtersCss).toMatch(/\.ui-filter-select select \{[^}]*appearance: none;/)
+    expect(filtersCss).toMatch(/\.ui-filter-select__chevron \{[^}]*position: absolute;/)
+    expect(read('components/ui/Filters.jsx')).toContain('className="ui-filter-select__chevron"')
+    expect(css).not.toMatch(/\.ui-filter-disclosure__fields > select \{/)
   })
 })
 
-describe('the filter row fits its controls', () => {
-  it('declares a column for each of the four filters', () => {
-    // Mail Alerts renders search, candidate, alert type and booking result. A
-    // grid declared for fewer leaves the last wrapping onto a row of its own,
-    // which is how the "compact" variants were wrong in the first place.
-    const block = css.split('.mail-filters--compact {')[1].split('}')[0]
-    const columns = block.match(/grid-template-columns:([^;]+);/)[1]
-    // repeat(3, minmax(...)) is three columns, not one.
-    const repeated = [...columns.matchAll(/repeat\((\d+),/g)].reduce((sum, m) => sum + Number(m[1]), 0)
-    const single = (columns.replace(/repeat\(\d+,\s*minmax\([^)]*\)\)/g, '').match(/minmax\(/g) || []).length
-    expect(repeated + single).toBe(4)
-  })
-
-  it('goes two by two before a label would be cut off', () => {
-    // Beside the sidebar, four across leaves "All booking results" clipped
-    // from 901px up to about 1130px.
-    expect(/@media[^{]*max-width: 1180px[^{]*\{\s*\.mail-filters--compact\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/.test(css)).toBe(true)
-  })
-
-  it('stacks them on narrow viewports', () => {
-    expect(/@media[^{]*max-width: 900px[^{]*\{\s*\.mail-filters--compact\s*\{\s*grid-template-columns: 1fr/.test(css)).toBe(true)
+describe('the Mail Alerts filters fit their controls', () => {
+  it('stacks the filters one per row in the Filter panel, over the list', () => {
+    // A row of four selects beside the search clipped "All booking results"
+    // between 901px and 1130px; in the panel each has the panel's width.
+    const block = css.split('.mail-alerts__toolbar .ui-filter-disclosure__fields {')[1].split('}')[0]
+    expect(block).toMatch(/position: absolute;/)
+    expect(block).toMatch(/display: grid;/)
+    expect(block).not.toMatch(/grid-template-columns/)
   })
 
   it('ends a search placeholder that does not fit with an ellipsis', () => {
-    // From about 900px to 1024px "Search candidate, email, company or subject"
-    // is wider than the search box, and it was cut off mid-letter.
-    expect(/\.mail-filters input::placeholder[^{]*\{[^}]*text-overflow: ellipsis/.test(css)).toBe(true)
+    expect(/\.ui-filter-search input::placeholder[^{]*\{[^}]*text-overflow: ellipsis/.test(filtersCss)).toBe(true)
   })
 })
 

@@ -51,14 +51,26 @@ export function DateCalendarPicker({
   onSelectDate,
   onSelectPreset,
   label = 'Filter interviews by date',
+  // The quick picks above the grid. Daily Ops leaves out Today, which has a
+  // button of its own beside Filters (11 Dec 2026: two Todays side by side).
+  presets = CALENDAR_PRESETS,
+  // A view that reads every date (Daily Ops' Pending Status): no date or
+  // period is in force, and Upcoming is not either.
+  anyDate = false,
+  // The word before the value on the button ('Date'; a range says From and To).
+  shortLabel = 'Date',
+  // Daily Ops reads an empty pick as Upcoming. A form field or one end of a
+  // range does not: empty is the placeholder.
+  upcoming = true,
 }) {
   const today = todayIso()
-  const selected = isValidIsoDay(value) ? value : ''
-  const isUpcoming = !selected && (!preset || preset === 'upcoming')
+  const selected = anyDate ? '' : (isValidIsoDay(value) ? value : '')
+  const activePreset = anyDate ? '' : preset
+  const isUpcoming = upcoming && !anyDate && !selected && (!activePreset || activePreset === 'upcoming')
   const currentPreset = isUpcoming
     ? CALENDAR_PRESETS.find(p => p.id === 'upcoming')
-    : CALENDAR_PRESETS.find(p => p.id === preset)
-  const isSet = Boolean((preset && preset !== 'upcoming') || selected)
+    : CALENDAR_PRESETS.find(p => p.id === activePreset)
+  const isSet = Boolean((activePreset && activePreset !== 'upcoming') || selected)
 
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState(null)
@@ -175,9 +187,20 @@ export function DateCalendarPicker({
   }
 
   let triggerText = placeholder
-  let triggerTitle = 'All upcoming interviews'
+  let triggerTitle = upcoming ? 'All upcoming interviews' : placeholder
 
-  if (currentPreset && currentPreset.id !== 'upcoming') {
+  if (anyDate) {
+    triggerText = 'Any date'
+    triggerTitle = 'Every date: pick a date or period to leave Pending Status'
+  } else if (currentPreset && !presets.some(p => p.id === currentPreset.id)) {
+    // A pick this calendar does not offer (Today, from the button beside it):
+    // say which day it is rather than repeat the button's name.
+    const resolved = resolveCalendarPreset(currentPreset.id, today)
+    triggerText = resolved && resolved.from === resolved.to ? formatIstCalendarDay(resolved.from) : currentPreset.label
+    triggerTitle = resolved && resolved.from === resolved.to
+      ? `${currentPreset.label} (${formatIstCalendarDay(resolved.from)})`
+      : currentPreset.label
+  } else if (currentPreset && currentPreset.id !== 'upcoming') {
     triggerText = currentPreset.label
     const resolved = resolveCalendarPreset(currentPreset.id, today)
     triggerTitle = resolved
@@ -204,9 +227,9 @@ export function DateCalendarPicker({
       aria-label="Choose a date"
     >
       {/* Calendar Presets: This Week, This Month, This Year */}
-      <div className="ops-datepicker__presets" role="group" aria-label="Calendar presets">
-        {CALENDAR_PRESETS.map(p => {
-          const isActive = p.id === 'upcoming' ? isUpcoming : preset === p.id
+      {presets.length > 0 && <div className="ops-datepicker__presets" role="group" aria-label="Calendar presets">
+        {presets.map(p => {
+          const isActive = p.id === 'upcoming' ? isUpcoming : activePreset === p.id
           return (
             <button
               key={p.id}
@@ -219,7 +242,7 @@ export function DateCalendarPicker({
             </button>
           )
         })}
-      </div>
+      </div>}
 
       <div className="ops-datepicker__nav">
         <button type="button" className="ops-datepicker__step" onClick={() => stepView(-1)} aria-label="Previous month">&#8249;</button>
@@ -291,12 +314,16 @@ export function DateCalendarPicker({
         onClick={() => (open ? closePicker() : openPicker())}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={label}
         title={triggerTitle}
       >
+        {/* The name comes from the content, not an aria-label, so what the
+            button shows is in what it is called (WCAG 2.5.3, Label in Name):
+            "Filter interviews by date Upcoming". */}
+        <span className="sr-only">{label} </span>
         <span className="ops-datepicker__icon" aria-hidden="true">
           <Icon name="calendar" size={14} strokeWidth={2.2} />
         </span>
+        <span className="ops-datepicker__label" aria-hidden="true">{shortLabel}</span>
         <span className="ops-datepicker__value">{triggerText}</span>
         <span className="ops-datepicker__caret" aria-hidden="true">
           <Icon name="chevron-down" size={13} strokeWidth={2.2} />

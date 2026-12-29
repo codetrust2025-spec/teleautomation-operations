@@ -43,7 +43,7 @@ function jsonResponse(body) {
 function row(name, date) {
   return {
     id: `${name}`, name, phone: '9000000001', date, time: '10:00', time_end: '11:00',
-    technology: 'Python', interview_round: 'L1', interview_attendee: 'Bhavana',
+    technology: 'Python', interview_round: 'L1', interview_attendee: 'Beluna',
     interview_attendance_status: '',
   }
 }
@@ -82,7 +82,7 @@ async function renderPanel() {
   await waitFor(() => expect(calls.length).toBeGreaterThan(0))
   await act(async () => { await Promise.resolve() })
   // Land on Today so the dated roster lists our row.
-  fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
   const todayBtn = document.querySelector('.ops-datepicker__day--today')
   if (todayBtn) fireEvent.click(todayBtn)
   await waitFor(() => expect(screen.getByText('Asha Rao')).toBeInTheDocument())
@@ -166,7 +166,7 @@ describe('the Attended button', () => {
     await renderPanel()
     openAttendedModal()
 
-    // Attendee defaults to Bhavana, so only feedback and note are missing.
+    // Attendee defaults to Beluna, so only feedback and note are missing.
     expect(submitButton()).toBeDisabled()
 
     pick('Interview feedback', 'Good')

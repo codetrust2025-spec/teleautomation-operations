@@ -759,7 +759,7 @@ export default function PayoutModal({
                 <span>{owedText}: <strong>{handlerStatsLoading ? "Loading…" : Jc(currentOutstanding)}</strong></span>
                 {!handlerStatsLoading && overpaid > 0 && (
                   <span className="payout-modal__overpaid" role="alert">
-                    Overpaid by <strong>{Jc(overpaid)}</strong>: more is recorded as paid than was owed. Check for a duplicate expense.
+                    Overpaid by <strong>{Jc(overpaid)}</strong>
                   </span>
                 )}
               </div>
@@ -921,13 +921,13 @@ export default function PayoutModal({
               )}
               {!editId && reading?.state === "ok" && (
                 <div className="payout-modal__reading payout-modal__reading--ok" role="status">
-                  Read from the screenshot: <strong>{Jc(reading.amount)}</strong>. Check that it matches the payment before saving.
-                  {reading.corroborated ? " The same amount appears more than once on it." : ""}
+                  Read from the screenshot: <strong>{Jc(reading.amount)}</strong>
+                  {reading.corroborated ? " · appears more than once" : ""}
                 </div>
               )}
               {!editId && reading?.state === "failed" && (
                 <div className="payout-modal__reading payout-modal__reading--failed" role="alert">
-                  {reading.message} <strong>Nothing can be saved until the amount is read.</strong>
+                  {reading.message} <strong>Amount required to save.</strong>
                 </div>
               )}
               {checking && <div className="payout-modal__checking" role="status">{checking}</div>}
@@ -954,7 +954,7 @@ export default function PayoutModal({
               </div>
               <div className="payout-modal__table-area">
                 {filterHandler === "all" ? (
-                  <div className="cand-exp-empty">Select a referrer to view recent expenses.</div>
+                  <div className="cand-exp-empty">Select a referrer</div>
                 ) : loading || historyLoading ? <div className="cand-exp-empty">Loading…</div> : historyFiltered.length === 0 ? (
                   <div className="cand-exp-empty">
                     {historyMonth === "all"
@@ -973,11 +973,11 @@ export default function PayoutModal({
                     <tbody>
                       {pagedRows.map(row => (
                         <tr className={`payout-modal__row${accountingEntryIds.has(row.id) ? ` ${ROW_EDIT_CLASS}` : ""}${editId === row.id ? " payout-modal__row--editing" : ""}`} key={row.id} data-editable={accountingEntryIds.has(row.id) ? "true" : undefined} {...rowProps(row, `${Jc(row.amount)} on ${rR(row.date)}`, accountingEntryIds.has(row.id))}>
-                          <td className="payout-col--amount payout-col--amount-positive">{Jc(row.amount)}</td>
-                          <td className="payout-col--date">{rR(row.date)}</td>
-                          <td className="payout-col--classification">Handler Expense</td>
-                          <td className="payout-col--note">{row.note || <em>—</em>}</td>
-                          <td className="payout-col--proof">
+                          <td className="payout-col--amount payout-col--amount-positive" data-label="Amount">{Jc(row.amount)}</td>
+                          <td className="payout-col--date" data-label="Date">{rR(row.date)}</td>
+                          <td className="payout-col--classification" data-label="Classification">Handler Expense</td>
+                          <td className="payout-col--note" data-label="Note">{row.note || <em>—</em>}</td>
+                          <td className="payout-col--proof" data-label="Proof">
                             {(row.proofs?.length > 0)
                               ? <button type="button" className="cand-link" onClick={() => setPreviewProof(row.proofs[0])}>View proof</button>
                               : <em>—</em>}

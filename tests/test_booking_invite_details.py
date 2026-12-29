@@ -134,7 +134,7 @@ class TestTheBookingKeepsThem:
     def test_a_blank_never_clears_a_detail_already_recorded(self, monkeypatch, tmp_path):
         client = _client(monkeypatch, tmp_path)
         _subscribe()
-        booking = _profile_booking(key=f"abilash-{AHEAD}")
+        booking = _profile_booking(key=f"ameldo-{AHEAD}")
         booking.update({"date": AHEAD, "meeting_platform": "Zoom", "meeting_link": "https://us02web.zoom.us/j/1", "timezone": "IST"})
         assert _confirm(client, booking).status_code == 200
         for key in ("meeting_platform", "meeting_link", "timezone"):

@@ -39,12 +39,12 @@ const LIVE = {
   works: [
     work('Naveen Prakash', 'missing_resume', 20),
     work('Deepa Shetty', 'missing_resume', 20),
-    work('konduru Sai Srinivas', 'missing_resume', 20),
+    work('kelvuru Sai Srinivas', 'missing_resume', 20),
     work('lavanya', 'missing_resume', 20),
     work('Arun Kumar Pillai', 'missing_resume', 20),
     work('ANJALI ADHIKARI', 'missing_resume', 20),
-    work('Vekateshwarlu Penugonda', 'missing_resume', 20),
-    work('Ravali', 'missing_phone', 50),
+    work('Voteshwarlu Paltugonda', 'missing_resume', 20),
+    work('Rusina', 'missing_phone', 50),
   ],
 }
 
@@ -105,18 +105,21 @@ describe('what each row shows', () => {
   it('lists every candidate with a gap', async () => {
     stub(LIVE)
     render(<PendingWorksTab />)
-    await waitFor(() => expect(screen.getByText('Ravali')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Rusina')).toBeInTheDocument())
     for (const name of ['Naveen Prakash', 'lavanya', 'ANJALI ADHIKARI']) {
       expect(screen.getByText(name)).toBeInTheDocument()
     }
   })
 
-  it('shows the technology, the missing item and a priority', async () => {
+  it('shows one clean designation name, the missing item and a priority', async () => {
     stub(LIVE)
     render(<PendingWorksTab />)
     await waitFor(() => expect(screen.getAllByText('Upload resume').length).toBe(7))
     expect(screen.getByText('Add phone number')).toBeInTheDocument()
-    expect(screen.getAllByText('DevOps').length).toBeGreaterThan(0)
+    // These rows carry no designation: Unclassified, never a guess from "DevOps".
+    expect(screen.getAllByText('Unclassified').length).toBeGreaterThan(0)
+    // One clean name: no "As entered" line under it.
+    expect(screen.queryByText(/As entered/)).toBeNull()
     expect(screen.getAllByText('High').length).toBe(7)
     expect(screen.getByText('Low')).toBeInTheDocument()
   })
@@ -173,12 +176,12 @@ describe('grouping', () => {
   it('puts several gaps under one candidate', async () => {
     stub({
       ...LIVE, count: 2, candidate_count: 1,
-      works: [work('Ravali', 'missing_resume', 20), work('Ravali', 'missing_phone', 50)],
+      works: [work('Rusina', 'missing_resume', 20), work('Rusina', 'missing_phone', 50)],
     })
     render(<PendingWorksTab />)
-    await waitFor(() => expect(screen.getByText('Ravali')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Rusina')).toBeInTheDocument())
     // Named once, with both tasks listed under it.
-    expect(screen.getAllByText('Ravali')).toHaveLength(1)
+    expect(screen.getAllByText('Rusina')).toHaveLength(1)
     expect(screen.getByText('2 tasks')).toBeInTheDocument()
     expect(screen.getByText('Upload resume')).toBeInTheDocument()
     expect(screen.getByText('Add phone number')).toBeInTheDocument()
@@ -187,17 +190,17 @@ describe('grouping', () => {
   it('does not label a single-task candidate with a count', async () => {
     stub(LIVE)
     render(<PendingWorksTab />)
-    await waitFor(() => expect(screen.getByText('Ravali')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Rusina')).toBeInTheDocument())
     expect(screen.queryByText('1 tasks')).toBeNull()
   })
 
   it('brings the most urgent candidate first', async () => {
     stub(LIVE)
     render(<PendingWorksTab />)
-    await waitFor(() => expect(screen.getByText('Ravali')).toBeInTheDocument())
-    const names = screen.getAllByText(/Naveen Prakash|Ravali/).map(n => n.textContent)
-    // Ravali is the only Low priority, so it sorts last.
-    expect(names[names.length - 1]).toBe('Ravali')
+    await waitFor(() => expect(screen.getByText('Rusina')).toBeInTheDocument())
+    const names = screen.getAllByText(/Naveen Prakash|Rusina/).map(n => n.textContent)
+    // Rusina is the only Low priority, so it sorts last.
+    expect(names[names.length - 1]).toBe('Rusina')
   })
 })
 
@@ -210,7 +213,7 @@ describe('acting on a task', () => {
     fireEvent.click(screen.getByText('Add Phone'))
     expect(onOpen).toHaveBeenCalled()
     const intent = JSON.parse(sessionStorage.getItem('cand-open-pending'))
-    expect(intent.candidate_name).toBe('Ravali')
+    expect(intent.candidate_name).toBe('Rusina')
     expect(intent.kind).toBe('missing_phone')
   })
 })
@@ -269,7 +272,9 @@ describe('how it is wired in', () => {
   it('adds the tab beside the existing three', () => {
     expect(module).toContain('Pending Works')
     expect(module.indexOf('Earnings')).toBeLessThan(module.indexOf('Pending Works'))
-    expect(module).toContain('setCandTab("pending")')
+    // The common Tabs report the chosen id to setCandTab.
+    expect(module).toContain('{ id: "pending", label: "Pending Works"')
+    expect(module).toContain('onChange={setCandTab}')
   })
 
   it('renders the tab body', () => {

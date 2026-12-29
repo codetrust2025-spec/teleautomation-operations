@@ -43,8 +43,8 @@ _LEDGER_KINDS = {
 def _canonical(name: Any) -> str:
     """One person, one name.
 
-    The same handler is written several ways across modules ("Pavan Kalyan",
-    "Lukka Pavan Kalyan"), and a transaction recorded against two spellings
+    The same handler is written several ways across modules ("Referrer Two",
+    "Surname Referrer Two"), and a transaction recorded against two spellings
     would otherwise look like two transactions.
     """
     text = str(name or "").strip()

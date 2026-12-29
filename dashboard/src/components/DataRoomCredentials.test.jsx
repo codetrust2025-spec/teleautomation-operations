@@ -108,15 +108,16 @@ describe('the Credentials table', () => {
 })
 
 describe('on a phone', () => {
-  const phone = (() => {
-    const at = CSS.indexOf('/* Phones (20 Oct): the five tabs wrapped')
-    return CSS.slice(at, CSS.indexOf('\n}\n', at) + 3)
-  })()
+  // The Data Room tabs are the common Tabs (15 Dec 2026): tabs.css keeps
+  // them on one row that scrolls, each label beside its count, 44px on phones.
+  const TABS = readFileSync(join(HERE, 'ui', 'tabs.css'), 'utf8').replace(/\r\n/g, '\n')
+  const phone = TABS.slice(TABS.indexOf('@media (max-width: 767px)'))
 
   it('keeps the Data Room tabs on one row that scrolls, each label beside its count', () => {
-    expect(phone).toContain('@media (max-width: 767px)')
-    expect(phone).toMatch(/\.dr-tabs \{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;/)
-    expect(phone).toMatch(/\.dr-tab \{[^}]*flex: 0 0 auto;[^}]*min-height: 40px;[^}]*white-space: nowrap;/)
+    expect(TABS).toMatch(/\.ui-tabs \{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;/)
+    expect(TABS).toMatch(/\.ui-tabs__tab \{[^}]*flex: 0 0 auto;[^}]*white-space: nowrap;/)
+    expect(phone).toMatch(/\.ui-tabs__tab \{[^}]*min-height: 44px;/)
+    expect(CSS).toMatch(/\.cand-page\.dr-page > \.dr-tabs \{[^}]*position: sticky;/)
   })
 
   it('lets a figure\'s note wrap instead of cutting it off', () => {

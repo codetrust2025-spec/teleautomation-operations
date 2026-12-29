@@ -38,7 +38,7 @@ function jsonResponse(body) {
 function row(name, status = '') {
   return {
     id: name, name, phone: '9000000001', date: '2026-09-28', time: '10:00', time_end: '11:00',
-    technology: 'React JS', interview_round: 'L1', interview_attendee: 'Bhavana',
+    technology: 'React JS', interview_round: 'L1', interview_attendee: 'Beluna',
     interview_attendance_status: status, interview_attendance_remark: status ? 'UltraViewer not working' : '',
   }
 }
@@ -77,7 +77,7 @@ async function renderPanel(firstName = 'Asha Rao') {
   render(<DailyOpsPanel />)
   await waitFor(() => expect(calls.length).toBeGreaterThan(0))
   await act(async () => { await Promise.resolve() })
-  fireEvent.click(screen.getByRole('button', { name: 'Filter interviews by date' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Filter interviews by date/ }))
   const todayBtn = document.querySelector('.ops-datepicker__day--today')
   if (todayBtn) fireEvent.click(todayBtn)
   await waitFor(() => expect(screen.getByText(firstName)).toBeInTheDocument())
@@ -123,7 +123,7 @@ describe('Edit interview slot', () => {
     await act(async () => { fireEvent.click(saveButton()) })
 
     expect(posted).toEqual([{
-      status: 'technical_issue', remark: 'UltraViewer not working, mic issue', attendee: 'Bhavana', feedback: '',
+      status: 'technical_issue', remark: 'UltraViewer not working, mic issue', attendee: 'Beluna', feedback: '',
     }])
   })
 })

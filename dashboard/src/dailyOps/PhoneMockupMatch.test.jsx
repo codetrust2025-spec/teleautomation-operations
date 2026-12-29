@@ -27,7 +27,7 @@ describe('Daily Ops phone layout matches the 24 Nov mockup', () => {
   })
 
   it('names each card value with an icon instead of a caption', () => {
-    for (const [label, icon] of [['Date', 'calendar'], ['Company', 'building'], ['Technology', 'layers'], ['Round', 'list'], ['Attendee', 'user']]) {
+    for (const [label, icon] of [['Date', 'calendar'], ['Company', 'building'], ['Designation', 'briefcase'], ['Round', 'list'], ['Attendee', 'user']]) {
       expect(ICON_NAMES).toContain(icon)
       const cell = ROSTER.indexOf(`data-label="${label}"`)
       expect(cell).toBeGreaterThan(0)
@@ -56,11 +56,10 @@ describe('Daily Ops phone layout, second 24 Nov mockup', () => {
     expect(BLOCK).toContain('.ops-roster-today { flex: 1 1 20%; }')
     expect(BLOCK).toContain('.ops-profile-round-filter { flex: 1.7 1 36%; }')
     expect(BLOCK).toContain('.ops-filter-dropdown-wrap { order: 4; flex: 1 1 100%; }')
-    expect(BLOCK).toMatch(/\.ops-filter-trigger:not\(\.ops-filter-trigger--active\):not\(\.ops-filter-trigger--open\) \{\s*border: 1px solid #3b82f6;/)
+    expect(BLOCK).toMatch(/\.ui-filter-button:not\(\.ui-filter-button--active\):not\(\.ui-filter-button--open\) \{\s*border: 1px solid #3b82f6;/)
   })
 
-  it('centres the green outlined WhatsApp circle beside the number', () => {
+  it('centres Call / WhatsApp on the name line', () => {
     expect(BLOCK).toContain('.ops-interview-identity { align-items: center; column-gap: 10px; }')
-    expect(BLOCK).toMatch(/\.ops-whatsapp \{\s*width: 30px; height: 30px; margin-left: 0; align-self: center;\s*background: rgba\(37, 211, 102, \.08\); border: 1\.5px solid rgba\(37, 211, 102, \.6\);/)
   })
 })

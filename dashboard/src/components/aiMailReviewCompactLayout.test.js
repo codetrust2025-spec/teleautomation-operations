@@ -79,7 +79,10 @@ describe('search and Add Gmail sit above the list', () => {
       panel.indexOf('sot-list-toolbar-actions') + 700,
     )
     expect(toolbar).toContain('<SearchInput')
-    expect(toolbar).toContain('+ Add Gmail')
+    // Add Gmail is the page's + Add, written here and shown in the shell
+    // header (owner, 15 Dec 2026); outside the shell it stays in this row.
+    expect(toolbar).toContain('placement="header"')
+    expect(toolbar).toContain('label="Add Gmail"')
   })
 
   it('come after the tabs rather than above them', () => {
@@ -93,7 +96,7 @@ describe('search and Add Gmail sit above the list', () => {
       panel.indexOf('<div className="sot-mailbox-toolbar">'),
     )
     expect(head).not.toContain('<SearchInput')
-    expect(head).not.toContain('+ Add Gmail')
+    expect(head).not.toContain('Add Gmail')
   })
 
   it('opens its form next to the button rather than further up the page', () => {
@@ -107,9 +110,9 @@ describe('search and Add Gmail sit above the list', () => {
       panel.indexOf('sot-list-toolbar-actions'),
     )
     expect(tablist).not.toContain('<SearchInput')
-    // Three tabs now: Linked, Pending Gmail, Reconnect. What matters is
+    // Three tabs: Linked, Pending Gmail, Reconnect. What matters is
     // that only tabs live in here.
-    expect(tablist.match(/role="tab"/g).length).toBeGreaterThanOrEqual(2)
+    expect(tablist.match(/\{ id: "[a-z]+", label: /g).length).toBe(3)
     expect(tablist).not.toContain('sot-add-mailbox-button')
   })
 })
@@ -146,7 +149,7 @@ describe('the metric cards became chips', () => {
       panel.indexOf('{showAddMailbox && ('),
     )
     expect(row.match(/Pending Gmail/g) || []).toHaveLength(1)
-    expect(row.match(/\{rows\.length\}/g) || []).toHaveLength(1)
+    expect(row.match(/count: rows\.length\b/g) || []).toHaveLength(1)
     expect(row.match(/activeMailboxCount/g) || []).toHaveLength(1)
     // Active is a reading: there is no Active list, so it is not a tab.
     const status = row.slice(row.indexOf('sot-mailbox-status'))
@@ -162,13 +165,13 @@ describe('the metric cards became chips', () => {
 describe('nothing was taken away', () => {
   it('keeps every toolbar control', () => {
     for (const control of ['Global candidate filter', 'Manage AI Controls', '↻ Refresh', '<SearchInput',
-                           '+ Add Gmail']) {
+                           'label="Add Gmail"']) {
       expect(panel).toContain(control)
     }
   })
 
   it('keeps both list tabs and the node actions', () => {
-    expect(panel).toContain('Pending Gmail <span>')
+    expect(panel).toContain('label: "Pending Gmail", icon: "info", count: pendingMailboxCandidates.length')
     expect(nodePanel).toContain('onMakePrimary(node)')
     expect(nodePanel).toContain('Unload')
   })

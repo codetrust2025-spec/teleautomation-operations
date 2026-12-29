@@ -30,7 +30,7 @@ def seed(store, rows):
             "id": f"row{index}", "name": f"Candidate {index}",
             "phone": f"90000000{index:02d}", "stage": "in_progress",
             "task": "in_progress", "slot_confirmed": True,
-            "interview_round": "L1", "interview_attendee": "Bhavana",
+            "interview_round": "L1", "interview_attendee": "Beluna",
             "service_type": "profile_service", "logged_date": "2026-06-01",
         }
         base.update(row)

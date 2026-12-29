@@ -1,3 +1,8 @@
+import { useRequestSearch } from "../hooks/useRequestSearch.js";
+import { FilterBar, FilterSearch, FilterSelect, SortSelect } from "./ui/Filters.jsx";
+import { OperatorPreferenceScope, useChoicePreference } from "../hooks/useOperatorPreference.js";
+import { useContext } from "react";
+import { Tabs } from "./ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API } from "../config.js";
 import {
@@ -6,16 +11,21 @@ import {
 } from "../notifications/selectionAlarm.js";
 import { isInterviewBellMuted, setInterviewBellMuted, subscribeInterviewBell, testInterviewBell } from "../notifications/interviewBell.js";
 import { unlockNotificationSound } from "../utils/notificationSound.js";
-import { fetchMailSummary, publishMailCategoryUnread, publishMailUnread } from "../notifications/mailUnread.js";
+import { MOUNTED, fetchMailSummary, publishMailCategoryUnread, publishMailUnread } from "../notifications/mailUnread.js";
 import { OverlayLoader } from "../Loader.jsx";
-import { formatIstDateTime } from "../utils/istTime.js";
+import { formatIstDateTime, formatIstTime } from "../utils/istTime.js";
 import { OriginalEmail } from "./OriginalEmail.jsx";
-import { useMediaQuery } from "../utils/useMediaQuery.js";
+import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery.js";
+import { ResetFilters, useFilterReset } from "./ui/ResetFilters.jsx";
+import { ContactActions } from "./ui/ContactActions.jsx";
 import "./MailCategoryPage.css";
 import {
   CLASSIFICATION_GROUPS, MAIL_CATEGORY_PAGES, displayLabel, mailAlertCategory,
-  mailStatusTone, request, useMailLive,
+  downloadMailExport, mailStatusTone, request, useMailLive,
 } from "./MailMonitoringNotifications.jsx";
+import { useMobilePage } from './mobile/MobilePage.jsx'
+import { MobileSectionBar } from './mobile/MobileSectionBar.jsx'
+import { ExportActions } from "./ui/ExportActions.jsx";
 
 /**
  * Selection Related and Interview Related, as the approved mockups draw them:
@@ -52,8 +62,8 @@ function storeInterviewPageSize(value) {
 // whatever candidate or company it belongs to (owner, 29 Nov 2026). The choice
 // is kept on this device; All Mails is the default (owner, same day).
 export const SELECTION_VIEWS = [
-  { id: "mails", label: "All Mails" },
-  { id: "candidates", label: "By Candidate" },
+  { id: "mails", label: "All Mails", short: "Mails" },
+  { id: "candidates", label: "By Candidate", short: "Candidates" },
 ];
 const SELECTION_VIEW_KEY = "mailAlerts.selection.view";
 function storedSelectionView() {
@@ -117,6 +127,10 @@ export function mailWhen(value, now = new Date()) {
   return `${day}${year === thisYear ? "" : ` ${year}`}, ${time}`;
 }
 
+const MAIL_SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+];
 const CATEGORY_NAME = { selection: "Selection", interview: "Interview" };
 // The status the alert's own mail states (server: verified_status and its
 // evidence). Shown as stated; a step other than the label, a rejection or
@@ -167,6 +181,66 @@ export function gmailUrl(gmail) {
 const readWhen = (value) => formatIstDateTime(value, { day: "numeric", hour: "numeric", second: undefined });
 const goTo = (view, detail = {}) => window.dispatchEvent(new CustomEvent("teleautomation:navigate", { detail: { view, ...detail } }));
 
+// Employment processes (7 Dec 2026). The server groups a candidate's
+// companies into one hiring process -- payroll employer, client, agency,
+// background-check vendor -- from the mail's evidence (core/employment_process.py),
+// and a group is then a process. `process.merged`: several companies;
+// `process.association`: a company whose tie to a process no mail proves,
+// shown under that process and decided in AI Mail Review.
+const UNIDENTIFIED = "Company not identified";
+export function joiningDay(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  if (!match) return "";
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return `${Number(match[3])} ${months[Number(match[2]) - 1]} ${match[1]}`;
+}
+// The candidate's groups with each unverified association straight after the
+// process it may belong to, so it reads as that process's open question.
+export function withAssociations(groups) {
+  const list = [...(groups || [])];
+  const keys = new Set(list.map((g) => g.company_key));
+  const loose = list.filter((g) => g.process?.association && keys.has(g.process.association.process_key));
+  const out = [];
+  for (const group of list) {
+    if (loose.includes(group)) continue;
+    out.push(group);
+    for (const extra of loose) if (extra.process.association.process_key === group.company_key) out.push(extra);
+  }
+  return out;
+}
+// Employment processes a candidate's groups are -- unverified associations
+// and conversations with no company known counted as they read: the
+// associations apart, every company-less conversation as one.
+export const processLabel = (count) => `${count} employment ${count === 1 ? "process" : "processes"}`;
+export function countProcesses(groups) {
+  const list = groups || [];
+  const unverified = list.filter((g) => g.process?.association).length;
+  const processes = new Set(list.filter((g) => !g.process?.association).map((g) => (g.company_name ? g.company_key : ""))).size;
+  return { processes, unverified };
+}
+
+function ProcessLine({ process }) {
+  const day = joiningDay(process.joining_date);
+  return <span className="mcp-process" aria-label="Employment process">
+    {process.members.filter((m) => m.role !== UNIDENTIFIED || m.total).map((member) => <span key={member.key} className="mcp-process__member"
+      title={`${member.name || UNIDENTIFIED} — ${member.role}${member.total ? ` · ${plural(member.total, "email")}` : ""}`}>
+      <em>{member.role}</em>{member.role === UNIDENTIFIED ? (member.total ? ` · ${plural(member.total, "email")}` : "") : ` ${member.name}`}
+    </span>)}
+    {day && <span className="mcp-process__date">Joining {day}</span>}
+  </span>;
+}
+
+function ProcessEvidence({ process }) {
+  const association = process.association;
+  const lines = association ? association.evidence : process.evidence;
+  if (!lines?.length) return null;
+  return <div className={`mcp-evidence${association ? " mcp-evidence--unverified" : ""}`}>
+    <strong>{association ? `Possibly part of ${association.name || "another"}'s employment process — not merged` : "Why these companies are one employment process"}</strong>
+    <ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul>
+    {association && <button type="button" className="mcp-evidence__review" onClick={() => goTo("ai-recruitment")}>Review in AI Mail Review</button>}
+  </div>;
+}
+
 // One mail, opened inside the card: its content as the sender wrote it, and
 // what can be done with it. Gmail is one optional action among them.
 function MailContent({ item, content, onAction }) {
@@ -201,23 +275,38 @@ function query(params) {
   }
   return search.toString();
 }
+// A card's history is asked for in the page's category (the server lists
+// that category's mail only) and under the page's tab, search and status, so
+// it lists exactly the mails the card counts (6 Dec 2026).
+const historyQuery = (group, category, filters = {}) => query({
+  ...filters, candidate_id: group.candidate_id, company_key: group.company_key || "", classification_group: category,
+});
 
-function GroupCard({ group, category, expanded, onToggle, history, openMails, contents, onOpenMail, onAction, onMarkAllRead, nested = false }) {
+// `alone`: the candidate's only visible company (6 Dec 2026). Its counts and
+// status are then the candidate's own, already on the candidate's card, so
+// this card is the company's name and its emails, with no badge row.
+// `conversation`: with no company known, a card is one conversation (server:
+// `_conversation_key_sql`); when a candidate has several, its subject tells
+// them apart.
+function GroupCard({ group, category, expanded, onToggle, history, openMails, contents, onOpenMail, onAction, onMarkAllRead, nested = false, alone = false, conversation = "" }) {
   const company = group.company_name || "Company not identified";
   const needsReading = isNeedsReading(group.latest_classification);
   const tone = mailStatusTone({ candidate_status: group.latest_status, classification: group.latest_classification });
   const listId = `mcp-history-${groupKey(group).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
   const name = group.candidate_name || "Candidate";
   const kind = CATEGORY_NAME[category] || "";
-  // The card counts this page's category, as the counters above it do; the
-  // history it expands to holds every mail with this company, both kinds.
+  // One category (6 Dec 2026): the card counts this page's kind of mail, and
+  // its history lists exactly those mails -- never the other page's.
   const total = Number(group.category_total ?? group.total) || 0;
   const unread = Number(group.category_unread ?? group.unread) || 0;
   const opened = Number(group.category_read ?? group.read) || 0;
-  const historyUnread = Number(group.unread) || 0;
+  const items = inCategory(history?.items, category);
   const status = selectionVisibleStatus(needsReading ? needsReadingLabel(unread > 0) : group.latest_status || displayLabel(group.latest_classification || ""), category);
   const logo = group.company_name ? logoText(company) : "—";
-  return <article className={`mcp-group${nested ? " mcp-group--nested" : ""}${expanded ? " mcp-group--open" : ""}${unread ? " mcp-group--unread" : ""}`} aria-label={`${name}, ${company}`}>
+  const process = group.process || null;
+  const merged = Boolean(process?.merged);
+  const association = process?.association || null;
+  return <article className={`mcp-group${nested ? " mcp-group--nested" : ""}${alone ? " mcp-group--alone" : ""}${expanded ? " mcp-group--open" : ""}${unread ? " mcp-group--unread" : ""}${association ? " mcp-group--unverified" : ""}`} aria-label={`${name}, ${company}`}>
     {/* Tapping anywhere on the card opens its emails here, in the app; only
         its own buttons and links do something else. */}
     <div className="mcp-group__head" onClick={(event) => { if (!event.target.closest("button, a, input, select")) onToggle(); }}>
@@ -225,8 +314,13 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
       <div className="mcp-group__main">
         {/* Inside a candidate's card the candidate is already named: the company leads. */}
         <strong className="mcp-group__name" title={nested ? company : name}>{nested ? company : name}</strong>
+        {nested && conversation && <span className="mcp-group__meta"><span className="mcp-group__company" title={conversation}>{conversation}</span></span>}
+        {merged && <ProcessLine process={process} />}
+        {association && <span className="mcp-group__meta"><span className="mcp-pill mcp-pill--unverified"
+          title={`Not merged: ${association.evidence.join("; ")}. It joins ${association.name || "that"}'s process only if evidence or a review confirms it.`}>
+          Unverified association · {association.name || "another process"}</span></span>}
         {!nested && <span className="mcp-group__meta">
-          {group.candidate_email && <span className="mcp-group__email" title={group.candidate_email}>{group.candidate_email}</span>}
+          {group.candidate_email && <ContactActions className="mcp-group__contact" email={group.candidate_email} name={name} />}
           <span className="mcp-group__company" title={company}>{company}</span>
         </span>}
       </div>
@@ -236,23 +330,23 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
       </button>
       {/* One row of badges under the name (24 Nov): the count says what it
           counts; opened is the count less unread, so it is not shown again. */}
-      <span className="mcp-group__badges">
+      {!alone && <span className="mcp-group__badges">
         <span className="mcp-pill mcp-pill--count" title={`${plural(total, `${kind} email`)} with ${company} · ${opened} opened`} aria-label={plural(total, `${kind} email`)}>
           <Glyph name="mail" size={16} />{plural(total, "email")}
         </span>
         {unread > 0 && <span className="mcp-pill mcp-pill--new" title={`Unread ${kind} emails`}>{unread} unread</span>}
         {status && <StatusPill label={status} evidence={needsReading ? "needs reading" : group.latest_status_evidence} tone={tone} />}
-      </span>
+      </span>}
     </div>
     {expanded && <div className="mcp-history-wrap">
-      <div className="mcp-history__head">
-        <HistorySummary items={history?.items} total={Number(group.total) || 0} unread={historyUnread} company={company} />
-        {historyUnread > 0 && <button type="button" className="mcp-markall" onClick={onMarkAllRead}>Mark all as read</button>}
-      </div>
+      {(merged || association) && <ProcessEvidence process={process} />}
+      {unread > 0 && <div className="mcp-history__head">
+        <button type="button" className="mcp-markall" onClick={onMarkAllRead}>Mark all as read</button>
+      </div>}
       <ol className="mcp-history" id={listId} aria-label="Emails, newest first">
         {history?.loading && <li className="mcp-history__note">Loading emails…</li>}
         {history?.error && <li className="mcp-history__note" role="alert">{history.error}</li>}
-        {(history?.items || []).map((item) => {
+        {items.map((item) => {
           const itemKind = mailAlertCategory(item);
           const evidence = evidenceOf(item);
           const visibleStatus = selectionVisibleStatus(statusText(item), category);
@@ -264,6 +358,7 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
               <span className="mcp-mail__icon"><Glyph name="mail" size={18} /></span>
               <span className="mcp-mail__text">
                 <span className="mcp-mail__subject">{item.email_subject || "(no subject)"}</span>
+                {merged && item.process_role && <span className="mcp-mail__from">{item.process_role === UNIDENTIFIED ? UNIDENTIFIED : `${item.process_role} · ${item.member_name || UNIDENTIFIED}`}</span>}
                 <span className={`mcp-mail__label${itemKind ? ` mcp-mail__label--${itemKind}` : ""}${visibleStatus && (evidence === "not stated" || evidence === "needs reading") ? " mcp-mail__label--review" : ""}`}
                   title={visibleStatus ? EVIDENCE_NOTE[evidence] : undefined}>{itemKind ? CATEGORY_NAME[itemKind] : ""}{visibleStatus ? `${itemKind ? " · " : ""}${visibleStatus}` : ""}</span>
               </span>
@@ -273,7 +368,7 @@ function GroupCard({ group, category, expanded, onToggle, history, openMails, co
             {open && <MailContent item={item} content={contents[item.id]} onAction={onAction} />}
           </li>;
         })}
-        {history && !history.loading && !history.error && !(history.items || []).length && <li className="mcp-history__note">No emails in this group.</li>}
+        {history && !history.loading && !history.error && !items.length && <li className="mcp-history__note">No emails in this group.</li>}
       </ol>
     </div>}
   </article>;
@@ -307,22 +402,27 @@ export function groupsByCandidate(groups) {
 const initials = (name) => String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "—";
 
 // One candidate: their total alerts, how many companies, and the latest
-// status; expanded, each company's card with its own emails, exactly as
-// before (counts, history, mark all read, opening a mail).
+// status; expanded, each company's card with its own emails (history, mark
+// all read, opening a mail). With several visible companies each card keeps
+// its own counts; with one, they would only repeat these, so it shows none.
+// "Visible" is what the server returned under the page's filters and search.
 function CandidateCard({ candidate, category, expanded, onToggle, children }) {
   const kind = CATEGORY_NAME[category] || "";
   const { latest } = candidate;
   const needsReading = isNeedsReading(latest?.latest_classification);
   const tone = mailStatusTone({ candidate_status: latest?.latest_status, classification: latest?.latest_classification });
   const status = latest ? selectionVisibleStatus(needsReading ? needsReadingLabel(candidate.unread > 0) : latest.latest_status || displayLabel(latest.latest_classification || ""), category) : "";
-  const companies = candidate.groups.length;
+  // Distinct employment opportunities (7 Dec 2026): a payroll employer, its
+  // client and the mail around them are one process; an unverified
+  // association is counted apart; conversations with no company known are one.
+  const { processes, unverified } = countProcesses(candidate.groups);
   const listId = `mcp-candidate-${String(candidate.key).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
   return <article className={`mcp-group mcp-group--candidate${expanded ? " mcp-group--open" : ""}${candidate.unread ? " mcp-group--unread" : ""}`} aria-label={candidate.name}>
     <div className="mcp-group__head" onClick={(event) => { if (!event.target.closest("button, a, input, select")) onToggle(); }}>
       <div className="mcp-logo mcp-logo--lg mcp-logo--person" aria-hidden="true"><span>{initials(candidate.name)}</span></div>
       <div className="mcp-group__main">
         <strong className="mcp-group__name" title={candidate.name}>{candidate.name}</strong>
-        {candidate.email && <span className="mcp-group__meta"><span className="mcp-group__email" title={candidate.email}>{candidate.email}</span></span>}
+        {candidate.email && <span className="mcp-group__meta"><ContactActions className="mcp-group__contact" email={candidate.email} name={candidate.name} /></span>}
       </div>
       <button type="button" className={`mcp-chevron${expanded ? " mcp-chevron--open" : ""}`} aria-expanded={expanded} aria-controls={listId}
         aria-label={`${expanded ? "Hide" : "Show"} companies and emails for ${candidate.name}`} onClick={() => onToggle()}>
@@ -332,9 +432,11 @@ function CandidateCard({ candidate, category, expanded, onToggle, children }) {
         <span className="mcp-pill mcp-pill--count" title={`${plural(candidate.total, `${kind} alert`)} in total · ${candidate.opened} opened`} aria-label={plural(candidate.total, `${kind} alert`)}>
           <Glyph name="mail" size={16} />{plural(candidate.total, "alert")}
         </span>
-        <span className="mcp-pill mcp-pill--companies" title={companies === 1 ? "1 company" : `${companies} companies`}>
-          <Glyph name="building" size={16} />{companies === 1 ? "1 company" : `${companies} companies`}
+        <span className="mcp-pill mcp-pill--companies" title={`${processLabel(processes)}: the companies of one hiring process count once`}>
+          <Glyph name="building" size={16} />{processLabel(processes)}
         </span>
+        {unverified > 0 && <span className="mcp-pill mcp-pill--unverified" title="Companies whose tie to an employment process no mail proves yet: review them in AI Mail Review">
+          {unverified} unverified</span>}
         {candidate.unread > 0 && <span className="mcp-pill mcp-pill--new" title={`Unread ${kind} alerts`}>{candidate.unread} unread</span>}
         {status && <StatusPill label={status} evidence={needsReading ? "needs reading" : latest?.latest_status_evidence} tone={tone} />}
       </span>
@@ -354,6 +456,7 @@ const COMPANY_SOURCE = {
   "sender name": "from the sender's name",
   subject: "stated in the subject",
   "email body": "stated in the email",
+  "candidate name": "the company stored for this mail was the candidate's own name",
 };
 
 // Interview Related: one card per email, no grouping. Candidate, company,
@@ -374,6 +477,9 @@ export function EmailCard({ item, open, content, onOpenMail, onAction }) {
       </span>
       <span className="mcp-email__company" title={COMPANY_SOURCE[item.company_source] ? `${company} — ${COMPANY_SOURCE[item.company_source]}` : company}><Glyph name="building" size={15} />{company}{item.job_role ? <span className="mcp-email__role"> · {item.job_role}</span> : null}</span>
       <span className="mcp-email__subject" title={item.email_subject || undefined}>{item.email_subject || "(no subject)"}</span>
+      {item.process?.merged && <span className="mcp-email__process" title={item.process.label}>{item.process.role} · {item.process.label}</span>}
+      {item.process?.association && <span className="mcp-email__process mcp-email__process--unverified"
+        title={item.process.association.evidence.join("; ")}>Unverified association · {item.process.association.name}</span>}
       <span className="mcp-email__foot">
         <StatusPill label={statusText(item)} evidence={evidence} tone={mailStatusTone(item)} />
         <span className="mcp-email__when">{mailWhen(item.email_received_at || item.created_at)}</span>
@@ -383,106 +489,127 @@ export function EmailCard({ item, open, content, onOpenMail, onAction }) {
   </article>;
 }
 
-// One line over the history: everything with this company, by kind, and how
-// much of it is unread -- the card's own counts are this page's kind only.
-function HistorySummary({ items, total, unread, company }) {
-  const byKind = { selection: 0, interview: 0 };
-  for (const item of items || []) {
-    const kind = mailAlertCategory(item);
-    if (kind in byKind) byKind[kind] += 1;
-  }
-  const parts = [];
-  if (items?.length) {
-    if (byKind.selection) parts.push(`${byKind.selection} Selection`);
-    if (byKind.interview) parts.push(`${byKind.interview} Interview`);
-  }
-  return <p className="mcp-history__summary">
-    <span>All emails with {company}: <b>{total}</b>{parts.length ? ` (${parts.join(", ")})` : ""}</span>
-    <span className="mcp-history__unread">{unread ? `${unread} unread` : "All opened"}</span>
-  </p>;
+// A page lists its own category's mail only (6 Dec 2026). The server already
+// sends only those (`classification_group`); this keeps a stale or foreign
+// row -- a walk-in audit row, the other page's mail -- off the page and out
+// of "Mark all as read" whatever a response holds.
+export function inCategory(items, category) {
+  return (items || []).filter((item) => mailAlertCategory(item) === category);
 }
 
 // One Download button; Excel and JSON inside it, each with the count it holds.
-function DownloadMenu({ count, downloading, onDownload }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (event) => { if (ref.current && !ref.current.contains(event.target)) setOpen(false); };
-    const escape = (event) => { if (event.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); };
-  }, [open]);
-  const pick = (format) => { setOpen(false); onDownload(format); };
-  return <div className="mcp-download" ref={ref}>
-    <button type="button" className="mcp-download__button" aria-haspopup="menu" aria-expanded={open}
-      disabled={!count || downloading !== null} onClick={() => setOpen((value) => !value)}>
-      <Glyph name="download" size={20} />{downloading ? "Downloading…" : "Download"}<Glyph name="chevron" size={18} />
-    </button>
-    {open && <div className="mcp-download__menu" role="menu" aria-label="Download format">
-      <button type="button" role="menuitem" onClick={() => pick("xlsx")}><Glyph name="sheet" size={20} />Excel ({count})</button>
-      <button type="button" role="menuitem" onClick={() => pick("json")}><Glyph name="braces" size={20} />JSON ({count})</button>
-    </div>}
-  </div>;
+// While the page reloads under new filters it waits (6 Dec 2026): for that
+// moment the counts were the old filters' and the file the new ones', so a
+// reset from 15 alerts offered "JSON (15)" and downloaded 63.
+function DownloadMenu({ count, downloading, waiting, onDownload }) {
+  return <ExportActions
+    className="mcp-download"
+    buttonClassName="mcp-download__button"
+    menuClasses={{ menu: "mcp-download__menu", item: "" }}
+    formats={[
+      { format: "xlsx", label: "Excel", icon: <Glyph name="sheet" size={20} /> },
+      { format: "json", label: "JSON", icon: <Glyph name="braces" size={20} /> },
+    ]}
+    count={count}
+    waiting={waiting}
+    busy={downloading !== null && downloading !== undefined}
+    onExport={onDownload}
+  />;
 }
 
-// The page's alert sound, as icons: Selection has the alarm's volume, mute and
-// test; Interview the bell's mute and test. Mute is a pressed/unpressed button.
-function SoundControls({ category }) {
+// The page's alert sound: Selection has the alarm's volume, mute and test;
+// Interview the bell's mute and test. One state, shown as icons beside the
+// list on wider screens and in the phone's ⋮ menu and filters sheet.
+function useAlertSound() {
   const [alarm, setAlarm] = useState(getSelectionAlarmState);
   const [bellMuted, setBellMuted] = useState(isInterviewBellMuted);
   const [testing, setTesting] = useState(false);
   useEffect(() => subscribeSelectionAlarm(setAlarm), []);
   useEffect(() => subscribeInterviewBell(setBellMuted), []);
+  const percent = Math.round((alarm.volume ?? 1) * 100);
+  return {
+    alarm, bellMuted, testing, percent,
+    canTestAlarm: !(alarm.pending || []).length,
+    toggleBell: () => { unlockNotificationSound(); setInterviewBellMuted(!bellMuted); },
+    testBell: () => { unlockNotificationSound(); testInterviewBell(); },
+    toggleAlarm: () => { unlockNotificationSound(); setSelectionAlarmMuted(!alarm.muted); },
+    testAlarm: () => { unlockNotificationSound(); if (testing) { stopSelectionAlarmTest(); setTesting(false); } else { testSelectionAlarm(); setTesting(true); } },
+    setVolume: (value) => setSelectionAlarmVolumeLevel(Number(value) / 100),
+  };
+}
+
+function VolumeSlider({ sound }) {
+  return <>
+    <input type="range" min="0" max="100" step="5" value={sound.percent} aria-label="Selection alarm volume" aria-valuetext={`${sound.percent}%`}
+      style={{ "--mcp-volume": `${sound.percent}%` }}
+      onChange={(event) => sound.setVolume(event.target.value)} />
+    <output>{sound.percent}%</output>
+  </>;
+}
+
+// Mute is a pressed/unpressed button.
+function SoundControls({ category, sound }) {
+  const { alarm, bellMuted, testing } = sound;
   if (category === "interview") {
     return <div className="mcp-sound" role="group" aria-label="Interview alert sound">
-      <span className="mcp-sound__label"><Glyph name="speaker" size={22} />Interview bell</span>
       <button type="button" className="mcp-icon-btn" aria-pressed={bellMuted} aria-label={bellMuted ? "Unmute interview bell" : "Mute interview bell"}
-        title={bellMuted ? "Unmute" : "Mute"} onClick={() => { unlockNotificationSound(); setInterviewBellMuted(!bellMuted); }}>
+        title={bellMuted ? "Unmute" : "Mute"} onClick={sound.toggleBell}>
         <Glyph name={bellMuted ? "bellOff" : "bell"} size={22} />
       </button>
       <button type="button" className="mcp-icon-btn" aria-label="Test interview bell" title="Test bell"
-        onClick={() => { unlockNotificationSound(); testInterviewBell(); }}><Glyph name="speaker" size={22} /></button>
+        onClick={sound.testBell}><Glyph name="speaker" size={22} /></button>
     </div>;
   }
-  const percent = Math.round((alarm.volume ?? 1) * 100);
   return <div className="mcp-sound" role="group" aria-label="Selection alarm sound">
     <Glyph name="speaker" size={22} />
-    <input type="range" min="0" max="100" step="5" value={percent} aria-label="Selection alarm volume" aria-valuetext={`${percent}%`}
-      style={{ "--mcp-volume": `${percent}%` }}
-      onChange={(event) => setSelectionAlarmVolumeLevel(Number(event.target.value) / 100)} />
-    <output>{percent}%</output>
+    <VolumeSlider sound={sound} />
     <button type="button" className="mcp-icon-btn" aria-pressed={!!alarm.muted} aria-label={alarm.muted ? "Unmute selection alarm" : "Mute selection alarm"}
-      title={alarm.muted ? "Unmute" : "Mute"} onClick={() => { unlockNotificationSound(); setSelectionAlarmMuted(!alarm.muted); }}>
+      title={alarm.muted ? "Unmute" : "Mute"} onClick={sound.toggleAlarm}>
       <Glyph name="bellOff" size={22} />
     </button>
-    {!(alarm.pending || []).length && <button type="button" className="mcp-icon-btn" aria-pressed={testing}
+    {sound.canTestAlarm && <button type="button" className="mcp-icon-btn" aria-pressed={testing}
       aria-label={testing ? "Stop alarm test" : "Test alarm"} title={testing ? "Stop test" : "Test alarm"}
-      onClick={() => { unlockNotificationSound(); if (testing) { stopSelectionAlarmTest(); setTesting(false); } else { testSelectionAlarm(); setTesting(true); } }}>
+      onClick={sound.testAlarm}>
       <Glyph name="bell" size={22} />
     </button>}
   </div>;
 }
 
+// Phones: the same sound controls as ⋮ menu entries.
+function soundMenu(category, sound) {
+  if (category === "interview") return [
+    { id: "bell-mute", label: "Mute interview bell", checked: !!sound.bellMuted, onSelect: sound.toggleBell },
+    { id: "bell-test", label: "Test interview bell", onSelect: sound.testBell },
+  ];
+  return [
+    { id: "alarm-mute", label: "Mute selection alarm", checked: !!sound.alarm.muted, onSelect: sound.toggleAlarm },
+    ...(sound.canTestAlarm ? [{ id: "alarm-test", label: sound.testing ? "Stop alarm test" : "Test alarm", onSelect: sound.testAlarm }] : []),
+  ];
+}
+
 export function MailCategoryPage({ category }) {
   const page = MAIL_CATEGORY_PAGES[category];
-  const [tile, setTile] = useState("all");
+  const preferenceAccount = useContext(OperatorPreferenceScope);
+  const [tile, setTile] = useChoicePreference(`mail-category.${category}.tab`, "all", CATEGORY_TILES.map(entry => entry.id));
   const [search, setSearch] = useState("");
+  const { query: searchQuery, pending: searchPending } = useRequestSearch(search.trim());
+  const [sort, setSort] = useChoicePreference(`mail-category.${category}.sort`, "newest", ["newest", "oldest"]);
   const [companyKey, setCompanyKey] = useState("");
   const [status, setStatus] = useState("");
   const [offset, setOffset] = useState(0);
   // Interview Related lists every email on its own; Selection keeps its groups
   // unless the reader picks All Mails.
-  const [selectionView, setSelectionView] = useState(storedSelectionView);
+  const [selectionView, setSelectionView] = useChoicePreference("mail-category.selection.view", preferenceAccount ? SELECTION_VIEWS[0].id : storedSelectionView(), SELECTION_VIEWS.map(entry => entry.id));
   const perEmail = category === "interview" || (category === "selection" && selectionView === "mails");
-  const [interviewPageSize, setInterviewPageSize] = useState(storedInterviewPageSize);
+  const [interviewPageSize, setInterviewPageSize] = useChoicePreference("mail-category.interview.page-size", preferenceAccount ? INTERVIEW_PAGE_SIZES[0] : storedInterviewPageSize(), INTERVIEW_PAGE_SIZES);
   const limit = perEmail ? interviewPageSize : PAGE_SIZE;
   const [data, setData] = useState({ groups: [], emails: [], total: 0, companies: [] });
   const [counts, setCounts] = useState({});
   const [emailCount, setEmailCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [updatedAt, setUpdatedAt] = useState(null);
+  const [exportError, setExportError] = useState("");
   const [expanded, setExpanded] = useState(() => new Set());
   const [openCandidates, setOpenCandidates] = useState(() => new Set());
   const [histories, setHistories] = useState({});
@@ -490,46 +617,72 @@ export function MailCategoryPage({ category }) {
   const [contents, setContents] = useState({});
   const [downloading, setDownloading] = useState(null);
   const version = useRef(0);
+  const listRequest = useRef(null);
   const statuses = useMemo(
     () => (CLASSIFICATION_GROUPS.find((group) => group.value === category)?.classifications || []),
     [category],
   );
   const filterParams = useMemo(() => ({
-    classification_group: category, search: search.trim(), classification: status,
-  }), [category, search, status]);
+    classification_group: category, search: searchQuery, classification: status,
+  }), [category, searchQuery, status]);
   const tileParams = (id) => (CATEGORY_TILES.find((t) => t.id === id) || CATEGORY_TILES[2]).params;
+  // What a card's history is filtered by besides its category and company:
+  // the tab, search and status, as the card's counts are (6 Dec 2026). A
+  // history kept from other filters is not shown; it is asked for again.
+  const historyFilters = useMemo(() => ({
+    search: searchQuery, classification: status, ...(CATEGORY_TILES.find((t) => t.id === tile) || CATEGORY_TILES[2]).params,
+  }), [searchQuery, status, tile]);
+  const historySig = query(historyFilters);
 
   const loadHistory = useCallback(async (group) => {
     const key = groupKey(group);
-    setHistories((value) => ({ ...value, [key]: { ...(value[key] || {}), loading: !value[key]?.items, error: "" } }));
+    setHistories((value) => {
+      const kept = value[key]?.sig === historySig ? value[key] : {};
+      return { ...value, [key]: { ...kept, loading: !kept.items, error: "", sig: historySig } };
+    });
     try {
-      const body = await request(`/api/mail-monitoring/groups/emails?${query({ candidate_id: group.candidate_id, company_key: group.company_key || "" })}`);
-      setHistories((value) => ({ ...value, [key]: { items: body.notifications || [], loading: false, error: "" } }));
+      const body = await request(`/api/mail-monitoring/groups/emails?${historyQuery(group, category, historyFilters)}`);
+      setHistories((value) => (value[key]?.sig !== historySig ? value
+        : { ...value, [key]: { items: body.notifications || [], loading: false, error: "", sig: historySig } }));
     } catch (error) {
-      setHistories((value) => ({ ...value, [key]: { ...(value[key] || {}), loading: false, error: error?.message || "Emails could not be loaded." } }));
+      setHistories((value) => (value[key]?.sig !== historySig ? value
+        : { ...value, [key]: { ...value[key], loading: false, error: error?.message || "Emails could not be loaded." } }));
     }
-  }, []);
+  }, [category, historyFilters, historySig]);
+  const historyOf = (group) => {
+    const entry = histories[groupKey(group)];
+    if (entry?.sig === historySig) return entry;
+    return expanded.has(groupKey(group)) ? { loading: true } : undefined;
+  };
 
-  const load = useCallback(async ({ silent = false } = {}) => {
+  const load = useCallback(async ({ silent = false, since } = {}) => {
     const current = ++version.current;
+    listRequest.current?.abort();
+    if (searchPending) return;
+    const controller = new AbortController();
+    listRequest.current = controller;
     if (!silent) setLoading(true);
     try {
       const base = filterParams;
-      const [groups, summary, ...tileCounts] = await Promise.all([
+      const [groups, summary, tileCounts] = await Promise.all([
         perEmail
           // The company options come with the emails: they include companies
           // resolved from an alert's evidence, so those can be filtered too.
-          ? request(`/api/mail-monitoring/emails?${query({ ...base, company_key: companyKey, ...tileParams(tile), limit, offset })}`)
+          ? request(`/api/mail-monitoring/emails?${query({ ...base, company_key: companyKey, ...tileParams(tile), sort, limit, offset })}`, { signal: controller.signal })
             .then((emails) => ({ emails: emails.emails || [], total: emails.total, companies: emails.companies || [] }))
-          : request(`/api/mail-monitoring/groups?${query({ ...base, company_key: companyKey, ...tileParams(tile), limit, offset, group_by: "candidate" })}`),
-        fetchMailSummary(),
-        ...CATEGORY_TILES.map((t) => request(`/api/mail-monitoring/notifications?${query({ ...base, ...t.params, limit: 1, offset: 0, sort: "newest" })}`)),
+          : request(`/api/mail-monitoring/groups?${query({ ...base, company_key: companyKey, ...tileParams(tile), sort, limit, offset, group_by: "candidate" })}`, { signal: controller.signal }),
+        fetchMailSummary({ since }),
+        // Every tile under the page's search, status and company, counted as
+        // the list and the download select (6 Dec 2026: the counters and the
+        // download ignored the company, so "Hitachi" listed 15 and said 71).
+        request(`/api/mail-monitoring/category-counts?${query({ ...base, company_key: companyKey })}`, { signal: controller.signal }),
       ]);
       if (current !== version.current) return;
       setData({ groups: groups.groups || [], emails: groups.emails || [], total: Number(groups.total) || 0, companies: groups.companies || [] });
-      setCounts(Object.fromEntries(CATEGORY_TILES.map((t, index) => [t.id, Number(tileCounts[index]?.total) || 0])));
-      setEmailCount(Number(tileCounts[CATEGORY_TILES.findIndex((t) => t.id === tile)]?.total) || 0);
+      setCounts(Object.fromEntries(CATEGORY_TILES.map((t) => [t.id, Number(tileCounts?.counts?.[t.id]) || 0])));
+      setEmailCount(Number(tileCounts?.counts?.[tile]) || 0);
       setLoadError("");
+      setUpdatedAt(new Date());
       publishMailUnread(summary.summary?.unread);
       publishMailCategoryUnread(summary.summary);
     } catch (error) {
@@ -543,16 +696,30 @@ export function MailCategoryPage({ category }) {
       // dimmed under its loader for good (24 Nov).
       if (current === version.current) setLoading(false);
     }
-  }, [filterParams, companyKey, tile, offset, limit, perEmail, category]);
+  }, [filterParams, companyKey, tile, offset, limit, perEmail, category, sort, searchPending]);
 
-  useEffect(() => { load(); }, [load]);
-  useMailLive((event) => {
+  useEffect(() => {
+    // The summary is the same whatever the filters: a read already on its way
+    // (the sidebar's, on opening) serves the first load and each filter change.
+    load({ since: MOUNTED });
+    return () => {
+      version.current += 1;
+      listRequest.current?.abort();
+    };
+  }, [load]);
+  // An open card whose history was read under other filters reads it again.
+  useEffect(() => {
+    for (const group of data.groups) {
+      const key = groupKey(group);
+      if (expanded.has(key) && histories[key]?.sig !== historySig) loadHistory(group);
+    }
+  }, [data.groups, historySig]);
+  useMailLive((event, meta) => {
     if (!["notification_created", "notification_updated", "important_mail_detected", "mail_retry_pending", "connected"].includes(event?.event)) return;
-    load({ silent: true });
+    load({ silent: true, since: meta?.at });
     for (const group of data.groups) if (expanded.has(groupKey(group))) loadHistory(group);
   });
 
-  const reset = (apply) => (event) => { setOffset(0); apply(event.target.value); };
   const toggle = (group, force) => {
     const key = groupKey(group);
     const open = typeof force === "boolean" ? force : !expanded.has(key);
@@ -570,6 +737,8 @@ export function MailCategoryPage({ category }) {
     if (open && candidate.groups.length === 1 && !expanded.has(groupKey(only))) toggle(only, true);
   };
   const candidates = useMemo(() => groupsByCandidate(data.groups), [data.groups]);
+  // Interview Related and Selection's All Mails: this page's category only.
+  const emails = useMemo(() => inCategory(data.emails, category), [data.emails, category]);
   // Opening a mail shows its content inside the card and marks that one mail
   // read: the row, its group's counts and the tile at once, then the server's
   // own figures. Opening it again closes it.
@@ -594,10 +763,10 @@ export function MailCategoryPage({ category }) {
       ...entry, items: (entry.items || []).map((row) => (row.id === item.id ? { ...row, is_read: true } : row)),
     }])));
     setData((value) => ({ ...value, emails: value.emails.map((row) => (row.id === item.id ? { ...row, is_read: true } : row)), groups: value.groups.map((group) => (
-      histories[groupKey(group)]?.items?.some((row) => row.id === item.id)
+      mailAlertCategory(item) === category && histories[groupKey(group)]?.items?.some((row) => row.id === item.id)
         ? {
           ...group, unread: Math.max(0, Number(group.unread) - 1), read: Number(group.read) + 1,
-          ...(mailAlertCategory(item) === category && group.category_unread !== undefined ? {
+          ...(group.category_unread !== undefined ? {
             category_unread: Math.max(0, Number(group.category_unread) - 1), category_read: Number(group.category_read) + 1,
           } : {}),
         }
@@ -615,10 +784,13 @@ export function MailCategoryPage({ category }) {
     for (const group of data.groups) if (expanded.has(groupKey(group))) loadHistory(group);
     load({ silent: true });
   };
+  // Marks this card's mail read: this page's category only, never a mail the
+  // other page lists (the server sends no other; `inCategory` makes sure).
   const markAllRead = async (group) => {
     const key = groupKey(group);
-    const items = histories[key]?.items || (await request(`/api/mail-monitoring/groups/emails?${query({ candidate_id: group.candidate_id, company_key: group.company_key || "" })}`)).notifications || [];
-    for (const item of items.filter((row) => !row.is_read)) {
+    const kept = histories[key]?.sig === historySig ? histories[key].items : null;
+    const items = kept || (await request(`/api/mail-monitoring/groups/emails?${historyQuery(group, category, historyFilters)}`)).notifications || [];
+    for (const item of inCategory(items, category).filter((row) => !row.is_read)) {
       acknowledgeSelectionAlarm(item.id);
       await request(`/api/mail-monitoring/notifications/${item.id}/read`, { method: "POST", body: "{}" });
     }
@@ -628,19 +800,14 @@ export function MailCategoryPage({ category }) {
   const download = async (format) => {
     if (downloading) return;
     setDownloading(format);
+    setExportError("");
     try {
-      const params = query({ format, ...filterParams, ...tileParams(tile), sort: "newest" });
-      const response = await fetch(`${API}/api/mail-monitoring/export?${params}`, { credentials: "include" });
-      if (!response.ok) throw new Error("Export failed");
-      const blob = await response.blob();
-      const match = (response.headers.get("Content-Disposition") || "").match(/filename="?([^"]+)"?/);
-      if (typeof window !== "undefined" && window.URL?.createObjectURL) {
-        const url = window.URL.createObjectURL(blob);
-        const link = Object.assign(window.document.createElement("a"), { href: url, download: match ? match[1] : `mail_alerts.${format}` });
-        window.document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url);
-      }
-    } catch (error) {
-      console.error("Export error:", error);
+      // The page's own rows (`view=category`): its category, tab, search,
+      // status and company, so the file holds what the counter says.
+      const params = query({ format, ...filterParams, company_key: companyKey, ...tileParams(tile), view: "category", sort });
+      await downloadMailExport(params, format);
+    } catch {
+      setExportError("Could not download mail alerts. Try downloading again.");
     } finally {
       setDownloading(null);
     }
@@ -652,81 +819,133 @@ export function MailCategoryPage({ category }) {
   // 2026): the five counters fit one row with short labels. Selection's search
   // also says what it searches. Wider screens keep the full wording.
   const phoneWidth = useMediaQuery("(max-width: 640px)");
-  const phone = phoneWidth && category === "selection";
-  // On a phone the company and status filters, Download and the sound
-  // controls fold behind one Filters button beside the search, so the mails
-  // start in the first half of the screen (owner, 29 Nov 2026).
-  const [toolsOpen, setToolsOpen] = useState(false);
   const activeFilters = (companyKey ? 1 : 0) + (status ? 1 : 0);
-  return <section className={`mcp mcp--${category}${phone && !toolsOpen ? " mcp--tools-closed" : ""}`}>
-    <div className="mcp-tiles" role="tablist" aria-label={`${page.title} tabs`}>
-      {CATEGORY_TILES.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tile === t.id}
-        title={t.id === "retry" ? `${CATEGORY_NAME[category]} alerts waiting for AI retry` : `${t.label} ${CATEGORY_NAME[category]} alerts`}
-        className={`mcp-tile mcp-tile--${t.id}${tile === t.id ? " mcp-tile--active" : ""}`}
-        onClick={() => { setTile(t.id); setOffset(0); }}>
-        <span className="mcp-tile__icon"><Glyph name={(phoneWidth && t.phoneIcon) || t.icon} size={22} /></span>
-        <span className="mcp-tile__text"><span className="mcp-tile__label">{(phoneWidth && t.short) || t.label}</span><span className="mcp-tile__count">{counts[t.id] ?? 0}</span></span>
-      </button>)}
-    </div>
+  // Reset Filters (owner, 6 Dec 2026; the shared button since): search,
+  // company, status and the alert tab back to their defaults in one click, and
+  // the list back to its first page; the counters, the list and the download
+  // follow, as they follow each filter. The All Mails / By Candidate view, the
+  // page size and the alert sound are the reader's settings, not filters, and
+  // stay as they are.
+  const filterReset = useFilterReset([
+    { value: search, initial: "", set: setSearch },
+    { value: companyKey, initial: "", set: setCompanyKey },
+    { value: status, initial: "", set: setStatus },
+    { value: tile, initial: "all", set: setTile },
+    { value: offset, initial: 0, set: setOffset, pagination: true },
+  ]);
+  const pick = (apply) => (value) => { setOffset(0); apply(value); };
+  const filterFields = <>
+    <FilterSelect icon="building" label="Company filter" value={companyKey} onChange={pick(setCompanyKey)}
+      options={[{ value: "", label: "All Companies" }, ...data.companies.map((row) => ({ value: row.key, label: row.name }))]} />
+    <FilterSelect icon="list" label="Status filter" value={status} onChange={pick(setStatus)}
+      options={[{ value: "", label: "All Status" }, ...statuses.map((value) => ({ value, label: displayLabel(value) }))]} />
+  </>;
+  const sound = useAlertSound();
+  // Phones (13 Dec 2026 mockup, under 768px): the search is the header's
+  // search icon, Refresh and Filters sit in the list's title bar, the
+  // company, status, sort and alarm volume in a sheet, and Download and the
+  // sound in its ⋮ menu. The same state drives both layouts.
+  const phoneLayout = useMediaQuery(PHONE_QUERY);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const sortField = <SortSelect label="Sort" value={sort} options={MAIL_SORT_OPTIONS} onChange={pick(setSort)} />;
+  const downloadOff = !emailCount || loading || searchPending || downloading !== null;
+  const phoneMenu = [
+    { id: "xlsx", label: downloading === "xlsx" ? "Downloading…" : `Download Excel (${emailCount || 0})`, onSelect: () => download("xlsx"), disabled: downloadOff },
+    { id: "json", label: downloading === "json" ? "Downloading…" : `Download JSON (${emailCount || 0})`, onSelect: () => download("json"), disabled: downloadOff },
+    ...soundMenu(category, sound),
+  ];
+  // Phones (11 Dec 2026): pull-to-refresh runs this page's Refresh; the
+  // header's search icon edits this page's search.
+  useMobilePage({
+    search: { value: search, onChange: (value) => { setOffset(0); setSearch(value); },
+      placeholder: category === "selection" ? "Search mail alerts..." : "Search", label: "Search notifications" },
+    onRefresh: () => load(),
+  });
+  // Selection only: All Mails / By Candidate. In the tools row on a desktop
+  // or tablet, in the list's bar on a phone.
+  const viewSwitch = category === "selection" && <Tabs
+    label="Show alerts"
+    size="sm"
+    className="mcp-view"
+    value={selectionView}
+    onChange={(id) => { if (id === selectionView) return; setData((value) => ({ ...value, groups: [], emails: [], total: 0 })); setOffset(0); setSelectionView(id); if (!preferenceAccount) storeSelectionView(id); }}
+    // A phone draws the short names, so the switch fits beside the bar's
+    // three buttons; each keeps its full name for screen readers.
+    tabs={SELECTION_VIEWS.map((view) => ({ id: view.id, label: view.label, short: view.short, ariaLabel: view.label, icon: <Glyph name={view.id === "mails" ? "mail" : "layers"} size={15} /> }))}
+  />;
+  return <section className={`mcp mcp--${category}`}>
+    <Tabs
+      label={`${page.title} tabs`}
+      className="mcp-tiles"
+      value={tile}
+      onChange={(id) => { setTile(id); setOffset(0); }}
+      tabs={CATEGORY_TILES.map((t) => ({
+        id: t.id,
+        label: t.label,
+        short: t.short,
+        icon: <Glyph name={(phoneWidth && t.phoneIcon) || t.icon} size={16} />,
+        count: counts[t.id] ?? 0,
+        title: t.id === "retry" ? `${CATEGORY_NAME[category]} alerts waiting for AI retry` : `${t.label} ${CATEGORY_NAME[category]} alerts`,
+        // AI Retry's count keeps its violet, as on the Selection phone page.
+        tone: t.id === "retry" ? "purple" : undefined,
+      }))}
+    />
 
-    <div className="mcp-filters">
-      <label className="mcp-search">
-        <Glyph name="search" size={20} />
-        <input aria-label="Search notifications" placeholder={phone ? "Search mail alerts..." : "Search"} value={search} onChange={reset(setSearch)} />
-      </label>
-      {phone && <button type="button" className={`mcp-more${toolsOpen ? " mcp-more--open" : ""}${activeFilters ? " mcp-more--active" : ""}`}
-        aria-expanded={toolsOpen} aria-label={`Filters, download and sound${activeFilters ? `, ${activeFilters} filter${activeFilters === 1 ? "" : "s"} on` : ""}`}
-        onClick={() => setToolsOpen((value) => !value)}>
-        <Glyph name="tag" size={18} />Filters{activeFilters ? <b className="mcp-more__count">{activeFilters}</b> : null}<Glyph name="chevron" size={16} />
-      </button>}
-      <label className="mcp-select"><Glyph name="building" size={20} />
-        <select aria-label="Company filter" value={companyKey} onChange={reset(setCompanyKey)}>
-          <option value="">All Companies</option>
-          {data.companies.map((row) => <option key={row.key} value={row.key}>{row.name}</option>)}
-        </select>
-        <Glyph name="chevron" size={18} />
-      </label>
-      <label className="mcp-select"><Glyph name="tag" size={20} />
-        <select aria-label="Status filter" value={status} onChange={reset(setStatus)}>
-          <option value="">All Status</option>
-          {statuses.map((value) => <option key={value} value={value}>{displayLabel(value)}</option>)}
-        </select>
-        <Glyph name="chevron" size={18} />
-      </label>
-    </div>
+    {/* Phone: the list's bar is its actions -- refresh, Filters, the ⋮
+        menu -- with Selection's All Mails / By Candidate switch beside them.
+        The page title and the counters already name and count the list. */}
+    {phoneLayout && <MobileSectionBar
+      onRefresh={() => load()}
+      refreshing={loading}
+      onFilters={() => setSheetOpen(true)}
+      filterCount={activeFilters}
+      filtersOpen={sheetOpen}
+      menu={phoneMenu}
+      menuLabel="Download and sound"
+    >{viewSwitch}</MobileSectionBar>}
+    {/* The shared filter row: search, company, status, sort and Reset; on a
+        phone the title bar's Filters opens the same fields in the sheet. */}
+    <FilterBar
+      className="mcp-filters"
+      label={`${CATEGORY_NAME[category]} filters`}
+      filters={filterReset}
+      count={activeFilters}
+      resetTitle="Clear the search, company, status and alert category"
+      search={<FilterSearch className="mcp-search" type="text" label="Search notifications" placeholder={phoneWidth && category === "selection" ? "Search mail alerts..." : "Search"} value={search} onChange={pick(setSearch)} />}
+      sort={sortField}
+      sheetOpen={sheetOpen}
+      onSheetOpenChange={setSheetOpen}
+      phoneTrigger={false}
+      sheetClassName="mcp-filter-sheet"
+      sheetExtra={category === "selection" && { title: "Alarm volume", content: <div className="mcp-sound mcp-sound--sheet"><Glyph name="speaker" size={22} /><VolumeSlider sound={sound} /></div> }}
+    >
+      {filterFields}
+    </FilterBar>
 
-    <div className="mcp-tools">
-      <DownloadMenu count={emailCount} downloading={downloading} onDownload={download} />
-      <SoundControls category={category} />
-    </div>
-
-    <div className="mcp-results">
-      <h2><Glyph name="mail" size={24} />{CATEGORY_NAME[category]} Alerts</h2>
-      {category === "selection" && <div className="mcp-view" role="tablist" aria-label="Show alerts">
-      {SELECTION_VIEWS.map((view) => <button key={view.id} type="button" role="tab" aria-selected={selectionView === view.id}
-        className={`mcp-view__option${selectionView === view.id ? " mcp-view__option--active" : ""}`}
-        onClick={() => { if (view.id === selectionView) return; setData((value) => ({ ...value, groups: [], emails: [], total: 0 })); setOffset(0); setSelectionView(view.id); storeSelectionView(view.id); }}>
-        <Glyph name={view.id === "mails" ? "mail" : "layers"} size={17} />{view.label}
-      </button>)}
+    {!phoneLayout && <div className="mcp-tools">
+      <button type="button" className="mcp-icon-btn mcp-refresh" onClick={() => load()} disabled={loading}
+        title={updatedAt ? `Refresh. Updated ${formatIstTime(updatedAt, { second: undefined })} IST` : "Refresh"}>Refresh</button>
+      <DownloadMenu count={emailCount} downloading={downloading} waiting={loading || searchPending} onDownload={download} />
+      {viewSwitch}
+      <SoundControls category={category} sound={sound} />
     </div>}
-      <span>{plural(data.total, perEmail ? "Email" : "Candidate")}</span>
-    </div>
 
     <div className={`mcp-list${loading ? " is-loading" : ""}`}>
       {loading && <OverlayLoader label="Loading alerts…" />}
+      {exportError && <p className="mcp-empty" role="alert">{exportError}</p>}
       {!loading && loadError && <div className="mcp-empty" role="alert"><strong>Mail alerts could not be loaded.</strong><span>{loadError}</span><button type="button" onClick={() => load()}>Retry</button></div>}
-      {!loading && !loadError && !(perEmail ? data.emails : data.groups).length && <div className="mcp-empty">
+      {!loading && !loadError && !(perEmail ? emails : data.groups).length && <div className="mcp-empty">
         <strong>{filtered ? "No alerts match these filters." : tile === "unread" ? page.emptyUnread : tile === "retry" ? "No alerts are waiting for AI retry." : tile === "booking" ? "No automatic booking has failed." : page.emptyAll}</strong>
-        <span>{filtered ? "Try another search, or clear the filters." : tile === "retry" ? "Mails the AI could not read yet appear here until a retry succeeds." : tile === "booking" ? "Mails read correctly whose interview could not be booked, cancelled or moved appear here, with the reason." : page.arriving}</span>
-        {filtered && <button type="button" onClick={() => { setSearch(""); setCompanyKey(""); setStatus(""); setOffset(0); }}>Clear filters</button>}
+        {filtered && <ResetFilters filters={filterReset} />}
       </div>}
-      {perEmail && data.emails.map((item) => <EmailCard key={item.id} item={item} open={openMails.has(item.id)}
+      {perEmail && emails.map((item) => <EmailCard key={item.id} item={item} open={openMails.has(item.id)}
         content={contents[item.id]} onOpenMail={openMail} onAction={act} />)}
       {!perEmail && candidates.map((candidate) => <CandidateCard key={candidate.key} candidate={candidate} category={category}
         expanded={openCandidates.has(candidate.key)} onToggle={() => toggleCandidate(candidate)}>
-        {candidate.groups.map((group) => <GroupCard key={groupKey(group)} group={group} nested
+        {withAssociations(candidate.groups).map((group) => <GroupCard key={groupKey(group)} group={group} nested alone={candidate.groups.length === 1}
+          conversation={!group.company_name && candidate.groups.filter((g) => !g.company_name).length > 1 ? group.latest_subject || "" : ""}
           category={category} expanded={expanded.has(groupKey(group))} onToggle={(force) => toggle(group, force)}
-          history={histories[groupKey(group)]} openMails={openMails} contents={contents} onOpenMail={openMail}
+          history={historyOf(group)} openMails={openMails} contents={contents} onOpenMail={openMail}
           onAction={act} onMarkAllRead={() => markAllRead(group)} />)}
       </CandidateCard>)}
     </div>
@@ -736,7 +955,7 @@ export function MailCategoryPage({ category }) {
       <button type="button" disabled={offset + limit >= data.total} onClick={() => setOffset((value) => value + limit)}>Next</button>
       {perEmail && <label className="mcp-pages__size">Per page
         <select value={interviewPageSize} aria-label="Emails per page"
-          onChange={(event) => { const value = Number(event.target.value); setInterviewPageSize(value); storeInterviewPageSize(value); setOffset(0); }}>
+          onChange={(event) => { const value = Number(event.target.value); setInterviewPageSize(value); if (!preferenceAccount) storeInterviewPageSize(value); setOffset(0); }}>
           {INTERVIEW_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
         </select>
       </label>}

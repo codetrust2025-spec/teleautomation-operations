@@ -7,6 +7,7 @@ import React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { whatsappLink, whatsappMessage, whatsappNumber } from './whatsappMessage.js'
+import { captureLayout } from '../test/captureLayout.js'
 
 vi.mock('../context/AuthContext.jsx', () => ({
   useAuth: () => ({ role: 'admin', reference: '', enabled: false }),
@@ -70,7 +71,7 @@ describe('on the roster', () => {
   const json = body => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => body })
   const row = overrides => ({
     id: 'r1', name: 'Asha Rao', phone: '9000000001', date: TODAY, time: '10:00', time_end: '11:00',
-    technology: 'Python', interview_round: 'L1', company: 'Omhra', interview_attendee: 'Bhavana',
+    technology: 'Python', interview_round: 'L1', company: 'Omhra', interview_attendee: 'Beluna',
     interview_attendance_status: '', ...overrides,
   })
   let rows
@@ -109,6 +110,11 @@ describe('on the roster', () => {
     expect(decodeURIComponent(attended.getAttribute('href').split('?text=')[1])).toContain('Please share the result')
 
     expect(screen.queryByRole('link', { name: 'WhatsApp No Phone' })).toBeNull()
+    // Call sits beside it (ContactActions, 15 Dec 2026); the number is not printed.
+    expect(screen.getByRole('link', { name: 'Call Asha Rao' })).toHaveAttribute('href', 'tel:+919000000001')
+    expect(screen.queryByRole('link', { name: 'Call No Phone' })).toBeNull()
+    expect(document.querySelector('.ops-interview-row').textContent).not.toContain('9000000001')
+    captureLayout('daily-ops-contact-actions')
   })
 
   it('does not open the row\'s Edit dialog when clicked', async () => {

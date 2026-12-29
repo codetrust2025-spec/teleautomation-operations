@@ -830,7 +830,7 @@ _ROLE_TITLE_CUES = (
     "scientist", "programmer", "full stack", "fullstack", "backend",
     "frontend", "qa",
     # Stacks are named as the role in Indian recruiting subject lines:
-    # "Interview schedule for Charan - ReactJS" names no "developer".
+    # "Interview schedule for Asha - ReactJS" names no "developer".
     "reactjs", "react", "angular", "node", "java", "python", ".net", "dotnet",
     "spring", "django", "aws", "azure",
 )
@@ -1773,8 +1773,8 @@ def _validate_result(
             # quote is missing, and the asymmetry is what makes acting safe: a
             # cancellation books nothing, cannot put a candidate at a wrong
             # time, and a later invitation simply books again. Holding it back
-            # is the option with a victim -- Pujitha's Persistent Systems slot
-            # stayed confirmed for an interview the mail said she had missed,
+            # is the option with a victim -- a candidate's Persistent Systems slot
+            # stayed confirmed for an interview the mail said they had missed,
             # because the model paraphrased "you missed your interview slot"
             # instead of quoting it.
             #
@@ -1934,6 +1934,21 @@ def _validate_result(
         else:
             time_valid = False
         normalised_zone = _normalise_interview_timezone(interview.get("timezone"))
+        written_zone = (
+            _zone_written_beside_the_time(message, interview)
+            if (date_valid and time_valid and normalised_zone) else None
+        )
+        if written_zone and not _same_zone(written_zone, normalised_zone, interview.get("date")):
+            # The mail writes the zone right beside the time the model read --
+            # "7am - 7:30am (UTC)" -- so that is what the sender meant, whatever
+            # the model filled in. A TCS interview at 7:00 UTC labelled
+            # Asia/Kolkata is booked five and a half hours early. A model that
+            # gave no zone at all is left to the incomplete-schedule path below.
+            value["timezone_correction"] = {
+                "model": interview.get("timezone"), "written": written_zone,
+                "source": "EMAIL_TEXT_BESIDE_TIME",
+            }
+            normalised_zone = written_zone
         if normalised_zone:
             interview["timezone"] = normalised_zone
             value["interview"] = interview
@@ -2139,6 +2154,32 @@ def _normalise_interview_timezone(raw) -> str:
     from services import interview_timezones
 
     return interview_timezones.label(interview_timezones.resolve(raw))
+
+
+def _same_zone(first, second, on) -> bool:
+    from services import interview_timezones
+
+    return interview_timezones.same_zone(first, second, on=on)
+
+
+def _zone_written_beside_the_time(message, interview) -> str | None:
+    """The zone the mail writes next to the interview's own clock, or None.
+
+    Only a zone literally beside that time counts here (`find_zone(at=...)`),
+    so a model reading is overruled only by the sender's own words for that
+    same time. A bare time, an ambiguous label (CST) or two zones settle
+    nothing here; the booking check (`interview_auto_booking._source_zone`)
+    stops those for a person.
+    """
+    from services import interview_timezones
+
+    text = "\n".join(
+        str((message or {}).get(key) or "") for key in ("subject", "body") if (message or {}).get(key)
+    )
+    if not text or not interview.get("time"):
+        return None
+    reading = interview_timezones.find_zone(text, at=interview.get("time"), on=interview.get("date"))
+    return reading.label if reading.resolved else None
 
 
 _RELATIVE_OFFSETS = {

@@ -106,6 +106,18 @@ def fetch_refund(refund_id: str) -> dict:
     return _request("GET", f"/refunds/{refund_id}")
 
 
+def list_refunds(since: datetime) -> list[dict]:
+    """Every refund the account created since then, whichever payment it belongs to."""
+    items: list[dict] = []
+    while True:
+        page = _request("GET", "/refunds",
+                        params={"from": int(since.timestamp()), "count": 100, "skip": len(items)})
+        batch = page.get("items") or []
+        items.extend(batch)
+        if len(batch) < 100:
+            return items
+
+
 def settlement_recon(year: int, month: int, day: int) -> list[dict]:
     items: list[dict] = []
     skip = 0

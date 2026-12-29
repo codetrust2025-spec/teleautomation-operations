@@ -1,6 +1,6 @@
 """A refusal has to leave something behind, and it must not be the receipt.
 
-Diagnosing the ₹5,000 Ravinder refusal meant probing the engine with facts read
+Diagnosing the ₹5,000 Rumelo refusal meant probing the engine with facts read
 off a screenshot by eye: the upload was never stored (by policy), and the
 detailed refusal line the code already wrote went to a module logger that
 production's container log does not carry. These pin the record that replaces
@@ -24,7 +24,7 @@ def log_file(monkeypatch, tmp_path):
 
 REFUSED = {
     "receiver_type": "company", "receiver_match": "name", "receiver_match_score": 90,
-    "receiver_registry_id": "company", "receiver_name": "JOLLU RAVINDER",
+    "receiver_registry_id": "company", "receiver_name": "JEMBA RUMELO",
     "receiver_upi_id": "XXXXXX4573@yescred", "receiver_phone_number": "+918639074573",
     "receiver_account": "123456789012", "receiver_identifier_masked": True,
     "amount": 5000, "status": "success", "utr_number": "269080108616",
@@ -89,14 +89,14 @@ class TestWhatItRefusesToKeep:
         entry = record()
 
         assert entry["receiver"]["name_seen"] is True
-        assert "RAVINDER" not in json.dumps(entry)
+        assert "RUMELO" not in json.dumps(entry)
 
     def test_nothing_of_the_screenshot_is_kept(self, log_file):
         record()
         assert "image" not in log_file.read_text(encoding="utf-8").lower()
 
     @pytest.mark.parametrize("value,expected", [
-        ("raviarvind1111@ybl", "…1111@ybl"),
+        ("companypayee1111@ybl", "…1111@ybl"),
         ("abc@ybl", "…@ybl"),
         ("+91 86390 74573", "…4573"),
         ("", ""),

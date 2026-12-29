@@ -2,6 +2,10 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRowEdit, ROW_EDIT_CLASS } from "../utils/rowEdit.js";
 import "./CompanyExpenditure.css";
 import { CandidateSelectedBadge } from "./SelectedBadge.jsx";
+import { ResetFilters, useFilterReset } from "../components/ui/ResetFilters.jsx";
+import { FilterSelect } from "../components/ui/Filters.jsx";
+import { formatINR } from "../utils/formatINR.js";
+import { DateField } from "../components/ui/DateRangePicker.jsx";
 
 const CATEGORIES = [
   { value: "rent", label: "Rent / space" },
@@ -18,9 +22,7 @@ const CATEGORIES = [
 const ROWS_PER_PAGE = 8;
 
 function fmt(v) {
-  const n = Number(v) || 0;
-  if (n === 0) return "₹0";
-  return `₹${n.toLocaleString("en-IN")}`;
+  return formatINR(v);
 }
 
 function fmtDate(d) {
@@ -46,6 +48,13 @@ export default function CompanyExpenditure({ onClose, apiBase = "" }) {
   });
   const [saving, setSaving] = useState(false);
   const [page, setPage] = useState(0);
+  // Reset Filters (shared): every period and every category, on the first page.
+  // The tab (Revenue, Expenses...) is a view and stays.
+  const filterReset = useFilterReset([
+    { value: filterMonth, initial: "all", set: setFilterMonth },
+    { value: filterCat, initial: "all", set: setFilterCat },
+    { value: page, initial: 0, set: setPage, pagination: true },
+  ]);
   // Tabs: revenue | expenditure | profit | handler | company
   const [activeTab, setActiveTab] = useState("revenue");
 
@@ -190,9 +199,8 @@ export default function CompanyExpenditure({ onClose, apiBase = "" }) {
           <div className="compexp-header-left">
             <h3 className="compexp-title">Total Expenditure</h3>
           </div>
-          <select className="cand-input cand-input--compact" value={filterMonth} onChange={ev => setFilterMonth(ev.target.value)}>
-            {monthOptions.map(m => <option value={m.value} key={m.value}>{m.label}</option>)}
-          </select>
+          <FilterSelect icon="calendar" label="Filter by month" value={filterMonth} onChange={setFilterMonth} options={monthOptions} />
+          <ResetFilters filters={filterReset} className="ui-filter-bar__reset compexp-reset ui-reset-filters--icon" iconSize={14} />
           <button type="button" className="cand-modal-close" onClick={onClose} aria-label="Close">×</button>
         </header>
 
@@ -385,7 +393,7 @@ export default function CompanyExpenditure({ onClose, apiBase = "" }) {
                   <label className="compexp-field compexp-field--title"><span className="cand-field-label">Title *</span><input className="cand-input" value={form.title} onChange={ev => setForm(f => ({ ...f, title: ev.target.value }))} placeholder="e.g. Office rent July" required /></label>
                   <label className="compexp-field compexp-field--amount"><span className="cand-field-label">Amount (₹) *</span><input className="cand-input" type="number" min="0" step="100" value={form.amount} onChange={ev => setForm(f => ({ ...f, amount: ev.target.value }))} placeholder="5000" required /></label>
                   <label className="compexp-field compexp-field--cat"><span className="cand-field-label">Category</span><select className="cand-input" value={form.category} onChange={ev => setForm(f => ({ ...f, category: ev.target.value }))}>{CATEGORIES.map(c => <option value={c.value} key={c.value}>{c.label}</option>)}</select></label>
-                  <label className="compexp-field compexp-field--date"><span className="cand-field-label">Date</span><input className="cand-input" type="date" value={form.date} onChange={ev => setForm(f => ({ ...f, date: ev.target.value }))} /></label>
+                  <div className="compexp-field compexp-field--date"><span className="cand-field-label" aria-hidden="true">Date</span><DateField value={form.date} onChange={iso => setForm(f => ({ ...f, date: iso }))} label="Expense date" placeholder="Pick a date" /></div>
                 </div>
                 <div className="compexp-form-row2">
                   <label className="compexp-field compexp-field--note"><span className="cand-field-label">Note</span><input className="cand-input" value={form.note} onChange={ev => setForm(f => ({ ...f, note: ev.target.value }))} placeholder="Optional description" /></label>
@@ -395,7 +403,7 @@ export default function CompanyExpenditure({ onClose, apiBase = "" }) {
               {error && <div className="cand-modal-error">{error}</div>}
               {/* Filter + table */}
               <div className="compexp-filter-row">
-                <select className="cand-input cand-input--compact" value={filterCat} onChange={ev => setFilterCat(ev.target.value)}><option value="all">All categories</option>{CATEGORIES.map(c => <option value={c.value} key={c.value}>{c.label}</option>)}</select>
+                <FilterSelect icon="layers" label="Filter by category" value={filterCat} onChange={setFilterCat} options={[{ value: "all", label: "All categories" }, ...CATEGORIES.map(c => ({ value: c.value, label: c.label }))]} />
                 <span className="compexp-count">{filtered.length} expense{filtered.length !== 1 ? "s" : ""} · {fmt(filtered.reduce((s, r) => s + (Number(r.amount) || 0), 0))}</span>
               </div>
               {loading ? <p className="compexp-empty">Loading…</p> : filtered.length === 0 ? (
