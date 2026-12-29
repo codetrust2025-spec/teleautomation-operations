@@ -3110,8 +3110,26 @@ _STAGE_RANK = {"completed": 4, "in_progress": 3, "fail": 2, "dropped": 1}
 
 
 def _merge_profile_rows_for_stats(rows: list[dict]) -> dict:
-    """Collapse slot clones for KPI aggregates — max payment once per profile."""
+    """Collapse slot clones for KPI aggregates — one profile's money, once.
+
+    The money is derived exactly as the month views derive it
+    (`_recompute_group_payment`): from the verified proofs of all the slots,
+    and from the typed amount only where no slot is under proof control. The
+    largest `payment` of any clone used to stand here, so a typed amount left
+    on one old slot outranked the verified total on the others, and the opening
+    balance carried commission no month had ever shown (14 Dec 2026: Rs 5,000
+    on a typed amount Rs 10,000 above the verified one).
+    """
     merged = _merge_profile_rows_for_pending(rows)
+    proofs: dict[str, dict] = {}
+    for r in rows:
+        for proof in partition_candidate_attachments(r)["payment_proofs"]:
+            pid = str(proof.get("id") or "")
+            if pid:
+                proofs.setdefault(pid, proof)
+    group = _recompute_group_payment({**merged, "payment_proofs": list(proofs.values())}, rows)
+    merged["payment"] = int(group.get("payment") or 0)
+    merged["balance_due"] = max(0, int(merged["expected_payment"] or 0) - merged["payment"])
     merged["stage"] = max(
         (r.get("stage") or "in_progress" for r in rows),
         key=lambda s: _STAGE_RANK.get(s, 0),

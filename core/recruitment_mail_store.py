@@ -3655,8 +3655,13 @@ def employer_aliases(cur) -> tuple[dict[tuple[str, str], tuple[str, str]], dict[
     to (employer key, employer name) for merged variants only: per person,
     company keys judged one employer by `_same_employer` are joined, and the
     employer is the variant that arrived from the employer's own domain, then
-    the one with most mail. Stored ids and names are never rewritten.
+    the one with most mail. A name `core.company_directory` knows ("TCS",
+    "HCL Technologies") takes the employer's one key and spelling for every
+    person, so the company menu, the cards and the filter hold it once: judged
+    per person alone, each spelling stood as a company of its own. Stored ids
+    and names are never rewritten.
     """
+    from core.company_directory import employer_named, key as directory_key
     vis, vis_params = notification_visibility_sql()
     key = _company_key_sql()
     cur.execute(f"SELECT DISTINCT candidate_id FROM mail_monitoring_notifications WHERE {vis}", vis_params)
@@ -3687,8 +3692,7 @@ def employer_aliases(cur) -> tuple[dict[tuple[str, str], tuple[str, str]], dict[
         per.setdefault(person, []).append(variant)
     aliases: dict[tuple[str, str], tuple[str, str]] = {}
     for candidate_id, variants in per.items():
-        if len(variants) < 2:
-            continue
+        known = [employer_named(v["key"]) for v in variants]
         parent = list(range(len(variants)))
 
         def find(i):
@@ -3698,12 +3702,21 @@ def employer_aliases(cur) -> tuple[dict[tuple[str, str], tuple[str, str]], dict[
             return i
         for i in range(len(variants)):
             for j in range(i + 1, len(variants)):
-                if _same_employer(variants[i], variants[j]):
+                if (known[i] and known[i] == known[j]) or _same_employer(variants[i], variants[j]):
                     parent[find(i)] = find(j)
         groups: dict[int, list[dict[str, Any]]] = {}
+        employers: dict[int, set[str]] = {}
         for i, variant in enumerate(variants):
             groups.setdefault(find(i), []).append(variant)
-        for members in groups.values():
+            if known[i]:
+                employers.setdefault(find(i), set()).add(known[i])
+        for root, members in groups.items():
+            named = employers.get(root) or set()
+            if len(named) == 1:
+                (employer,) = named
+                for member in members:
+                    aliases[(candidate_id, member["key"])] = (directory_key(employer), employer)
+                continue
             if len(members) < 2:
                 continue
             def own_domain(v):
@@ -4058,6 +4071,8 @@ def employment_process_index(cur, resolved=None, *, refresh: bool = False) -> Pr
         cur.execute("""SELECT person_id, member_key, other_key, decision, decided_by, decided_at
                          FROM employment_relationship_decisions ORDER BY decided_at, id""")
         for person, member, other, decision, by, at in cur.fetchall():
+            # An answer given under a spelling that is now another key still stands.
+            member, other = (resolved[0].get((str(person), str(k)), (k,))[0] for k in (member, other))
             reviews.setdefault(str(person), []).append(
                 Decision(member, other, decision, by or "", at.isoformat() if hasattr(at, "isoformat") else str(at or "")))
     persons, failed = {}, set()
