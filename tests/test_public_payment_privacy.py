@@ -207,3 +207,22 @@ def test_the_profile_phone_lookup_reads_every_row_of_that_profile(monkeypatch):
     monkeypatch.setattr(cs, "get_candidate", lambda cid: next((dict(r) for r in rows if r["id"] == cid), None))
     assert cs.profile_phone_identities("Probe Person", "a") == {"9000000701", "9000000702"}
     assert cs.profile_phone_identities("Nobody Here") == set()
+
+
+def test_public_upi_only_offers_registered_company(monkeypatch):
+    import hashlib
+    from features import direct_upi
+    client = app_client(monkeypatch)
+    path = "/public/slots/company-upi"
+    monkeypatch.setenv("COMPANY_PAYMENT_UPI_IDS", "another@upi")
+    monkeypatch.setattr(direct_upi, "_APPROVED", hashlib.sha256(b"example@upi").hexdigest())
+    assert client.get(path).json() == {}
+    monkeypatch.setenv("COMPANY_PAYMENT_UPI_IDS", "another@upi,example@upi")
+    response = client.get(path)
+    assert response.headers["cache-control"] == "no-store"
+    data = response.json()
+    assert data["id"] == "example@upi"
+    assert data["uri"] == "upi://pay?pa=example@upi&pn=J%20RAVINDER&mc=0000&mode=02&purpose=00"
+    assert data["qr"].startswith("data:image/png;base64,iVBOR")
+    monkeypatch.delenv("COMPANY_PAYMENT_UPI_IDS")
+    assert client.get(path).json() == {}

@@ -449,6 +449,11 @@ def _post_booking_payments(row: dict, pending_ids) -> None:
 def install_public_slot_routes(app) -> None:
     from features import candidate_store as cs
 
+    @app.get("/public/slots/company-upi")
+    async def company_upi():
+        from features.direct_upi import payment_option
+        return JSONResponse(await asyncio.to_thread(payment_option), headers={"Cache-Control": "no-store"})
+
     @app.get("/public/slots/candidates")
     async def public_slot_candidates(channel: str | None = None):
         rows = [

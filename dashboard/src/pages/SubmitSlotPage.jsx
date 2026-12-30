@@ -1,3 +1,4 @@
+import CompanyUpi from './CompanyUpi.jsx'
 import { Tabs } from "../components/ui/Tabs.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Spinner } from '../Loader.jsx'
@@ -1926,6 +1927,9 @@ export function SubmitSlotPage() {
                       it, then the result. Nothing waits to be saved. */}
                   {!paymentComplete && (
                     <>
+                      {paymentUploadReady && !paymentAnalysing && !balanceWithheld &&
+                        (roundWise ? paymentRequirement?.payment_required === true : profileBalance > 0) &&
+                        <CompanyUpi key={profileId || roundWisePhone} api={API_BASE} />}
                       {/* Split payments are normal here — one screenshot per
                           transfer, and the AI totals them for this booking. */}
                       {/* No label: the header above already names this, and a

@@ -1,0 +1,10 @@
+.company-upi {border:1px solid #96aec9;border-radius:12px;padding:10px 14px;margin:8px 0;min-width:0}
+.company-upi summary {cursor:pointer;font-weight:650;line-height:28px}
+.company-upi>div,.company-upi-actions {display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:center}
+.company-upi section {flex:1 1 210px;min-width:0}
+.company-upi img {max-width:100%;height:auto}
+.company-upi span {display:block;user-select:all;overflow-wrap:anywhere;margin:6px 0}
+.company-upi-actions {justify-content:flex-start}
+.company-upi-actions a,.company-upi-actions button {display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:1px solid #205abd;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;background:white;color:#164b98}
+.company-upi-actions a {color:white;background:#205abd}
+.company-upi p {font-size:14px;line-height:1.45;margin:6px 0}
