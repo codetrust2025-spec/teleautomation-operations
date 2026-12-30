@@ -162,6 +162,17 @@ def interview_evidence(message: dict[str, Any], attachments: list[dict[str, Any]
     Google Meet room. Never a subject line, a company name or a date alone:
     those are what a job board sends a thousand of.
     """
+    # A webinar update can include a personalised calendar invitation.
+    # Preserve actual interview and cancellation evidence in forwarded mail.
+    subject = str(message.get("subject") or "").strip()
+    if (re.match(r"^webinar information has been updated\b", subject, re.I)
+            and re.search(r"\bthe webinar information for\b", _body(message), re.I)
+            and not re.search(r"(?<![a-z0-9])(interviews?|screening|hiring|[lr][1-9]|reschedul\w*|cancel\w*)(?![a-z0-9])",
+                              subject + " " + _body(message) + " " + " ".join(
+                                  str(a.get("text") or a.get("extracted_text") or "") for a in attachments or []),
+                              re.I)):
+        return None
+
     # If the mail is a generic walk-in recruitment campaign, it does not name a specific interview
     if is_generic_walkin(message, attachments):
         return None

@@ -185,7 +185,7 @@ EXCEL_EXPORT_COLUMNS = [
     ("Confidence", lambda r: f"{round(float(r.get('ai_confidence') or 0) * 100)}%"),
     ("Email Received At", lambda r: str(r.get("email_received_at") or r.get("message_sent_at") or "")),
     ("Detected At", lambda r: str(r.get("detected_at") or "")),
-    ("Booking Result", lambda r: r.get("booking_status") or r.get("candidate_status") or ""),
+    ("Booking Result", lambda r: r.get("booking_status") or ""),
     ("Booking Block Reason", lambda r: r.get("booking_block_reason") or ""),
     ("Meeting Link", lambda r: r.get("meeting_link") or ""),
     ("Priority", lambda r: r.get("priority") or ""),

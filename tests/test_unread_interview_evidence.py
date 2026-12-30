@@ -176,3 +176,12 @@ def test_an_unread_cancellation_asks_for_a_cancellation(monkeypatch):
 def test_an_unread_invitation_still_asks_for_a_booking(monkeypatch):
     summary, action = _alert_text(monkeypatch, cancelling=False)
     assert "book the interview by hand" in summary and "book the interview by hand" in action
+
+
+def test_webinar_update_with_calendar_is_not_itself_an_interview():
+    msg = {"subject": "Webinar information has been updated - Data classes",
+           "body_text": "The webinar information for Data classes has changed."}
+    invite = ics_attachment(ICS.replace("L1_Java Developer", "Data classes"))
+    assert interview_evidence(msg, invite) is None
+    assert interview_evidence(msg, ics_attachment())
+    assert interview_evidence({**msg, "body_text": "Your interview is rescheduled."}, invite)
