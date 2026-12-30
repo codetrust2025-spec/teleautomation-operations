@@ -199,19 +199,15 @@ def explicit_round(*texts, title: str = "") -> str:
 
 # -- bookings that are not interviews ---------------------------------------
 #
-# Some invitations the mail agent books are not interviews at all: a career
-# consultation, a background-verification (BGV) call. They hold a slot and are
-# real bookings, so they stay; they just have no interview round, and asking
+# BGV calls hold a slot and stay on the roster. They just have no interview round, and asking
 # for one ("Needs Review") would never end (owner, 23 Nov 2026). The type is
 # read only from the invite's own title, only when the title names it
 # outright, and never when the title also calls the meeting an interview.
 
-CAREER_CONSULTATION = "Career Consultation"
 BGV_VERIFICATION = "BGV Verification"
-NON_INTERVIEW_BOOKING_TYPES = (CAREER_CONSULTATION, BGV_VERIFICATION)
+NON_INTERVIEW_BOOKING_TYPES = (BGV_VERIFICATION,)
 
 _NON_INTERVIEW_TITLES = (
-    (re.compile(r"\bcareer\s+consultation\b", re.I), CAREER_CONSULTATION),
     # "Previous Employment Verification", "Online PF passbook validation" (a
     # background-check vendor's call, 18 Nov 2026) are BGV calls too.
     (re.compile(r"\bBGV\b|\bbackground\s+verification\b|\bemployment\s+verification\b|\bPF\s+passbook\b", re.I),
@@ -228,6 +224,9 @@ def non_interview_type_from_title(title) -> tuple[str, str]:
     """
     text = _plain(title)
     if not text or _INTERVIEW_WORD.search(text):
+        return "", ""
+    # Preserve the existing exclusion for ambiguous BGV invitations.
+    if re.search(r"\bcareer\s+consultation\b", text, re.I):
         return "", ""
     hits = {(kind, m.group(0)) for pattern, kind in _NON_INTERVIEW_TITLES if (m := pattern.search(text))}
     if len({kind for kind, _ in hits}) != 1:

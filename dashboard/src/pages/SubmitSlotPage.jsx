@@ -315,7 +315,7 @@ function ConfirmedSlotList({ slots, needsUpdate = false }) {
                           >
                             Assessment
                           </span>
-                        ) : ['Career Consultation', 'BGV Verification'].includes(slot.booking_type) ? (
+                        ) : slot.booking_type === 'BGV Verification' ? (
                           <span
                             className="sbs-slot-card__round sbs-slot-card__round--non-interview"
                             title={`${slot.booking_type}: not an interview, so it has no round`}

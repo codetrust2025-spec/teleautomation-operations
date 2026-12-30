@@ -199,9 +199,9 @@ def test_the_route_is_registered_on_the_app(role):
     assert saved.json()["status"] == "ok"
 
 
-@pytest.mark.parametrize("kind", ["Career Consultation", "BGV Verification"])
+@pytest.mark.parametrize("kind", ["BGV Verification"])
 def test_a_non_interview_booking_records_its_outcome_without_a_round(role, kind):
-    # A career consultation or BGV call has no interview round (23 Nov); its
+    # A BGV call has no interview round (23 Nov); its
     # outcome is recorded without one, and no round is stored for it.
     seed([booking("c1", booking_type=kind)])
     out = mark("c1", status="attended", remark="done", attendee="Beluna", feedback="good")

@@ -268,8 +268,7 @@ _KNOWN_INTERVIEW_ROUNDS = VALID_INTERVIEW_ROUNDS | RETIRED_INTERVIEW_ROUNDS
 #: round recorded, Assessment, or any other label.
 ROUND_FILTER_OTHER = "other"
 #: Bookings that hold a slot but have no interview round by nature: an
-#: assessment, and the non-interview meetings the mail agent books (career
-#: consultation, BGV verification -- 23 Nov). They are never "Needs Review".
+#: assessment or BGV verification. They are never "Needs Review".
 ROUNDLESS_BOOKING_TYPES = frozenset({"Assessment", *round_evidence.NON_INTERVIEW_BOOKING_TYPES})
 
 
@@ -5671,7 +5670,7 @@ def set_interview_round(
 def interview_round_needs_review(row: dict | None) -> bool:
     """A booking with no recognised round: Daily Ops shows "Needs Review".
 
-    An assessment, career consultation or BGV verification has no round by
+    An assessment or BGV verification has no round by
     nature and is not one of these.
     """
     row = row or {}

@@ -21,9 +21,9 @@ export const INTERVIEW_ROUNDS = ['L1', 'L2', 'HR', 'Final', 'Screening', 'Assess
 export const RETIRED_INTERVIEW_ROUNDS = ['L3']
 
 // Bookings that hold a slot but are not interviews (23 Nov): the mail agent
-// books career consultations and BGV verification calls too. They are kept,
+// books BGV verification calls too. They are kept,
 // and have no interview round, so they are never "Needs Review".
-export const NON_INTERVIEW_BOOKING_TYPES = ['Career Consultation', 'BGV Verification']
+export const NON_INTERVIEW_BOOKING_TYPES = ['BGV Verification']
 
 export function isNonInterviewBooking(row) {
   return NON_INTERVIEW_BOOKING_TYPES.includes(String(row?.booking_type || '').trim())

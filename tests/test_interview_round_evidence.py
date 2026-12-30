@@ -232,7 +232,6 @@ def test_bookings_analytics_counts_them_as_needs_review(store):
 # -- bookings that are not interviews (23 Nov) -------------------------------
 
 @pytest.mark.parametrize("title, expected", [
-    ("Career Consultation - Candidate Alpha (India Career Growth Pathway)", "Career Consultation"),
     ("BGV Verification | Candidate Alpha | QA Automation | Acme", "BGV Verification"),
     ("Background verification call - Candidate Alpha", "BGV Verification"),
 ])
@@ -241,6 +240,7 @@ def test_an_invite_title_that_names_a_non_interview_meeting_gives_that_type(titl
 
 
 @pytest.mark.parametrize("title", [
+    "Career Consultation - Candidate Alpha",
     "Interview - Career Consultation track",        # it says interview
     "BGV and Career Consultation",                  # two kinds: not picked between
     "Round 1 Interview | Full Stack Developer",
@@ -251,19 +251,19 @@ def test_other_titles_stay_interviews(title):
     assert ev.non_interview_type_from_title(title) == ("", "")
 
 
-def test_a_consultation_booking_is_kept_and_typed_not_given_a_round(store):
+def test_a_bgv_booking_is_kept_and_typed_not_given_a_round(store):
     store["candidates"].append(booking(
-        interview_role="Career Consultation - Candidate Alpha (India Career Growth Pathway)",
+        interview_role="BGV Verification - Candidate Alpha",
         attendance_status=None, interview_round_evidence={"status": "needs_review", "reason": "x"}))
 
     saved = cs.record_interview_round_evidence("b1")
 
     row = store["candidates"][0]
     assert len(store["candidates"]) == 1 and row["slot_confirmed"] is True and row["date"] == LATER
-    assert row["booking_type"] == "Career Consultation"
+    assert row["booking_type"] == "BGV Verification"
     assert row["interview_round"] == ""
     assert row["booking_type_evidence"]["previous_booking_type"] == "Interview"
-    assert row["booking_type_evidence"]["phrase"] == "Career Consultation"
+    assert row["booking_type_evidence"]["phrase"] == "BGV"
     assert row["interview_round_evidence"]["status"] == "not_an_interview"
     assert saved["interview_round_needs_review"] is False
 
@@ -283,7 +283,7 @@ def test_non_interview_bookings_leave_the_needs_review_level_and_count_as_their_
 
 
 def test_attendance_can_be_recorded_for_a_non_interview_booking():
-    assert cs.booking_has_no_round({"booking_type": "Career Consultation"})
+    assert cs.booking_has_no_round({"booking_type": "BGV Verification"})
     assert cs.booking_has_no_round({"booking_type": "Assessment"})
     assert not cs.booking_has_no_round({"booking_type": ""})
     assert not cs.booking_has_no_round({"booking_type": "Interview"})

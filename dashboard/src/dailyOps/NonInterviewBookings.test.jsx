@@ -1,5 +1,5 @@
 /**
- * A career consultation or BGV call is a booking, not an interview (23 Nov).
+ * A BGV call is a booking, not an interview (23 Nov).
  *
  * The mail agent books them from their invitations. They keep their slot on
  * the roster, say what they are, and have no interview round -- so they read
@@ -36,7 +36,6 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.setSystemTime(new Date(`${TODAY}T06:00:00Z`))
   const interviews = [
-    row('Consultation Candidate', { booking_type: 'Career Consultation' }),
     row('Verification Candidate', { booking_type: 'BGV Verification' }),
     row('Roundless Candidate', { booking_type: 'Interview' }),
     row('Blank Assessment Candidate', { booking_type: 'Assessment' }),
@@ -63,7 +62,7 @@ describe('bookings that are not interviews', () => {
   it('are labelled by type and are not Round not specified; a roundless interview still is', async () => {
     render(<InterviewRoster />)
 
-    for (const [name, kind] of [['Consultation Candidate', 'Career Consultation'], ['Verification Candidate', 'BGV Verification']]) {
+    for (const [name, kind] of [['Verification Candidate', 'BGV Verification']]) {
       const cell = await screen.findByText(name)
       await waitFor(() => expect(within(cell.closest('td')).getByText(kind)).toBeTruthy())
       const rowEl = cell.closest('tr')

@@ -6,7 +6,7 @@ Dry run unless --apply. Run inside the operations-api container:
     ... python - --out /tmp/non-interview --apply --confirm 3 < scripts/...                          # apply
 
 A booking Daily Ops shows as "Needs Review" whose own invite title names a
-career consultation or a BGV verification -- and does not call it an
+BGV verification -- and does not call it an
 interview -- is not an interview at all (owner, 23 Nov 2026). It is kept as
 it is (slot, status, attendee, history); only `booking_type` changes, with
 the title phrase recorded as `booking_type_evidence`. No round is set.
