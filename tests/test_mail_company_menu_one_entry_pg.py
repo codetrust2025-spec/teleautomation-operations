@@ -82,3 +82,21 @@ def test_an_answer_given_under_an_old_spelling_still_applies(ledger):  # noqa: F
     store.clear_resolved_companies()
     (card,) = store.list_notification_groups(filters=INTERVIEW)["groups"]
     assert card["total"] == 2
+
+
+def test_joined_spelling_across_candidates_keeps_every_alert(schema):  # noqa: F811
+    with schema() as conn, conn.cursor() as cur:
+        cur.execute(re.search(r"ALTER TABLE mailbox_messages ADD COLUMN IF NOT EXISTS rfc_message_id[^;]*;",
+                              (MIGRATIONS / "014_recruitment_mail_ai_queue.sql").read_text()).group(0))
+    for i in range(5):
+        add(schema, f"b-{i}", candidate="asha" if i < 3 else "bala",
+            company="Bahwan Cybertek" if i < 3 else "BahwanCybertek", hours_ago=i + 1,
+            classification="interview_confirmed")
+    companies = store.list_notification_groups(filters=INTERVIEW)["companies"]
+    assert [(c["key"], c["name"], c["count"]) for c in companies] == [
+        ("bahwan cybertek", "Bahwan Cybertek", 5)]
+    filters = {**INTERVIEW, "company_key": "bahwan cybertek"}
+    emails = store.list_category_emails(filters=filters, limit=50)["emails"]
+    assert {r["id"] for r in emails} == {f"b-{i}" for i in range(5)}
+    assert store.category_counts(filters)["all"] == 5
+    assert len(store.export_notifications(filters=filters, category_view=True)) == 5

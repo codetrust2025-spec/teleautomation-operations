@@ -61,6 +61,7 @@ EMPLOYER_DOMAINS: dict[str, str] = {
 
 # Other written forms of an employer above, by `company_key`.
 EMPLOYER_ALIASES: dict[str, str] = {
+    "bahwan cybertek": "Bahwan Cybertek", "bahwancybertek": "Bahwan Cybertek",
     "infy": "Infosys", "capgemini group": "Capgemini", "tcs": "Tata Consultancy Services", "hcl": "HCLTech", "hcl tech": "HCLTech",
     "hcl technologies": "HCLTech", "hexaware": "Hexaware Technologies", "jp morgan": "JPMorgan Chase",
     "jpmorgan": "JPMorgan Chase", "jp morgan chase": "JPMorgan Chase", "jpmc": "JPMorgan Chase", "dxc": "DXC Technology",
