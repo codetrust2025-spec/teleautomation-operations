@@ -1243,7 +1243,6 @@ export function SubmitSlotPage() {
           slot.interview_round = readRound
         }
 
-        console.log('[Invite extraction]', { raw: ext, mapped: slot, confident })
         setParsedSlot(slot)
         if (!userEditedFields.date) setManualDate(confident ? (fixedDate || '') : '')
         if (!userEditedFields.time) setManualTime(confident ? readStart : '')
@@ -1683,10 +1682,9 @@ export function SubmitSlotPage() {
                 {missingField === 'invite' && <span className="sbs-hint sbs-hint--warn" role="alert">Attach the interview invite screenshot.</span>}
               </div>
 
-              {/* One line for the read: the node reading the invite while it
-                  reads, then "Analysed by <node> in <time>". */}
+              {/* Public invite reads never identify the inference machine. */}
               {slotFile && inviteAnalysis && (
-                <AiNodeProgress analysis={inviteAnalysis} idle="Reading invite…" finishedLabel="Invite read" />
+                <AiNodeProgress analysis={inviteAnalysis} invite finishedLabel="Invite read" />
               )}
 
               {aiBlocked && <div className="sbs-alert sbs-alert--error" role="alert">{aiBlocked}</div>}

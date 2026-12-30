@@ -17,7 +17,6 @@ from fastapi import File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from core import ai_activity
-from core.ocr_policy import processing_mode
 
 logger = logging.getLogger(__name__)
 
@@ -62,13 +61,34 @@ def invite_extraction_timeout_seconds() -> int:
     return min(value, INVITE_EXTRACTION_TIMEOUT_CEILING)
 
 
+_INVITE_FIELDS = frozenset("""
+    candidate_name interview_date start_time end_time time time_end interview_round technology
+    company timezone_written confirmed_platform confirmed_meeting_link confirmed_timezone
+    meeting_platform confidence_score missing_fields warnings is_payment_screenshot
+    looks_like_interview_invite manual_fields_required auto_booking_safe invite_trace_id
+    timezone_status timezone_note timezone_confirmable timezone_problem timezone
+    source_interview_date source_start_time source_end_time source_timezone time_evidence
+""".split())
+
+
+def _public_invite_fields(result):
+    data = {key: result[key] for key in _INVITE_FIELDS if key in result}
+    # The test-mode and fallback readers can include diagnostics in warnings.
+    if data.get("warnings"):
+        data["warnings"] = [
+            "Check the invite and enter the details manually."
+            if re.search(r"ollama|RTX\s*\d+|(?:primary|backup) AI|https?://", str(w), re.I)
+            else w for w in data["warnings"] if isinstance(w, str)
+        ]
+    return data
+
+
 def _invite_extraction_fallback(warning: str, *, trace_id: str = "") -> dict:
     """Sanitized manual-entry payload. Creates no candidate and no booking."""
     return {
         "status": "ok",
         "success": False,
         "extraction_source": "error",
-        "processing_mode": processing_mode(),
         "data": {
             "candidate_name": "",
             "interview_date": "",
@@ -589,8 +609,8 @@ def install_public_slot_routes(app) -> None:
 
         The booking page follows its uploads here, and so do the dashboard's
         payment, resume and referrer-expense uploads: one status for every
-        upload an AI node reads. Only node display names and the analysis
-        state are ever returned: nothing about the candidate, the image or the
+        upload an AI node reads. Invites expose only state and optional GPU usage,
+        other uploads retain node labels: nothing about the candidate, the image or the
         result. An id that is not known (yet) reads as waiting, since the
         upload it belongs to may still be arriving, and saying "unknown" would
         only tell a caller which ids exist.
@@ -620,11 +640,14 @@ def install_public_slot_routes(app) -> None:
             try:
                 yield "retry: 2000\n\n"
                 last = None
+                repeat_at = 0.0
                 deadline = time.monotonic() + ANALYSIS_STREAM_SECONDS
                 keepalive = time.monotonic() + ANALYSIS_KEEPALIVE_SECONDS
                 while time.monotonic() < deadline:
                     status = ai_activity.analysis_view(analysis_id)
-                    if status != last:
+                    # Repeat steady readings so the browser can expire a stalled stream.
+                    if status != last or ("gpu_percent" in status and time.monotonic() >= repeat_at):
+                        repeat_at = time.monotonic() + 1
                         last = status
                         keepalive = time.monotonic() + ANALYSIS_KEEPALIVE_SECONDS
                         yield f"data: {json.dumps(status)}\n\n"
@@ -997,7 +1020,7 @@ def install_public_slot_routes(app) -> None:
         analysis_id: str = Form(default=""),
     ):
         """AI-powered interview invite extraction using Ollama vision models."""
-        with ai_activity.booking_analysis(analysis_id) as analysis:
+        with ai_activity.analysis(analysis_id, ai_activity.BOOKING_ANALYSIS, invite=True) as analysis:
             response = await _extract_invite_ai(file)
         return ai_activity.with_analysis(response, analysis)
 
@@ -1033,10 +1056,10 @@ def install_public_slot_routes(app) -> None:
                 outcome="timeout",
             )
             return fallback
-        except Exception as exc:
+        except Exception:
             logger.exception("AI invite extraction failed")
             fallback = _invite_extraction_fallback(
-                f"AI extraction failed: {exc}. Use manual entry.",
+                "Could not read the invite. Use manual entry.",
                 trace_id=trace_id,
             )
             _log_invite_extraction_trace(
@@ -1065,15 +1088,8 @@ def install_public_slot_routes(app) -> None:
         return {
             "status": "ok",
             "success": is_success,
-            # Which engine actually read the file. Prefer the mode the
-            # extractor snapshotted at the start of this request over a fresh
-            # read, so an admin toggling the switch mid-extraction cannot make
-            # the response describe a mode this result was not produced under.
-            "processing_mode": result.get("processing_mode") or processing_mode(),
-            "extraction_source": result.get("extraction_source", "unknown"),
-            "primary_model": result.get("primary_model", ""),
-            "backup_model": result.get("backup_model", ""),
-            "data": result,
+            # Keep model names, errors and routing metadata in the private trace.
+            "data": _public_invite_fields(result),
         }
 
     @app.post("/public/slots/extract-payment-ai")

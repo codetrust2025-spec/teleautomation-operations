@@ -1,0 +1,81 @@
+import importlib.util
+from pathlib import Path
+import threading
+from unittest.mock import Mock
+
+import pytest
+
+from core import invite_gpu as gpu
+
+
+@pytest.mark.parametrize("reading, vram, expected", [
+    ("0", 256, 0), ("100", 1, 100), ("101", 100, None), ("3\n7", 100, None),
+    ("[N/A]", 1, None), ("96", 0, None),
+])
+def test_laptop_reports_measured_usage_only(monkeypatch, reading, vram, expected):
+    spec = importlib.util.spec_from_file_location("sampler", Path("scripts/ai-node/invite_gpu.py"))
+    sampler = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sampler)
+    local = Mock()
+    response = local.getresponse.return_value
+    response.status = 200
+    response.read.return_value = '{"models":[{"name":"vision","size_vram":%s}]}' % vram
+    monkeypatch.setattr(sampler.http.client, "HTTPConnection", lambda *a, **k: local)
+    monkeypatch.setattr(sampler.subprocess, "check_output", lambda *a, **k: reading)
+    assert sampler.sample() == (None if expected is None else {"percent": expected, "models": ["vision"]})
+
+
+def test_sampler_shared_bounded_and_attempt_scoped(monkeypatch):
+    monkeypatch.setenv("OLLAMA_NODE_TEST_GPU_PORT", "12345")
+    monkeypatch.setenv("OLLAMA_NODE_TEST_GPU_TOKEN", "test")
+    monkeypatch.setattr(gpu, "_samples", {})
+    release = threading.Event()
+    jobs = []
+
+    def read(*args):
+        release.wait(3)
+        return {"percent": 48, "models": ["vision"]}
+
+    submit = gpu._pool.submit
+
+    def track(*args):
+        jobs.append(submit(*args))
+
+    monkeypatch.setattr(gpu._pool, "submit", track)
+    monkeypatch.setattr(gpu, "_read", read)
+    for _ in range(10):
+        assert gpu.latest("test", "vision", 0) is None
+    assert len(jobs) == 1
+    release.set()
+    jobs[0].result(3)
+    assert gpu.latest("test", "vision", 0) == 48
+    assert gpu.latest("test", "cpu", 0) is None
+    assert gpu.latest("test", "vision", gpu.time.monotonic() + 1) is None
+    gpu._samples["test"].started -= 4
+    gpu._samples["test"].measured -= 4
+    monkeypatch.setattr(gpu, "_read", Mock(side_effect=TimeoutError))
+    assert gpu.latest("test", "vision", 0) is None
+    jobs[-1].result(3)
+    assert gpu.latest("test", "vision", 0) is None
+
+
+def test_private_transport_and_laptop_handler(monkeypatch):
+    from http.server import HTTPServer
+
+    spec = importlib.util.spec_from_file_location("sampler", Path("scripts/ai-node/invite_gpu.py"))
+    sampler = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sampler)
+    result = {"models": ["vision"], "percent": 63}
+    probe = Mock(return_value=result)
+    monkeypatch.setattr(sampler, "sample", probe)
+    with HTTPServer(("127.0.0.1", 0), sampler.Handler) as server:
+        server.auth = b"Bearer test-token"
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            assert gpu._read(server.server_port, "wrong") is None
+            probe.assert_not_called()
+            assert gpu._read(server.server_port, "test-token") == result
+        finally:
+            server.shutdown()
+            worker.join(2)

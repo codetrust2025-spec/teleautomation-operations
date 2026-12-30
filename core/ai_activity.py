@@ -30,7 +30,7 @@ from collections import OrderedDict
 from contextlib import contextmanager
 from typing import Any, Iterator
 
-from core import ollama_nodes
+from core import invite_gpu, ollama_nodes
 
 logger = logging.getLogger("teleautomation.ai_activity")
 
@@ -134,7 +134,7 @@ class Call:
     def __init__(self, call_id: int) -> None:
         self.id = call_id
 
-    def running(self, node_id: str) -> None:
+    def running(self, node_id: str, *, model: str = "") -> None:
         """The request holds this node's slot and the model call is in flight."""
         label = _node_label(node_id)
         with _lock:
@@ -145,6 +145,7 @@ class Call:
                 state="running",
                 node_id=node_id,
                 node_label=label,
+                model=model,
                 since=time.monotonic(),
                 started_at=time.time(),
             )
@@ -234,7 +235,7 @@ def _expire(now: float) -> None:
 
 
 @contextmanager
-def analysis(analysis_id: str = "", kind: str = "") -> Iterator[str]:
+def analysis(analysis_id: str = "", kind: str = "", *, invite: bool = False) -> Iterator[str]:
     """Attribute every model call made inside this block to one upload.
 
     The id comes from the page, which generates it before uploading so it can
@@ -254,7 +255,10 @@ def analysis(analysis_id: str = "", kind: str = "") -> Iterator[str]:
     now = time.monotonic()
     with _lock:
         _expire(now)
+        if analysis_id in _analyses:
+            analysis_id = uuid.uuid4().hex
         _analyses[analysis_id] = {
+            "invite": invite,
             "kind": kind,
             "created": now,
             "finished_at": 0.0,
@@ -321,6 +325,20 @@ def analysis_status(analysis_id: str) -> dict[str, Any] | None:
         record = _analyses.get(analysis_id)
         if record is None:
             return None
+        if record["invite"]:
+            # Invite clients never receive the gateway's internal routing history.
+            view = {"analysis_id": analysis_id, "state": "done"}
+            if record["finished_at"]:
+                return view
+            active = [c for c in _calls.values()
+                      if c["analysis_id"] == analysis_id and c["state"] == "running"]
+            view["state"] = "running" if active else "waiting"
+            if len(active) == 1:
+                call = active[0]
+                percent = invite_gpu.latest(call["node_id"], call["model"], call["since"])
+                if percent is not None:
+                    view["gpu_percent"] = percent
+            return view
         served = [label for _, label in record["served"]]
         status: dict[str, Any] = {"analysis_id": analysis_id, "analysed_by": served}
         if record["finished_at"]:

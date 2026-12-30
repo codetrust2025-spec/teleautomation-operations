@@ -571,7 +571,7 @@ def _chat(
             # From here until the release below, this node is the one doing
             # the work. Not earlier: selection and the queue only decide
             # where it will run.
-            activity.running(selected_node)
+            activity.running(selected_node, model=chosen)
             try:
                 answered = False
                 try:

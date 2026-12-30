@@ -228,7 +228,7 @@ describe('payment screenshot: the node reading it', () => {
   })
 })
 
-describe('interview invite: the node reading it', () => {
+describe('interview invite: private progress', () => {
   beforeEach(() => {
     FakeEventSource.instances = []
     vi.stubGlobal('EventSource', FakeEventSource)
@@ -245,18 +245,19 @@ describe('interview invite: the node reading it', () => {
     attach(invite, [screenshot('invite')])
   }
 
-  it('waits for a node, names it, and says which node analysed the invite', async () => {
+  it('shows only fresh GPU usage and clears it when the invite finishes', async () => {
     const server = stubServer()
     await startInviteUpload()
 
     await waitFor(() => expect(server.invites).toHaveLength(1))
-    expect(await screen.findByText('Waiting for AI node…')).toBeTruthy()
+    expect(await screen.findByText('Reading your invite…')).toBeTruthy()
     const analysisId = server.invites[0].get('analysis_id')
     expect(analysisId).toMatch(/^[0-9a-f]{32}$/)
     expect(stream().url).toBe(`/public/slots/analysis/${analysisId}/events`)
 
-    push({ state: 'running', node: 'RTX 4060' })
-    expect(screen.getByText(/RTX 4060 · Analysing…/).textContent).toContain('● RTX 4060 · Analysing…')
+    push({ state: 'running', node: 'RTX 4060', gpu_percent: 86 })
+    expect(screen.getByText('GPU 86%')).toBeTruthy()
+    expect(screen.queryByText(/RTX/)).toBeNull()
 
     await server.finishInvite({
       status: 'ok', success: true,
@@ -264,8 +265,8 @@ describe('interview invite: the node reading it', () => {
       analysis: { state: 'done', node: 'RTX 4060', analysed_by: ['RTX 4060'] },
     })
 
-    expect(await screen.findByText(/^✓ Analysed by RTX 4060 in \d+\.\ds$/)).toBeTruthy()
-    expect(screen.queryByText('Waiting for AI node…')).toBeNull()
+    expect(await screen.findByText(/^✓ Invite read in \d+\.\ds$/)).toBeTruthy()
+    expect(screen.queryByText('Reading your invite…')).toBeNull()
     expect(screen.queryByText(/· Analysing…/)).toBeNull()
     expect(stream().closed).toBe(true)
   })
@@ -285,7 +286,7 @@ describe('interview invite: the node reading it', () => {
     await waitFor(() => expect(server.parses).toHaveLength(1))
 
     const row = document.querySelector('.ai-node-progress--active')
-    expect(row.textContent).toContain('Reading invite…')
+    expect(row.textContent).toContain('Reading your invite…')
     expect(row.textContent).not.toMatch(/waiting for ai node|praveen|analysing/i)
     expect(stream().closed).toBe(true)
 
@@ -309,11 +310,11 @@ describe('interview invite: the node reading it', () => {
     await waitFor(() => expect(server.parses).toHaveLength(1))
 
     const row = document.querySelector('.ai-node-progress--active')
-    expect(row.textContent).toContain('Reading invite…')
+    expect(row.textContent).toContain('Reading your invite…')
     expect(row.textContent).not.toMatch(/waiting for ai node/i)
   })
 
-  it('says a refused invite is not an invite, with the node that read it', async () => {
+  it('says a refused invite is not an invite, without identifying the node', async () => {
     const server = stubServer()
     await startInviteUpload()
     await waitFor(() => expect(server.invites).toHaveLength(1))
@@ -325,7 +326,7 @@ describe('interview invite: the node reading it', () => {
     })
 
     expect(await screen.findByText(/looks like a payment screenshot/i)).toBeTruthy()
-    expect(screen.getByText(/^✕ Not an invite · Analysed by Jagadeesh in \d+\.\ds$/)).toBeTruthy()
+    expect(screen.getByText(/^✕ Not an invite after \d+\.\ds$/)).toBeTruthy()
   })
 
   it('follows a failover while the invite is being read', async () => {
@@ -333,11 +334,20 @@ describe('interview invite: the node reading it', () => {
     await startInviteUpload()
     await waitFor(() => expect(server.invites).toHaveLength(1))
 
-    push({ state: 'running', node: 'RTX 4060' })
-    expect(screen.getByText(/· Analysing…/).textContent).toContain('RTX 4060')
+    const timer = screen.getByRole('timer')
+    push({ state: 'running', node: 'RTX 4060', gpu_percent: 0 })
+    expect(screen.getByText('GPU 0%')).toBeTruthy()
     push({ state: 'waiting', node: null })
-    expect(screen.getByText('Waiting for AI node…')).toBeTruthy()
-    push({ state: 'running', node: 'Jagadeesh' })
-    expect(screen.getByText(/· Analysing…/).textContent).toContain('● Jagadeesh · Analysing…')
+    expect(screen.queryByText(/GPU/)).toBeNull()
+    push({ state: 'running', node: 'Jagadeesh', gpu_percent: 100 })
+    expect(screen.getByText('GPU 100%')).toBeTruthy()
+    expect(screen.getByRole('timer')).toBe(timer)
+    expect(screen.queryByText(/RTX|Jagadeesh/)).toBeNull()
+    for (const gpu_percent of [null, -1, 101, '12', 1.5, undefined]) {
+      push({ state: 'running', gpu_percent })
+      expect(screen.queryByText(/GPU/)).toBeNull()
+    }
+    push({ state: 'running', gpu_percent: 75 })
+    await waitFor(() => expect(screen.queryByText(/GPU/)).toBeNull(), { timeout: 3500 })
   })
 })

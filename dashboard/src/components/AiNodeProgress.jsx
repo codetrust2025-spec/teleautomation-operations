@@ -86,7 +86,7 @@ export function startAiAnalysis(apiBase, onChange, { id = newAnalysisId(), start
     stopWatch = null
   }
   onChange(snapshot)
-  stopWatch = watchAnalysis(apiBase, id, (status) => emit({ status }))
+  stopWatch = watchAnalysis(apiBase, id, (status) => emit({ status, receivedAt: Date.now() }))
   return {
     id,
     startedAt,
@@ -167,16 +167,31 @@ function useNow(active) {
  * ends a read no node took part in ("Invite read in 2.1s"), and a failed run
  * leads with its `failureLabel` ("Not verified").
  */
-export default function AiNodeProgress({ analysis, idle = 'Analysing…', finishedLabel = 'Finished', className = '' }) {
+export default function AiNodeProgress({ analysis, invite = false, idle = 'Analysing…', finishedLabel = 'Finished', className = '' }) {
   const active = Boolean(analysis?.startedAt && !analysis?.finishedAt)
   const now = useNow(active)
   if (!analysis?.startedAt) return null
 
-  const status = analysis.status
+  const status = invite ? null : analysis.status
   const time = formatElapsed(analysisSeconds(analysis, now))
   const failed = nodeNames(status?.failed_on)
   const tone = active ? 'active' : analysis.outcome === 'failure' ? 'failure' : 'success'
   const classes = ['ai-node-progress', `ai-node-progress--${tone}`, className].filter(Boolean).join(' ')
+
+  if (active && invite) {
+    const gpu = analysis.status?.gpu_percent
+    const fresh = analysis.status?.state === 'running' && now - analysis.receivedAt < 2500
+    return (
+      <div className={classes + ' ai-node-progress--invite'}>
+        <Spinner size={16} className="ai-node-progress__spinner" />
+        <span className="ai-node-progress__label" role="status">Reading your invite…</span>
+        {fresh && Number.isInteger(gpu) && gpu >= 0 && gpu <= 100 && (
+          <span className="ai-node-progress__gpu">GPU {gpu}%</span>
+        )}
+        <span className="ai-node-progress__timer" role="timer">{time}</span>
+      </div>
+    )
+  }
 
   if (active) {
     const node = status && status.state !== 'waiting' ? status.node : null

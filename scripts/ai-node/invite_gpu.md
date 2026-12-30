@@ -1,0 +1,31 @@
+# Optional invite GPU readings
+
+The booking page works with no sampler installed. Only the percentage badge
+depends on these steps. Roll out separately from the application change.
+
+1. On each single-NVIDIA-GPU laptop verify that the local Ollama instance uses
+   that GPU. Set a distinct random secret of at least 32 characters in
+   `INVITE_GPU_TOKEN` using the host's secret manager. Run
+   `python invite_gpu.py` with Python 3.10+ and nvidia-smi on PATH.
+   Set `LOCAL_OLLAMA_PORT` if Ollama is not on 11434.
+2. Use a separate authenticated reverse SSH forward from that same laptop.
+   Map a unique private port in the Operations process's loopback namespace
+   to laptop 127.0.0.1:11900. For example, with an independently authorised
+   tunnel account and a host-networked service:
+   `ssh -NT -o ExitOnForwardFailure=yes -R 127.0.0.1:<private-port>:127.0.0.1:11900 <destination>`.
+   Existing Ollama keys are port-restricted. Leave them and their tunnels
+   unchanged. Never publish the sampler or route it through the public proxy.
+3. In Operations set `OLLAMA_NODE_<ID>_GPU_PORT` and
+   `OLLAMA_NODE_<ID>_GPU_TOKEN` for the matching uppercase registry ID
+   (`RTX4060` or `JAGADEESH`). Match each token and port to that same laptop.
+   Leave these unset on CPU hosts. Remove the settings to disable sampling.
+4. Before rollout, check both paths with a synthetic invite in staging. Compare
+   against `nvidia-smi --query-gpu=utilization.gpu --format=csv -l 1`
+   during each call. Allow for sampling offsets. Disable the sampler and
+   confirm the badge clears without interrupting extraction.
+
+Readings are device-wide and can include other workloads. The helper checks
+the active model's GPU residency via Ollama /api/ps, then reads utilisation
+from the driver. Missing telemetry, ambiguous devices, model name mismatches
+and CPU-only placement suppress the badge. No request is made when the
+application has no active invite status readers.

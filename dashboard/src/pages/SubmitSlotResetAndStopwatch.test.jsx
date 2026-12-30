@@ -158,7 +158,7 @@ describe('the analysis stopwatch', () => {
     expect(seconds(timer().textContent)).toBeGreaterThan(first)
 
     await server.answerInvite(INVITE)
-    expect(await screen.findByText(/^✓ Analysed by RTX 4060 in \d+\.\ds$/)).toBeTruthy()
+    expect(await screen.findByText(/^✓ Invite read in \d+\.\ds$/)).toBeTruthy()
     expect(document.querySelector('.ai-node-progress__timer')).toBeNull()
   })
 
@@ -168,7 +168,7 @@ describe('the analysis stopwatch', () => {
     await screen.findByRole('button', { name: /confirm booking/i })
     attach(inviteInput(), [screenshot('invite')])
     await server.answerInvite(INVITE)
-    await screen.findByText(/^✓ Analysed by RTX 4060 in \d+\.\ds$/)
+    await screen.findByText(/^✓ Invite read in \d+\.\ds$/)
 
     fireEvent.click(screen.getByRole('button', { name: /remove invite screenshot/i }))
 
@@ -186,7 +186,7 @@ describe('after a booking the whole form resets', () => {
     await screen.findByText(/payment verified/i)
     attach(inviteInput(), [screenshot('invite')])
     await server.answerInvite(INVITE)
-    await screen.findByText(/^✓ Analysed by RTX 4060 in \d+\.\ds$/)
+    await screen.findByText(/^✓ Invite read in \d+\.\ds$/)
 
     const confirm = screen.getByRole('button', { name: /confirm booking/i })
     await waitFor(() => expect(confirm.disabled).toBe(false))

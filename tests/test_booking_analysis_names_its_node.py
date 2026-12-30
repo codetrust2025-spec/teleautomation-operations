@@ -1,11 +1,7 @@
 """The node named for a booking analysis is the node that ran it.
 
-The booking page used to say "Analysing…" and nothing about where. It now shows
-the node reading the upload, and the AI nodes panel shows that node as
-"Busy · Booking analysis". Both read one record, written by the gateway at the
-moments it actually decides things -- a node takes the request, the node lets
-go, the request moves to another node -- so neither can name a node from
-configuration while a different machine does the work.
+Invite progress exposes only GPU usage. The internal dashboard and other uploads
+retain their existing node attribution.
 
 These drive the real gateway `chat()` with only the transport, the health probe
 and node selection replaced. Node labels come from the real registry: nothing
@@ -23,7 +19,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from core import ai_activity, ai_gateway, ollama_nodes, recruitment_realtime
+from core import ai_activity, ai_gateway, invite_gpu, ollama_nodes, recruitment_realtime
 from core.public_slot_api import install_public_slot_routes
 
 VISION_MODEL = "qwen3-vl:8b-instruct"
@@ -394,7 +390,7 @@ def booking_app(pool, monkeypatch):
         return {
             "interview_date": "2026-09-22", "start_time": "05:00 PM", "end_time": "06:00 PM",
             "confidence_score": 91, "auto_booking_safe": True,
-            "inference_node_id": result.node_id,
+            "inference_node_id": result.node_id, "primary_model": VISION_MODEL,
         }
 
     monkeypatch.setattr("features.ollama_invite_extract.extract_interview_invite_with_ollama", read_invite)
@@ -417,16 +413,44 @@ def post_invite(client: TestClient, analysis_id: str | None, out: dict) -> threa
 
 
 class TestTheBookingEndpoints:
-    def test_the_invite_response_names_the_node_that_read_it(self, booking_app, pool):
+    def test_the_invite_response_keeps_node_and_model_private(self, booking_app, pool):
         analysis = "ab" * 16
         out: dict = {}
         post_invite(booking_app, analysis, out).join(10)
         body = out["response"].json()
-        assert body["analysis"] == {
-            "analysis_id": analysis, "state": "done", "node": "RTX 4060 — Primary AI", "analysed_by": ["RTX 4060 — Primary AI"],
-            "failed_on": [],
-        }
-        assert body["data"]["inference_node_id"] == "rtx4060"
+        assert body["analysis"] == {"analysis_id": analysis, "state": "done"}
+        assert body["data"]["start_time"] == "05:00 PM"
+        assert "rtx4060" not in json.dumps(body).lower() and VISION_MODEL not in json.dumps(body)
+
+    def test_gpu_follows_the_actual_call_and_disappears_between_attempts(self, booking_app, pool, monkeypatch):
+        pool.routes[VISION_MODEL] = ["rtx4060", "jagadeesh"]
+        pool.failing.add("rtx4060")
+        pool.hold_selection = threading.Event()
+        first, second = pool.hold("rtx4060"), pool.hold("jagadeesh")
+        readings = {"rtx4060": 0, "jagadeesh": 94}
+        monkeypatch.setattr(invite_gpu, "latest", lambda node, model, since: readings[node] if model == VISION_MODEL else None)
+        analysis = "ac" * 16
+        worker = post_invite(booking_app, analysis, {})
+
+        def view():
+            return booking_app.get(f"/public/slots/analysis/{analysis}").json()["analysis"]
+
+        try:
+            assert pool.on_node["rtx4060"].wait(5)
+            assert view() == {"analysis_id": analysis, "state": "running", "gpu_percent": 0}
+            assert "gpu_percent" not in booking_app.get(f"/public/slots/analysis/{'e' * 32}").text
+            first.set()
+            assert pool.selecting.wait(5)
+            assert view() == {"analysis_id": analysis, "state": "waiting"}
+            pool.hold_selection.set()
+            assert pool.on_node["jagadeesh"].wait(5)
+            assert view() == {"analysis_id": analysis, "state": "running", "gpu_percent": 94}
+        finally:
+            first.set()
+            pool.hold_selection.set()
+            second.set()
+            worker.join(10)
+        assert view() == {"analysis_id": analysis, "state": "done"}
 
     def test_the_status_endpoint_follows_the_invite_while_it_is_read(self, booking_app, pool):
         pool.routes[VISION_MODEL] = ["our_machine"]
@@ -437,14 +461,15 @@ class TestTheBookingEndpoints:
         assert pool.on_node["our_machine"].wait(10)
 
         live = booking_app.get(f"/public/slots/analysis/{analysis}").json()["analysis"]
-        assert live["state"] == "running" and live["node"] == "Slim 3 — Backup AI 2"
+        assert live == {"state": "running", "analysis_id": analysis}
 
         release.set()
         worker.join(10)
         done = booking_app.get(f"/public/slots/analysis/{analysis}").json()["analysis"]
-        assert done["state"] == "done" and done["analysed_by"] == ["Slim 3 — Backup AI 2"]
+        assert done == {"state": "done", "analysis_id": analysis}
 
-    def test_the_event_stream_pushes_waiting_the_node_and_done(self, booking_app, pool):
+    def test_the_event_stream_pushes_usage_without_names(self, booking_app, pool, monkeypatch):
+        monkeypatch.setattr(invite_gpu, "latest", lambda *args: 73)
         release = pool.hold("jagadeesh")
         pool.routes[VISION_MODEL] = ["jagadeesh"]
         analysis = "ef" * 16
@@ -469,11 +494,10 @@ class TestTheBookingEndpoints:
         assert response.headers["x-accel-buffering"] == "no"
         events = [json.loads(line[len("data: "):]) for line in response.text.splitlines()
                   if line.startswith("data: ")]
-        states = [(event["state"], event["node"]) for event in events]
-        assert states[0] == ("waiting", None)
-        assert ("running", "RTX 3050 — Backup AI") in states
-        assert states[-1] == ("done", "RTX 3050 — Backup AI")
-        assert events[-1]["analysed_by"] == ["RTX 3050 — Backup AI"]
+        assert events[0]["state"] == "waiting"
+        assert {"analysis_id": analysis, "state": "running", "gpu_percent": 73} in events
+        assert events[-1] == {"analysis_id": analysis, "state": "done"}
+        assert "RTX" not in response.text and "Backup AI" not in response.text
 
     def test_an_upload_without_an_id_is_still_a_booking_analysis(self, booking_app, pool):
         release = pool.hold("rtx4060")
@@ -485,7 +509,7 @@ class TestTheBookingEndpoints:
         worker.join(10)
         analysis = out["response"].json()["analysis"]
         assert ai_activity.valid_analysis_id(analysis["analysis_id"])
-        assert analysis["analysed_by"] == ["RTX 4060 — Primary AI"]
+        assert set(analysis) == {"analysis_id", "state"}
 
     def test_a_refused_payment_still_reports_which_node_read_it(self, booking_app, pool, monkeypatch):
         """The JSON error path carries the analysis too."""
