@@ -91,7 +91,7 @@
   gap: 0.3rem;
 }
 
-@container (max-width: 405px) {
+@container (max-width: 505px) {
   .ai-node-progress__metrics {
     order: 1;
     flex-basis: 100%;

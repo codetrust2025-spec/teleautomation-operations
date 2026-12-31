@@ -437,14 +437,14 @@ class TestTheBookingEndpoints:
 
         try:
             assert pool.on_node["rtx4060"].wait(5)
-            assert view() == {"analysis_id": analysis, "state": "running", **readings["rtx4060"]}
+            assert view() == {"analysis_id": analysis, "state": "running", "gpu_model": "RTX 4060", **readings["rtx4060"]}
             assert "gpu_percent" not in booking_app.get(f"/public/slots/analysis/{'e' * 32}").text
             first.set()
             assert pool.selecting.wait(5)
             assert view() == {"analysis_id": analysis, "state": "waiting"}
             pool.hold_selection.set()
             assert pool.on_node["jagadeesh"].wait(5)
-            assert view() == {"analysis_id": analysis, "state": "running", "gpu_percent": 94}
+            assert view() == {"analysis_id": analysis, "state": "running", "gpu_model": "RTX 3050", "gpu_percent": 94}
         finally:
             first.set()
             pool.hold_selection.set()
@@ -468,7 +468,7 @@ class TestTheBookingEndpoints:
         done = booking_app.get(f"/public/slots/analysis/{analysis}").json()["analysis"]
         assert done == {"state": "done", "analysis_id": analysis}
 
-    def test_the_event_stream_pushes_usage_without_names(self, booking_app, pool, monkeypatch):
+    def test_the_event_stream_pushes_gpu_model_without_routing_details(self, booking_app, pool, monkeypatch):
         monkeypatch.setattr(invite_gpu, "latest", lambda *args: {"gpu_percent": 73, "vram_used_mib": 4000, "vram_total_mib": 8188})
         release = pool.hold("jagadeesh")
         pool.routes[VISION_MODEL] = ["jagadeesh"]
@@ -495,9 +495,9 @@ class TestTheBookingEndpoints:
         events = [json.loads(line[len("data: "):]) for line in response.text.splitlines()
                   if line.startswith("data: ")]
         assert events[0]["state"] == "waiting"
-        assert {"analysis_id": analysis, "state": "running", "gpu_percent": 73, "vram_used_mib": 4000, "vram_total_mib": 8188} in events
+        assert {"analysis_id": analysis, "state": "running", "gpu_model": "RTX 3050", "gpu_percent": 73, "vram_used_mib": 4000, "vram_total_mib": 8188} in events
         assert events[-1] == {"analysis_id": analysis, "state": "done"}
-        assert "RTX" not in response.text and "Backup AI" not in response.text
+        assert "jagadeesh" not in response.text.lower() and "Backup AI" not in response.text
 
     def test_an_upload_without_an_id_is_still_a_booking_analysis(self, booking_app, pool):
         release = pool.hold("rtx4060")

@@ -179,19 +179,23 @@ export default function AiNodeProgress({ analysis, invite = false, idle = 'Analy
   const classes = ['ai-node-progress', `ai-node-progress--${tone}`, className].filter(Boolean).join(' ')
 
   if (active && invite) {
+    const model = analysis.status?.gpu_model
     const gpu = analysis.status?.gpu_percent
     const used = analysis.status?.vram_used_mib
     const total = analysis.status?.vram_total_mib
     const memory = Number.isInteger(used) && Number.isInteger(total) && used >= 0 && used <= total && total > 0 && total <= 1048576
     const fresh = analysis.status?.state === 'running' && now - analysis.receivedAt < 2500
+    const showModel = fresh && (model === 'RTX 4060' || model === 'RTX 3050')
+    const showGpu = fresh && Number.isInteger(gpu) && gpu >= 0 && gpu <= 100
     return (
       <div className={classes + ' ai-node-progress--invite'}>
         <Spinner size={16} className="ai-node-progress__spinner" />
         <span className="ai-node-progress__label" role="status">Reading your invite…</span>
-        {fresh && Number.isInteger(gpu) && gpu >= 0 && gpu <= 100 && (
+        {(showModel || showGpu) && (
           <span className="ai-node-progress__metrics">
-            <span className="ai-node-progress__gpu">GPU {gpu}%</span>
-            {memory && (
+            {showModel && <span className="ai-node-progress__gpu">{model}</span>}
+            {showGpu && <span className="ai-node-progress__gpu">GPU {gpu}%</span>}
+            {showGpu && memory && (
               <span className="ai-node-progress__gpu">VRAM {(used / 1024).toFixed(1)} / {(total / 1024).toFixed(1)} GiB</span>
             )}
           </span>

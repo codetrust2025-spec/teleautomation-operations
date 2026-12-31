@@ -335,6 +335,10 @@ def analysis_status(analysis_id: str) -> dict[str, Any] | None:
             view["state"] = "running" if active else "waiting"
             if len(active) == 1:
                 call = active[0]
+                # Public hardware labels only. Never expose internal IDs or operator names.
+                gpu_model = {"rtx4060": "RTX 4060", "jagadeesh": "RTX 3050"}.get(call["node_id"])
+                if gpu_model:
+                    view["gpu_model"] = gpu_model
                 metrics = invite_gpu.latest(call["node_id"], call["model"], call["since"])
                 if metrics is not None:
                     view.update(metrics)
