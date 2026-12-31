@@ -251,7 +251,9 @@ describe('interview invite: private progress', () => {
     await startInviteUpload()
 
     await waitFor(() => expect(server.invites).toHaveLength(1))
-    expect(await screen.findByText('Reading your invite…')).toBeTruthy()
+    expect(screen.queryByText('Reading your invite…')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Reading your invite…' })).toBeTruthy()
+    expect(screen.getByRole('timer')).toBeTruthy()
     const analysisId = server.invites[0].get('analysis_id')
     expect(analysisId).toMatch(/^[0-9a-f]{32}$/)
     expect(stream().url).toBe(`/public/slots/analysis/${analysisId}/events`)
@@ -296,7 +298,7 @@ describe('interview invite: private progress', () => {
     await waitFor(() => expect(server.parses).toHaveLength(1))
 
     const row = document.querySelector('.ai-node-progress--active')
-    expect(row.textContent).toContain('Reading your invite…')
+    expect(row.textContent).not.toContain('Reading your invite…')
     expect(row.textContent).not.toMatch(/waiting for ai node|praveen|analysing/i)
     expect(screen.queryByText(/VRAM/)).toBeNull()
     expect(stream().closed).toBe(true)
@@ -321,7 +323,7 @@ describe('interview invite: private progress', () => {
     await waitFor(() => expect(server.parses).toHaveLength(1))
 
     const row = document.querySelector('.ai-node-progress--active')
-    expect(row.textContent).toContain('Reading your invite…')
+    expect(row.textContent).not.toContain('Reading your invite…')
     expect(row.textContent).not.toMatch(/waiting for ai node/i)
   })
 

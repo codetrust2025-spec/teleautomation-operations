@@ -189,8 +189,9 @@ export default function AiNodeProgress({ analysis, invite = false, idle = 'Analy
     const showGpu = fresh && Number.isInteger(gpu) && gpu >= 0 && gpu <= 100
     return (
       <div className={classes + ' ai-node-progress--invite'}>
-        <Spinner size={16} className="ai-node-progress__spinner" />
-        <span className="ai-node-progress__label" role="status">Reading your invite…</span>
+        <span className="ai-node-progress__indicator" role="status" aria-label="Reading your invite…">
+          <Spinner size={16} className="ai-node-progress__spinner" />
+        </span>
         {(showModel || showGpu) && (
           <span className="ai-node-progress__metrics">
             {showModel && <span className="ai-node-progress__gpu">{model}</span>}
