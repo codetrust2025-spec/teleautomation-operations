@@ -76,11 +76,28 @@
 }
 
 .ai-node-progress--invite {
+  container-type: inline-size;
+  flex-wrap: wrap;
   white-space: nowrap;
 }
 
 .ai-node-progress--invite .ai-node-progress__label {
-  flex: 1;
+  flex: 1 0 max-content;
+}
+
+.ai-node-progress__metrics {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+@container (max-width: 405px) {
+  .ai-node-progress__metrics {
+    order: 1;
+    flex-basis: 100%;
+    padding-left: 1.25rem;
+    box-sizing: border-box;
+  }
 }
 
 .ai-node-progress__gpu {

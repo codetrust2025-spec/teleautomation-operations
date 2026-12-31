@@ -25,6 +25,30 @@ def test_laptop_reports_measured_usage_only(monkeypatch, reading, vram, expected
     assert sampler.sample() == (None if expected is None else {"percent": expected, "models": ["vision"]})
 
 
+@pytest.mark.parametrize("line, expected", [
+    ("40, 5035, 8188", (5035, 8188)), ("0, 0, 8192", (0, 8192)),
+    ("40, N/A, 8188", None), ("40, 8193, 8192", None), ("40, 0, 0", None),
+])
+def test_device_memory(monkeypatch, line, expected):
+    spec = importlib.util.spec_from_file_location("sampler", Path("scripts/ai-node/invite_gpu.py"))
+    sampler = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sampler)
+    local = Mock()
+    response = local.getresponse.return_value
+    response.status = 200
+    response.read.return_value = '{"models":[{"name":"vision","size_vram":1}]}'
+    monkeypatch.setattr(sampler.http.client, "HTTPConnection", lambda *a, **k: local)
+    probe = Mock(return_value=line)
+    monkeypatch.setattr(sampler.subprocess, "check_output", probe)
+    result = sampler.sample()
+    assert result["percent"] == int(line.split(",")[0])
+    assert "memory.used,memory.total" in probe.call_args.args[0][1]
+    if expected:
+        assert (result["vram_used_mib"], result["vram_total_mib"]) == expected
+    else:
+        assert "vram_used_mib" not in result and "vram_total_mib" not in result
+
+
 def test_sampler_shared_bounded_and_attempt_scoped(monkeypatch):
     monkeypatch.setenv("OLLAMA_NODE_TEST_GPU_PORT", "12345")
     monkeypatch.setenv("OLLAMA_NODE_TEST_GPU_TOKEN", "test")
@@ -34,7 +58,7 @@ def test_sampler_shared_bounded_and_attempt_scoped(monkeypatch):
 
     def read(*args):
         release.wait(3)
-        return {"percent": 48, "models": ["vision"]}
+        return {"percent": 48, "models": ["vision"], "vram_used_mib": 5010, "vram_total_mib": 8188}
 
     submit = gpu._pool.submit
 
@@ -48,7 +72,7 @@ def test_sampler_shared_bounded_and_attempt_scoped(monkeypatch):
     assert len(jobs) == 1
     release.set()
     jobs[0].result(3)
-    assert gpu.latest("test", "vision", 0) == 48
+    assert gpu.latest("test", "vision", 0) == {"gpu_percent": 48, "vram_used_mib": 5010, "vram_total_mib": 8188}
     assert gpu.latest("test", "cpu", 0) is None
     assert gpu.latest("test", "vision", gpu.time.monotonic() + 1) is None
     gpu._samples["test"].started -= 4
@@ -79,3 +103,28 @@ def test_private_transport_and_laptop_handler(monkeypatch):
         finally:
             server.shutdown()
             worker.join(2)
+
+
+def test_relay_does_not_leak_names_or_keep_old_memory(monkeypatch):
+    from core import ollama_nodes
+    for key in ("TOKEN", "PORT"):
+        monkeypatch.delenv("OLLAMA_NODE_RTX4060_GPU_" + key, raising=False)
+    monkeypatch.setattr(gpu, "_samples", {})
+    reply = {"percent": 0, "models": ["vision:latest"], "vram_used_mib": 1024, "vram_total_mib": 8188}
+    read = Mock(return_value=reply)
+    monkeypatch.setattr(ollama_nodes, "_request", read)
+    jobs = []
+    monkeypatch.setattr(gpu._pool, "submit", lambda fn, *args: jobs.append((fn, args)))
+    assert gpu.latest("rtx4060", "vision", 0) is None
+    fn, args = jobs.pop()
+    fn(*args)
+    read.assert_called_once_with("rtx4060", "/internal/invite-gpu", timeout=1.2)
+    assert gpu.latest("rtx4060", "vision", 0) == {
+        "gpu_percent": 0, "vram_used_mib": 1024, "vram_total_mib": 8188}
+    for invalid in (True, -1, 8189, "1", None):
+        reply["vram_used_mib"] = invalid
+        fn(*args)
+        assert gpu.latest("rtx4060", "vision", 0) == {"gpu_percent": 0}
+    read.side_effect = RuntimeError("relay unavailable")
+    fn(*args)
+    assert gpu.latest("rtx4060", "vision", 0) is None

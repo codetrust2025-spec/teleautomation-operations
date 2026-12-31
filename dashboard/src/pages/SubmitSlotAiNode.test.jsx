@@ -183,6 +183,7 @@ describe('payment screenshot: the node reading it', () => {
     await waitFor(() => expect(paymentResult()).not.toBeNull())
     expect(paymentResult().textContent).toMatch(/^Payment verified · Analysed by RTX 4060 in \d+\.\ds$/)
     expect(paymentStatus()).toBeNull()
+    expect(screen.queryByText(/VRAM/)).toBeNull()
     expect(stream().closed).toBe(true)
   })
 
@@ -255,8 +256,16 @@ describe('interview invite: private progress', () => {
     expect(analysisId).toMatch(/^[0-9a-f]{32}$/)
     expect(stream().url).toBe(`/public/slots/analysis/${analysisId}/events`)
 
-    push({ state: 'running', node: 'RTX 4060', gpu_percent: 86 })
+    push({ state: 'running', node: 'RTX 4060', gpu_percent: 86, vram_used_mib: 5035, vram_total_mib: 8188 })
     expect(screen.getByText('GPU 86%')).toBeTruthy()
+    expect(screen.getByText('VRAM 4.9 / 8.0 GiB')).toBeTruthy()
+    for (const used of [null, -1, 8193, '12', 1.5, undefined]) {
+      push({ state: 'running', gpu_percent: 86, vram_used_mib: used, vram_total_mib: 8192 })
+      expect(screen.queryByText(/VRAM/)).toBeNull()
+      expect(screen.getByText('GPU 86%')).toBeTruthy()
+    }
+    push({ state: 'running', gpu_percent: 0, vram_used_mib: 0, vram_total_mib: 8192 })
+    expect(screen.getByText('VRAM 0.0 / 8.0 GiB')).toBeTruthy()
     expect(screen.queryByText(/RTX/)).toBeNull()
 
     await server.finishInvite({
@@ -268,6 +277,7 @@ describe('interview invite: private progress', () => {
     expect(await screen.findByText(/^✓ Invite read in \d+\.\ds$/)).toBeTruthy()
     expect(screen.queryByText('Reading your invite…')).toBeNull()
     expect(screen.queryByText(/· Analysing…/)).toBeNull()
+    expect(screen.queryByText(/VRAM/)).toBeNull()
     expect(stream().closed).toBe(true)
   })
 
@@ -288,6 +298,7 @@ describe('interview invite: private progress', () => {
     const row = document.querySelector('.ai-node-progress--active')
     expect(row.textContent).toContain('Reading your invite…')
     expect(row.textContent).not.toMatch(/waiting for ai node|praveen|analysing/i)
+    expect(screen.queryByText(/VRAM/)).toBeNull()
     expect(stream().closed).toBe(true)
 
     // The fallback parser read it: the finished line names no node.

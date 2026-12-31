@@ -427,7 +427,7 @@ class TestTheBookingEndpoints:
         pool.failing.add("rtx4060")
         pool.hold_selection = threading.Event()
         first, second = pool.hold("rtx4060"), pool.hold("jagadeesh")
-        readings = {"rtx4060": 0, "jagadeesh": 94}
+        readings = {"rtx4060": {"gpu_percent": 0, "vram_used_mib": 5120, "vram_total_mib": 8188}, "jagadeesh": {"gpu_percent": 94}}
         monkeypatch.setattr(invite_gpu, "latest", lambda node, model, since: readings[node] if model == VISION_MODEL else None)
         analysis = "ac" * 16
         worker = post_invite(booking_app, analysis, {})
@@ -437,7 +437,7 @@ class TestTheBookingEndpoints:
 
         try:
             assert pool.on_node["rtx4060"].wait(5)
-            assert view() == {"analysis_id": analysis, "state": "running", "gpu_percent": 0}
+            assert view() == {"analysis_id": analysis, "state": "running", **readings["rtx4060"]}
             assert "gpu_percent" not in booking_app.get(f"/public/slots/analysis/{'e' * 32}").text
             first.set()
             assert pool.selecting.wait(5)
@@ -469,7 +469,7 @@ class TestTheBookingEndpoints:
         assert done == {"state": "done", "analysis_id": analysis}
 
     def test_the_event_stream_pushes_usage_without_names(self, booking_app, pool, monkeypatch):
-        monkeypatch.setattr(invite_gpu, "latest", lambda *args: 73)
+        monkeypatch.setattr(invite_gpu, "latest", lambda *args: {"gpu_percent": 73, "vram_used_mib": 4000, "vram_total_mib": 8188})
         release = pool.hold("jagadeesh")
         pool.routes[VISION_MODEL] = ["jagadeesh"]
         analysis = "ef" * 16
@@ -495,7 +495,7 @@ class TestTheBookingEndpoints:
         events = [json.loads(line[len("data: "):]) for line in response.text.splitlines()
                   if line.startswith("data: ")]
         assert events[0]["state"] == "waiting"
-        assert {"analysis_id": analysis, "state": "running", "gpu_percent": 73} in events
+        assert {"analysis_id": analysis, "state": "running", "gpu_percent": 73, "vram_used_mib": 4000, "vram_total_mib": 8188} in events
         assert events[-1] == {"analysis_id": analysis, "state": "done"}
         assert "RTX" not in response.text and "Backup AI" not in response.text
 

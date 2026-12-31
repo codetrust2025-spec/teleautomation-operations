@@ -16,7 +16,7 @@ class _Sample:
     started: float = 0.0
     measured: float = 0.0
     models: tuple = ()
-    percent: int | None = None
+    metrics: dict[str, int] | None = None
     pending: bool = False
 
 
@@ -35,22 +35,32 @@ def _read(port, token):
         connection.close()
 
 
-def _refresh(sample, port, token):
+def _refresh(sample, port, token, node_id):
     reading = None
     try:
-        result = _read(port, token)
+        if port:
+            result = _read(port, token)
+        else:
+            # Only the primary has the loopback relay extension. This uses
+            # the same trusted node URL and SSH tunnel as the active call.
+            from core import ollama_nodes
+            result = ollama_nodes._request(node_id, "/internal/invite-gpu", timeout=1.2)
         if not isinstance(result, dict):
             return
         percent, models = result.get("percent"), result.get("models")
         if type(percent) is not int or not 0 <= percent <= 100 or not isinstance(models, list):
             return
-        reading = (percent, tuple(models))
-    except (OSError, http.client.HTTPException, ValueError):
+        metrics = {"gpu_percent": percent}
+        used, total = result.get("vram_used_mib"), result.get("vram_total_mib")
+        if type(used) is int and type(total) is int and 0 <= used <= total and 0 < total <= 1048576:
+            metrics.update(vram_used_mib=used, vram_total_mib=total)
+        reading = (metrics, tuple(models))
+    except (OSError, http.client.HTTPException, ValueError, RuntimeError, KeyError):
         pass  # A missing tunnel or an unavailable sensor is not zero utilisation.
     finally:
         with _lock:
             sample.measured = sample.started
-            sample.percent, sample.models = reading or (None, ())
+            sample.metrics, sample.models = reading or (None, ())
             sample.pending = False
 
 
@@ -59,7 +69,9 @@ def latest(node_id, model, since):
     prefix = f"OLLAMA_NODE_{node_id.upper()}_GPU_"
     token = os.getenv(prefix + "TOKEN")
     port = os.getenv(prefix + "PORT", "")
-    if not token or not port.isascii() or not port.isdecimal() or len(port) > 5 or not 1 <= int(port) <= 65535:
+    if not token and not port and node_id == "rtx4060":
+        port = "0"
+    elif not token or not port.isascii() or not port.isdecimal() or len(port) > 5 or not 1 <= int(port) <= 65535:
         return None
     now = time.monotonic()
     with _lock:
@@ -69,10 +81,13 @@ def latest(node_id, model, since):
             sample.started = now
             sample.pending = True
             try:
-                _pool.submit(_refresh, sample, int(port), token)
+                _pool.submit(_refresh, sample, int(port), token, node_id)
             except RuntimeError:
                 sample.pending = False
                 return None
-        if sample.measured < since or now - sample.measured > 2 or model not in sample.models:
+        if sample.measured < since or now - sample.measured > 2:
             return None
-        return sample.percent
+        if not model or not any(isinstance(name, str) and name.removesuffix(":latest") == model.removesuffix(":latest")
+                                for name in sample.models):
+            return None
+        return sample.metrics

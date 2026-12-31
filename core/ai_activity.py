@@ -335,9 +335,9 @@ def analysis_status(analysis_id: str) -> dict[str, Any] | None:
             view["state"] = "running" if active else "waiting"
             if len(active) == 1:
                 call = active[0]
-                percent = invite_gpu.latest(call["node_id"], call["model"], call["since"])
-                if percent is not None:
-                    view["gpu_percent"] = percent
+                metrics = invite_gpu.latest(call["node_id"], call["model"], call["since"])
+                if metrics is not None:
+                    view.update(metrics)
             return view
         served = [label for _, label in record["served"]]
         status: dict[str, Any] = {"analysis_id": analysis_id, "analysed_by": served}

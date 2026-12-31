@@ -180,13 +180,21 @@ export default function AiNodeProgress({ analysis, invite = false, idle = 'Analy
 
   if (active && invite) {
     const gpu = analysis.status?.gpu_percent
+    const used = analysis.status?.vram_used_mib
+    const total = analysis.status?.vram_total_mib
+    const memory = Number.isInteger(used) && Number.isInteger(total) && used >= 0 && used <= total && total > 0 && total <= 1048576
     const fresh = analysis.status?.state === 'running' && now - analysis.receivedAt < 2500
     return (
       <div className={classes + ' ai-node-progress--invite'}>
         <Spinner size={16} className="ai-node-progress__spinner" />
         <span className="ai-node-progress__label" role="status">Reading your invite…</span>
         {fresh && Number.isInteger(gpu) && gpu >= 0 && gpu <= 100 && (
-          <span className="ai-node-progress__gpu">GPU {gpu}%</span>
+          <span className="ai-node-progress__metrics">
+            <span className="ai-node-progress__gpu">GPU {gpu}%</span>
+            {memory && (
+              <span className="ai-node-progress__gpu">VRAM {(used / 1024).toFixed(1)} / {(total / 1024).toFixed(1)} GiB</span>
+            )}
+          </span>
         )}
         <span className="ai-node-progress__timer" role="timer">{time}</span>
       </div>

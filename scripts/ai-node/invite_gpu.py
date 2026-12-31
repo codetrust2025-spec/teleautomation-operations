@@ -22,14 +22,20 @@ def sample():
     if not models:
         return None
     lines = subprocess.check_output(
-        ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+        ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"],
         timeout=.5, stderr=subprocess.DEVNULL, text=True,
     ).splitlines()
-    if len(lines) != 1 or not lines[0].strip().isdigit():
+    if len(lines) != 1:
         return None  # Don't guess the device on multi-GPU machines.
-    percent = int(lines[0])
-    if 0 <= percent <= 100:
-        return {"percent": percent, "models": models}
+    values = [v.strip() for v in lines[0].split(",")]
+    if not values[0].isdecimal() or int(values[0]) > 100:
+        return None
+    reading = {"percent": int(values[0]), "models": models}
+    if len(values) == 3 and all(v.isdecimal() for v in values[1:]):
+        used, total = map(int, values[1:])
+        if 0 <= used <= total and total > 0:
+            reading.update(vram_used_mib=used, vram_total_mib=total)
+    return reading
 
 
 class Handler(BaseHTTPRequestHandler):

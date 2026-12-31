@@ -1,7 +1,21 @@
 # Optional invite GPU readings
 
-The booking page works with no sampler installed. Only the percentage badge
+The booking page works with no sampler installed. Only the GPU and VRAM display
 depends on these steps. Roll out separately from the application change.
+
+For the RTX 4060 using the existing private SSH Ollama context relay, copy
+`invite_gpu_relay.mjs` beside the relay, import `inviteReading`, and before
+forwarding any request add `if (inviteReading(req, res, UPSTREAM_PORT)) return;`.
+Keep the listener bound to 127.0.0.1. Do not forward /internal/invite-gpu via
+the public web proxy. The route takes no user inputs. No new port or tunnel
+is needed. With neither GPU variable set, Operations probes this private
+route only on the RTX 4060. Older relays return no metrics. Remove the hook
+and restart the idle relay to disable. Dedicated settings take precedence.
+
+The two readings come from one driver query. Memory is device-wide used
+and total MiB, displayed in GiB. Invalid memory does not hide valid GPU %.
+
+### Alternative dedicated sampler
 
 1. On each single-NVIDIA-GPU laptop verify that the local Ollama instance uses
    that GPU. Set a distinct random secret of at least 32 characters in
