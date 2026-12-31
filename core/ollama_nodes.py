@@ -924,6 +924,7 @@ def select_available_node(
         return {
             "node_id": node_id,
             "base_url": base_url_for(node_id),
+            "probe": status,
             "was_primary": node_id == primary_node_id(),
             "attempts": attempts,
         }

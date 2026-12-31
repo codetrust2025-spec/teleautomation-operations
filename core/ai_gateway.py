@@ -452,6 +452,7 @@ def _chat(
     isolate = daybreak_order is not None
     skipped_busy: list[str] = []
     for _node_attempt in range(node_budget + 1):
+        probe = None
         try:
             chosen_node = ollama_nodes.select_available_node(
                 model=chosen,
@@ -460,6 +461,10 @@ def _chat(
                 **({"node_order": daybreak_order} if daybreak_order is not None else {}),
             )
             selected_node = chosen_node["node_id"]
+            # Selection just read this laptop's manifest over SSH. Only reuse
+            # that exact attempt, never another upload or fallback selection.
+            if workload == "interview_screenshot_vision" and selected_node == "jagadeesh":
+                probe = chosen_node.get("probe")
         except RuntimeError:
             # Selection could not resolve a node — every health probe
             # failed, or none carries this model. Rather than give up, walk
@@ -488,6 +493,7 @@ def _chat(
             model=chosen,
             timeout=_remaining(deadline_monotonic, health_timeout),
             node_id=selected_node,
+            **({"_probe": probe} if probe else {}),
         )
         if not status["endpoint_reachable"]:
             last_error = AIGatewayError(status["error_message"], code=status["error_code"])
@@ -725,7 +731,8 @@ def chat_structured(
     )
 
 
-def health(*, model: str | None = None, timeout: float | None = None, node_id: str | None = None) -> dict[str, Any]:
+def health(*, model: str | None = None, timeout: float | None = None,
+           node_id: str | None = None, _probe: dict | None = None) -> dict[str, Any]:
     """Can this model be served? Reports on whichever node would actually run it.
 
     Callers use this as a gate — invite extraction refuses to run when it says
@@ -754,17 +761,23 @@ def health(*, model: str | None = None, timeout: float | None = None, node_id: s
     host_id = ollama_nodes.inference_host_id(selected_node)
     started = time.monotonic()
     try:
-        payload = _request_json(
-            "/api/tags",
-            connect_timeout=_env_float(
-                "OLLAMA_CONNECT_TIMEOUT",
-                _env_float("OLLAMA_CONNECT_TIMEOUT_SECONDS", 10),
-            ),
-            response_timeout=timeout or _env_float("OLLAMA_HEALTH_TIMEOUT_SECONDS", 10),
-            base_url=selected_base_url,
-        )
-        models = [str(item.get("name") or item.get("model") or "") for item in payload.get("models", [])]
-        elapsed = int((time.monotonic() - started) * 1000)
+        if (_probe and _probe.get("id") == selected_node and _probe.get("model") == configured
+                and _probe.get("endpoint_reachable") and _probe.get("model_available")
+                and _probe.get("installed_models")):
+            models = _probe["installed_models"]
+            elapsed = _probe.get("response_time_ms")
+        else:
+            payload = _request_json(
+                "/api/tags",
+                connect_timeout=_env_float(
+                    "OLLAMA_CONNECT_TIMEOUT",
+                    _env_float("OLLAMA_CONNECT_TIMEOUT_SECONDS", 10),
+                ),
+                response_timeout=timeout or _env_float("OLLAMA_HEALTH_TIMEOUT_SECONDS", 10),
+                base_url=selected_base_url,
+            )
+            models = [str(item.get("name") or item.get("model") or "") for item in payload.get("models", [])]
+            elapsed = int((time.monotonic() - started) * 1000)
         routes = configured_models()
         required_names = (
             dict.fromkeys((configured,)) if model is not None
