@@ -216,3 +216,26 @@ class TestSelectionExclusion:
         monkeypatch.setattr(ollama_nodes, "candidate_order", lambda model=None: ["a", "b"])
         with pytest.raises(RuntimeError, match="No Ollama node is left"):
             ollama_nodes.select_available_node(model="m", exclude={"a", "b"})
+
+
+def test_invite_rechecks_backup_when_preflight_loses_primary(monkeypatch):
+    from features import ollama_invite_extract as invite
+
+    calls = []
+
+    def probe(*, model, timeout, node_id=None):
+        calls.append(node_id)
+        return {"endpoint_reachable": node_id == "jagadeesh", "model_available": node_id == "jagadeesh"}
+
+    monkeypatch.setattr(invite, "health", probe)
+    assert invite._is_ollama_available()
+    assert calls == [None, "jagadeesh"]
+
+
+def test_reverse_tunnel_lost_during_invite_moves_to_next_gpu(pool):
+    rec = pool(failing={"node-a"}, fail_code="REVERSE_SSH_TUNNEL_UNAVAILABLE")
+    result = ai_gateway.chat(messages=[{"role": "user", "content": "invite"}],
+                             workload="interview_screenshot_vision", max_retries=2)
+    assert result.node_id == "node-b"
+    assert rec.failures == ["node-a"]
+    assert rec.requested == ["node-a", "node-b"]

@@ -397,7 +397,13 @@ def _timezone_agrees(first: dict[str, Any], second: dict[str, Any]) -> bool:
 def _is_ollama_available() -> bool:
     """Check if Ollama vision model is running and accessible."""
     status = health(model=OLLAMA_VISION_MODEL, timeout=5)
-    return bool(status.get("endpoint_reachable") and status.get("model_available"))
+    if status.get("endpoint_reachable") and status.get("model_available"):
+        return True
+    # A relay can drop between pool selection and its final manifest check.
+    # Give the backup a direct probe before sending the user to manual entry.
+    # The gateway still selects and verifies the actual node for every call.
+    backup = health(model=OLLAMA_VISION_MODEL, timeout=5, node_id="jagadeesh")
+    return bool(backup.get("endpoint_reachable") and backup.get("model_available"))
 
 
 #: Pixel budget for a screenshot sent to the vision model. Reading the image is

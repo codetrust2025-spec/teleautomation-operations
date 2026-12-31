@@ -264,6 +264,7 @@ _NODE_FAILURE_CODES = {
     # The node could not produce an answer: transport, capacity or model load.
     # These name the machine, so the request moves to another one.
     "OLLAMA_CONNECTION_FAILED",
+    "REVERSE_SSH_TUNNEL_UNAVAILABLE",
     "OLLAMA_REQUEST_TIMEOUT",
     "OLLAMA_INTERNAL_ERROR",
     "OLLAMA_MODEL_LOAD_FAILED",
