@@ -128,3 +128,44 @@ def test_relay_does_not_leak_names_or_keep_old_memory(monkeypatch):
     read.side_effect = RuntimeError("relay unavailable")
     fn(*args)
     assert gpu.latest("rtx4060", "vision", 0) is None
+
+def test_invite_failover_and_recovery_use_only_serving_gpu(monkeypatch):
+    from core import ollama_nodes as nodes
+
+    order = ("rtx4060", "jagadeesh", "our_machine")
+    for node in order:
+        for key in ("TOKEN", "PORT"):
+            monkeypatch.delenv(f"OLLAMA_NODE_{node.upper()}_GPU_{key}", raising=False)
+    monkeypatch.setattr(gpu, "_samples", {})
+    jobs = []
+    monkeypatch.setattr(gpu._pool, "submit", lambda fn, *args: jobs.append((fn, args)))
+    monkeypatch.setattr(nodes, "primary_node_id", lambda: order[0])
+    monkeypatch.setattr(nodes, "_read_state", lambda: {})
+    monkeypatch.setattr(nodes, "in_cooldown", lambda node: False)
+    monkeypatch.setattr(nodes, "record_failure", Mock())
+    monkeypatch.setattr(nodes, "record_success", Mock())
+    offline = set()
+    monkeypatch.setattr(nodes, "node_health", lambda node, **kw: {
+        "endpoint_reachable": node not in offline, "model_available": True})
+    totals = {"rtx4060": 8188, "jagadeesh": 6144}
+
+    def read(node, path, **kw):
+        assert path == "/internal/invite-gpu"
+        return {"models": ["vision"], "percent": 75, "vram_used_mib": 4000,
+                "vram_total_mib": totals[node]}
+
+    monkeypatch.setattr(nodes, "_request", read)
+    for expected in ("rtx4060", "jagadeesh", "our_machine", "rtx4060"):
+        selected = nodes.select_available_node(model="vision")["node_id"]
+        assert selected == expected
+        metrics = gpu.latest(selected, "vision", 0)
+        if expected == "our_machine":
+            assert metrics is None and not jobs
+            offline.clear()
+            continue
+        if not metrics:
+            fn, args = jobs.pop()
+            fn(*args)
+        assert gpu.latest(selected, "vision", 0) == {
+            "gpu_percent": 75, "vram_used_mib": 4000, "vram_total_mib": totals[selected]}
+        offline.add(expected)

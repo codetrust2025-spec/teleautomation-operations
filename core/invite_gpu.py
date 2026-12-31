@@ -41,7 +41,7 @@ def _refresh(sample, port, token, node_id):
         if port:
             result = _read(port, token)
         else:
-            # Only the primary has the loopback relay extension. This uses
+            # Both GPU laptops use a loopback relay. Probe through
             # the same trusted node URL and SSH tunnel as the active call.
             from core import ollama_nodes
             result = ollama_nodes._request(node_id, "/internal/invite-gpu", timeout=1.2)
@@ -69,7 +69,7 @@ def latest(node_id, model, since):
     prefix = f"OLLAMA_NODE_{node_id.upper()}_GPU_"
     token = os.getenv(prefix + "TOKEN")
     port = os.getenv(prefix + "PORT", "")
-    if not token and not port and node_id == "rtx4060":
+    if not token and not port and node_id in ("rtx4060", "jagadeesh"):
         port = "0"
     elif not token or not port.isascii() or not port.isdecimal() or len(port) > 5 or not 1 <= int(port) <= 65535:
         return None

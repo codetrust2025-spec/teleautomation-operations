@@ -9,11 +9,21 @@ forwarding any request add `if (inviteReading(req, res, UPSTREAM_PORT)) return;`
 Keep the listener bound to 127.0.0.1. Do not forward /internal/invite-gpu via
 the public web proxy. The route takes no user inputs. No new port or tunnel
 is needed. With neither GPU variable set, Operations probes this private
-route only on the RTX 4060. Older relays return no metrics. Remove the hook
+route on the serving RTX 4060 or RTX 3050. Older relays return no metrics. Remove the hook
 and restart the idle relay to disable. Dedicated settings take precedence.
 
 The two readings come from one driver query. Memory is device-wide used
 and total MiB, displayed in GiB. Invalid memory does not hide valid GPU %.
+
+### RTX 3050 backup
+
+Run relay.mjs with invite_gpu_relay.mjs beside it as a limited user at boot.
+Check /api/tags and /internal/invite-gpu on laptop loopback port 11438 before
+pointing the existing private 11435 tunnel at 127.0.0.1:11438. Leave the server
+and supervisor health probes on 11434. Keep the boot supervisor as the single
+tunnel owner. Restore the original 11434 target before removing the relay.
+The normal model health check still skips an unavailable primary and retries
+the backup. No global primary override or public status fields are needed.
 
 ### Alternative dedicated sampler
 
