@@ -60,15 +60,17 @@ def test_a_genuine_future_interview_keeps_its_month(store):
 
 
 def test_an_impossible_date_cannot_create_a_month(store):
-    # "2027-13-40" is not a day anyone can be interviewed on, and the old shape
-    # check (7 characters with a dash in the middle) happily offered "2027-13".
+    # "2099-13-40" is not a day anyone can be interviewed on, and the old shape
+    # check (7 characters with a dash in the middle) happily offered "2099-13".
+    # The year is one the always-offered current and previous months never
+    # reach: with 2027 this test began failing on 1 Jan 2027.
     seed(store, [
-        {"date": "2027-13-40", "time": "10:00"},
+        {"date": "2099-13-40", "time": "10:00"},
         {"date": "2026-08-04", "time": "11:30"},
     ])
     offered = months(store)
-    assert "2027-13" not in offered
-    assert not any(m.startswith("2027") for m in offered)
+    assert "2099-13" not in offered
+    assert not any(m.startswith("2099") for m in offered)
 
 
 @pytest.mark.parametrize("bad", ["", "   ", "not-a-date", "2026-02-30", "20260804",
